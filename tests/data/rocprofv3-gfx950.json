@@ -1,0 +1,252 @@
+{
+ "rocprofiler-sdk-tool": [
+  {
+   "buffer_records": {
+    "kernel_dispatch": [
+     {
+      "dispatch_info": {
+       "kernel_id": 12,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792015315842,
+      "start_timestamp": 5786792015309642
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 28,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792022128824,
+      "start_timestamp": 5786792022123144
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 43,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792256556394,
+      "start_timestamp": 5786792256551594
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 48,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792260264502,
+      "start_timestamp": 5786792260261742
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 43,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792260608424,
+      "start_timestamp": 5786792260602784
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 48,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792260641785,
+      "start_timestamp": 5786792260639385
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 48,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792260666505,
+      "start_timestamp": 5786792260664025
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 43,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792260764546,
+      "start_timestamp": 5786792260760466
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 134,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792282005178,
+      "start_timestamp": 5786792282000738
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 48,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792282175180,
+      "start_timestamp": 5786792282172900
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 48,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792282200340,
+      "start_timestamp": 5786792282197940
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 43,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792282587383,
+      "start_timestamp": 5786792282582903
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 21,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792282759944,
+      "start_timestamp": 5786792282756544
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 21,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792282789984,
+      "start_timestamp": 5786792282786944
+     },
+     {
+      "dispatch_info": {
+       "kernel_id": 48,
+       "queue_id": {
+        "handle": 1
+       }
+      },
+      "end_timestamp": 5786792282837785,
+      "start_timestamp": 5786792282835225
+     }
+    ],
+    "memory_copy": [
+     {
+      "bytes": 524288,
+      "end_timestamp": 5786792300183898,
+      "operation": 3,
+      "start_timestamp": 5786792300168617
+     }
+    ]
+   },
+   "code_objects": [
+    {
+     "code_object_id": 0,
+     "storage_type": 0,
+     "uri": ""
+    },
+    {
+     "code_object_id": 1,
+     "storage_type": 2,
+     "uri": "memory://549#offset=0x3c29bae0&size=193712"
+    },
+    {
+     "code_object_id": 2,
+     "storage_type": 2,
+     "uri": "memory://549#offset=0x3c3d5c50&size=32648"
+    },
+    {
+     "code_object_id": 3,
+     "storage_type": 2,
+     "uri": "memory://549#offset=0x3c418470&size=176360"
+    },
+    {
+     "code_object_id": 4,
+     "storage_type": 2,
+     "uri": "memory://549#offset=0x7f7994018000&size=7624"
+    },
+    {
+     "code_object_id": 5,
+     "storage_type": 2,
+     "uri": "memory://549#offset=0x3ca3c5e0&size=10584"
+    },
+    {
+     "code_object_id": 6,
+     "storage_type": 2,
+     "uri": "memory://549#offset=0x7f7780132010&size=5290504"
+    }
+   ],
+   "kernel_symbols": [
+    {
+     "code_object_id": 0,
+     "kernel_id": 0,
+     "kernel_name": "",
+     "truncated_kernel_name": "0"
+    },
+    {
+     "code_object_id": 1,
+     "kernel_id": 12,
+     "kernel_name": "_ZN2at6native12_GLOBAL__N_143distribution_elementwise_grid_stride_kernelIfLi4EZNS0_9templates4cuda20normal_and_transformIN3c108BFloat16EfPNS_17CUDAGeneratorImplEZZZNS4_13normal_kernelIS9_EEvRKNS_10TensorBaseEddT_ENKUlvE_clEvENKUlvE2_clEvEUlfE_EEvRNS_18TensorIteratorBaseET1_T2_EUlP25hiprandStatePhilox4_32_10E0_ZNS1_27distribution_nullary_kernelIS7_f15HIP_vector_typeIfLj4EES9_SO_SH_EEvSJ_SL_RKT3_T4_EUlifE_EEvlNS_15PhiloxCudaStateESK_SL_.kd",
+     "truncated_kernel_name": "distribution_elementwise_grid_stride_kernel"
+    },
+    {
+     "code_object_id": 2,
+     "kernel_id": 21,
+     "kernel_name": "__amd_rocclr_copyBuffer.kd",
+     "truncated_kernel_name": "__amd_rocclr_copyBuffer.kd"
+    },
+    {
+     "code_object_id": 3,
+     "kernel_id": 28,
+     "kernel_name": "_ZN2at6native12_GLOBAL__N_143distribution_elementwise_grid_stride_kernelIfLi4EZNS0_9templates4cuda21uniform_and_transformIN3c108BFloat16EfPNS_17CUDAGeneratorImplEZZZNS4_14uniform_kernelIS9_EEvRNS_18TensorIteratorBaseEddT_ENKUlvE_clEvENKUlvE2_clEvEUlfE_EEvSC_T1_T2_EUlP25hiprandStatePhilox4_32_10E0_ZNS1_27distribution_nullary_kernelIS7_f15HIP_vector_typeIfLj4EES9_SL_SG_EEvSC_SI_RKT3_T4_EUlifE_EEvlNS_15PhiloxCudaStateESH_SI_.kd",
+     "truncated_kernel_name": "distribution_elementwise_grid_stride_kernel"
+    },
+    {
+     "code_object_id": 4,
+     "kernel_id": 43,
+     "kernel_name": "rmsnorm_kernel_1.kd",
+     "truncated_kernel_name": "rmsnorm_kernel_1.kd"
+    },
+    {
+     "code_object_id": 5,
+     "kernel_id": 48,
+     "kernel_name": "_ZN2at4cuda12_GLOBAL__N_111spin_kernelEl.kd",
+     "truncated_kernel_name": "spin_kernel"
+    },
+    {
+     "code_object_id": 6,
+     "kernel_id": 134,
+     "kernel_name": "_ZN2at6native29vectorized_elementwise_kernelILi8ENS0_21CUDAFunctorOnSelf_addIN3c108BFloat16EEESt5arrayIPcLm2EEEEviT0_T1_.kd",
+     "truncated_kernel_name": "vectorized_elementwise_kernel"
+    }
+   ],
+   "metadata": {
+    "note": "trimmed from a rocprofv3 1.1.0 --kernel-trace --memory-copy-trace JSON result, MI355X gfx950, ROCm 7.2.4"
+   }
+  }
+ ]
+}

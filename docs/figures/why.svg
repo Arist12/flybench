@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" role="img" aria-label="KernelBench and SOL-ExecBench problems next to a flybench task" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif">
+<rect width="1000" height="400" fill="#ffffff"/>
+<rect x="20" y="20" width="300" height="170" rx="16" fill="#f6f8fa"/>
+<text x="40" y="54" font-size="18" font-weight="700" fill="#6e7781" text-anchor="start">KernelBench</text>
+<circle cx="48" cy="86" r="7" fill="#b9c0c8"/>
+<text x="40" y="120" font-size="15" font-weight="400" fill="#1f2328" text-anchor="start">one fixed shape per problem</text>
+<text x="40" y="144" font-size="15" font-weight="400" fill="#1f2328" text-anchor="start">compared with PyTorch</text>
+<text x="40" y="168" font-size="15" font-weight="400" fill="#6e7781" text-anchor="start">result: a standalone kernel</text>
+<rect x="20" y="210" width="300" height="170" rx="16" fill="#f6f8fa"/>
+<text x="40" y="244" font-size="18" font-weight="700" fill="#6e7781" text-anchor="start">SOL-ExecBench</text>
+<circle cx="48" cy="276" r="7" fill="#b9c0c8"/>
+<circle cx="70" cy="276" r="7" fill="#b9c0c8"/>
+<circle cx="92" cy="276" r="7" fill="#b9c0c8"/>
+<circle cx="114" cy="276" r="7" fill="#b9c0c8"/>
+<circle cx="136" cy="276" r="7" fill="#b9c0c8"/>
+<circle cx="158" cy="276" r="7" fill="#b9c0c8"/>
+<circle cx="180" cy="276" r="7" fill="#b9c0c8"/>
+<circle cx="202" cy="276" r="7" fill="#b9c0c8"/>
+<circle cx="224" cy="276" r="7" fill="#b9c0c8"/>
+<text x="40" y="310" font-size="15" font-weight="400" fill="#1f2328" text-anchor="start">one model layer, 16-48 batch sizes</text>
+<text x="40" y="334" font-size="15" font-weight="400" fill="#1f2328" text-anchor="start">compared with a B200 roofline</text>
+<text x="40" y="358" font-size="15" font-weight="400" fill="#6e7781" text-anchor="start">result: a standalone kernel</text>
+<rect x="340" y="20" width="640" height="360" rx="16" fill="#f3f7fd"/>
+<text x="364" y="56" font-size="18" font-weight="700" fill="#2f6fbd" text-anchor="start">flybench task</text>
+<text x="364" y="80" font-size="15" font-weight="400" fill="#6e7781" text-anchor="start">MoE stage 1, fp8 tokens × fp4 experts, decode</text>
+<text x="364" y="122" font-size="16" font-weight="600" fill="#1f2328" text-anchor="start">DeepSeek-V4-Pro</text>
+<text x="364" y="141" font-size="14" font-weight="400" fill="#6e7781" text-anchor="start">vLLM, TP8</text>
+<line x1="585" x2="944" y1="128" y2="128" stroke="#e5e9ee" stroke-width="2"/>
+<circle cx="585.0" cy="128" r="10" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"/>
+<circle cx="636.3" cy="128" r="10" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"/>
+<circle cx="687.6" cy="128" r="10" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"/>
+<circle cx="738.9" cy="128" r="10" fill="#9987e7" stroke="#6b4fbf" stroke-width="1.5"/>
+<text x="364" y="172" font-size="16" font-weight="600" fill="#1f2328" text-anchor="start">DeepSeek-V4.1-Flash</text>
+<text x="364" y="191" font-size="14" font-weight="400" fill="#6e7781" text-anchor="start">SGLang, TP2</text>
+<line x1="585" x2="944" y1="178" y2="178" stroke="#e5e9ee" stroke-width="2"/>
+<circle cx="717.6" cy="178" r="10" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"/>
+<circle cx="768.9" cy="178" r="10" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"/>
+<circle cx="820.1" cy="178" r="10" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"/>
+<text x="364" y="222" font-size="16" font-weight="600" fill="#1f2328" text-anchor="start">DeepSeek-V4.1-Flash</text>
+<text x="364" y="241" font-size="14" font-weight="400" fill="#6e7781" text-anchor="start">SGLang, TP4</text>
+<line x1="585" x2="944" y1="228" y2="228" stroke="#e5e9ee" stroke-width="2"/>
+<circle cx="922.7" cy="228" r="10" fill="#9987e7" stroke="#6b4fbf" stroke-width="1.5"/>
+<text x="585" y="272" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">1</text>
+<text x="636" y="272" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">2</text>
+<text x="688" y="272" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">4</text>
+<text x="739" y="272" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">8</text>
+<text x="790" y="272" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">16</text>
+<text x="841" y="272" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">32</text>
+<text x="893" y="272" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">64</text>
+<text x="944" y="272" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">128</text>
+<text x="764" y="293" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">tokens per call, as these servers run them (plus held-out shapes)</text>
+<circle cx="372" cy="323" r="8" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"/>
+<text x="386" y="328" font-size="15" font-weight="400" fill="#1f2328" text-anchor="start">production FlyDSL</text>
+<circle cx="552" cy="323" r="8" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"/>
+<text x="566" y="328" font-size="15" font-weight="400" fill="#1f2328" text-anchor="start">other production kernel</text>
+<circle cx="767" cy="323" r="8" fill="#9987e7" stroke="#6b4fbf" stroke-width="1.5"/>
+<text x="781" y="328" font-size="15" font-weight="400" fill="#1f2328" text-anchor="start">starting code (faster)</text>
+<text x="364" y="364" font-size="14.5" font-weight="600" fill="#2e7d32" text-anchor="start">A win beats the bar on every shape it claims, and ships upstream.</text>
+</svg>

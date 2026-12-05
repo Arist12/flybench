@@ -1,0 +1,186 @@
+{
+ "schema": "flybench.environments/1",
+ "environments": {
+  "atom-160a4ec4": {
+   "manifest_sha256": "9adafc9d72b7e92d468104e6fc77776d73a9e5f6f7b769dcd66e0bcd5cf9d001",
+   "tasks": [
+    "gemm.mxfp8.prefill"
+   ],
+   "production": [
+    "rocm/atom-dev@sha256:160a4ec49379e7f1980a4e783254366b1d5c643b012abca57a21c0bcbbfe83a7 (nightly_202611101510), InferenceX's DeepSeek-V4.1-Flash ATOM recipe"
+   ]
+  },
+  "sgl-amd-mono-e52803f9": {
+   "manifest_sha256": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+   "tasks": [
+    "mono.glm53-sgl-layer.decode"
+   ],
+   "production": [
+    "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0",
+    "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a: sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0"
+   ]
+  },
+  "sglang-1438dd8b-e7d2453f": {
+   "manifest_sha256": "8a256119fd39e117aab344874c8695eea0a929a2913821a79471684a1b6585f4",
+   "tasks": [
+    "gemm.fp8-b128.decode",
+    "gemm.fp8-b128.prefill",
+    "indexer.fp8.decode"
+   ],
+   "production": [
+    "lmsysorg/sglang@sha256:1438dd8b9000adaefb5828edb1cc5713992815d4296f4ad1a1e98dee4e9c7e5f"
+   ]
+  },
+  "sglang-285579b6-fmoe": {
+   "manifest_sha256": "b69c31852ebcb2ece0ce1a62b3b107c2e3b6e50e4c6150703da8c63162788bb9",
+   "tasks": [
+    "moe.a16w4.decode",
+    "moe.fp8-b128.decode"
+   ],
+   "production": [
+    "aiter 285579b6 in SGLang's gfx950 ROCm 7.2 images built before 2026-11-17 (the cookbook's GLM-5.3 and Qwen3.8-Flash-Next FP8 recipes; InferenceX's GLM-5.3 FP8 AgentX capture image lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, 33efb7dc)"
+   ]
+  },
+  "sglang-2ad73a72": {
+   "manifest_sha256": "60fef391f1e92ab7cc7920af23014f6cdef1b7bbe4ca1e1dcc1f937a8148242f",
+   "tasks": [
+    "indexer.fp8.decode",
+    "indexer.fp8.prefill",
+    "paged-attn.bf16.decode"
+   ],
+   "production": [
+    "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec: aiter 285579b6"
+   ]
+  },
+  "sglang-b28fe77a": {
+   "manifest_sha256": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+   "tasks": [
+    "gemm.bf16.decode",
+    "gemm.bf16.prefill",
+    "gemm.fp8-b128.decode",
+    "gemm.fp8-b128.prefill",
+    "gemm.mxfp8.prefill",
+    "indexer.fp8.decode",
+    "indexer.fp8.prefill",
+    "moe-gemm2.a4w4.prefill",
+    "moe-gemm2.a8w4.prefill",
+    "moe-reduce.bf16.prefill",
+    "moe-stage1.a4w4.prefill"
+   ],
+   "production": [
+    "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+    "lmsysorg/sglang-rocm@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9"
+   ]
+  },
+  "sglang-b28fe77a-flydsl": {
+   "manifest_sha256": "10de9709976bccb3074ff71cb1529f6823bddfdc55ed34f107123e3ec1635c5f",
+   "tasks": [
+    "gemm.mxfp8.prefill"
+   ],
+   "production": [
+    "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9"
+   ]
+  },
+  "sglang-e7d2453f-fmoe": {
+   "manifest_sha256": "c79332262528db758a84fc5955727e6daca85bdc0282dd319086c0b543cb3913",
+   "tasks": [
+    "moe.fp8-b128.decode"
+   ],
+   "production": [
+    "aiter e7d2453f in lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b), the GLM-5.3-Flash FP8 InferenceX AgentX capture's image"
+   ]
+  },
+  "sglang-rocm720-285579b6": {
+   "manifest_sha256": "51290ecfc7300c8884b38fd905a90e8bc3d16d00eefa512788ac9ecd00f7c7c0",
+   "tasks": [
+    "gemm.fp8-b128.decode",
+    "gemm.fp8-b128.prefill",
+    "moe-gemm2.a8w4.prefill"
+   ],
+   "production": [
+    "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec"
+   ]
+  },
+  "sglang-rocm720-285579b6-norm": {
+   "manifest_sha256": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+   "tasks": [
+    "add-rmsnorm.bf16.prefill",
+    "rmsnorm.bf16.prefill"
+   ],
+   "production": [
+    "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec: aiter 285579b6"
+   ]
+  },
+  "vllm-0dba2518-cfd29639": {
+   "manifest_sha256": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+   "tasks": [
+    "bmm.mxfp8.decode",
+    "bmm.mxfp8.prefill",
+    "moe-gemm1.a4w4.decode",
+    "moe-gemm1.a4w4.prefill",
+    "moe-gemm2.a8w4.prefill",
+    "moe-reduce.bf16.prefill",
+    "moe-stage1.a8w4.decode",
+    "moe-stage1.a8w4.prefill"
+   ],
+   "production": [
+    "vllm/vllm-openai-rocm:nightly-8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a (the vLLM recipes' MI355X image of 2026-11-20): aiter cfd29639 (v0.1.29.post1)"
+   ]
+  },
+  "vllm-0dba2518-cfd29639-fmha": {
+   "manifest_sha256": "0522eaa990218b319ab4e34ba522327ec2450bfcaaaa7257c715a1b0ccd9db2d",
+   "tasks": [
+    "mla.bf16.prefill"
+   ],
+   "production": [
+    "vllm/vllm-openai-rocm:nightly-8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a (the vLLM recipes' MI355X image of 2026-11-20): aiter cfd29639 (v0.1.29.post1)"
+   ]
+  },
+  "vllm-0dba2518-cfd29639-gemm": {
+   "manifest_sha256": "c3630153e2eafab1bbea5bdd419a18dd63acb7ddea5afcc70377b28fa4b3252d",
+   "tasks": [
+    "gemm.fp8-b128.decode"
+   ],
+   "production": [
+    "vllm/vllm-openai-rocm:nightly-8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a (the vLLM recipes' MI355X image of 2026-11-20): aiter cfd29639 (v0.1.29.post1)"
+   ]
+  },
+  "vllm-0dba2518-fused-moe": {
+   "manifest_sha256": "1ba802e8dd3c3409d030d0ed01d70a830b120179e663953f2c61258eb2a8f1fb",
+   "tasks": [
+    "moe.fp8-b32.decode"
+   ],
+   "production": [
+    "vllm/vllm-openai-rocm:nightly-8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a (the vLLM recipes' MI355X image of 2026-11-20): aiter cfd29639 (v0.1.29.post1)"
+   ]
+  },
+  "vllm-31350226-fmoe": {
+   "manifest_sha256": "a07e9c585886e51cda8e2a2415d97151c487c8782ff52cfe3d1f7590b71f7a9d",
+   "tasks": [
+    "indexer.fp8.prefill",
+    "moe.fp8-b128.decode"
+   ],
+   "production": [
+    "amd-aiter v0.1.19 in vllm/vllm-openai-rocm:v0.29.0 (e5e47f6a), the GLM-5.3 FP8 vLLM recipe's and capture's image"
+   ]
+  },
+  "vllm-6f126f27": {
+   "manifest_sha256": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+   "tasks": [
+    "gemm.mxfp8.prefill"
+   ],
+   "production": [
+    "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808 (6f126f27), DeepSeek-V4.1-Flash's vLLM AgentX image: vLLM 4fab5a07, Triton 3.8.0+git669b31ac (rocm_mxfp8_block32_gemm)"
+   ]
+  },
+  "vllm-cfd29639-fmoe": {
+   "manifest_sha256": "9616d5bfce55b8990b2ee2a08eb19566070f7e7e72827be454727a6fcd7353b4",
+   "tasks": [
+    "moe.fp8-b128.decode"
+   ],
+   "production": [
+    "amd-aiter v0.1.29.post1 in vllm/vllm-openai-rocm:nightly (2026-11-20, AITER_BRANCH=v0.1.29.post1), recipes.vllm.ai's GLM-5.3-Flash MI355X image"
+   ]
+  }
+ }
+}

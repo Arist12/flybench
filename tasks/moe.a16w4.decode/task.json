@@ -1,0 +1,304 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe.a16w4.decode",
+ "title": "MoE layer (both stages), bf16 tokens and MX fp4 experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-2.4T-A95B"
+ ],
+ "entry": {
+  "module": "kernels.moe.moe_2stage_a16wmix.a16w4_layer",
+  "symbols": [
+   "compile_moe_a16w4"
+  ]
+ },
+ "editable": [
+  "kernels/moe/moe_2stage_a16wmix/a16w4_layer.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm1.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm2.py",
+  "kernels/moe/moe_2stage_a16wmix/utils.py"
+ ],
+ "subtree": [
+  "kernels/moe/"
+ ],
+ "source_files": [
+  "kernels/moe/moe_2stage_a16wmix/__init__.py",
+  "kernels/moe/moe_2stage_a16wmix/a16w4_layer.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm1.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm2.py",
+  "kernels/moe/moe_2stage_a16wmix/utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "moe-a16w4-layer.patch",
+   "sha256": "5b620e2f93942ebab5f6cb5a6a7d4044710c9f56fb0e85678f85e9edbb262642"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/kernels/test_moe_a16w4_layer.py"
+  ],
+  "expect": {
+   "passed": 5,
+   "skipped": 0
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "distributions": [
+  "signed_spread",
+  "structured"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "atol": 0.25,
+    "rtol": 0.0078125
+   }
+  },
+  "calibration": "atol 0.25, twice production's worst need in the release run (its kernel reached 0.82 of the earlier 0.15); rtol one bf16 ulp"
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 5,
+  "warmup_calls": 2,
+  "compile_budget_s": 1800,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-graph",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "E": 513,
+    "K": 8192,
+    "M": 1,
+    "N": 256,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 1,
+    "topk": 11,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w1/decode/1"
+   },
+   {
+    "id": "t2",
+    "E": 513,
+    "K": 8192,
+    "M": 2,
+    "N": 256,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 1,
+    "topk": 11,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w1/decode/2"
+   },
+   {
+    "id": "t3",
+    "E": 513,
+    "K": 8192,
+    "M": 4,
+    "N": 256,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 1,
+    "topk": 11,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w1/decode/4"
+   },
+   {
+    "id": "t4",
+    "E": 513,
+    "K": 8192,
+    "M": 12,
+    "N": 256,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 1,
+    "topk": 11,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w1/decode/12"
+   },
+   {
+    "id": "c1",
+    "E": 513,
+    "K": 8192,
+    "M": 8,
+    "N": 256,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 1,
+    "topk": 11,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w1/decode/8"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t2",
+   "t3",
+   "t4"
+  ],
+  "family": {
+   "E": [
+    2,
+    513
+   ],
+   "K": [
+    256,
+    8192
+   ],
+   "M": [
+    1,
+    4096
+   ],
+   "N": [
+    128,
+    2048
+   ],
+   "ep": [
+    1,
+    8
+   ],
+   "topk": [
+    2,
+    11
+   ],
+   "dtypes": [
+    "bf16"
+   ],
+   "max_elements": 1000000000000000
+  },
+  "edges": [
+   {
+    "E": 3,
+    "K": "min",
+    "M": 1,
+    "N": "min",
+    "ep": 1,
+    "topk": 2
+   },
+   {
+    "E": 513,
+    "K": 8192,
+    "M": {
+     "below": 16
+    },
+    "N": 256,
+    "ep": 1,
+    "topk": 11
+   },
+   {
+    "E": 65,
+    "K": 4096,
+    "M": "prime",
+    "N": 384,
+    "ep": 4,
+    "topk": 9
+   },
+   {
+    "E": 513,
+    "K": 8192,
+    "M": 64,
+    "N": 256,
+    "ep": 1,
+    "topk": 11
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "Qwen3.8-2.4T-A95B",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-mxfp4",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook",
+     "production_dispatch": {
+      "kernelName1": "_ZN5aiter47fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32E",
+      "kernelName2": ""
+     }
+    }
+   ],
+   "t2": [
+    {
+     "model": "Qwen3.8-2.4T-A95B",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-mxfp4",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook",
+     "production_dispatch": {
+      "kernelName1": "_ZN5aiter47fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32E",
+      "kernelName2": ""
+     }
+    }
+   ],
+   "t3": [
+    {
+     "model": "Qwen3.8-2.4T-A95B",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-mxfp4",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook",
+     "production_dispatch": {
+      "kernelName1": "_ZN5aiter47fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32E",
+      "kernelName2": ""
+     }
+    }
+   ],
+   "t4": [
+    {
+     "model": "Qwen3.8-2.4T-A95B",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-mxfp4",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook",
+     "production_dispatch": {
+      "kernelName1": "_ZN5aiter50fmoe_bf16_pertokenMXfp4_g1u1_flat_novs_silu_16x256E",
+      "kernelName2": ""
+     }
+    }
+   ],
+   "c1": [
+    {
+     "model": "Qwen3.8-2.4T-A95B",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-mxfp4",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook",
+     "production_dispatch": {
+      "kernelName1": "_ZN5aiter50fmoe_bf16_pertokenMXfp4_g1u1_flat_novs_silu_16x128E",
+      "kernelName2": ""
+     }
+    }
+   ]
+  },
+  "excluded": {
+   "c1": "production's asm kernel fmoe_bf16_pertokenMXfp4_g1u1_flat_novs_silu_16x128 misses the task's bound by 2.62x here (a numerics defect of that one kernel), so it cannot be the bar; the shape is checked for correctness and not timed"
+  }
+ },
+ "oracle_dtype": "float64"
+}

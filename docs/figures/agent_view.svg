@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" role="img" aria-label="The agent workspace and an excerpt of its task brief" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif">
+<rect width="1000" height="250" fill="#fff"/>
+<rect x="20" y="20" width="470" height="210" rx="16" fill="#f3f7fd"/>
+<text x="40" y="50" font-size="17" font-weight="700" fill="#2f6fbd" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">/job</text>
+<rect x="40" y="64" width="430" height="28" rx="7" fill="#ffffff"/><rect x="40" y="64" width="6" height="28" rx="2" fill="#2f6fbd"/>
+<text x="56" y="83" font-size="14.5" font-weight="700" fill="#2f6fbd" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">TASK.md</text>
+<text x="185" y="83" font-size="14.5" font-weight="400" fill="#1f2328" text-anchor="start">goal, rules, shapes, bar times</text>
+<rect x="40" y="98" width="430" height="28" rx="7" fill="#ffffff"/><rect x="40" y="98" width="6" height="28" rx="2" fill="#1f8a63"/>
+<text x="56" y="117" font-size="14.5" font-weight="700" fill="#1f8a63" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">SUMMARY.md</text>
+<text x="185" y="117" font-size="14.5" font-weight="400" fill="#1f2328" text-anchor="start">where each shape is served</text>
+<rect x="40" y="132" width="430" height="28" rx="7" fill="#ffffff"/><rect x="40" y="132" width="6" height="28" rx="2" fill="#6b4fbf"/>
+<text x="56" y="151" font-size="14.5" font-weight="700" fill="#6b4fbf" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">repo/</text>
+<text x="185" y="151" font-size="14.5" font-weight="400" fill="#1f2328" text-anchor="start">FlyDSL source to edit</text>
+<rect x="40" y="166" width="430" height="28" rx="7" fill="#ffffff"/><rect x="40" y="166" width="6" height="28" rx="2" fill="#c0631e"/>
+<text x="56" y="185" font-size="14.5" font-weight="700" fill="#c0631e" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">bench/</text>
+<text x="185" y="185" font-size="14.5" font-weight="400" fill="#1f2328" text-anchor="start">inputs, fp64 reference, tolerance</text>
+<rect x="40" y="200" width="430" height="28" rx="7" fill="#ffffff"/><rect x="40" y="200" width="6" height="28" rx="2" fill="#2e7d32"/>
+<text x="56" y="219" font-size="14.5" font-weight="700" fill="#2e7d32" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">evaluate</text>
+<text x="185" y="219" font-size="14.5" font-weight="400" fill="#1f2328" text-anchor="start">check, time, profile</text>
+<rect x="510" y="20" width="470" height="210" rx="16" fill="#f6f8fa"/>
+<text x="532" y="50" font-size="15" font-weight="700" fill="#2f6fbd" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">TASK.md (excerpt)</text>
+<text x="532" y="76" font-size="14.5" font-weight="600" fill="#1f2328" text-anchor="start">MoE stage 1, fp8 × fp4, decode: beat the bar</text>
+<text x="540" y="108" font-size="14" font-weight="700" fill="#6e7781" text-anchor="start">id</text>
+<text x="586" y="108" font-size="14" font-weight="700" fill="#6e7781" text-anchor="start">M</text>
+<text x="632" y="108" font-size="14" font-weight="700" fill="#6e7781" text-anchor="start">N</text>
+<text x="688" y="108" font-size="14" font-weight="700" fill="#6e7781" text-anchor="start">K</text>
+<text x="752" y="108" font-size="14" font-weight="700" fill="#6e7781" text-anchor="start">bar µs</text>
+<text x="830" y="108" font-size="14" font-weight="700" fill="#6e7781" text-anchor="start">source</text>
+<line x1="534" x2="962" y1="117" y2="117" stroke="#e5e9ee"/>
+<text x="540" y="134" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">t1</text>
+<text x="586" y="134" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">1</text>
+<text x="632" y="134" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">384</text>
+<text x="688" y="134" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">7168</text>
+<text x="752" y="134" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">13.2</text>
+<text x="830" y="134" font-size="14" font-weight="600" fill="#c0631e" text-anchor="start">HIP</text>
+<line x1="534" x2="962" y1="141" y2="141" stroke="#e5e9ee"/>
+<text x="540" y="158" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">t3</text>
+<text x="586" y="158" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">4</text>
+<text x="632" y="158" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">384</text>
+<text x="688" y="158" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">7168</text>
+<text x="752" y="158" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">20.4</text>
+<text x="830" y="158" font-size="14" font-weight="600" fill="#2f6fbd" text-anchor="start">prod FlyDSL</text>
+<line x1="534" x2="962" y1="165" y2="165" stroke="#e5e9ee"/>
+<text x="540" y="182" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">…</text>
+<text x="586" y="182" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"></text>
+<text x="632" y="182" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"></text>
+<text x="688" y="182" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"></text>
+<text x="752" y="182" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"></text>
+<text x="830" y="182" font-size="14" font-weight="600" fill="#6e7781" text-anchor="start"></text>
+<line x1="534" x2="962" y1="189" y2="189" stroke="#e5e9ee"/>
+<text x="540" y="206" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">t7</text>
+<text x="586" y="206" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">24</text>
+<text x="632" y="206" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">1152</text>
+<text x="688" y="206" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">5120</text>
+<text x="752" y="206" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">87.4</text>
+<text x="830" y="206" font-size="14" font-weight="600" fill="#2f6fbd" text-anchor="start">prod FlyDSL</text>
+</svg>

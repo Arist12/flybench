@@ -1,0 +1,269 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "mxfp4_moe_gemm2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a",
+    "kernel": "mxfp4_moe_gemm2",
+    "key": [
+     5,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x256x256_f16in_nt_situv2_xcd4",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t2": {
+   "bar": {
+    "kernel": "mxfp4_moe_gemm2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "mxfp4_moe_gemm2",
+    "key": [
+     6,
+     256,
+     6144,
+     257,
+     9
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x256x256_f16in_nt",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "mxfp4_moe_gemm2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "mxfp4_moe_gemm2",
+    "key": [
+     8,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x256x256_f16in_nt_situv2_xcd4",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "mxfp4_moe_gemm2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a",
+    "kernel": "mxfp4_moe_gemm2",
+    "key": [
+     10,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x256x256_f16in_nt_situv2",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t5": {
+   "bar": {
+    "kernel": "mxfp4_moe_gemm2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "mxfp4_moe_gemm2",
+    "key": [
+     12,
+     256,
+     6144,
+     257,
+     9
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x256x256_f16in_nt",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t6": {
+   "bar": {
+    "kernel": "mxfp4_moe_gemm2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a",
+    "kernel": "mxfp4_moe_gemm2",
+    "key": [
+     20,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x256x256_f16in_nt_situv2_xcd4",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t7": {
+   "bar": {
+    "kernel": "mxfp4_moe_gemm2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "mxfp4_moe_gemm2",
+    "key": [
+     40,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x256x256_f16in_nt_situv2_xcd4",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t8": {
+   "bar": {
+    "kernel": "aiter.moe-gemm2-a4w4",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a",
+    "kernel": "aiter.moe-gemm2-a4w4",
+    "key": [
+     240,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a",
+    "kernel": "flydsl_moe2_layout_afp4_wfp4_bf16_t32x256x128_atomic_nt_sbm32",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "moe-gemm2.a4w4.decode"
+}

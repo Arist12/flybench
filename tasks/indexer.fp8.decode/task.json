@@ -1,0 +1,384 @@
+{
+ "schema": "flybench.task/1",
+ "id": "indexer.fp8.decode",
+ "title": "Sparse-attention indexer logits over the paged fp8 index-key cache (paged fp8 MQA logits)",
+ "family": "attention",
+ "starter_origin": "upstream",
+ "models": [
+  "GLM-5.3",
+  "GLM-5.3-Flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.kernels.mqa_logits.fp8_paged_mqa_logits_gfx950",
+  "symbols": [
+   "flydsl_fp8_paged_mqa_logits"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/kernels/mqa_logits/fp8_paged_mqa_logits_gfx950.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/kernels/mqa_logits/fp8_paged_mqa_logits_gfx950.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "aiter-flydsl-paged-mqa-logits-7a8a0a37.patch",
+   "sha256": "614e615d86fdcd384ac76b0fb0d66e63845612a742ecf7d28459abb87705a2d4"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_paged_mqa_logits_fp8.py"
+  ],
+  "expect": {
+   "passed": 6,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_indexer_decode.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "distributions": [
+  "heavy_tail",
+  "normal"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "fp8": 2e-05
+  },
+  "calibration": "|out - ref| <= t F_r G_j inside each row's window (F_r = sum_h |w[r,h]| |q[r,h]|, G_j = scale_j |k_j|), against an fp64 reference on the exact fp8 codes and scales. Production's Gluon kernel (aiter 285579b6 with Triton 3.7.0 and 3.8.0, aiter e7d2453f with Triton 3.6.0) reached at most 2.96e-6 on 20 served shapes and 5 edge shapes, both distributions, 2 seeds and 4 same-seed repeats, every repeat bitwise equal. t = 2e-5, about twice fp32 accumulation's own bound ((128 + 32) 2^-24 = 9.5e-6) and indexer.fp8.prefill's t; production reaches at most 0.21 of it in the release run."
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 10,
+  "warmup_calls": 3,
+  "compile_budget_s": 1800,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-graph",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "R": 6,
+    "n": 6,
+    "P": 4,
+    "W": 262272,
+    "pool": 64454,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t2",
+    "R": 12,
+    "n": 6,
+    "P": 4,
+    "W": 262272,
+    "pool": 64454,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t3",
+    "R": 6,
+    "n": 6,
+    "P": 1,
+    "W": 1048704,
+    "pool": 47299,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t5",
+    "R": 12,
+    "n": 6,
+    "P": 1,
+    "W": 1048704,
+    "pool": 47299,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t6",
+    "R": 12,
+    "n": 4,
+    "P": 1,
+    "W": 1048704,
+    "pool": 50751,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t7",
+    "R": 42,
+    "n": 6,
+    "P": 1,
+    "W": 1048704,
+    "pool": 47299,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t8",
+    "R": 192,
+    "n": 6,
+    "P": 4,
+    "W": 262272,
+    "pool": 64454,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1",
+    "R": 18,
+    "n": 6,
+    "P": 1,
+    "W": 1048704,
+    "pool": 20475,
+    "L": [
+     6,
+     70,
+     129
+    ],
+    "dtype": "fp8"
+   },
+   {
+    "id": "c2",
+    "R": 18,
+    "n": 6,
+    "P": 4,
+    "W": 262272,
+    "pool": 64454,
+    "L": [
+     6,
+     9,
+     257
+    ],
+    "dtype": "fp8"
+   },
+   {
+    "id": "c3",
+    "R": 6,
+    "n": 6,
+    "P": 1,
+    "W": 1048704,
+    "pool": 20475,
+    "L": [
+     1048704
+    ],
+    "dtype": "fp8"
+   },
+   {
+    "id": "c4",
+    "R": 12,
+    "n": 6,
+    "P": 4,
+    "W": 262272,
+    "pool": 64454,
+    "L": [
+     1049088,
+     4000
+    ],
+    "dtype": "fp8"
+   },
+   {
+    "id": "c5",
+    "R": 24,
+    "n": 4,
+    "P": 1,
+    "W": 1048704,
+    "pool": 50751,
+    "L": [
+     63,
+     64,
+     65,
+     100003,
+     4,
+     5
+    ],
+    "dtype": "fp8"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t3",
+   "t2",
+   "t5",
+   "t6",
+   "t7",
+   "t8"
+  ],
+  "family": {
+   "R": [
+    1,
+    192
+   ],
+   "n": [
+    1,
+    8
+   ],
+   "P": [
+    1,
+    4
+   ],
+   "W": [
+    262272,
+    1048704
+   ],
+   "dtypes": [
+    "fp8"
+   ]
+  },
+  "edges": [
+   {
+    "R": 1,
+    "n": 1
+   },
+   {
+    "R": "max",
+    "n": 6,
+    "P": 4,
+    "W": "min"
+   },
+   {
+    "R": "prime",
+    "n": 4,
+    "P": 1,
+    "W": "max"
+   },
+   {
+    "R": 8,
+    "n": 8,
+    "P": 1
+   },
+   {
+    "R": {
+     "below": 7
+    },
+    "P": 4
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-eagle6",
+     "phase": "decode",
+     "sites": [
+      "self_attn.indexer (EAGLE target verify)",
+      "self_attn.indexer (EAGLE draft extend)"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX",
+     "contexts": "derived: the requests' token counts are the (b + 1/2) / B quantiles of the AgentX corpus's prompt lengths (task.py contexts); rows, width and pool are the captured call's"
+    }
+   ],
+   "t2": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-eagle6",
+     "phase": "decode",
+     "sites": [
+      "self_attn.indexer (EAGLE target verify)",
+      "self_attn.indexer (EAGLE draft extend)"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX",
+     "contexts": "derived: the requests' token counts are the (b + 1/2) / B quantiles of the AgentX corpus's prompt lengths (task.py contexts); rows, width and pool are the captured call's"
+    }
+   ],
+   "t3": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-eagle6",
+     "phase": "decode",
+     "sites": [
+      "self_attn.indexer (EAGLE target verify)",
+      "self_attn.indexer (EAGLE draft extend)"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX",
+     "contexts": "derived: the requests' token counts are the (b + 1/2) / B quantiles of the AgentX corpus's prompt lengths (task.py contexts); rows, width and pool are the captured call's"
+    }
+   ],
+   "t5": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-eagle6",
+     "phase": "decode",
+     "sites": [
+      "self_attn.indexer (EAGLE target verify)",
+      "self_attn.indexer (EAGLE draft extend)"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX",
+     "contexts": "derived: the requests' token counts are the (b + 1/2) / B quantiles of the AgentX corpus's prompt lengths (task.py contexts); rows, width and pool are the captured call's"
+    }
+   ],
+   "t6": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-fp8-eagle4",
+     "phase": "decode",
+     "sites": [
+      "self_attn.indexer (EAGLE draft extend; the target's decode indexer runs inside the decode-layer monokernel)"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX",
+     "contexts": "derived: the requests' token counts are the (b + 1/2) / B quantiles of the AgentX corpus's prompt lengths (task.py contexts); rows, width and pool are the captured call's"
+    }
+   ],
+   "t7": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-eagle6",
+     "phase": "decode",
+     "sites": [
+      "self_attn.indexer (EAGLE target verify)",
+      "self_attn.indexer (EAGLE draft extend)"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX",
+     "contexts": "derived: the requests' token counts are the (b + 1/2) / B quantiles of the AgentX corpus's prompt lengths (task.py contexts); rows, width and pool are the captured call's"
+    }
+   ],
+   "t8": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-eagle6",
+     "phase": "decode",
+     "sites": [
+      "self_attn.indexer (EAGLE target verify)",
+      "self_attn.indexer (EAGLE draft extend)"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX",
+     "contexts": "derived: the requests' token counts are the (b + 1/2) / B quantiles of the AgentX corpus's prompt lengths (task.py contexts); rows, width and pool are the captured call's"
+    }
+   ]
+  },
+  "excluded": {},
+  "interpolate": {
+   "axis": "R",
+   "step": "n"
+  }
+ },
+ "oracle_dtype": "float64"
+}

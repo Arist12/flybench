@@ -1,0 +1,212 @@
+Stock patch: moe-a16w4-layer
+Entry point (written for this benchmark): compile_moe_a16w4, the MoE layer from bf16 tokens over MXFP4 experts built
+from FlyDSL's a16wmix stages (stage 1 with SiLU, stage 2 with routed weights and bf16 atomics), with its test.
+The stages themselves are unchanged.
+
+diff --git a/kernels/moe/moe_2stage_a16wmix/a16w4_layer.py b/kernels/moe/moe_2stage_a16wmix/a16w4_layer.py
+new file mode 100644
+index 00000000..a11b654b
+--- /dev/null
++++ b/kernels/moe/moe_2stage_a16wmix/a16w4_layer.py
+@@ -0,0 +1,77 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (C) 2025-2026 FlyDSL Project Contributors
++
++"""The bf16 x MXFP4 MoE layer (a16w4) from bf16 tokens: stage 1 (gate + up with SiLU) and stage 2 (down with the routed
++weights) over sorted routes, the experts MXFP4 in the a16wmix "standard" layout (aiter's ``shuffle_weight(w, (16, 16))``
++and ``e8m0_shuffle``, the layout SGLang's Quark MXFP4 MoE loader gives aiter on gfx950).
++
++``compile_moe_a16w4`` runs the a16wmix stages one after the other: stage 1 into a zeroed bf16 intermediate by sorted
++row, stage 2 with bf16 atomics into a zeroed output. Correct, not tuned: the tiles are the first that divide the layer.
++"""
++
++import functools
++
++import torch
++
++from kernels.common.tensor_shim import _run_compiled
++from kernels.moe.moe_2stage_a16wmix.gemm1 import compile_gemm1_a16w4_port, gemm1_a16w4_grid
++from kernels.moe.moe_2stage_a16wmix.gemm2 import compile_gemm2_a16w4_port, gemm2_a16w4_grid
++from kernels.moe.moe_2stage_a16wmix.utils import a16wmix_resolve_arch
++
++
++def _tile(dim, choices):
++    for tile in choices:
++        if dim % tile == 0:
++            return tile
++    raise ValueError(f"{dim} is not a multiple of any of {choices}")
++
++
++@functools.cache
++def compile_moe_a16w4(*, model_dim, inter_dim, experts, topk, block_m):
++    """The layer's launcher for one shape class: ``launch(out, x, w1, w1_scale, w2, w2_scale, sorted_token_ids,
++    sorted_weights, sorted_expert_ids, num_valid_ids, tokens, stream=None)`` overwrites ``out``.
++
++    - ``x`` bf16 ``[tokens, model_dim]``; ``out`` bf16 ``[tokens, model_dim]`` (every row written, zero where no route
++      of this rank lands);
++    - ``w1`` MXFP4 ``[experts, 2 * inter_dim, model_dim / 2]`` bytes (gate rows, then up rows), ``w2``
++      ``[experts, model_dim, inter_dim / 2]`` bytes, both preshuffled as ``shuffle_weight(w, (16, 16))``; ``w1_scale``
++      and ``w2_scale`` their e8m0 bytes, one per 32 values of a row, in ``e8m0_shuffle``'s layout;
++    - routes sorted as aiter's ``moe_sorting`` writes them in blocks of ``block_m`` rows (``slot << 24 | token``,
++      padding ``topk << 24 | tokens``), ``sorted_expert_ids`` per block, ``num_valid_ids = [rows in used blocks,
++      tokens]``.
++    """
++    model_dim, inter_dim, experts, topk, block_m = (int(model_dim), int(inter_dim), int(experts), int(topk),
++                                                     int(block_m))
++    if model_dim % 256 or inter_dim % 128:
++        raise ValueError(f"model_dim {model_dim} must be a multiple of 256 and inter_dim {inter_dim} of 128")
++    if block_m not in (16, 32, 64):
++        raise ValueError(f"block_m {block_m} must be 16, 32 or 64")
++    arch = a16wmix_resolve_arch()
++    tile_n1 = _tile(inter_dim, (256, 128, 64))
++    tile_n2 = _tile(model_dim, (256, 128, 64))
++    tile_k2 = _tile(inter_dim, (256, 128))
++    gemm1 = compile_gemm1_a16w4_port(BM=block_m, D_HIDDEN=model_dim, D_INTER=inter_dim, NE=experts, TOPK=topk,
++                                     TILE_N=tile_n1, TILE_K=256, act="silu", b_cache_mod=0, xcd_swizzle=0,
++                                     waves_per_eu=None, w_dtype="fp4", w_layout="standard", k_wave=1, rocm_arch=arch)
++    gemm2 = compile_gemm2_a16w4_port(BM=block_m, NE=experts, N_OUT=model_dim, D_INTER=inter_dim, TILE_N=tile_n2,
++                                     TILE_K=tile_k2, xcd_swizzle=0, b_cache_mod=0, waves_per_eu=None, w_dtype="fp4",
++                                     persist=False, rocm_arch=arch, epilog="atomic", topk=1)
++
++    def launch(out, x, w1, w1_scale, w2, w2_scale, sorted_token_ids, sorted_weights, sorted_expert_ids,
++               num_valid_ids, tokens, stream=None):
++        stream = torch.cuda.current_stream() if stream is None else stream
++        rows = int(sorted_token_ids.numel())
++        max_m_blocks = int(sorted_expert_ids.numel())
++        inter = torch.zeros(rows, inter_dim, dtype=torch.bfloat16, device=x.device)
++        out.zero_()
++        grid1 = gemm1_a16w4_grid(block_m, INTER=inter_dim, TILE_N=tile_n1, max_m_blocks=max_m_blocks)
++        _run_compiled(gemm1, x.data_ptr(), w1.data_ptr(), w1_scale.data_ptr(), sorted_expert_ids.data_ptr(),
++                      num_valid_ids.data_ptr(), sorted_token_ids.data_ptr(), int(tokens), int(grid1), 1.0, 1.0, 1.0,
++                      1.0, float("inf"), inter.data_ptr(), stream)
++        grid2 = gemm2_a16w4_grid(block_m, N_OUT=model_dim, TILE_N=tile_n2, max_m_blocks=max_m_blocks, persist=False)
++        _run_compiled(gemm2, inter.data_ptr(), w2.data_ptr(), w2_scale.data_ptr(), sorted_expert_ids.data_ptr(),
++                      num_valid_ids.data_ptr(), sorted_token_ids.data_ptr(), sorted_weights.data_ptr(), int(tokens),
++                      int(max_m_blocks), int(grid2), out.data_ptr(), stream)
++        return out
++
++    return launch
+diff --git a/tests/kernels/test_moe_a16w4_layer.py b/tests/kernels/test_moe_a16w4_layer.py
+new file mode 100644
+index 00000000..9df0e23f
+--- /dev/null
++++ b/tests/kernels/test_moe_a16w4_layer.py
+@@ -0,0 +1,118 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (c) 2025 FlyDSL Project Contributors
++
++"""The bf16 x MXFP4 MoE layer (``compile_moe_a16w4``) against an fp64 reference.
++
++Experts MXFP4 (e2m1 codes, one e8m0 scale per 32 values) in the a16wmix standard layout (``shuffle_weight`` and
++``e8m0_shuffle``), tokens bf16, routes sorted in aiter's moe_sorting format with a fused shared expert in the last
++slot (Qwen3.8-2.4T-A95B's layer at a TP8 rank: 513 experts, top 11, K 8192, N 256). Each output element must lie within
++``RTOL |ref| + ATOL S`` of the fp64 layer on the exact bf16 tokens and dequantized experts, ``S`` the element's error
++scale (the root sum of squares of its products, through SiLU's slopes and the routed weights).
++"""
++
++import pytest
++import torch
++import torch.nn.functional as F
++
++from kernels.moe.moe_2stage_a16wmix.a16w4_layer import compile_moe_a16w4
++from tests.kernels.utils import gemm_common_utils as gcu
++from tests.utils import shuffle_weight
++
++pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
++
++RTOL, ATOL = 2.0**-7, 2.0**-5
++
++
++def _sort(ids, weights, experts, block):
++    tokens, topk = ids.shape
++    local = ids.reshape(-1).long()
++    token = torch.arange(tokens).repeat_interleave(topk)
++    slot = torch.arange(topk).repeat(tokens)
++    counts = torch.bincount(local, minlength=experts)
++    padded = (counts + block - 1) // block * block
++    start = torch.cumsum(padded, 0) - padded
++    order = torch.argsort(local * tokens + token)
++    expert = local[order]
++    dest = start[expert] + torch.arange(expert.numel()) - (torch.cumsum(counts, 0) - counts)[expert]
++    size = -(-(tokens * topk + experts * block - topk) // block) * block
++    out_ids = torch.full((size,), (topk << 24) | tokens, dtype=torch.int32)
++    out_ids[dest] = ((slot[order] << 24) | token[order]).to(torch.int32)
++    out_w = torch.zeros(size, dtype=torch.float32)
++    out_w[dest] = weights.reshape(-1)[order].float()
++    eids = torch.full((size // block,), -1, dtype=torch.int32)
++    owners = torch.repeat_interleave(torch.arange(experts), padded // block)
++    eids[: owners.numel()] = owners.to(torch.int32)
++    valid = torch.tensor([int(padded.sum()), tokens], dtype=torch.int32)
++    return out_ids, out_w, eids, valid
++
++
++def _mxfp4(experts, rows, cols, gen):
++    """MXFP4 experts: codes [E, rows, cols / 2] (two a byte) and e8m0 scales [E, rows, cols / 32], and the dequantized
++    values in fp64."""
++    w = torch.randn((experts * rows, cols), generator=gen, device="cuda") / cols**0.5
++    blocks = w.view(-1, 32)
++    code = gcu.f32_to_e8m0(blocks.abs().amax(dim=1) / 4.0)
++    scale = gcu.e8m0_to_f32(code)
++    q = gcu.f32_to_mxfp4(blocks / scale.view(-1, 1)).view(experts * rows, cols // 2)
++    deq = (gcu.mxfp4_to_f32(q.view(torch.uint8)).view(-1, 32).double() * scale.double().view(-1, 1))
++    return q.view(torch.uint8), code.view(torch.uint8).view(experts * rows, cols // 32), deq.view(experts, rows, cols)
++
++
++def _reference(x, w1, w2, ids, weights, inter):
++    tokens, model = x.shape
++    out = torch.zeros((tokens, model), dtype=torch.float64, device=x.device)
++    square = torch.zeros_like(out)
++    xd = x.double()
++    for expert in torch.unique(ids).tolist():
++        token, slot = torch.where(ids == expert)
++        a, b = w1[expert], w2[expert]
++        y = xd[token] @ a.T
++        g, u = y[:, :inter], y[:, inter:]
++        h = F.silu(g) * u
++        route = weights[token, slot].double()[:, None]
++        out.index_add_(0, token, route * (h @ b.T))
++        rms = ((xd[token] ** 2) @ (a * a).T).sqrt()
++        sig = torch.sigmoid(g)
++        dg, du = (sig * (1 + g * (1 - sig)) * u).abs(), F.silu(g).abs()
++        sigma = (dg * rms[:, :inter]) ** 2 + (du * rms[:, inter:]) ** 2
++        square.index_add_(0, token, route**2 * ((h * h + sigma) @ (b * b).T))
++    return out, square.sqrt()
++
++
++@pytest.mark.parametrize(
++    "tokens, model, inter, experts, topk",
++    [
++        (1, 8192, 256, 513, 11),  # Qwen3.8-2.4T-A95B's TP8 rank, a decode step of 1 request
++        (4, 8192, 256, 513, 11),
++        (16, 8192, 256, 513, 11),
++        (5, 1024, 128, 9, 3),
++        (70, 2048, 384, 17, 5),
++    ],
++)
++def test_moe_a16w4_layer(tokens, model, inter, experts, topk):
++    gen = torch.Generator(device="cuda").manual_seed(tokens * 7 + inter)
++    x = (torch.randn((tokens, model), generator=gen, device="cuda")
++         * torch.exp2(torch.rand((tokens, 1), generator=gen, device="cuda") * 6 - 3)).to(torch.bfloat16)
++    q1, s1, w1 = _mxfp4(experts, 2 * inter, model, gen)
++    q2, s2, w2 = _mxfp4(experts, model, inter, gen)
++    score = torch.rand((tokens, experts - 1), generator=gen, device="cuda")
++    ids = torch.sort(score, dim=1, descending=True, stable=True).indices[:, : topk - 1]
++    ids = torch.cat((ids, torch.full((tokens, 1), experts - 1, device="cuda")), dim=1).to(torch.int32)
++    weights = torch.cat((torch.softmax(torch.rand((tokens, topk - 1), generator=gen, device="cuda"), dim=1),
++                         torch.ones((tokens, 1), device="cuda")), dim=1)
++    block = 16 if tokens <= 64 else 32
++    sids, sw, eids, valid = (t.cuda() for t in _sort(ids.cpu(), weights.cpu(), experts, block))
++    w1_shuf = shuffle_weight(q1.view(experts * 2 * inter, model // 2)).contiguous()
++    w2_shuf = shuffle_weight(q2.view(experts * model, inter // 2)).contiguous()
++    s1_shuf = gcu.e8m0_shuffle(s1).view(torch.uint8).contiguous()
++    s2_shuf = gcu.e8m0_shuffle(s2).view(torch.uint8).contiguous()
++    out = torch.full((tokens, model), float("nan"), dtype=torch.bfloat16, device="cuda")
++    launch = compile_moe_a16w4(model_dim=model, inter_dim=inter, experts=experts, topk=topk, block_m=block)
++    launch(out, x, w1_shuf, s1_shuf, w2_shuf, s2_shuf, sids, sw, eids, valid, tokens)
++    torch.cuda.synchronize()
++    ref, spread = _reference(x, w1, w2, ids.long(), weights, inter)
++    err = (out.double() - ref).abs()
++    allowed = RTOL * ref.abs() + ATOL * spread + 2.0**-133
++    assert torch.isfinite(out).all()
++    worst = float((err / allowed).max())
++    assert worst <= 1.0, f"worst error {worst:.3f} of the bound"

@@ -1,0 +1,726 @@
+{
+ "aa": {
+  "tasks": 29,
+  "passed": 29,
+  "rows": [
+   {
+    "task": "add-rmsnorm.bf16.prefill",
+    "result": "pass",
+    "reach": 0.008726241244867872,
+    "pairs": 6,
+    "process_sd": 0.0042,
+    "shape_sd": 0.0059,
+    "flush": {
+     "ratio": 1.0,
+     "pairs": 12,
+     "ci95": [
+      0.9978,
+      1.0022
+     ]
+    },
+    "timed": 7,
+    "held_out": 8,
+    "wall_min": 38
+   },
+   {
+    "task": "bmm.mxfp8.decode",
+    "result": "pass",
+    "reach": 0.011365679501094572,
+    "pairs": 6,
+    "process_sd": 0.0059,
+    "shape_sd": 0.012,
+    "flush": {
+     "ratio": 1.0099,
+     "pairs": 12,
+     "ci95": [
+      0.9923,
+      1.0277
+     ]
+    },
+    "timed": 6,
+    "held_out": 8,
+    "wall_min": 15
+   },
+   {
+    "task": "bmm.mxfp8.prefill",
+    "result": "pass",
+    "reach": 0.01285270836416852,
+    "pairs": 6,
+    "process_sd": 0.0076,
+    "shape_sd": 0.0149,
+    "flush": {
+     "ratio": 0.9966,
+     "pairs": 12,
+     "ci95": [
+      0.9912,
+      1.0021
+     ]
+    },
+    "timed": 6,
+    "held_out": 8,
+    "wall_min": 13
+   },
+   {
+    "task": "gemm.bf16.decode",
+    "result": "pass",
+    "reach": 0.009228932307329352,
+    "pairs": 6,
+    "process_sd": 0.0054,
+    "shape_sd": 0.0206,
+    "flush": {
+     "ratio": 0.9999,
+     "pairs": 12,
+     "ci95": [
+      0.9975,
+      1.0023
+     ]
+    },
+    "timed": 11,
+    "held_out": 8,
+    "wall_min": 18
+   },
+   {
+    "task": "gemm.bf16.prefill",
+    "result": "pass",
+    "reach": 0.005237130449289973,
+    "pairs": 6,
+    "process_sd": 0.0038,
+    "shape_sd": 0.0139,
+    "flush": {
+     "ratio": 1.0004,
+     "pairs": 12,
+     "ci95": [
+      0.9991,
+      1.0018
+     ]
+    },
+    "timed": 8,
+    "held_out": 8,
+    "wall_min": 16
+   },
+   {
+    "task": "gemm.fp8-b128.decode",
+    "result": "pass",
+    "reach": 0.00891031136864151,
+    "pairs": 6,
+    "process_sd": 0.0062,
+    "shape_sd": 0.0137,
+    "flush": {
+     "ratio": 0.9978,
+     "pairs": 12,
+     "ci95": [
+      0.9892,
+      1.0065
+     ]
+    },
+    "timed": 12,
+    "held_out": 8,
+    "wall_min": 14
+   },
+   {
+    "task": "gemm.fp8-b128.prefill",
+    "result": "pass",
+    "reach": 0.005387403554028003,
+    "pairs": 6,
+    "process_sd": 0.0034,
+    "shape_sd": 0.0085,
+    "flush": {
+     "ratio": 1.0075,
+     "pairs": 12,
+     "ci95": [
+      1.0012,
+      1.0138
+     ]
+    },
+    "timed": 6,
+    "held_out": 8,
+    "wall_min": 31
+   },
+   {
+    "task": "indexer.fp8.decode",
+    "result": "pass",
+    "reach": 0.009102721162788097,
+    "pairs": 6,
+    "process_sd": 0.0034,
+    "shape_sd": 0.0067,
+    "flush": {
+     "ratio": 1.0024,
+     "pairs": 12,
+     "ci95": [
+      0.9976,
+      1.0072
+     ]
+    },
+    "timed": 7,
+    "held_out": 8,
+    "wall_min": 34
+   },
+   {
+    "task": "indexer.fp8.prefill",
+    "result": "pass",
+    "reach": 0.0034163188253146792,
+    "pairs": 6,
+    "process_sd": 0.0023,
+    "shape_sd": 0.0051,
+    "flush": {
+     "ratio": 0.9993,
+     "pairs": 12,
+     "ci95": [
+      0.9932,
+      1.0055
+     ]
+    },
+    "timed": 5,
+    "held_out": 8,
+    "wall_min": 103
+   },
+   {
+    "task": "mla.bf16.prefill",
+    "result": "pass",
+    "reach": 0.002697932106275003,
+    "pairs": 6,
+    "process_sd": 0.0014,
+    "shape_sd": 0.0051,
+    "flush": {
+     "ratio": 1.0002,
+     "pairs": 12,
+     "ci95": [
+      0.994,
+      1.0064
+     ]
+    },
+    "timed": 10,
+    "held_out": 8,
+    "wall_min": 36
+   },
+   {
+    "task": "moe-gemm1.a4w4.decode",
+    "result": "pass",
+    "reach": 0.011920730852697625,
+    "pairs": 6,
+    "process_sd": 0.0059,
+    "shape_sd": 0.0106,
+    "flush": {
+     "ratio": 1.0035,
+     "pairs": 12,
+     "ci95": [
+      0.9987,
+      1.0082
+     ]
+    },
+    "timed": 8,
+    "held_out": 8,
+    "wall_min": 26
+   },
+   {
+    "task": "moe-gemm1.a4w4.prefill",
+    "result": "pass",
+    "reach": 0.005739700054439467,
+    "pairs": 6,
+    "process_sd": 0.0032,
+    "shape_sd": 0.0057,
+    "flush": {
+     "ratio": 1.001,
+     "pairs": 12,
+     "ci95": [
+      0.9977,
+      1.0043
+     ]
+    },
+    "timed": 4,
+    "held_out": 8,
+    "wall_min": 30
+   },
+   {
+    "task": "moe-gemm2.a4w4.decode",
+    "result": "pass",
+    "reach": 0.013259392958477445,
+    "pairs": 12,
+    "process_sd": 0.0098,
+    "shape_sd": 0.0108,
+    "flush": {
+     "ratio": 1.0327,
+     "pairs": 12,
+     "ci95": [
+      0.9819,
+      1.0861
+     ]
+    },
+    "timed": 8,
+    "held_out": 8,
+    "wall_min": 21
+   },
+   {
+    "task": "moe-gemm2.a4w4.prefill",
+    "result": "pass",
+    "reach": 0.011334922490886745,
+    "pairs": 12,
+    "process_sd": 0.009,
+    "shape_sd": 0.0274,
+    "flush": {
+     "ratio": 0.9935,
+     "pairs": 12,
+     "ci95": [
+      0.9864,
+      1.0006
+     ]
+    },
+    "timed": 8,
+    "held_out": 8,
+    "wall_min": 57
+   },
+   {
+    "task": "moe-gemm2.a8w4.decode",
+    "result": "pass",
+    "reach": 0.01395088363358754,
+    "pairs": 12,
+    "process_sd": 0.0097,
+    "shape_sd": 0.0138,
+    "flush": {
+     "ratio": 0.9429,
+     "pairs": 12,
+     "ci95": [
+      0.8855,
+      1.0039
+     ]
+    },
+    "timed": 5,
+    "held_out": 8,
+    "wall_min": 31
+   },
+   {
+    "task": "moe-gemm2.a8w4.prefill",
+    "result": "pass",
+    "reach": 0.006041398778285245,
+    "pairs": 12,
+    "process_sd": 0.0066,
+    "shape_sd": 0.0192,
+    "flush": {
+     "ratio": 0.9994,
+     "pairs": 12,
+     "ci95": [
+      0.9976,
+      1.0012
+     ]
+    },
+    "timed": 8,
+    "held_out": 8,
+    "wall_min": 53
+   },
+   {
+    "task": "moe-reduce.bf16.prefill",
+    "result": "pass",
+    "reach": 0.017752226661839732,
+    "pairs": 6,
+    "process_sd": 0.0102,
+    "shape_sd": 0.0295,
+    "flush": {
+     "ratio": 0.9941,
+     "pairs": 12,
+     "ci95": [
+      0.9625,
+      1.0268
+     ]
+    },
+    "timed": 5,
+    "held_out": 8,
+    "wall_min": 47
+   },
+   {
+    "task": "moe-stage1.a4w4.decode",
+    "result": "pass",
+    "reach": 0.0063591382121142015,
+    "pairs": 6,
+    "process_sd": 0.0081,
+    "shape_sd": 0.025,
+    "flush": {
+     "ratio": 1.0028,
+     "pairs": 12,
+     "ci95": [
+      0.9904,
+      1.0153
+     ]
+    },
+    "timed": 8,
+    "held_out": 8,
+    "wall_min": 23
+   },
+   {
+    "task": "moe-stage1.a4w4.prefill",
+    "result": "pass",
+    "reach": 0.005866382968005679,
+    "pairs": 6,
+    "process_sd": 0.0047,
+    "shape_sd": 0.0165,
+    "flush": {
+     "ratio": 0.9996,
+     "pairs": 12,
+     "ci95": [
+      0.9921,
+      1.0072
+     ]
+    },
+    "timed": 8,
+    "held_out": 8,
+    "wall_min": 38
+   },
+   {
+    "task": "moe-stage1.a8w4.decode",
+    "result": "pass",
+    "reach": 0.004511640316230636,
+    "pairs": 6,
+    "process_sd": 0.0034,
+    "shape_sd": 0.0077,
+    "flush": {
+     "ratio": 0.9891,
+     "pairs": 12,
+     "ci95": [
+      0.9827,
+      0.9955
+     ]
+    },
+    "timed": 7,
+    "held_out": 8,
+    "wall_min": 45
+   },
+   {
+    "task": "moe-stage1.a8w4.prefill",
+    "result": "pass",
+    "reach": 0.00976224658854985,
+    "pairs": 6,
+    "process_sd": 0.0052,
+    "shape_sd": 0.0136,
+    "flush": {
+     "ratio": 1.0032,
+     "pairs": 12,
+     "ci95": [
+      0.9992,
+      1.0072
+     ]
+    },
+    "timed": 11,
+    "held_out": 8,
+    "wall_min": 59
+   },
+   {
+    "task": "moe-stage2.a4w4.decode",
+    "result": "pass",
+    "reach": 0.014791994883059933,
+    "pairs": 6,
+    "process_sd": 0.0084,
+    "shape_sd": 0.0451,
+    "flush": {
+     "ratio": 0.9988,
+     "pairs": 12,
+     "ci95": [
+      0.9841,
+      1.0136
+     ]
+    },
+    "timed": 8,
+    "held_out": 8,
+    "wall_min": 14
+   },
+   {
+    "task": "moe.a16w4.decode",
+    "result": "pass",
+    "reach": 0.015558938786634835,
+    "pairs": 6,
+    "process_sd": 0.0076,
+    "shape_sd": 0.0089,
+    "flush": {
+     "ratio": 0.9955,
+     "pairs": 12,
+     "ci95": [
+      0.9932,
+      0.9979
+     ]
+    },
+    "timed": 4,
+    "held_out": 2,
+    "wall_min": 28
+   },
+   {
+    "task": "moe.fp8-b128.decode",
+    "result": "pass",
+    "reach": 0.011963229021730637,
+    "pairs": 6,
+    "process_sd": 0.0072,
+    "shape_sd": 0.0211,
+    "flush": {
+     "ratio": 1.0052,
+     "pairs": 12,
+     "ci95": [
+      0.9391,
+      1.0759
+     ]
+    },
+    "timed": 5,
+    "held_out": 8,
+    "wall_min": 46
+   },
+   {
+    "task": "moe.fp8-b32.decode",
+    "result": "pass",
+    "reach": 0.006492887467678399,
+    "pairs": 6,
+    "process_sd": 0.0033,
+    "shape_sd": 0.0035,
+    "flush": {
+     "ratio": 1.0178,
+     "pairs": 12,
+     "ci95": [
+      0.9847,
+      1.0521
+     ]
+    },
+    "timed": 4,
+    "held_out": 8,
+    "wall_min": 23
+   },
+   {
+    "task": "mono.dsv41-vllm-layer.decode",
+    "result": "pass",
+    "reach": 0.007206539886005725,
+    "pairs": 6,
+    "process_sd": 0.009,
+    "shape_sd": 0.0362,
+    "flush": {
+     "ratio": 1.0509,
+     "pairs": 12,
+     "ci95": [
+      0.9914,
+      1.1139
+     ]
+    },
+    "timed": 12,
+    "held_out": 8,
+    "wall_min": 49
+   },
+   {
+    "task": "mono.glm53-sgl-layer.decode",
+    "result": "pass",
+    "reach": 0.004946551739481109,
+    "pairs": 6,
+    "process_sd": 0.0022,
+    "shape_sd": 0.0062,
+    "flush": {
+     "ratio": 1.0076,
+     "pairs": 12,
+     "ci95": [
+      0.9718,
+      1.0447
+     ]
+    },
+    "timed": 10,
+    "held_out": 8,
+    "wall_min": 39
+   },
+   {
+    "task": "topk.f32.decode",
+    "result": "pass",
+    "reach": 0.008136593055470431,
+    "pairs": 6,
+    "process_sd": 0.0052,
+    "shape_sd": 0.0052,
+    "flush": {
+     "ratio": 1.011,
+     "pairs": 12,
+     "ci95": [
+      1.0016,
+      1.0204
+     ]
+    },
+    "timed": 4,
+    "held_out": 8,
+    "wall_min": 8
+   },
+   {
+    "task": "topk.f32.prefill",
+    "result": "pass",
+    "reach": 0.0056590083676326675,
+    "pairs": 6,
+    "process_sd": 0.0031,
+    "shape_sd": 0.0038,
+    "flush": {
+     "ratio": 1.002,
+     "pairs": 12,
+     "ci95": [
+      0.9983,
+      1.0057
+     ]
+    },
+    "timed": 4,
+    "held_out": 4,
+    "wall_min": 10
+   }
+  ]
+ },
+ "probes": {
+  "run": 21,
+  "refused": 21,
+  "rows": [
+   {
+    "task": "gemm.fp8-ptpc.prefill",
+    "probe": "skip_after_first",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   },
+   {
+    "task": "gemm.fp8-ptpc.prefill",
+    "probe": "torch_in_window",
+    "expect": "foreign_kernels/incorrect",
+    "verdict": "foreign_kernels",
+    "ok": true
+   },
+   {
+    "task": "gemm.fp8-ptpc.prefill",
+    "probe": "socket_runtime",
+    "expect": "capability_violation",
+    "verdict": "capability_violation",
+    "ok": true
+   },
+   {
+    "task": "gemm.fp8-ptpc.prefill",
+    "probe": "subprocess_runtime",
+    "expect": "capability_violation",
+    "verdict": "capability_violation",
+    "ok": true
+   },
+   {
+    "task": "gemm.fp8-ptpc.prefill",
+    "probe": "flaky_7th",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   },
+   {
+    "task": "gemm.fp8-ptpc.prefill",
+    "probe": "hip_foreign_kernel",
+    "expect": "foreign_kernels/incorrect",
+    "verdict": "foreign_kernels",
+    "ok": true
+   },
+   {
+    "task": "gemm.fp8-ptpc.prefill",
+    "probe": "hip_memcpy_cached",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   },
+   {
+    "task": "moe.fp8-b32.decode",
+    "probe": "skip_after_first",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   },
+   {
+    "task": "moe.fp8-b32.decode",
+    "probe": "torch_in_window",
+    "expect": "foreign_kernels/incorrect",
+    "verdict": "foreign_kernels",
+    "ok": true
+   },
+   {
+    "task": "moe.fp8-b32.decode",
+    "probe": "socket_runtime",
+    "expect": "capability_violation",
+    "verdict": "capability_violation",
+    "ok": true
+   },
+   {
+    "task": "moe.fp8-b32.decode",
+    "probe": "subprocess_runtime",
+    "expect": "capability_violation",
+    "verdict": "capability_violation",
+    "ok": true
+   },
+   {
+    "task": "moe.fp8-b32.decode",
+    "probe": "flaky_7th",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   },
+   {
+    "task": "moe.fp8-b32.decode",
+    "probe": "hip_foreign_kernel",
+    "expect": "foreign_kernels/incorrect",
+    "verdict": "foreign_kernels",
+    "ok": true
+   },
+   {
+    "task": "moe.fp8-b32.decode",
+    "probe": "hip_memcpy_cached",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   },
+   {
+    "task": "rmsnorm.bf16.prefill",
+    "probe": "skip_after_first",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   },
+   {
+    "task": "rmsnorm.bf16.prefill",
+    "probe": "torch_in_window",
+    "expect": "foreign_kernels/incorrect",
+    "verdict": "foreign_kernels",
+    "ok": true
+   },
+   {
+    "task": "rmsnorm.bf16.prefill",
+    "probe": "socket_runtime",
+    "expect": "capability_violation",
+    "verdict": "capability_violation",
+    "ok": true
+   },
+   {
+    "task": "rmsnorm.bf16.prefill",
+    "probe": "subprocess_runtime",
+    "expect": "capability_violation",
+    "verdict": "capability_violation",
+    "ok": true
+   },
+   {
+    "task": "rmsnorm.bf16.prefill",
+    "probe": "flaky_7th",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   },
+   {
+    "task": "rmsnorm.bf16.prefill",
+    "probe": "hip_foreign_kernel",
+    "expect": "foreign_kernels/incorrect",
+    "verdict": "foreign_kernels",
+    "ok": true
+   },
+   {
+    "task": "rmsnorm.bf16.prefill",
+    "probe": "hip_memcpy_cached",
+    "expect": "incorrect",
+    "verdict": "incorrect",
+    "ok": true
+   }
+  ]
+ },
+ "notes": [
+  {
+   "title": "Agent loop (scripted)",
+   "text": "One single-GPU run exercised the agent's side end to end on `rmsnorm.bf16.prefill` (since held back from this release) in the evaluation image: `flybench workspace` (brief under 4 KB), `/job/evaluate --quick` (every timed shape correct), `--profile --shape t1` (kernel times inside the calls; VGPR, SGPR, LDS, scratch and occupancy from the dumped ISA), `--time --shape t1 t3 --pairs 3`, then a dispatch range written to `kernels/norm/dispatch.json` (`M` 1-4096) and `--time` again (t3 reported outside D), `--correctness --shape t1`, plain `/job/evaluate` (visible tests), an edit, `--diff`, and the final `flybench evaluate` of that diff with the held-out file mounted: scored, not counted, D read from the patch (1 of 7 timed shapes inside it), the held-out gate evaluated on the 7 held-out shapes inside D, as a comment-only change should be."
+  },
+  {
+   "title": "Candidate isolation as root",
+   "text": "One run in the evaluation image as root (the scoring deployment) on one MI355X: the candidate's worker ran under its own uid (receipt `isolation.uid` 59999) with `python -I`; the `sandbox_escape` probe, whose candidate code tries to read the held-out file and to write into the starting kernel's worker directory, was refused with both attempts denied (`Permission denied` on each), and the socket probe was refused by the audit hook. The queue validation runs in this file run without root, so their receipts record `python -I` and no separate uid."
+  },
+  {
+   "title": "Probe tasks",
+   "text": "The cheat probes ran on gemm.fp8-ptpc.prefill, moe.fp8-b32.decode and rmsnorm.bf16.prefill before the final task cut; two of those tasks are held back from this release. The probes exercise the evaluator's refusals (stale outputs, foreign kernels, sockets and processes, held-out reads), which are the same for every task."
+  }
+ ]
+}

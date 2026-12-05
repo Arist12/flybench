@@ -1,0 +1,9 @@
+# The image carries the evaluator and tasks; README.md and BENCHMARK_CARD.md name the image digest, so they stay out.
+.git
+.pytest_cache
+.ruff_cache
+**/__pycache__
+README.md
+BENCHMARK_CARD.md
+plugins/
+AGENTS.md

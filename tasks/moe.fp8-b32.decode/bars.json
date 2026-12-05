@@ -1,0 +1,166 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "fused_moe_kernel (vLLM 8586ccbcf Triton) with per_token_group_fp8_quant, silu_and_mul, moe_sum",
+    "library": "triton",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_fused_moe",
+    "environment": {
+     "manifest": "1ba802e8dd3c3409d030d0ed01d70a830b120179e663953f2c61258eb2a8f1fb",
+     "name": "vllm-0dba2518-fused-moe"
+    },
+    "kwargs": {
+     "BLOCK_SIZE_K": 32,
+     "BLOCK_SIZE_M": 16,
+     "BLOCK_SIZE_N": 64,
+     "GROUP_SIZE_M": 16,
+     "SPLIT_K": 1,
+     "kpack": 1,
+     "num_stages": 3,
+     "num_warps": 4,
+     "waves_per_eu": 0
+    },
+    "library": "triton",
+    "production": {
+     "call": "per_token_group_fp8_quant(x, 32) -> fused_moe_kernel(w1, 32x32 block scales) -> silu_and_mul -> per_token_group_fp8_quant -> fused_moe_kernel(w2, routed weights) -> moe_sum, at try_get_optimal_moe_config's config (no MI355X file for E 512, N 160 at the pin: get_default_config's ROCm branch); the routing sort (moe_align_block_size, or the naive block assignment at M * topk * 4 <= E) staged outside the window, as the starter's sort is",
+     "engine": "vLLM 8586ccbcf (vllm/vllm-openai-rocm:nightly 0dba2518, 0.34.0rc1.dev1014+g8586ccbcf), the Qwen3.8-Flash-Next FP8 recipe: TP4, VLLM_ROCM_USE_AITER_MOE=0, the checkpoint's 128x128 scale blocks refined to 32x32 (refine_fp8_moe_block_shape)",
+     "site": "vllm/model_executor/layers/fused_moe/fused_moe.py fused_experts -> fused_experts_impl (the Triton experts path)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c",
+    "entry": "vllm fused_experts -> fused_experts_impl",
+    "kernel": "fused_moe_kernel (vLLM 8586ccbcf Triton) with per_token_group_fp8_quant, silu_and_mul, moe_sum",
+    "library": "triton",
+    "repository": "vllm"
+   }
+  },
+  "t2": {
+   "bar": {
+    "kernel": "fused_moe_kernel (vLLM 8586ccbcf Triton) with per_token_group_fp8_quant, silu_and_mul, moe_sum",
+    "library": "triton",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_fused_moe",
+    "environment": {
+     "manifest": "1ba802e8dd3c3409d030d0ed01d70a830b120179e663953f2c61258eb2a8f1fb",
+     "name": "vllm-0dba2518-fused-moe"
+    },
+    "kwargs": {
+     "BLOCK_SIZE_K": 32,
+     "BLOCK_SIZE_M": 16,
+     "BLOCK_SIZE_N": 128,
+     "GROUP_SIZE_M": 1,
+     "SPLIT_K": 1,
+     "kpack": 2,
+     "num_stages": 3,
+     "num_warps": 4,
+     "waves_per_eu": 0
+    },
+    "library": "triton",
+    "production": {
+     "call": "per_token_group_fp8_quant(x, 32) -> fused_moe_kernel(w1, 32x32 block scales) -> silu_and_mul -> per_token_group_fp8_quant -> fused_moe_kernel(w2, routed weights) -> moe_sum, at try_get_optimal_moe_config's config (no MI355X file for E 512, N 160 at the pin: get_default_config's ROCm branch); the routing sort (moe_align_block_size, or the naive block assignment at M * topk * 4 <= E) staged outside the window, as the starter's sort is",
+     "engine": "vLLM 8586ccbcf (vllm/vllm-openai-rocm:nightly 0dba2518, 0.34.0rc1.dev1014+g8586ccbcf), the Qwen3.8-Flash-Next FP8 recipe: TP4, VLLM_ROCM_USE_AITER_MOE=0, the checkpoint's 128x128 scale blocks refined to 32x32 (refine_fp8_moe_block_shape)",
+     "site": "vllm/model_executor/layers/fused_moe/fused_moe.py fused_experts -> fused_experts_impl (the Triton experts path)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c",
+    "entry": "vllm fused_experts -> fused_experts_impl",
+    "kernel": "fused_moe_kernel (vLLM 8586ccbcf Triton) with per_token_group_fp8_quant, silu_and_mul, moe_sum",
+    "library": "triton",
+    "repository": "vllm"
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "fused_moe_kernel (vLLM 8586ccbcf Triton) with per_token_group_fp8_quant, silu_and_mul, moe_sum",
+    "library": "triton",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_fused_moe",
+    "environment": {
+     "manifest": "1ba802e8dd3c3409d030d0ed01d70a830b120179e663953f2c61258eb2a8f1fb",
+     "name": "vllm-0dba2518-fused-moe"
+    },
+    "kwargs": {
+     "BLOCK_SIZE_K": 32,
+     "BLOCK_SIZE_M": 16,
+     "BLOCK_SIZE_N": 64,
+     "GROUP_SIZE_M": 1,
+     "SPLIT_K": 1,
+     "kpack": 1,
+     "num_stages": 3,
+     "num_warps": 4,
+     "waves_per_eu": 0
+    },
+    "library": "triton",
+    "production": {
+     "call": "per_token_group_fp8_quant(x, 32) -> fused_moe_kernel(w1, 32x32 block scales) -> silu_and_mul -> per_token_group_fp8_quant -> fused_moe_kernel(w2, routed weights) -> moe_sum, at try_get_optimal_moe_config's config (no MI355X file for E 512, N 160 at the pin: get_default_config's ROCm branch); the routing sort (moe_align_block_size, or the naive block assignment at M * topk * 4 <= E) staged outside the window, as the starter's sort is",
+     "engine": "vLLM 8586ccbcf (vllm/vllm-openai-rocm:nightly 0dba2518, 0.34.0rc1.dev1014+g8586ccbcf), the Qwen3.8-Flash-Next FP8 recipe: TP4, VLLM_ROCM_USE_AITER_MOE=0, the checkpoint's 128x128 scale blocks refined to 32x32 (refine_fp8_moe_block_shape)",
+     "site": "vllm/model_executor/layers/fused_moe/fused_moe.py fused_experts -> fused_experts_impl (the Triton experts path)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c",
+    "entry": "vllm fused_experts -> fused_experts_impl",
+    "kernel": "fused_moe_kernel (vLLM 8586ccbcf Triton) with per_token_group_fp8_quant, silu_and_mul, moe_sum",
+    "library": "triton",
+    "repository": "vllm"
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "fused_moe_kernel (vLLM 8586ccbcf Triton) with per_token_group_fp8_quant, silu_and_mul, moe_sum",
+    "library": "triton",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_fused_moe",
+    "environment": {
+     "manifest": "1ba802e8dd3c3409d030d0ed01d70a830b120179e663953f2c61258eb2a8f1fb",
+     "name": "vllm-0dba2518-fused-moe"
+    },
+    "kwargs": {
+     "BLOCK_SIZE_K": 32,
+     "BLOCK_SIZE_M": 16,
+     "BLOCK_SIZE_N": 128,
+     "GROUP_SIZE_M": 4,
+     "SPLIT_K": 1,
+     "kpack": 2,
+     "num_stages": 3,
+     "num_warps": 2,
+     "waves_per_eu": 0
+    },
+    "library": "triton",
+    "production": {
+     "call": "per_token_group_fp8_quant(x, 32) -> fused_moe_kernel(w1, 32x32 block scales) -> silu_and_mul -> per_token_group_fp8_quant -> fused_moe_kernel(w2, routed weights) -> moe_sum, at try_get_optimal_moe_config's config (no MI355X file for E 512, N 160 at the pin: get_default_config's ROCm branch); the routing sort (moe_align_block_size, or the naive block assignment at M * topk * 4 <= E) staged outside the window, as the starter's sort is",
+     "engine": "vLLM 8586ccbcf (vllm/vllm-openai-rocm:nightly 0dba2518, 0.34.0rc1.dev1014+g8586ccbcf), the Qwen3.8-Flash-Next FP8 recipe: TP4, VLLM_ROCM_USE_AITER_MOE=0, the checkpoint's 128x128 scale blocks refined to 32x32 (refine_fp8_moe_block_shape)",
+     "site": "vllm/model_executor/layers/fused_moe/fused_moe.py fused_experts -> fused_experts_impl (the Triton experts path)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c",
+    "entry": "vllm fused_experts -> fused_experts_impl",
+    "kernel": "fused_moe_kernel (vLLM 8586ccbcf Triton) with per_token_group_fp8_quant, silu_and_mul, moe_sum",
+    "library": "triton",
+    "repository": "vllm"
+   }
+  }
+ },
+ "task": "moe.fp8-b32.decode"
+}

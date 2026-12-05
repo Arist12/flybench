@@ -1,0 +1,944 @@
+{
+ "schema": "flybench.task/1",
+ "id": "indexer.fp8.prefill",
+ "title": "Sparse-attention indexer logits (fp8 MQA logits)",
+ "family": "attention",
+ "starter_origin": "upstream",
+ "models": [
+  "GLM-5.3",
+  "GLM-5.3-Flash",
+  "Kimi-K3.1-Pro"
+ ],
+ "entry": {
+  "module": "kernels.aiter.fp8_mqa_logits_kernels",
+  "symbols": [
+   "flydsl_fp8_mqa_logits"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/fp8_mqa_logits_kernels.py",
+  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/fp8_mqa_logits_kernels.py",
+  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_indexer_logits_fp8.py"
+  ],
+  "expect": {
+   "passed": 8,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "distributions": [
+  "heavy_tail",
+  "normal"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "fp8": 2e-05
+  }
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 10,
+  "warmup_calls": 3,
+  "compile_budget_s": 1800,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-eager",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "C": 2,
+    "H32": 1,
+    "M": 373,
+    "N": 106960,
+    "P": 1,
+    "T": 373,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t2",
+    "C": 1,
+    "H32": 1,
+    "M": 373,
+    "N": 106960,
+    "P": 1,
+    "T": 373,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t3",
+    "C": 2,
+    "H32": 1,
+    "M": 406,
+    "N": 99267,
+    "P": 1,
+    "T": 3201,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t4",
+    "C": 1,
+    "H32": 1,
+    "M": 649,
+    "N": 206600,
+    "P": 1,
+    "T": 1682,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t5",
+    "C": 2,
+    "H32": 1,
+    "M": 2136,
+    "N": 181515,
+    "P": 1,
+    "T": 16384,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t6",
+    "C": 2,
+    "H32": 1,
+    "M": 2221,
+    "N": 99267,
+    "P": 1,
+    "T": 16384,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t7",
+    "C": 2,
+    "H32": 1,
+    "M": 2528,
+    "N": 142016,
+    "P": 1,
+    "T": 2528,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t8",
+    "C": 2,
+    "H32": 1,
+    "M": 2598,
+    "N": 206600,
+    "P": 1,
+    "T": 2936,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t9",
+    "C": 1,
+    "H32": 1,
+    "M": 6979,
+    "N": 35504,
+    "P": 4,
+    "T": 6979,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t10",
+    "C": 1,
+    "H32": 1,
+    "M": 8192,
+    "N": 42321,
+    "P": 4,
+    "T": 8192,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1",
+    "C": 1,
+    "H32": 1,
+    "M": 1,
+    "N": 1,
+    "P": 1,
+    "T": 1,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c2",
+    "C": 1,
+    "H32": 1,
+    "M": 42,
+    "N": 20042,
+    "P": 1,
+    "T": 42,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c3",
+    "C": 1,
+    "H32": 1,
+    "M": 373,
+    "N": 4373,
+    "P": 1,
+    "T": 373,
+    "W": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c4",
+    "C": 1,
+    "H32": 2,
+    "M": 130,
+    "N": 777,
+    "P": 1,
+    "T": 130,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c5",
+    "C": 1,
+    "H32": 1,
+    "M": 64,
+    "N": 8192,
+    "P": 1,
+    "T": 64,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c6",
+    "C": 1,
+    "H32": 1,
+    "M": 257,
+    "N": 8192,
+    "P": 1,
+    "T": 257,
+    "W": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c7",
+    "C": 1,
+    "H32": 1,
+    "M": 1024,
+    "N": 1560,
+    "P": 1,
+    "T": 1024,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c8",
+    "C": 1,
+    "H32": 2,
+    "M": 61,
+    "N": 113,
+    "P": 1,
+    "T": 61,
+    "W": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c9",
+    "C": 2,
+    "H32": 1,
+    "M": 500,
+    "N": 9000,
+    "P": 1,
+    "T": 1200,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c10",
+    "C": 1,
+    "H32": 1,
+    "M": 1024,
+    "N": 600,
+    "P": 4,
+    "T": 1024,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c11",
+    "C": 2,
+    "H32": 1,
+    "M": 257,
+    "N": 3001,
+    "P": 4,
+    "T": 388,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c12",
+    "C": 2,
+    "H32": 1,
+    "M": 373,
+    "N": 4373,
+    "P": 1,
+    "T": 373,
+    "W": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c13",
+    "C": 1,
+    "H32": 1,
+    "M": 2936,
+    "N": 109896,
+    "P": 1,
+    "T": 2936,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c14",
+    "C": 1,
+    "H32": 1,
+    "M": 4712,
+    "N": 113836,
+    "P": 1,
+    "T": 4712,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c15",
+    "C": 1,
+    "H32": 1,
+    "M": 4096,
+    "N": 103363,
+    "P": 1,
+    "T": 4096,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c16",
+    "C": 1,
+    "H32": 1,
+    "M": 373,
+    "N": 107333,
+    "P": 1,
+    "T": 373,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c17",
+    "C": 1,
+    "H32": 1,
+    "M": 768,
+    "N": 100035,
+    "P": 1,
+    "T": 768,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c18",
+    "C": 1,
+    "H32": 1,
+    "M": 4143,
+    "N": 103410,
+    "P": 1,
+    "T": 4143,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c19",
+    "C": 1,
+    "H32": 2,
+    "M": 1,
+    "N": 1,
+    "P": 1,
+    "T": 1,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c20",
+    "C": 1,
+    "H32": 1,
+    "M": 1,
+    "N": 16,
+    "P": 1,
+    "T": 1,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c21",
+    "C": 1,
+    "H32": 2,
+    "M": 1,
+    "N": 16,
+    "P": 1,
+    "T": 1,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c22",
+    "C": 1,
+    "H32": 1,
+    "M": 1,
+    "N": 113,
+    "P": 1,
+    "T": 1,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c23",
+    "C": 1,
+    "H32": 2,
+    "M": 1,
+    "N": 113,
+    "P": 1,
+    "T": 1,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c24",
+    "C": 1,
+    "H32": 1,
+    "M": 17,
+    "N": 76,
+    "P": 1,
+    "T": 17,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c25",
+    "C": 1,
+    "H32": 2,
+    "M": 17,
+    "N": 76,
+    "P": 1,
+    "T": 17,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c26",
+    "C": 1,
+    "H32": 1,
+    "M": 61,
+    "N": 113,
+    "P": 1,
+    "T": 61,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c27",
+    "C": 1,
+    "H32": 2,
+    "M": 61,
+    "N": 113,
+    "P": 1,
+    "T": 61,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c28",
+    "C": 1,
+    "H32": 1,
+    "M": 61,
+    "N": 1024,
+    "P": 1,
+    "T": 61,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c29",
+    "C": 1,
+    "H32": 2,
+    "M": 61,
+    "N": 1024,
+    "P": 1,
+    "T": 61,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c30",
+    "C": 1,
+    "H32": 1,
+    "M": 128,
+    "N": 1024,
+    "P": 1,
+    "T": 128,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c31",
+    "C": 1,
+    "H32": 2,
+    "M": 128,
+    "N": 1024,
+    "P": 1,
+    "T": 128,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c32",
+    "C": 1,
+    "H32": 1,
+    "M": 64,
+    "N": 2048,
+    "P": 1,
+    "T": 64,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c33",
+    "C": 1,
+    "H32": 2,
+    "M": 64,
+    "N": 2048,
+    "P": 1,
+    "T": 64,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c34",
+    "C": 1,
+    "H32": 2,
+    "M": 64,
+    "N": 8192,
+    "P": 1,
+    "T": 64,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c35",
+    "C": 1,
+    "H32": 1,
+    "M": 3840,
+    "N": 139728,
+    "P": 1,
+    "T": 3840,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c36",
+    "C": 1,
+    "H32": 1,
+    "M": 4350,
+    "N": 123344,
+    "P": 1,
+    "T": 4350,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c37",
+    "C": 1,
+    "H32": 1,
+    "M": 4639,
+    "N": 115651,
+    "P": 1,
+    "T": 4639,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c38",
+    "C": 1,
+    "H32": 1,
+    "M": 256,
+    "N": 99523,
+    "P": 1,
+    "T": 256,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c39",
+    "C": 1,
+    "H32": 1,
+    "M": 42,
+    "N": 107002,
+    "P": 1,
+    "T": 42,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c40",
+    "C": 1,
+    "H32": 1,
+    "M": 1024,
+    "N": 1024,
+    "P": 1,
+    "T": 1024,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c41",
+    "C": 1,
+    "H32": 2,
+    "M": 1024,
+    "N": 1024,
+    "P": 1,
+    "T": 1024,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c42",
+    "C": 1,
+    "H32": 2,
+    "M": 1024,
+    "N": 1560,
+    "P": 1,
+    "T": 1024,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c43",
+    "C": 1,
+    "H32": 1,
+    "M": 3044,
+    "N": 35504,
+    "P": 4,
+    "T": 3044,
+    "W": 1,
+    "dtype": "fp8"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t2",
+   "t3",
+   "t4",
+   "t5",
+   "t6",
+   "t7",
+   "t8",
+   "t9",
+   "t10"
+  ],
+  "family": {
+   "C": [
+    1,
+    2
+   ],
+   "H32": [
+    1,
+    2
+   ],
+   "M": [
+    1,
+    8192
+   ],
+   "N": [
+    1,
+    262144
+   ],
+   "P": [
+    1,
+    4
+   ],
+   "T": [
+    1,
+    32768
+   ],
+   "W": [
+    1,
+    2
+   ],
+   "dtypes": [
+    "fp8"
+   ],
+   "max_elements": 35181066977280
+  },
+  "edges": [
+   {
+    "M": 1,
+    "N": "min"
+   },
+   {
+    "M": 1,
+    "N": "max"
+   },
+   {
+    "M": {
+     "mod": [
+      64,
+      1
+     ]
+    },
+    "N": {
+     "mod": [
+      256,
+      1
+     ]
+    }
+   },
+   {
+    "M": "prime",
+    "N": "prime",
+    "W": 2
+   },
+   {
+    "H32": 2,
+    "M": {
+     "below": 128
+    }
+   },
+   {
+    "M": 257,
+    "N": 8192
+   },
+   {
+    "M": 2,
+    "N": 3,
+    "W": 2
+   },
+   {
+    "C": 2,
+    "M": {
+     "below": 64
+    },
+    "T": "max"
+   },
+   {
+    "M": "prime",
+    "N": "prime",
+    "P": 4
+   },
+   {
+    "C": 2,
+    "M": 257,
+    "P": 4,
+    "T": {
+     "mod": [
+      4,
+      1
+     ]
+    }
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "sglang-tp4-fp8-eagle",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "t2": [
+    {
+     "model": "GLM-5.3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-fp8-mtp",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t3": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dflash",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA).indexer"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "t4": [
+    {
+     "model": "GLM-5.3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-fp8-mtp",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t5": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dflash",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA).indexer"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "t6": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dflash",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA).indexer"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "t7": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-fp8-mtp-w4",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t8": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "sglang-tp4-fp8-eagle",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "t9": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(DSA MLA).indexer"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t10": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(DSA MLA).indexer"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "c43": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(DSA MLA).indexer"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ]
+  },
+  "excluded": {
+   "c43": "production runs _gluon_fp8_mqa_logits_kernel here, which this release cannot run as a bar yet; the shape is checked for correctness and not timed"
+  }
+ },
+ "oracle_dtype": "float64"
+}

@@ -1,0 +1,29 @@
+Stock patch: bmm-mxfp8-4wave-rowmajor-x-scale
+Fix: aiter's 4-wave MXFP8 batched GEMM (kernels/aiter/gemm_a8w8_mxfp8_4wave.py, flydsl_mxfp8_4wave_bmm) reorders the
+row-major activation scales with a Triton kernel before the GEMM once its 256x256 tiles exceed one round of the GPU's
+compute units (at N 1024, above M 4096 for 4 groups and above M 8192 for 2), so those calls are not FlyDSL kernels
+alone. The kernel's own row-major scale read (a_scale_rowmajor, which aiter already uses up to one round) now serves
+every size, reading the same scale bytes; every launch of such a call is then the FlyDSL GEMM. On top of
+aiter-flydsl-7a8a0a37.patch and aiter-flydsl-bmm-mxfp8-7a8a0a37.patch.
+
+diff --git a/kernels/aiter/gemm_a8w8_mxfp8_4wave.py b/kernels/aiter/gemm_a8w8_mxfp8_4wave.py
+index 69cd86a..2f0870d 100644
+--- a/kernels/aiter/gemm_a8w8_mxfp8_4wave.py
++++ b/kernels/aiter/gemm_a8w8_mxfp8_4wave.py
+@@ -497,13 +497,9 @@ def flydsl_mxfp8_4wave_bmm(
+         return Out
+     n_tot = b * n
+     if x_scale_rowmajor is None:
+-        # the kernel reads the row-major x_scale itself (no extra launch) while the tiles
+-        # fit one round; past that the gather's L2 re-reads (a row's 128 scale bytes per
+-        # 256-K block) cost more than one coalesced shuffle launch
+-        from kernels.aiter._compat import get_cu_num
+-
+-        parents = -(-m // BLOCK_M) * (n_tot // BLOCK_N)
+-        x_scale_rowmajor = parents <= get_cu_num()
++        # the kernel reads the row-major x_scale itself at every size, so a call runs FlyDSL
++        # kernels only (aiter shuffles it with a Triton launch once the tiles exceed one round)
++        x_scale_rowmajor = True
+     with torch.cuda.device(XQ.device):
+         if x_scale_rowmajor:  # the kernel reads [M, b, K / 32] as is
+             xs_s = x_scale.view(torch.uint8).view(-1)

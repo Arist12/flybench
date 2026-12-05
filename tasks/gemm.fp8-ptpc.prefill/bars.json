@@ -1,0 +1,160 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "the task's FlyDSL GEMM at production's launch (tile 64x64x256, 2 LDS stages, XCD swizzle 4)",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {
+    "enable_scheduler": true,
+    "lds_stage": 2,
+    "tile_k": 256,
+    "tile_m": 64,
+    "tile_n": 64,
+    "use_async_copy": true,
+    "waves_per_eu": null,
+    "xcd_swizzle": 4
+   },
+   "launch_from": "production"
+  },
+  "t2": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 38.637,
+    "production_us": 43.617,
+    "run": "release"
+   },
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_bpreshuflle_128x192x256_F8_F8_B16_1x0x4x2_default",
+    "key": [
+     2048,
+     2560,
+     6144
+    ],
+    "level": "padded-coarse",
+    "repository": "aiter",
+    "table": "a8w8_bpreshuffle_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_bpreshuflle_128x192x256_F8_F8_B16_1x0x4x2_default",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "flydsl_bpreshuflle_128x192x256_F8_F8_B16_1x0x4x2_default",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "enable_scheduler": true,
+     "lds_stage": 2,
+     "tile_k": 256,
+     "tile_m": 128,
+     "tile_n": 192,
+     "use_async_copy": true,
+     "waves_per_eu": null,
+     "xcd_swizzle": 4
+    },
+    "launch_from": "production"
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "flydsl_bpreshuflle_128x256x128_F8_F8_B16_1x2x0x2_default",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {
+    "enable_scheduler": true,
+    "lds_stage": 2,
+    "tile_k": 128,
+    "tile_m": 128,
+    "tile_n": 256,
+    "use_async_copy": true,
+    "waves_per_eu": 2,
+    "xcd_swizzle": 0
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_bpreshuflle_128x256x128_F8_F8_B16_1x2x0x2_default",
+    "key": [
+     8192,
+     2560,
+     6144
+    ],
+    "level": "padded-coarse",
+    "repository": "aiter",
+    "table": "a8w8_bpreshuffle_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_bpreshuflle_128x256x128_F8_F8_B16_1x2x0x2_default",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "flydsl_bpreshuflle_128x256x128_F8_F8_B16_1x2x0x2_default",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {
+    "enable_scheduler": true,
+    "lds_stage": 2,
+    "tile_k": 128,
+    "tile_m": 128,
+    "tile_n": 256,
+    "use_async_copy": true,
+    "waves_per_eu": 2,
+    "xcd_swizzle": 0
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_bpreshuflle_128x256x128_F8_F8_B16_1x2x0x2_default",
+    "key": [
+     16384,
+     2560,
+     6144
+    ],
+    "level": "padded-coarse",
+    "repository": "aiter",
+    "table": "a8w8_bpreshuffle_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_bpreshuflle_128x256x128_F8_F8_B16_1x2x0x2_default",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "gemm.fp8-ptpc.prefill"
+}

@@ -1,0 +1,780 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe-gemm1.a4w4.prefill",
+ "title": "MoE gate/up GEMM (MXMOE pipeline), MX fp4 tokens and experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "Kimi-K3",
+  "Kimi-K3.1-Pro"
+ ],
+ "entry": {
+  "module": "kernels.aiter.mxfp4_gemm1_kernels",
+  "symbols": [
+   "flydsl_mxfp4_gemm1"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/mxfp4_gemm1_kernels.py",
+  "kernels/aiter/kernels/mxfp4_gemm1.py",
+  "kernels/aiter/kernels/mxfp4_gemm_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/mxfp4_gemm1_kernels.py",
+  "kernels/aiter/kernels/mxfp4_gemm1.py",
+  "kernels/aiter/kernels/mxfp4_gemm_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_moe_gemm1_mxmoe_a4w4.py"
+  ],
+  "expect": {
+   "passed": 7,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16",
+  "fp4"
+ ],
+ "distributions": [
+  "signed_spread",
+  "structured"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "q": 2.0,
+    "t": 0.0078125
+   },
+   "fp4": {
+    "q": 2.0,
+    "t": 0.0078125
+   }
+  }
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 10,
+  "warmup_calls": 3,
+  "compile_budget_s": 1800,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-eager",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "E": 896,
+    "K": 3584,
+    "M": 64,
+    "N": 384,
+    "act": 2,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "t2",
+    "E": 896,
+    "K": 3584,
+    "M": 512,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16,
+    "routing": "Kimi-K3.1-Pro/prefill/1"
+   },
+   {
+    "id": "t3",
+    "E": 896,
+    "K": 3584,
+    "M": 4096,
+    "N": 384,
+    "act": 2,
+    "block_m": 128,
+    "dtype": "fp4",
+    "topk": 16,
+    "routing": "Kimi-K3.1-Pro/prefill/2"
+   },
+   {
+    "id": "t4",
+    "E": 896,
+    "K": 3584,
+    "M": 8192,
+    "N": 384,
+    "act": 2,
+    "block_m": 64,
+    "dtype": "fp4",
+    "topk": 16,
+    "routing": "Kimi-K3.1-Pro/prefill/3"
+   },
+   {
+    "id": "c1",
+    "E": 257,
+    "K": 6144,
+    "M": 6,
+    "N": 256,
+    "act": 1,
+    "dtype": "bf16",
+    "topk": 9
+   },
+   {
+    "id": "c2",
+    "E": 257,
+    "K": 6144,
+    "M": 12,
+    "N": 256,
+    "act": 1,
+    "dtype": "bf16",
+    "topk": 9
+   },
+   {
+    "id": "c3",
+    "E": 257,
+    "K": 6144,
+    "M": 24,
+    "N": 256,
+    "act": 1,
+    "dtype": "bf16",
+    "topk": 9
+   },
+   {
+    "id": "c4",
+    "E": 896,
+    "K": 3584,
+    "M": 5,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c5",
+    "E": 896,
+    "K": 3584,
+    "M": 10,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c6",
+    "E": 896,
+    "K": 3584,
+    "M": 25,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c7",
+    "E": 896,
+    "K": 3584,
+    "M": 40,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c8",
+    "E": 896,
+    "K": 3584,
+    "M": 8,
+    "N": 384,
+    "act": 2,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c9",
+    "E": 896,
+    "K": 3584,
+    "M": 16,
+    "N": 384,
+    "act": 2,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c10",
+    "E": 896,
+    "K": 3584,
+    "M": 24,
+    "N": 384,
+    "act": 2,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c11",
+    "E": 896,
+    "K": 3584,
+    "M": 32,
+    "N": 384,
+    "act": 2,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c12",
+    "E": 896,
+    "K": 3584,
+    "M": 48,
+    "N": 384,
+    "act": 2,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c13",
+    "E": 896,
+    "K": 3584,
+    "M": 56,
+    "N": 384,
+    "act": 2,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c14",
+    "E": 896,
+    "K": 3584,
+    "M": 20,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c15",
+    "E": 896,
+    "K": 3584,
+    "M": 30,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c16",
+    "E": 896,
+    "K": 3584,
+    "M": 15,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c17",
+    "E": 896,
+    "K": 3584,
+    "M": 35,
+    "N": 384,
+    "act": 2,
+    "block_m": 16,
+    "dtype": "bf16",
+    "topk": 16
+   },
+   {
+    "id": "c18",
+    "E": 896,
+    "K": 3584,
+    "M": 2048,
+    "N": 384,
+    "act": 2,
+    "block_m": 64,
+    "dtype": "fp4",
+    "topk": 16,
+    "routing": "Kimi-K3.1-Pro/prefill/2"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t2",
+   "t3",
+   "t4"
+  ],
+  "family": {
+   "E": [
+    2,
+    1025
+   ],
+   "K": [
+    512,
+    8192
+   ],
+   "M": [
+    1,
+    16384
+   ],
+   "N": [
+    128,
+    2048
+   ],
+   "act": [
+    1,
+    2
+   ],
+   "topk": [
+    1,
+    16
+   ],
+   "dtypes": [
+    "bf16",
+    "fp4"
+   ],
+   "max_elements": 1000000000000000,
+   "by_dtype": {
+    "bf16": {
+     "M": [
+      1,
+      1024
+     ]
+    }
+   }
+  },
+  "edges": [
+   {
+    "E": 3,
+    "K": "min",
+    "M": 1,
+    "N": "min",
+    "act": 1,
+    "topk": 2
+   },
+   {
+    "E": 257,
+    "K": 6144,
+    "M": {
+     "below": 16
+    },
+    "N": 256,
+    "act": 1,
+    "topk": 9
+   },
+   {
+    "E": 896,
+    "K": 3584,
+    "M": "prime",
+    "N": 384,
+    "act": 2,
+    "topk": 16
+   },
+   {
+    "K": {
+     "mod": [
+      512,
+      256
+     ]
+    },
+    "M": 37
+   },
+   {
+    "E": {
+     "mod": [
+      2,
+      1
+     ]
+    },
+    "M": 100,
+    "topk": 9
+   },
+   {
+    "K": "max",
+    "M": 4,
+    "N": "max"
+   },
+   {
+    "E": 896,
+    "K": 3584,
+    "M": 3001,
+    "N": 384,
+    "act": 2,
+    "dtype": "fp4",
+    "topk": 16
+   },
+   {
+    "M": {
+     "below": 64
+    },
+    "dtype": "fp4"
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16"
+     }
+    }
+   ],
+   "t2": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16"
+     }
+    }
+   ],
+   "t3": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_128x256x256_situv2_xcd1",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm128_sp1601"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_128x256x256_situv2_xcd1",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm128_sp1601"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_128x256x256_situv2_xcd1",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm128_sp1601"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_128x256x256_situv2_xcd1",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm128_sp1601"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk10k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_128x256x256_situv2_xcd1",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm128_sp1601"
+     }
+    }
+   ],
+   "t4": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk10k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm64_sp1601"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm64_sp1601"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm64_sp1601"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_sbm64_sp1601"
+     }
+    }
+   ],
+   "c18": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk10k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_nt_sbm64"
+     }
+    },
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_nt_sbm64"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_nt_sbm64"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_nt_sbm64"
+     }
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX",
+     "production_dispatch": {
+      "kernelName1": "flydsl_mxmoe_g1_a4w4_64x256x256_nt_situv2_xcd2",
+      "kernelName2": "flydsl_moe2_layout_afp4_wfp4_bf16_t64x256x128_reduce_nt_sbm64"
+     }
+    }
+   ]
+  },
+  "excluded": {
+   "c18": "production runs flydsl_mxmoe_g1_a4w4_64x256x256_nt_situv2_xcd2 here, which this release cannot run as a bar yet; the shape is checked for correctness and not timed"
+  }
+ },
+ "oracle_dtype": "float64"
+}

@@ -1,0 +1,68 @@
+Stock patch: pa-decode-ragged-partitions
+Starting kernel tuning (on top of pa-decode-ragged.patch): the default number of KV partitions follows the best point
+of the kernel's own partition sweep, so the starting point is not handicapped by its split count.
+
+diff --git a/kernels/attention/pa_decode_ragged.py b/kernels/attention/pa_decode_ragged.py
+index d77ccf34e..c177ef607 100644
+--- a/kernels/attention/pa_decode_ragged.py
++++ b/kernels/attention/pa_decode_ragged.py
+@@ -25,6 +25,7 @@ element at a time (the obvious first thing to make faster).
+ """
+ 
+ import functools
++import math
+ 
+ import torch
+ 
+@@ -48,6 +49,8 @@ MFMA_MNK = 16  # M = N = 16 for the MMA atom; also query rows handled per CTA (p
+ FP8_MFMA_K = 32
+ BF16_MFMA_K = 16
+ WAVE = 64
++#: The default split keeps at least this many keys of the batch's mean context in a partition (`default_num_partitions`).
++MIN_PARTITION_TOKENS = 200
+ MAX_PARTITIONS = 512  # the default split's ceiling (a 256-token tile each: 128K tokens one tile apiece)
+ BF16_KV_SUPPORTED_ARCHS = ("gfx942", "gfx950")
+ 
+@@ -1101,6 +1104,27 @@ def compile_pa_decode_ragged(
+     return {"launch": pa_decode_ragged_launch, "kernel": pa_decode_tile_kernel}
+ 
+ 
++def default_num_partitions(pairs: int, mean_context: int, num_cus: int) -> int:
++    """The split when the caller names none, from what the host knows: the (sequence, KV head) pairs and the batch's
++    mean context (the slot list's length over the sequences; the lengths themselves stay on the device).
++
++    One CTA wave that fills every CU: the fewest partitions whose CTA count (pairs x partitions) is a whole multiple of
++    the CUs, so the last wave is never a sliver (1 CTA a CU for 1, 2, 4, 8, 16 pairs on 256 CUs, 3 for 12); then at most
++    a power of two of partitions that leaves each at least MIN_PARTITION_TOKENS keys of the mean context, so a short
++    context is not split into partials the reduce costs more than they save. A partition past a sequence's own
++    context writes an empty partial (max -inf, sum 0) that the reduce weighs as zero.
++
++    On MI355X (a sweep of num_partitions 8-1,024 at 1, 2, 4, 8, 12 sequences x 29,800 / 106,960 / 206,600 keys
++    and varied batches) this is the sweep's best point at 13 of its 18 shapes and
++    within 3 % of it at two more (12 sequences at 29,800 and 106,960 keys); a varied batch of 12 sequences runs best
++    at 192 (1.19x). The previous two-CTAs-a-CU split was 1.12-1.57x slower than the best at 1-4 sequences."""
++    pairs = max(1, int(pairs))
++    waves = pairs // math.gcd(pairs, int(num_cus))
++    partitions = max(1, (int(num_cus) * waves) // pairs)
++    cap = 1 << max(0, (max(1, int(mean_context)) // MIN_PARTITION_TOKENS).bit_length() - 1)
++    return max(1, min(MAX_PARTITIONS, partitions, cap))
++
++
+ def pa_decode_ragged(
+     output: torch.Tensor,
+     query: torch.Tensor,
+@@ -1158,11 +1182,9 @@ def pa_decode_ragged(
+     dev = query.device
+ 
+     if not num_partitions:
+-        # The context lengths stay on the device, so the split fills the GPU instead: about
+-        # two CTAs per CU over (sequence, KV head) pairs. A partition past a short context
+-        # writes an empty partial (max -inf, sum 0) that the reduce weighs as zero.
+-        num_cus = torch.cuda.get_device_properties(dev).multi_processor_count
+-        num_partitions = max(1, min(MAX_PARTITIONS, -(-2 * num_cus // (num_seqs * num_kv_heads))))
++        num_partitions = default_num_partitions(
++            num_seqs * num_kv_heads, kv_indices.shape[0] // num_seqs,
++            torch.cuda.get_device_properties(dev).multi_processor_count)
+ 
+     compiled = compile_pa_decode_ragged(
+         head_dim=head_dim,

@@ -1,0 +1,97 @@
+{
+ "measured": "release validation, FlyDSL 0.5.5",
+ "shapes": {
+  "t1": {
+   "bar_us": 1243.041,
+   "check_us": 1255.171,
+   "starter_us": 97400.458
+  },
+  "t10": {
+   "bar_us": 104.621,
+   "check_us": 103.581,
+   "starter_us": 100412.09
+  },
+  "t2": {
+   "bar_us": 1613.014,
+   "check_us": 1624.415,
+   "starter_us": 98718.742
+  },
+  "t3": {
+   "bar_us": 424.884,
+   "check_us": 418.624,
+   "starter_us": 99317.964
+  },
+  "t4": {
+   "bar_us": 35.285,
+   "check_us": 35.02,
+   "starter_us": 100234.635
+  },
+  "t5": {
+   "bar_us": 1780.525,
+   "check_us": 1802.156,
+   "starter_us": 99756.8
+  },
+  "t6": {
+   "bar_us": 1784.875,
+   "check_us": 1764.055,
+   "starter_us": 99287.037
+  },
+  "t7": {
+   "bar_us": 381.083,
+   "check_us": 378.563,
+   "starter_us": 99624.829
+  },
+  "t8": {
+   "bar_us": 1716.965,
+   "check_us": 1734.275,
+   "starter_us": 99132.607
+  },
+  "t9": {
+   "bar_us": 942.108,
+   "check_us": 940.889,
+   "starter_us": 99514.511
+  }
+ },
+ "starter_over_cap": {
+  "t1": {
+   "cap_mib": 168,
+   "extra_mib": 769.0
+  },
+  "t10": {
+   "cap_mib": 64,
+   "extra_mib": 96.0
+  },
+  "t2": {
+   "cap_mib": 256,
+   "extra_mib": 2340.0
+  },
+  "t3": {
+   "cap_mib": 136,
+   "extra_mib": 631.4
+  },
+  "t4": {
+   "cap_mib": 64,
+   "extra_mib": 72.0
+  },
+  "t5": {
+   "cap_mib": 256,
+   "extra_mib": 1569.8
+  },
+  "t6": {
+   "cap_mib": 176,
+   "extra_mib": 816.0
+  },
+  "t7": {
+   "cap_mib": 64,
+   "extra_mib": 210.5
+  },
+  "t8": {
+   "cap_mib": 169,
+   "extra_mib": 784.9
+  },
+  "t9": {
+   "cap_mib": 97,
+   "extra_mib": 457.3
+  }
+ }
+}

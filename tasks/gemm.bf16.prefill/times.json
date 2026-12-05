@@ -1,0 +1,45 @@
+{
+ "measured": "release validation, FlyDSL 0.5.5",
+ "shapes": {
+  "t1": {
+   "bar_us": 65.23,
+   "check_us": 65.24,
+   "starter_us": 127.391
+  },
+  "t2": {
+   "bar_us": 18.575,
+   "check_us": 19.121,
+   "starter_us": 34.0
+  },
+  "t3": {
+   "bar_us": null,
+   "check_us": null,
+   "starter_us": 50.09
+  },
+  "t4": {
+   "bar_us": null,
+   "check_us": null,
+   "starter_us": 592.935
+  },
+  "t5": {
+   "bar_us": 155.691,
+   "check_us": 155.321,
+   "starter_us": 167.191
+  },
+  "t6": {
+   "bar_us": 47.251,
+   "check_us": 48.561,
+   "starter_us": 119.071
+  },
+  "t7": {
+   "bar_us": 175.451,
+   "check_us": 177.361,
+   "starter_us": 187.252
+  },
+  "t8": {
+   "bar_us": 324.893,
+   "check_us": 323.483,
+   "starter_us": 334.523
+  }
+ }
+}

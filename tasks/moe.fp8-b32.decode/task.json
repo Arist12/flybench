@@ -1,0 +1,300 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe.fp8-b32.decode",
+ "title": "MoE layer (both stages), fp8 experts with 32x32-block scales",
+ "family": "moe",
+ "starter_origin": "adoption",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.moe.moe_2stage_a16wmix.fp8_b32",
+  "symbols": [
+   "compile_moe_fp8_b32"
+  ]
+ },
+ "editable": [
+  "kernels/moe/moe_2stage_a16wmix/fp8_b32.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm1.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm2.py",
+  "kernels/moe/moe_2stage_a16wmix/utils.py"
+ ],
+ "subtree": [
+  "kernels/moe/"
+ ],
+ "source_files": [
+  "kernels/moe/moe_2stage_a16wmix/__init__.py",
+  "kernels/moe/moe_2stage_a16wmix/fp8_b32.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm1.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm2.py",
+  "kernels/moe/moe_2stage_a16wmix/utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "moe-fp8-b32.patch",
+   "sha256": "bebfa8883beba2d4be60c7321f9b021a04f453384340e6422af97ddfd4cc8c6e"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/kernels/test_moe_fp8_b32.py"
+  ],
+  "expect": {
+   "passed": 8,
+   "skipped": 0
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "distributions": [
+  "signed_spread",
+  "structured"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "atol": 0.28,
+    "rtol": 0.0078125
+   }
+  }
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 10,
+  "warmup_calls": 3,
+  "compile_budget_s": 1800,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-graph",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "E": 512,
+    "K": 2560,
+    "M": 4,
+    "N": 160,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 0,
+    "topk": 10,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w4/decode/1"
+   },
+   {
+    "id": "t2",
+    "E": 512,
+    "K": 2560,
+    "M": 8,
+    "N": 160,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 0,
+    "topk": 10,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w4/decode/2"
+   },
+   {
+    "id": "t3",
+    "E": 512,
+    "K": 2560,
+    "M": 16,
+    "N": 160,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 0,
+    "topk": 10,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w4/decode/4"
+   },
+   {
+    "id": "t4",
+    "E": 512,
+    "K": 2560,
+    "M": 32,
+    "N": 160,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 0,
+    "topk": 10,
+    "routing": "Qwen3.8-Flash-Next.sglang.tp1.agentx.w4/decode/8"
+   },
+   {
+    "id": "c1",
+    "E": 512,
+    "K": 2560,
+    "M": 40,
+    "N": 160,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 0,
+    "topk": 10
+   },
+   {
+    "id": "c2",
+    "E": 512,
+    "K": 2560,
+    "M": 384,
+    "N": 160,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 0,
+    "topk": 10
+   },
+   {
+    "id": "c3",
+    "E": 512,
+    "K": 2560,
+    "M": 4,
+    "N": 160,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 0,
+    "topk": 10
+   },
+   {
+    "id": "c4",
+    "E": 512,
+    "K": 2560,
+    "M": 16,
+    "N": 160,
+    "dtype": "bf16",
+    "ep": 1,
+    "shared": 0,
+    "topk": 10
+   }
+  ],
+  "timed": [
+   "t1",
+   "t2",
+   "t3",
+   "t4"
+  ],
+  "family": {
+   "E": [
+    2,
+    512
+   ],
+   "K": [
+    512,
+    8192
+   ],
+   "M": [
+    1,
+    16384
+   ],
+   "N": [
+    32,
+    1024
+   ],
+   "ep": [
+    1,
+    8
+   ],
+   "topk": [
+    1,
+    16
+   ],
+   "dtypes": [
+    "bf16"
+   ],
+   "max_elements": 1000000000000000
+  },
+  "edges": [
+   {
+    "E": 3,
+    "K": "min",
+    "M": 1,
+    "N": "min",
+    "ep": 1,
+    "topk": 2
+   },
+   {
+    "E": 512,
+    "K": 2560,
+    "M": {
+     "below": 16
+    },
+    "N": 160,
+    "ep": 1,
+    "topk": 10
+   },
+   {
+    "E": 65,
+    "K": 4096,
+    "M": "prime",
+    "N": 96,
+    "ep": 4,
+    "topk": 9
+   },
+   {
+    "E": 512,
+    "K": 2560,
+    "M": 2049,
+    "N": 160,
+    "ep": 1,
+    "topk": 10
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "vllm",
+     "configuration": "vllm-tp4-fp8-mtp",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t2": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "vllm",
+     "configuration": "vllm-tp4-fp8-mtp",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t3": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "vllm",
+     "configuration": "vllm-tp4-fp8-mtp",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t4": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "vllm",
+     "configuration": "vllm-tp4-fp8-mtp",
+     "phase": "decode",
+     "sites": [
+      "mlp.experts"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ]
+  },
+  "excluded": {}
+ },
+ "oracle_dtype": "float64"
+}

@@ -1,0 +1,19 @@
+{
+ "schema": "flybench.suite/1",
+ "name": "flybench",
+ "version": "0.0.1",
+ "flydsl": {
+  "version": "0.5.5",
+  "commit": "f9b9d2e9b5815496081c40c26cf87709c05f1018",
+  "repo": "https://github.com/ROCm/FlyDSL"
+ },
+ "hardware": {
+  "gpu": "AMD Instinct MI355X",
+  "arch": "gfx950"
+ },
+ "image": {
+  "base": "ghcr.io/arist12/flybench-base@sha256:ac007fcf74a688b3d71c2c9f1b1b7a78eaebe655954235d435ac8ecc2d29f63e",
+  "evaluation": "ghcr.io/arist12/flybench-release:0.0.1"
+ },
+ "protocol": {}
+}

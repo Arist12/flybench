@@ -1,0 +1,36 @@
+Stock patch: mxfp8-gemm-8wave-bf16-activation
+Entry point: compile_mxfp8_gemm_8w_bf16 composes FlyDSL's 1x32 MXFP8 activation quantizer and the 8-wave MXFP8 GEMM
+(two launches), the problem production runs from a bf16 activation at small M. compile_mxfp8_gemm_8w is unchanged.
+
+diff --git a/kernels/gemm/mxfp8_gemm_8wave.py b/kernels/gemm/mxfp8_gemm_8wave.py
+index 405076fa84361c8c974c85bcecb3b0be58548e08..a5c0070c0876bb900572e02409901e446f261ada 100644
+--- a/kernels/gemm/mxfp8_gemm_8wave.py
++++ b/kernels/gemm/mxfp8_gemm_8wave.py
+@@ -527,3 +527,27 @@ def compile_mxfp8_gemm_8w(
+         ).launch(grid=(grid_x, 1, 1), block=(512, 1, 1), stream=stream)
+ 
+     return launch_gemm
++
++
++def compile_mxfp8_gemm_8w_bf16(*, K: int, xcd_swizzle: int = 0):
++    """Build the MXFP8 launcher for a bf16 A, quantized on the way in.
++
++    ``launch(X, B, C, scale_b, M, N, stream)``: ``X`` is the bf16 ``[M, K]``
++    activation, passed flattened; ``B``, ``C``, ``M``, ``N`` and ``stream`` are
++    ``compile_mxfp8_gemm_8w``'s, with ``scale_b`` row-major ``[N, K // 32]``.
++    FlyDSL's 1x32 MXFP8 quantizer (``kernels.mega_moe.quant``: per 32 values,
++    scale byte ``ceil(log2(amax / 448)) + 127``, values times
++    ``2^(127 - byte)`` rounded to e4m3) writes A's codes and row-major scales,
++    which the GEMM then reads with ``scale_preshuffled=False``: two launches.
++    """
++    import torch
++
++    from kernels.mega_moe.quant import per_1x32_mx_quant
++
++    gemm = compile_mxfp8_gemm_8w(K=K, scale_preshuffled=False, xcd_swizzle=xcd_swizzle)
++
++    def launch(X, B_T, C, B_scale, M, N, stream):
++        A, A_scale = per_1x32_mx_quant(X.view(M, K), "fp8", stream=stream.cuda_stream)
++        gemm(A.view(torch.int8).view(-1), B_T, C, A_scale.view(-1), B_scale, M, N, stream)
++
++    return launch

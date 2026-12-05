@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 850" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Tasks by operator family and data format">
+<rect width="1000" height="850" fill="#ffffff"/>
+<text x="22" y="38" font-size="24" font-weight="700" fill="#1f2328">Tasks by operator and data format</text>
+<text x="22" y="64" font-size="15" fill="#656d76">D decode · P prefill · L long context; number = timed shapes; dashed = starting code written for flybench</text>
+<text x="304" y="96" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">bf16</text>
+<text x="375" y="88" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp8</text>
+<text x="375" y="105" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">tensor</text>
+<text x="446" y="88" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp8</text>
+<text x="446" y="105" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">token</text>
+<text x="517" y="88" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp8</text>
+<text x="517" y="105" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">b128</text>
+<text x="588" y="88" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp8</text>
+<text x="588" y="105" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">b32</text>
+<text x="660" y="96" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">mxfp8</text>
+<text x="731" y="88" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">bf16 ×</text>
+<text x="731" y="105" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp4</text>
+<text x="802" y="88" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp8 ×</text>
+<text x="802" y="105" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp4</text>
+<text x="873" y="88" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp4 ×</text>
+<text x="873" y="105" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">fp4</text>
+<text x="944" y="96" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">f32</text>
+<text x="148" y="143" font-size="15" fill="#1f2328">gemm</text>
+<rect x="270.0" y="126" width="33" height="24" rx="6" fill="#dbe9fb"><title>gemm.bf16.decode: 12 timed shapes</title></rect><text x="286.3" y="143" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D12</text>
+<rect x="304.6" y="126" width="33" height="24" rx="6" fill="#dbe9fb"><title>gemm.bf16.prefill: 8 timed shapes</title></rect><text x="320.9" y="143" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P8</text>
+<rect x="423.0" y="126" width="46" height="24" rx="6" fill="#dbe9fb"><title>gemm.fp8-ptpc.prefill: 4 timed shapes</title></rect><text x="446.0" y="143" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P 4</text>
+<rect x="483.6" y="126" width="33" height="24" rx="6" fill="#dbe9fb"><title>gemm.fp8-b128.decode: 12 timed shapes</title></rect><text x="499.9" y="143" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D12</text>
+<rect x="518.2" y="126" width="33" height="24" rx="6" fill="#dbe9fb"><title>gemm.fp8-b128.prefill: 12 timed shapes</title></rect><text x="534.5" y="143" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P12</text>
+<rect x="636.6" y="126" width="46" height="24" rx="6" fill="#dbe9fb"><title>gemm.mxfp8.prefill: 12 timed shapes</title></rect><text x="659.6" y="143" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P 12</text>
+<line x1="140" x2="986" y1="158" y2="158" stroke="#e5e7eb"/>
+<text x="148" y="183" font-size="15" fill="#1f2328">bmm</text>
+<rect x="626.0" y="166" width="33" height="24" rx="6" fill="#dbe9fb"><title>bmm.mxfp8.decode: 8 timed shapes</title></rect><text x="642.3" y="183" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D8</text>
+<rect x="660.6" y="166" width="33" height="24" rx="6" fill="#dbe9fb"><title>bmm.mxfp8.prefill: 7 timed shapes</title></rect><text x="676.9" y="183" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P7</text>
+<text x="128" y="163" font-size="15" font-weight="700" fill="#1f2328" text-anchor="end">GEMM</text>
+<line x1="22" x2="986" y1="206" y2="206" stroke="#c9ced6"/>
+<text x="148" y="239" font-size="15" fill="#1f2328">moe-stage1</text>
+<rect x="768.4" y="222" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-stage1.a8w4.decode: 8 timed shapes</title></rect><text x="784.7" y="239" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D8</text>
+<rect x="803.0" y="222" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-stage1.a8w4.prefill: 12 timed shapes</title></rect><text x="819.3" y="239" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P12</text>
+<rect x="839.6" y="222" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-stage1.a4w4.decode: 8 timed shapes</title></rect><text x="855.9" y="239" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D8</text>
+<rect x="874.2" y="222" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-stage1.a4w4.prefill: 8 timed shapes</title></rect><text x="890.5" y="239" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P8</text>
+<line x1="140" x2="986" y1="254" y2="254" stroke="#e5e7eb"/>
+<text x="148" y="279" font-size="15" fill="#1f2328">moe-gemm1</text>
+<rect x="839.6" y="262" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-gemm1.a4w4.decode: 8 timed shapes</title></rect><text x="855.9" y="279" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D8</text>
+<rect x="874.2" y="262" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-gemm1.a4w4.prefill: 4 timed shapes</title></rect><text x="890.5" y="279" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P4</text>
+<line x1="140" x2="986" y1="294" y2="294" stroke="#e5e7eb"/>
+<text x="148" y="319" font-size="15" fill="#1f2328">moe-gemm2</text>
+<rect x="768.4" y="302" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-gemm2.a8w4.decode: 6 timed shapes</title></rect><text x="784.7" y="319" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D6</text>
+<rect x="803.0" y="302" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-gemm2.a8w4.prefill: 10 timed shapes</title></rect><text x="819.3" y="319" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P10</text>
+<rect x="839.6" y="302" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-gemm2.a4w4.decode: 8 timed shapes</title></rect><text x="855.9" y="319" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D8</text>
+<rect x="874.2" y="302" width="33" height="24" rx="6" fill="#dbe9fb"><title>moe-gemm2.a4w4.prefill: 9 timed shapes</title></rect><text x="890.5" y="319" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P9</text>
+<line x1="140" x2="986" y1="334" y2="334" stroke="#e5e7eb"/>
+<text x="148" y="359" font-size="15" fill="#1f2328">moe-stage2</text>
+<rect x="850.2" y="342" width="46" height="24" rx="6" fill="#dbe9fb"><title>moe-stage2.a4w4.decode: 8 timed shapes</title></rect><text x="873.2" y="359" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D 8</text>
+<line x1="140" x2="986" y1="374" y2="374" stroke="#e5e7eb"/>
+<text x="148" y="399" font-size="15" fill="#1f2328">moe</text>
+<rect x="494.2" y="382" width="46" height="24" rx="6" fill="#ffffff" stroke="#1c4f8c" stroke-dasharray="3 2"><title>moe.fp8-b128.decode: 8 timed shapes</title></rect><text x="517.2" y="399" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D 8</text>
+<rect x="565.4" y="382" width="46" height="24" rx="6" fill="#ffffff" stroke="#1c4f8c" stroke-dasharray="3 2"><title>moe.fp8-b32.decode: 4 timed shapes</title></rect><text x="588.4" y="399" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D 4</text>
+<rect x="707.8" y="382" width="46" height="24" rx="6" fill="#dbe9fb"><title>moe.a16w4.decode: 4 timed shapes</title></rect><text x="730.8" y="399" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D 4</text>
+<line x1="140" x2="986" y1="414" y2="414" stroke="#e5e7eb"/>
+<text x="148" y="439" font-size="15" fill="#1f2328">moe-reduce</text>
+<rect x="280.6" y="422" width="46" height="24" rx="6" fill="#dbe9fb"><title>moe-reduce.bf16.prefill: 8 timed shapes</title></rect><text x="303.6" y="439" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P 8</text>
+<text x="128" y="339" font-size="15" font-weight="700" fill="#1f2328" text-anchor="end">MoE</text>
+<line x1="22" x2="986" y1="462" y2="462" stroke="#c9ced6"/>
+<text x="148" y="495" font-size="15" fill="#1f2328">mla</text>
+<rect x="280.6" y="478" width="46" height="24" rx="6" fill="#ffffff" stroke="#1c4f8c" stroke-dasharray="3 2"><title>mla.bf16.prefill: 10 timed shapes</title></rect><text x="303.6" y="495" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P 10</text>
+<line x1="140" x2="986" y1="510" y2="510" stroke="#e5e7eb"/>
+<text x="148" y="535" font-size="15" fill="#1f2328">paged-attn</text>
+<rect x="280.6" y="518" width="46" height="24" rx="6" fill="#ffffff" stroke="#1c4f8c" stroke-dasharray="3 2"><title>paged-attn.bf16.decode: 8 timed shapes</title></rect><text x="303.6" y="535" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D 8</text>
+<text x="128" y="515" font-size="15" font-weight="700" fill="#1f2328" text-anchor="end">Attention</text>
+<line x1="22" x2="986" y1="558" y2="558" stroke="#c9ced6"/>
+<text x="148" y="591" font-size="15" fill="#1f2328">indexer</text>
+<rect x="341.2" y="574" width="33" height="24" rx="6" fill="#dbe9fb"><title>indexer.fp8.decode: 7 timed shapes</title></rect><text x="357.5" y="591" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D7</text>
+<rect x="375.8" y="574" width="33" height="24" rx="6" fill="#dbe9fb"><title>indexer.fp8.prefill: 10 timed shapes</title></rect><text x="392.1" y="591" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P10</text>
+<line x1="140" x2="986" y1="606" y2="606" stroke="#e5e7eb"/>
+<text x="148" y="631" font-size="15" fill="#1f2328">topk</text>
+<rect x="910.8" y="614" width="33" height="24" rx="6" fill="#dbe9fb"><title>topk.f32.decode: 4 timed shapes</title></rect><text x="927.1" y="631" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D4</text>
+<rect x="945.4" y="614" width="33" height="24" rx="6" fill="#dbe9fb"><title>topk.f32.prefill: 4 timed shapes</title></rect><text x="961.7" y="631" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P4</text>
+<text x="128" y="593" font-size="15" font-weight="700" fill="#1f2328" text-anchor="end">Sparse</text>
+<text x="128" y="611" font-size="15" font-weight="700" fill="#1f2328" text-anchor="end">attention</text>
+<text x="128" y="629" font-size="15" font-weight="700" fill="#1f2328" text-anchor="end">(DSA)</text>
+<line x1="22" x2="986" y1="654" y2="654" stroke="#c9ced6"/>
+<text x="148" y="687" font-size="15" fill="#1f2328">rmsnorm</text>
+<rect x="280.6" y="670" width="46" height="24" rx="6" fill="#dbe9fb"><title>rmsnorm.bf16.prefill: 7 timed shapes</title></rect><text x="303.6" y="687" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P 7</text>
+<line x1="140" x2="986" y1="702" y2="702" stroke="#e5e7eb"/>
+<text x="148" y="727" font-size="15" fill="#1f2328">add-rmsnorm</text>
+<rect x="280.6" y="710" width="46" height="24" rx="6" fill="#dbe9fb"><title>add-rmsnorm.bf16.prefill: 7 timed shapes</title></rect><text x="303.6" y="727" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">P 7</text>
+<text x="128" y="707" font-size="15" font-weight="700" fill="#1f2328" text-anchor="end">Norm</text>
+<line x1="22" x2="986" y1="750" y2="750" stroke="#c9ced6"/>
+<text x="148" y="783" font-size="15" fill="#1f2328">dsv41-vllm</text>
+<rect x="276.0" y="766" width="46" height="24" rx="6" fill="#dbe9fb"><title>mono.dsv41-vllm-layer.decode: 12 timed shapes</title></rect><text x="299.0" y="783" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D 12</text>
+<text x="334" y="783" font-size="15" fill="#656d76">a whole decode layer in one kernel (vLLM)</text>
+<line x1="140" x2="986" y1="798" y2="798" stroke="#e5e7eb"/>
+<text x="148" y="823" font-size="15" fill="#1f2328">glm53-sgl</text>
+<rect x="276.0" y="806" width="46" height="24" rx="6" fill="#dbe9fb"><title>mono.glm53-sgl-layer.decode: 12 timed shapes</title></rect><text x="299.0" y="823" font-size="15" font-weight="600" fill="#1c4f8c" text-anchor="middle">D 12</text>
+<text x="334" y="823" font-size="15" fill="#656d76">a whole decode layer in one kernel (SGLang)</text>
+<text x="128" y="803" font-size="15" font-weight="700" fill="#1f2328" text-anchor="end">Fused layer</text>
+</svg>

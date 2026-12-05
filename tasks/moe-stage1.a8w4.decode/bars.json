@@ -1,0 +1,436 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8",
+    "library": "opus",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_opus_stage1",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel": "opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8"
+    },
+    "library": "hip",
+    "production": {
+     "call": "opus_moe_stage1_a8w4_fwd(MX fp8 tokens, the MX fp4 gate/up experts, the tokens' routed-row tile scales, the experts' scales, sorted ids, expert ids, num_valid, topk, block_m 32, kernelName, SiLU with swiglu_limit 10, out, output_sorted per the epilogue), module_moe_opus",
+     "engine": "vLLM (DeepSeek-V4-Pro TP8, the vLLM recipes' MI355X cell)",
+     "image": "vllm/vllm-openai-rocm:nightly-8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c (0dba2518), the vLLM recipes' MI355X image of 2026-11-20: aiter cfd29639 (v0.1.29.post1) with its modules prebuilt, ROCm 10.0.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/fused_moe.py, aiter/ops/opus/moe_stage1_a8w4.py)",
+     "site": "aiter fused_moe -> get_2stage_cfgs (dsv4_fp8fp4_tuned_fmoe.csv rows for (M, 7168, 384, 384, 6, Silu, fp8) at M 1 and 2: kernelName1 opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8) -> opus_a8w4_stage1_wrapper -> opus_moe_stage1_a8w4_fwd"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8",
+    "key": [
+     1,
+     384,
+     7168,
+     384,
+     6
+    ],
+    "level": "table",
+    "table": "tuned_fmoe"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.opus",
+    "kernel": "opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8",
+    "library": "opus",
+    "repository": "aiter"
+   }
+  },
+  "t2": {
+   "bar": {
+    "kernel": "opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8",
+    "library": "opus",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_opus_stage1",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel": "opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8"
+    },
+    "library": "hip",
+    "production": {
+     "call": "opus_moe_stage1_a8w4_fwd(MX fp8 tokens, the MX fp4 gate/up experts, the tokens' routed-row tile scales, the experts' scales, sorted ids, expert ids, num_valid, topk, block_m 32, kernelName, SiLU with swiglu_limit 10, out, output_sorted per the epilogue), module_moe_opus",
+     "engine": "vLLM (DeepSeek-V4-Pro TP8, the vLLM recipes' MI355X cell)",
+     "image": "vllm/vllm-openai-rocm:nightly-8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c (0dba2518), the vLLM recipes' MI355X image of 2026-11-20: aiter cfd29639 (v0.1.29.post1) with its modules prebuilt, ROCm 10.0.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/fused_moe.py, aiter/ops/opus/moe_stage1_a8w4.py)",
+     "site": "aiter fused_moe -> get_2stage_cfgs (dsv4_fp8fp4_tuned_fmoe.csv rows for (M, 7168, 384, 384, 6, Silu, fp8) at M 1 and 2: kernelName1 opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8) -> opus_a8w4_stage1_wrapper -> opus_moe_stage1_a8w4_fwd"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8",
+    "key": [
+     2,
+     384,
+     7168,
+     384,
+     6
+    ],
+    "level": "table",
+    "table": "tuned_fmoe"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.opus",
+    "kernel": "opus_moe1_afp8_wfp4_bf16_t32x384_pair_kw7_m3_fp8",
+    "library": "opus",
+    "repository": "aiter"
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x64x256_w3_gui_kw2_fp8",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {
+    "b_nt": 2,
+    "k_wave": 2,
+    "tile_k": 256,
+    "tile_n": 64,
+    "use_async_copy": true,
+    "waves_per_eu": 3,
+    "xcd_swizzle": 0
+   },
+   "launch_from": "production",
+   "production": {
+    "call": {
+     "b_nt": 2,
+     "gate_mode": "interleave",
+     "k_batch": 1,
+     "k_wave": 2,
+     "out_dtype": "fp8",
+     "tile_k": 256,
+     "tile_m": 32,
+     "tile_n": 64,
+     "use_async_copy": true,
+     "v2_output_layout": true,
+     "waves_per_eu": 3,
+     "xcd_swizzle": 0
+    },
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x64x256_w3_gui_kw2_fp8",
+    "key": [
+     4,
+     384,
+     7168,
+     384,
+     6
+    ],
+    "level": "table",
+    "repository": "aiter",
+    "table": "tuned_fmoe"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x64x256_w3_gui_kw2_fp8",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "flydsl_moe_stage1",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "call": {
+     "act": "silu",
+     "b_nt": 2,
+     "gate_mode": "interleave",
+     "k_batch": 1,
+     "k_wave": 1,
+     "out_dtype": "fp8",
+     "tile_k": 256,
+     "tile_m": 32,
+     "tile_n": 128,
+     "use_async_copy": true,
+     "v2_output_layout": true,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9",
+    "kernel": "flydsl_moe_stage1",
+    "key": [
+     6,
+     1152,
+     5120,
+     385,
+     7
+    ],
+    "level": "captured",
+    "repository": "aiter",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x128x256_w2_gui_fp8",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t5": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 26.47,
+    "production_us": 26.6,
+    "run": "release"
+   },
+   "production": {
+    "call": {
+     "b_nt": 2,
+     "gate_mode": "interleave",
+     "k_batch": 1,
+     "k_wave": 1,
+     "out_dtype": "fp8",
+     "tile_k": 256,
+     "tile_m": 32,
+     "tile_n": 64,
+     "use_async_copy": true,
+     "v2_output_layout": true,
+     "waves_per_eu": 3,
+     "xcd_swizzle": 0
+    },
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x64x256_w3_gui_fp8",
+    "key": [
+     8,
+     384,
+     7168,
+     384,
+     6
+    ],
+    "level": "table",
+    "repository": "aiter",
+    "table": "tuned_fmoe"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x64x256_w3_gui_fp8",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x64x256_w3_gui_fp8",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 64,
+     "use_async_copy": true,
+     "waves_per_eu": 3,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  },
+  "t6": {
+   "bar": {
+    "kernel": "flydsl_moe_stage1",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "call": {
+     "act": "silu",
+     "b_nt": 2,
+     "gate_mode": "interleave",
+     "k_batch": 1,
+     "k_wave": 1,
+     "out_dtype": "fp8",
+     "tile_k": 256,
+     "tile_m": 32,
+     "tile_n": 128,
+     "use_async_copy": true,
+     "v2_output_layout": true,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9",
+    "kernel": "flydsl_moe_stage1",
+    "key": [
+     12,
+     1152,
+     5120,
+     385,
+     7
+    ],
+    "level": "captured",
+    "repository": "aiter",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x128x256_w2_gui_fp8",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t7": {
+   "bar": {
+    "kernel": "flydsl_moe_stage1",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "call": {
+     "act": "silu",
+     "b_nt": 2,
+     "gate_mode": "interleave",
+     "k_batch": 1,
+     "k_wave": 2,
+     "out_dtype": "fp8",
+     "tile_k": 256,
+     "tile_m": 32,
+     "tile_n": 64,
+     "use_async_copy": true,
+     "v2_output_layout": true,
+     "waves_per_eu": 3,
+     "xcd_swizzle": 0
+    },
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9",
+    "kernel": "flydsl_moe_stage1",
+    "key": [
+     24,
+     1152,
+     5120,
+     385,
+     7
+    ],
+    "level": "captured",
+    "repository": "aiter",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x64x256_w3_gui_kw2_fp8",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t8": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 107.891,
+    "production_us": 110.611,
+    "run": "release"
+   },
+   "production": {
+    "call": {
+     "b_nt": 2,
+     "gate_mode": "interleave",
+     "k_batch": 1,
+     "k_wave": 1,
+     "out_dtype": "bf16",
+     "tile_k": 256,
+     "tile_m": 32,
+     "tile_n": 128,
+     "use_async_copy": true,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x128x256_w2_gui",
+    "key": [
+     128,
+     576,
+     5120,
+     385,
+     7
+    ],
+    "level": "heuristic",
+    "repository": "aiter",
+    "table": "tuned_fmoe"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261111",
+    "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x128x256_w2_gui",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "flydsl_moe1_afp8_wfp4_bf16_t32x128x256_w2_gui",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 128,
+     "use_async_copy": true,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  }
+ },
+ "task": "moe-stage1.a8w4.decode"
+}

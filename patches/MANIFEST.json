@@ -1,0 +1,50 @@
+{
+ "aiter-flydsl-7a8a0a37.patch": {
+  "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+ },
+ "aiter-flydsl-bmm-mxfp8-7a8a0a37.patch": {
+  "sha256": "9c8a1d474969e225f64ccd65677c0ca72aee60d48d1381ffbd851d63acf19f68"
+ },
+ "aiter-flydsl-paged-mqa-logits-7a8a0a37.patch": {
+  "sha256": "614e615d86fdcd384ac76b0fb0d66e63845612a742ecf7d28459abb87705a2d4"
+ },
+ "aiter-flydsl-topk-7a8a0a37.patch": {
+  "sha256": "f0a6c40b26d5f1e0f5881a5eb7027fccfcb37e30abf7b7a47b0acee083689c62"
+ },
+ "bmm-mxfp8-4wave-rowmajor-x-scale.patch": {
+  "sha256": "4c81eb3f26214f843054c79620033a2f39e33f1413c23602e3252190c1b3a9bd"
+ },
+ "mla-prefill-varlen.patch": {
+  "sha256": "e4b0c799913f3e8b2d65c9a6a24b9231782b3e50cd2cce9e979bb641bb528cdd"
+ },
+ "mla-prefill.patch": {
+  "sha256": "6caf9602afdff766c92c806852be2eef794d1477f818c984e1c58a2461640b26"
+ },
+ "moe-a16w4-layer.patch": {
+  "sha256": "5b620e2f93942ebab5f6cb5a6a7d4044710c9f56fb0e85678f85e9edbb262642"
+ },
+ "moe-blockscale-2stage.patch": {
+  "sha256": "f7a8d057ea370e946ca6504a707d8357722b292ea732724d7774dc2ceb9e7a04"
+ },
+ "moe-fp8-b32.patch": {
+  "sha256": "bebfa8883beba2d4be60c7321f9b021a04f453384340e6422af97ddfd4cc8c6e"
+ },
+ "mxfp8-gemm-8wave-bf16-activation.patch": {
+  "sha256": "3f907bda8c4aedf2eec29389b5d372c53b5842027eda6be136e636dc076b2b68"
+ },
+ "mxfp8-gemm-8wave-partial-scale-group.patch": {
+  "sha256": "54bba40e121163735a140b5389ba0e3b3319229efa9d72e9d521f4229a13815d"
+ },
+ "pa-decode-ragged-partitions.patch": {
+  "sha256": "faf580d528b60a8e702cdffbda07e583bc5d7913884afa0f0562efec93b4b142"
+ },
+ "pa-decode-ragged.patch": {
+  "sha256": "9514ea1fbe20e2aea63a9fddac322b8c1c266ca1138c12b22aa07e12eaa42759"
+ },
+ "sgl-amd-mono-glm53-b444319c.patch": {
+  "sha256": "b1d6c4392de200b3150758d91920391d15aefe0ba1b836dbe0d451bcca6401b8"
+ },
+ "vllm-dsv41-mono-9c1d45c2.patch": {
+  "sha256": "ff3d7754610ebd7b16da3927bf264b5114bd5fa9de9b0cc20900620e4bc17146"
+ }
+}

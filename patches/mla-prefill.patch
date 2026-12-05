@@ -1,0 +1,169 @@
+Stock patch: mla-prefill
+Starting kernel (written for this benchmark): bf16 MLA prefill in MHA form with QK head dim 192 and V head dim 128.
+Q, K and V are zero-padded to 256 dims by a FlyDSL copy kernel and run through FlyDSL's generic flash attention;
+correct at every shape, not tuned (the padding and copies are the obvious first things to remove).
+
+diff --git a/kernels/attention/mla_prefill.py b/kernels/attention/mla_prefill.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a13f95062ef135ae57f61a8425ff8252ad707da2
+--- /dev/null
++++ b/kernels/attention/mla_prefill.py
+@@ -0,0 +1,158 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (c) 2025 FlyDSL Project Contributors
++
++"""MLA prefill attention in its MHA form: bf16, QK head dim 192, V head dim 128, bottom-right causal.
++
++The form DeepSeek-style MLA models (Kimi-K3 on MI355X under SGLang and vLLM) prefill in: the latent cache is
++up-projected to per-head keys (128 "nope" dims plus the 64 shared rope dims) and values (128), and the chunk's new
++query tokens attend to the request's whole context, its cached prefix and themselves:
++
++* ``q``      [M, H, Dqk]  bf16, the chunk's M new tokens (rows contiguous; a head's dims contiguous)
++* ``k``      [N, H, Dqk]  bf16, the context's N = prefix + M keys in token order
++* ``v``      [N, H, Dv]   bf16, the same tokens' values; a strided view is accepted (production slices it out of the
++             key-value up-projection's [N, H, nope + Dv] output)
++* ``output`` [M, H, Dv]   bf16; query row i (0..M-1) attends keys 0 .. N - M + i (FlashAttention's bottom-right
++             causal alignment), ``softmax(q k^T * softmax_scale) v``
++
++The bench's starting kernel (the stock patch ``mla-prefill``): FlyDSL's generic bf16 flash attention
++(``kernels/attention/flash_attn_generic.py``) has no QK head dim of 192 (its row loads need head_dim / 16 to divide
++the block) and no V head dim apart from the QK one, so this entry zero-pads Q, K and V to 256 dims with a FlyDSL copy
++kernel, runs the generic kernel at head dim 256 with the 192-dim softmax scale (zero dims add nothing to Q.K), and
++copies the first Dv output dims back. Correct at every shape; the padding (a third more QK work, twice the PV work,
++and the copies) is the obvious first thing to remove.
++"""
++
++import functools
++import math
++
++import torch
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++from flydsl.expr import gpu
++from kernels.attention.flash_attn_generic import build_flash_attn_func_module
++from kernels.common import buffer_ops
++
++__all__ = ["mla_prefill", "PAD_DIM"]
++
++#: The head dim the generic kernel runs at.
++PAD_DIM = 256
++#: bf16 elements a thread moves at once (16 bytes, 4 dwords).
++_VEC = 8
++_THREADS = 256
++
++
++@functools.lru_cache(maxsize=None)
++def _build_widen(src_width: int, dst_width: int):
++    """A FlyDSL copy kernel over rows of (token, head): row r of the destination ([rows, dst_width], contiguous) gets
++    the first min(src_width, dst_width) elements of the source row (token r // heads at ``stride_token``, head
++    r % heads at ``stride_head``, elements contiguous) and zeros after them."""
++    assert src_width % _VEC == 0 and dst_width % _VEC == 0
++    chunks = dst_width // _VEC
++    copied = min(src_width, dst_width) // _VEC
++
++    @flyc.kernel(known_block_size=[_THREADS, 1, 1])
++    def widen_kernel(
++        Src: fx.Tensor,
++        Dst: fx.Tensor,
++        rows: fx.Int32,
++        heads: fx.Int32,
++        stride_token: fx.Int32,
++        stride_head: fx.Int32,
++        dst_bytes: fx.Int32,
++    ):
++        tid = fx.Int32(gpu.thread_id("x"))
++        bid = fx.Int32(gpu.block_id("x"))
++        idx = bid * fx.Int32(_THREADS) + tid
++        row = idx // fx.Int32(chunks)
++        chunk = idx % fx.Int32(chunks)
++        valid = row < rows
++        safe_row = valid.select(row, fx.Int32(0))
++        token = safe_row // heads
++        head = safe_row % heads
++        take = valid & (chunk < fx.Int32(copied))
++        src_elem = token * stride_token + head * stride_head + chunk * fx.Int32(_VEC)
++        src_dword = take.select(src_elem // fx.Int32(2), fx.Int32(0))
++        src_rsrc = buffer_ops.create_buffer_resource(Src, max_size=True)
++        dst_rsrc = buffer_ops.create_buffer_resource(Dst, max_size=False, num_records_bytes=dst_bytes)
++        loaded = buffer_ops.buffer_load(src_rsrc, src_dword, vec_width=4, dtype=fx.Int32)
++        data = take.select(fx.Vector(loaded), fx.full(4, 0, fx.Int32))
++        dst_byte = (safe_row * fx.Int32(dst_width) + chunk * fx.Int32(_VEC)) * fx.Int32(2)
++        buffer_ops.buffer_store(data, dst_rsrc, dst_byte, mask=valid, offset_is_bytes=True)
++
++    @flyc.jit
++    def launch_widen(
++        Src: fx.Tensor,
++        Dst: fx.Tensor,
++        rows: fx.Int32,
++        heads: fx.Int32,
++        stride_token: fx.Int32,
++        stride_head: fx.Int32,
++        dst_bytes: fx.Int32,
++        grid: fx.Int32,
++        stream: fx.Stream = fx.Stream(None),
++    ):
++        widen_kernel(Src, Dst, rows, heads, stride_token, stride_head, dst_bytes).launch(
++            grid=(fx.Index(grid), 1, 1), block=(_THREADS, 1, 1), stream=stream
++        )
++
++    return launch_widen
++
++
++def _span(t: torch.Tensor) -> torch.Tensor:
++    """A 1-D view of the memory `t` spans, from its first element (strided views included)."""
++    span = 1 + sum((size - 1) * stride for size, stride in zip(t.shape, t.stride()))
++    return t.as_strided((span,), (1,), t.storage_offset())
++
++
++def _widen(src: torch.Tensor, dst: torch.Tensor, stream) -> None:
++    """dst [T, H, W'] (contiguous) <- src [T, H, W] (a head's elements contiguous), zero past W or cut at W'."""
++    tokens, heads, width = src.shape
++    if src.stride(-1) != 1 or src.stride(0) % 2 or src.stride(1) % 2:
++        raise ValueError("mla_prefill: each head's dims must be contiguous and rows 4-byte aligned")
++    rows = tokens * heads
++    total = rows * (dst.shape[-1] // _VEC)
++    if dst.numel() * 2 >= 2**31 or (src.storage_offset() + _span(src).numel()) * 2 >= 2**31:
++        raise ValueError("mla_prefill: operands above 2 GiB need 64-bit offsets")
++    launch = _build_widen(width, dst.shape[-1])
++    launch(_span(src), dst.view(-1), rows, heads, src.stride(0), src.stride(1), dst.numel() * 2,
++           -(-total // _THREADS), stream=stream)
++
++
++@functools.lru_cache(maxsize=None)
++def _attention(heads: int, cross: bool, scale: float):
++    return build_flash_attn_func_module(num_heads=heads, head_dim=PAD_DIM, causal=True, dtype_str="bf16",
++                                        sm_scale=scale, num_kv_heads=heads, cross_seqlen=cross)
++
++
++def mla_prefill(output, q, k, v, softmax_scale=None, stream=None):
++    """output [M, H, Dv] <- causal attention of the M queries `q` [M, H, Dqk] over the N keys `k` [N, H, Dqk] and
++    values `v` [N, H, Dv], query i attending keys 0 .. N - M + i; bf16 throughout, Dqk and Dv at most 256 and
++    multiples of 8. `softmax_scale` defaults to Dqk ** -0.5."""
++    M, H, D = q.shape
++    N = k.shape[0]
++    Dv = v.shape[-1]
++    if k.shape != (N, H, D) or v.shape[:2] != (N, H) or output.shape != (M, H, Dv):
++        raise ValueError("mla_prefill: q [M, H, D], k [N, H, D], v [N, H, Dv], output [M, H, Dv]")
++    if not (q.dtype == k.dtype == v.dtype == output.dtype == torch.bfloat16):
++        raise ValueError("mla_prefill: bf16 operands")
++    if N < M or M < 1 or max(D, Dv) > PAD_DIM:
++        raise ValueError("mla_prefill: 1 <= M <= N and head dims up to 256")
++    scale = float(D ** -0.5 if softmax_scale is None else softmax_scale)
++    if stream is None:
++        stream = torch.cuda.current_stream(q.device)
++    q_pad = torch.empty((1, M, H, PAD_DIM), dtype=q.dtype, device=q.device)
++    k_pad = torch.empty((1, N, H, PAD_DIM), dtype=q.dtype, device=q.device)
++    v_pad = torch.empty((1, N, H, PAD_DIM), dtype=q.dtype, device=q.device)
++    o_pad = torch.empty((1, M, H, PAD_DIM), dtype=q.dtype, device=q.device)
++    _widen(q, q_pad[0], stream)
++    _widen(k, k_pad[0], stream)
++    _widen(v, v_pad[0], stream)
++    cross = M != N
++    kw = {"seq_len_kv": N} if cross else {}
++    _attention(H, cross, scale)(q_pad, k_pad, v_pad, o_pad, 1, M, lse=None, stream=stream, **kw)
++    if output.is_contiguous():
++        _widen(o_pad[0], output, stream)
++    else:
++        raise ValueError("mla_prefill: output must be contiguous")
++    return output

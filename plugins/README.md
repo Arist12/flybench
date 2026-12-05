@@ -1,0 +1,1 @@
+`flydsl-gfx950/`: optional, agent-side FlyDSL 0.5.5 / gfx950 kernel-optimization skills, not part of the benchmark and never mounted in `/job`; load it explicitly (for example `--plugin-dir plugins/flydsl-gfx950`) to use or A/B test it. Its sources and licenses are in the repository's `NOTICE`.

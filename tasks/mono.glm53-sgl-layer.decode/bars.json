@@ -1,0 +1,620 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     512,
+     2
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   }
+  },
+  "t10": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 215.663,
+    "production_us": 220.703,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     8,
+     131072,
+     1,
+     4
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "glm53_hip",
+     "library": "flydsl",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t11": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 216.877,
+    "production_us": 224.524,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     8,
+     262144,
+     1,
+     4
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "glm53_hip",
+     "library": "flydsl",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t12": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 88.822,
+    "production_us": 90.061,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     240000,
+     2
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "glm53_hip",
+     "library": "flydsl-fork",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t2": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 110.281,
+    "production_us": 111.022,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     4096,
+     1
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "glm53_hip",
+     "library": "flydsl-fork",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 112.602,
+    "production_us": 113.186,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     32768,
+     1
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "glm53_hip",
+     "library": "flydsl-fork",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 121.722,
+    "production_us": 122.781,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     4,
+     131072,
+     1,
+     4
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "glm53_hip",
+     "library": "flydsl-fork",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t5": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 128.622,
+    "production_us": 129.022,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     4,
+     262144,
+     1,
+     4
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "glm53_hip",
+     "library": "flydsl-fork",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t6": {
+   "bar": {
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     240000,
+     1
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   }
+  },
+  "t7": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 107.242,
+    "production_us": 107.943,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     500000,
+     1
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "glm53_hip",
+     "library": "flydsl-fork",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t8": {
+   "bar": {
+    "kernel": "glm53 monokernel, width 8",
+    "library": "flydsl",
+    "set_by": "upstream dispatch",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "upstream",
+   "opportunity": {
+    "flydsl_us": 164.36,
+    "production_us": 167.821,
+    "run": "calibration"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     4096,
+     1
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "upstream_commit": "b444319cecf484e6eb4d08499750a13d7fff206f"
+  },
+  "t9": {
+   "bar": {
+    "kernel": "glm53 monokernel, width 8",
+    "library": "flydsl",
+    "set_by": "upstream dispatch",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_glm53",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "one launch a covered layer in every verify step of one or two requests (4 or 8 rows): ATOM caches with kv_fp8, SGLang's paged FP8 index cache (index_paged, index_shuffled, 64-token pages) on the 18 MoE layers that run the indexer, index_max_seq 1,048,576 (the served context), the block-FP8 linears and experts in AITER's (16, 16) layout (fp8_shuffled)",
+     "engine": "SGLang with --enable-amd-monokernel: InferenceX glm5.3-fp8-mi355x-sglang-agentic-mtp (GLM-5.3 FP8, TP8, EAGLE 3/1/4, --kv-cache-dtype fp8_e4m3) and the production's GLM-5.3 FP8 TP4 server (GLM-5.3@sglang-tp4-fp8-eagle), in the same image",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105 (33efb7dc): sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.9.1+rocm7.2.0; the environment carries its code at those commits and the 0.4.0 release",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947, aiter 285579b6211b0da30f35b91a890c29c823597cd1, FlyDSL 0.4.0 (lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105, the captures' image)",
+     "site": "sgl_amd_mono/glm53/spec.py -> gfx950/runner.py Glm53Runtime, Glm53LayerOp.launch -> gfx950/kernel.py build_glm5_monokernel (FlyDSL, adapted from aiter pull request 6173)"
+    }
+   },
+   "launch": {},
+   "launch_from": "upstream",
+   "opportunity": {
+    "flydsl_us": 172.595,
+    "production_us": 176.51,
+    "run": "calibration"
+   },
+   "production": {
+    "kernel": "glm53_hip",
+    "key": [
+     32768,
+     1
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono glm53 monokernel",
+    "kernel": "glm53_hip",
+    "library": "flydsl-fork",
+    "repository": "sgl-amd-mono"
+   },
+   "upstream_commit": "b444319cecf484e6eb4d08499750a13d7fff206f"
+  }
+ },
+ "task": "mono.glm53-sgl-layer.decode"
+}

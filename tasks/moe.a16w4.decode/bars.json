@@ -1,0 +1,142 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_a16w4",
+    "environment": {
+     "manifest": "b69c31852ebcb2ece0ce1a62b3b107c2e3b6e50e4c6150703da8c63162788bb9",
+     "name": "sglang-285579b6-fmoe"
+    },
+    "kwargs": {
+     "kernel": "fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32"
+    },
+    "library": "asm",
+    "production": {
+     "call": "fused_moe(hidden bf16 [M, K], w1 fp4x2 [E, 2N, K/2], w2 fp4x2 [E, K, N/2] (shuffle_weight 16x16), topk_weights, topk_ids, quant_type=QuantType.per_1x32, w1_scale / w2_scale e8m0 (e8m0_shuffle), activation Silu): get_2stage_cfgs takes the qwen3_8_2400b_fp4 tuned row (run_1stage, xbf16, flat), moe_sorting(flat=True) passes the top-k through unsorted, and fused_moe_1stage runs fmoe_g1u1 with the asm kernel: it routes, quantizes the bf16 tokens and the intermediate to MX fp4 and runs both stages in one launch",
+     "engine": "SGLang (aiter MoE path) on gfx950",
+     "image": "aiter 285579b6 in SGLang's gfx950 ROCm 7.2 images built before 2026-11-17 (the cookbook's Qwen3.8 recipes)",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 (aiter/fused_moe.py, aiter/configs/model_configs/qwen3_8_2400b_fp4_tuned_fmoe.csv)",
+     "site": "SGLang main 22df117 python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4_moe.py QuarkW4A4MXFp4MoEMethod -> MoeRunner (AITER) -> aiter.fused_moe.fused_moe (the cookbook's Qwen3.8-2.4T-A95B TP8 MXFP4 cell, SGLANG_USE_AITER=1)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.fused_moe.fused_moe_1stage",
+    "kernel": "_ZN5aiter47fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32E",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  },
+  "t2": {
+   "bar": {
+    "kernel": "fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_a16w4",
+    "environment": {
+     "manifest": "b69c31852ebcb2ece0ce1a62b3b107c2e3b6e50e4c6150703da8c63162788bb9",
+     "name": "sglang-285579b6-fmoe"
+    },
+    "kwargs": {
+     "kernel": "fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32"
+    },
+    "library": "asm",
+    "production": {
+     "call": "fused_moe(hidden bf16 [M, K], w1 fp4x2 [E, 2N, K/2], w2 fp4x2 [E, K, N/2] (shuffle_weight 16x16), topk_weights, topk_ids, quant_type=QuantType.per_1x32, w1_scale / w2_scale e8m0 (e8m0_shuffle), activation Silu): get_2stage_cfgs takes the qwen3_8_2400b_fp4 tuned row (run_1stage, xbf16, flat), moe_sorting(flat=True) passes the top-k through unsorted, and fused_moe_1stage runs fmoe_g1u1 with the asm kernel: it routes, quantizes the bf16 tokens and the intermediate to MX fp4 and runs both stages in one launch",
+     "engine": "SGLang (aiter MoE path) on gfx950",
+     "image": "aiter 285579b6 in SGLang's gfx950 ROCm 7.2 images built before 2026-11-17 (the cookbook's Qwen3.8 recipes)",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 (aiter/fused_moe.py, aiter/configs/model_configs/qwen3_8_2400b_fp4_tuned_fmoe.csv)",
+     "site": "SGLang main 22df117 python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4_moe.py QuarkW4A4MXFp4MoEMethod -> MoeRunner (AITER) -> aiter.fused_moe.fused_moe (the cookbook's Qwen3.8-2.4T-A95B TP8 MXFP4 cell, SGLANG_USE_AITER=1)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.fused_moe.fused_moe_1stage",
+    "kernel": "_ZN5aiter47fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32E",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_a16w4",
+    "environment": {
+     "manifest": "b69c31852ebcb2ece0ce1a62b3b107c2e3b6e50e4c6150703da8c63162788bb9",
+     "name": "sglang-285579b6-fmoe"
+    },
+    "kwargs": {
+     "kernel": "fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32"
+    },
+    "library": "asm",
+    "production": {
+     "call": "fused_moe(hidden bf16 [M, K], w1 fp4x2 [E, 2N, K/2], w2 fp4x2 [E, K, N/2] (shuffle_weight 16x16), topk_weights, topk_ids, quant_type=QuantType.per_1x32, w1_scale / w2_scale e8m0 (e8m0_shuffle), activation Silu): get_2stage_cfgs takes the qwen3_8_2400b_fp4 tuned row (run_1stage, xbf16, flat), moe_sorting(flat=True) passes the top-k through unsorted, and fused_moe_1stage runs fmoe_g1u1 with the asm kernel: it routes, quantizes the bf16 tokens and the intermediate to MX fp4 and runs both stages in one launch",
+     "engine": "SGLang (aiter MoE path) on gfx950",
+     "image": "aiter 285579b6 in SGLang's gfx950 ROCm 7.2 images built before 2026-11-17 (the cookbook's Qwen3.8 recipes)",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 (aiter/fused_moe.py, aiter/configs/model_configs/qwen3_8_2400b_fp4_tuned_fmoe.csv)",
+     "site": "SGLang main 22df117 python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4_moe.py QuarkW4A4MXFp4MoEMethod -> MoeRunner (AITER) -> aiter.fused_moe.fused_moe (the cookbook's Qwen3.8-2.4T-A95B TP8 MXFP4 cell, SGLANG_USE_AITER=1)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.fused_moe.fused_moe_1stage",
+    "kernel": "_ZN5aiter47fmoe_bf16_pertokenMXfp4_g1u1_flat_vs_silu_16x32E",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "fmoe_bf16_pertokenMXfp4_g1u1_flat_novs_silu_16x256",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_a16w4",
+    "environment": {
+     "manifest": "b69c31852ebcb2ece0ce1a62b3b107c2e3b6e50e4c6150703da8c63162788bb9",
+     "name": "sglang-285579b6-fmoe"
+    },
+    "kwargs": {
+     "kernel": "fmoe_bf16_pertokenMXfp4_g1u1_flat_novs_silu_16x256"
+    },
+    "library": "asm",
+    "production": {
+     "call": "fused_moe(hidden bf16 [M, K], w1 fp4x2 [E, 2N, K/2], w2 fp4x2 [E, K, N/2] (shuffle_weight 16x16), topk_weights, topk_ids, quant_type=QuantType.per_1x32, w1_scale / w2_scale e8m0 (e8m0_shuffle), activation Silu): get_2stage_cfgs takes the qwen3_8_2400b_fp4 tuned row (run_1stage, xbf16, flat), moe_sorting(flat=True) passes the top-k through unsorted, and fused_moe_1stage runs fmoe_g1u1 with the asm kernel: it routes, quantizes the bf16 tokens and the intermediate to MX fp4 and runs both stages in one launch",
+     "engine": "SGLang (aiter MoE path) on gfx950",
+     "image": "aiter 285579b6 in SGLang's gfx950 ROCm 7.2 images built before 2026-11-17 (the cookbook's Qwen3.8 recipes)",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 (aiter/fused_moe.py, aiter/configs/model_configs/qwen3_8_2400b_fp4_tuned_fmoe.csv)",
+     "site": "SGLang main 22df117 python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4_moe.py QuarkW4A4MXFp4MoEMethod -> MoeRunner (AITER) -> aiter.fused_moe.fused_moe (the cookbook's Qwen3.8-2.4T-A95B TP8 MXFP4 cell, SGLANG_USE_AITER=1)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.fused_moe.fused_moe_1stage",
+    "kernel": "_ZN5aiter50fmoe_bf16_pertokenMXfp4_g1u1_flat_novs_silu_16x256E",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "moe.a16w4.decode"
+}

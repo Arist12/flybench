@@ -1,0 +1,270 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "flydsl_moe_stage2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_moe_stage2",
+    "key": [
+     6,
+     2048,
+     6144,
+     65,
+     9
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2_fp4",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t2": {
+   "bar": {
+    "kernel": "flydsl_moe_stage2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_moe_stage2",
+    "key": [
+     12,
+     2048,
+     6144,
+     65,
+     9
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2_fp4",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "flydsl_moe_stage2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_moe_stage2",
+    "key": [
+     48,
+     768,
+     2560,
+     513,
+     11
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "flydsl_moe_stage2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_moe_stage2",
+    "key": [
+     48,
+     2048,
+     6144,
+     65,
+     9
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2_fp4",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t5": {
+   "bar": {
+    "kernel": "flydsl_moe_stage2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_moe_stage2",
+    "key": [
+     84,
+     2048,
+     6144,
+     65,
+     9
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc8159e2f6063318120d0bc0e949",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t6": {
+   "bar": {
+    "kernel": "flydsl_moe_stage2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_moe_stage2",
+    "key": [
+     96,
+     768,
+     2560,
+     513,
+     11
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t7": {
+   "bar": {
+    "kernel": "flydsl_moe_stage2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_moe_stage2",
+    "key": [
+     192,
+     768,
+     2560,
+     513,
+     11
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t8": {
+   "bar": {
+    "kernel": "flydsl_moe_stage2",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_moe_stage2",
+    "key": [
+     320,
+     768,
+     2560,
+     513,
+     11
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261031@sha256:3867dc07ba2530f914e1f210ed829f7a572a75286c8c362dbc22cbecf9b5a7e6",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "moe-stage2.a4w4.decode"
+}

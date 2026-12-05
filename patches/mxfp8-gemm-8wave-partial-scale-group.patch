@@ -1,0 +1,22 @@
+Stock patch: mxfp8-gemm-8wave-partial-scale-group
+Fix: the 8-wave MXFP8 GEMM's preshuffled scale readers bounded the scale buffers by rows, not by whole 32-row groups,
+so rows past the last full group read zero scales when M or N is not a multiple of 32. The readers are now bounded
+in whole groups; at multiples of 32 the bound is unchanged.
+
+diff --git a/kernels/gemm/mxfp8_gemm_8wave.py b/kernels/gemm/mxfp8_gemm_8wave.py
+index 405076fa84361c8c974c85bcecb3b0be58548e08..815a29d2ecb8dacb52267838cd97b82bcffb5000 100644
+--- a/kernels/gemm/mxfp8_gemm_8wave.py
++++ b/kernels/gemm/mxfp8_gemm_8wave.py
+@@ -311,8 +311,10 @@ def compile_mxfp8_gemm_8w(
+         store_c = StoreC(None, None, C, c_m, c_n, mfma.idx, N_TILES_A, N_TILES_B)
+ 
+         if const_expr(scale_preshuffled):
+-            a_sc = ScalePreshuffledS2R(A_scale, c_m, K, N_TILES_A)
+-            b_sc = ScalePreshuffledS2R(B_scale, c_n, K, N_TILES_B)
++            # shuffle_scale_w4 spreads each 32-row group's scales over the group's whole block: a bound at c_m
++            # (c_n) rows cuts off scales of a partial last group's rows (read as zero), so bound in whole groups.
++            a_sc = ScalePreshuffledS2R(A_scale, ceildiv(c_m, 32) * 32, K, N_TILES_A)
++            b_sc = ScalePreshuffledS2R(B_scale, ceildiv(c_n, 32) * 32, K, N_TILES_B)
+         else:
+             raw_sc = ScaleRawLds(
+                 A_scale,

@@ -1,0 +1,969 @@
+{
+ "schema": "flybench.task/1",
+ "id": "gemm.bf16.prefill",
+ "title": "bf16 GEMM",
+ "family": "gemm",
+ "starter_origin": "upstream",
+ "models": [
+  "DeepSeek-V4-Pro",
+  "DeepSeek-V4.1-Flash",
+  "GLM-5.3",
+  "Kimi-K3",
+  "Kimi-K3.1-Pro",
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.aiter.kernels.gemm_a16w16_gfx950",
+  "symbols": [
+   "gemm_a16w16"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_gemm_a16w16.py"
+  ],
+  "expect": {
+   "passed": 17,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16",
+  "bf16-f32out",
+  "fp16"
+ ],
+ "distributions": [
+  "uniform"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "atol": 7.8e-06,
+    "rtol": 0.0078125
+   },
+   "bf16-f32out": {
+    "atol": 7.8e-06,
+    "rtol": 0.0078125
+   },
+   "fp16": {
+    "atol": 5.7e-06,
+    "rtol": 0.0009765625
+   }
+  }
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 10,
+  "warmup_calls": 3,
+  "compile_budget_s": 1800,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-eager",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "K": 7168,
+    "M": 448,
+    "N": 6288,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t2",
+    "K": 1536,
+    "M": 448,
+    "N": 7168,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t3",
+    "K": 768,
+    "M": 4096,
+    "N": 7168,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t4",
+    "K": 7168,
+    "M": 15360,
+    "N": 3584,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t5",
+    "K": 768,
+    "M": 15360,
+    "N": 7168,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t6",
+    "K": 7168,
+    "M": 16384,
+    "N": 64,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t7",
+    "K": 2560,
+    "M": 16384,
+    "N": 2560,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t8",
+    "K": 768,
+    "M": 32768,
+    "N": 7168,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1",
+    "K": 768,
+    "M": 16384,
+    "N": 7168,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2",
+    "K": 6144,
+    "M": 2944,
+    "N": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c3",
+    "K": 5120,
+    "M": 16384,
+    "N": 32,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c4",
+    "K": 7168,
+    "M": 16384,
+    "N": 128,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c5",
+    "K": 7168,
+    "M": 96,
+    "N": 6288,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c6",
+    "K": 7168,
+    "M": 32768,
+    "N": 128,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c7",
+    "K": 7168,
+    "M": 96,
+    "N": 3584,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c8",
+    "K": 3584,
+    "M": 256,
+    "N": 7168,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c9",
+    "K": 7168,
+    "M": 448,
+    "N": 1536,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c10",
+    "K": 7168,
+    "M": 16384,
+    "N": 32,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c11",
+    "K": 768,
+    "M": 5888,
+    "N": 7168,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t2",
+   "t3",
+   "t4",
+   "t5",
+   "t6",
+   "t7",
+   "t8"
+  ],
+  "family": {
+   "K": [
+    512,
+    8192
+   ],
+   "M": [
+    1,
+    32768
+   ],
+   "N": [
+    32,
+    248320
+   ],
+   "dtypes": [
+    "bf16",
+    "bf16-f32out",
+    "fp16"
+   ],
+   "max_elements": 549755813888,
+   "by_dtype": {
+    "bf16-f32out": {
+     "M": [
+      1,
+      128
+     ]
+    }
+   }
+  },
+  "edges": [
+   {
+    "M": 1,
+    "dtype": "bf16"
+   },
+   {
+    "K": "min",
+    "M": 1,
+    "N": "min",
+    "dtype": "fp16"
+   },
+   {
+    "M": "prime",
+    "N": {
+     "mod": [
+      256,
+      64
+     ]
+    }
+   },
+   {
+    "M": {
+     "mod": [
+      256,
+      255
+     ]
+    },
+    "N": {
+     "mod": [
+      256,
+      192
+     ]
+    }
+   },
+   {
+    "K": {
+     "mod": [
+      256,
+      128
+     ]
+    },
+    "M": {
+     "below": 33
+    }
+   },
+   {
+    "M": {
+     "below": 33
+    },
+    "N": "max"
+   },
+   {
+    "K": "max",
+    "M": {
+     "mod": [
+      256,
+      1
+     ]
+    }
+   },
+   {
+    "M": "max",
+    "dtype": "fp16"
+   },
+   {
+    "K": {
+     "mod": [
+      256,
+      128
+     ]
+    },
+    "M": {
+     "below": 33
+    },
+    "N": "max",
+    "dtype": "bf16"
+   },
+   {
+    "K": {
+     "mod": [
+      256,
+      128
+     ]
+    },
+    "M": {
+     "below": 33
+    },
+    "N": "max",
+    "dtype": "fp16"
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(linear).fused_qkvg_proj",
+      "self_attn(linear).f_a_proj",
+      "self_attn(linear).b_proj"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t2": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(linear).o_proj",
+      "self_attn(MLA).o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t3": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dflash",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    },
+    {
+     "model": "Kimi-K3",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "t4": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.routed_expert_down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.routed_expert_down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.routed_expert_down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t5": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t6": [
+    {
+     "model": "DeepSeek-V4-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-eagle",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "t7": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "sites": [
+      "ple.value_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4-monokernel",
+     "phase": "prefill",
+     "sites": [
+      "ple.value_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t8": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w5-chunk32k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "c1": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dflash",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    }
+   ],
+   "c2": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "sglang-tp4-fp8-eagle",
+     "phase": "prefill",
+     "sites": [
+      "mlp.gate"
+     ],
+     "basis": "derived",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "c3": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "atom",
+     "configuration": "agentx-atom-tp4-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp2-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "atom",
+     "configuration": "agentx-atom-tp2-dspark-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "sglang",
+     "configuration": "sglang-tp2-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer.weights_proj"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "self_attn.indexer.weights_proj"
+     ],
+     "basis": "captured",
+     "recipe": "InferenceX"
+    }
+   ],
+   "c4": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(linear).f_a_proj",
+      "self_attn(MLA).indexer.wk"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w8",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(linear).f_a_proj",
+      "self_attn(MLA).indexer.wk"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dflash",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(linear).f_a_proj",
+      "self_attn(MLA).indexer.wk"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(linear).f_a_proj",
+      "self_attn(MLA).indexer.wk"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "c5": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(linear).fused_qkvg_proj",
+      "self_attn(linear).f_a_proj",
+      "self_attn(linear).b_proj"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "c6": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w5-chunk32k",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(linear).f_a_proj",
+      "self_attn(MLA).indexer.wk"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "c7": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.routed_expert_down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "c8": [
+    {
+     "model": "Kimi-K3",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "mlp.routed_expert_up_proj"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dflash",
+     "phase": "prefill",
+     "sites": [
+      "mlp.routed_expert_up_proj"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    }
+   ],
+   "c9": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA).g_proj",
+      "mlp.shared_experts.gate_up_proj"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "c10": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA).indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w8",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA).indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "sglang-tp8-dflash",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA).indexer.weights_proj"
+     ],
+     "basis": "captured",
+     "recipe": "SGLang cookbook"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w6",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA).indexer.weights_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "c11": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w5-chunk16k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w5-chunk32k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8-dspark-w5-chunk10k",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w8",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp8-dflash-w6",
+     "phase": "prefill",
+     "sites": [
+      "mlp.shared_experts.down_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ]
+  },
+  "excluded": {
+   "c1": "production's deployments dispatch different launches of its FlyDSL kernel here; the shape is checked for correctness and not timed",
+   "c2": "production's flydsl here rounds up to 2149x past the task's bound (its split-K partial sums); under one bound for every side it cannot be the bar, so the shape is checked for correctness and not timed",
+   "c3": "production's kernel here rounds up to 2532x past the task's bound (its split-K partial sums); under one bound for every side it cannot be the bar, so the shape is checked for correctness and not timed",
+   "c4": "production's flydsl_hgemm here rounds up to 3161x past the task's bound (its split-K partial sums); under one bound for every side it cannot be the bar, so the shape is checked for correctness and not timed",
+   "c5": "production's flydsl_hgemm_abf16_wbf16_bf16_t128x128x64x4_ks4_w4x2x1_bias0_ktail0_gm0_pft_gfx950 here rounds up to 2914x past the task's bound (its split-K partial sums); under one bound for every side it cannot be the bar, so the shape is checked for correctness and not timed",
+   "c6": "production runs torch here, which this release does not run as a bar; the shape is checked for correctness and not timed",
+   "c7": "production's flydsl_hgemm_abf16_wbf16_bf16_t64x64x64x4_ks4_w2x2x1_bias0_ktail0_gm0_pft_gfx950 here rounds up to 2473x past the task's bound (its split-K partial sums); under one bound for every side it cannot be the bar, so the shape is checked for correctness and not timed",
+   "c8": "production runs auto here, which this release does not run as a bar; the shape is checked for correctness and not timed",
+   "c9": "production runs native here, which this release does not run as a bar; the shape is checked for correctness and not timed",
+   "c10": "production's deployments dispatch different launches of its FlyDSL kernel here; the shape is checked for correctness and not timed",
+   "c11": "production's deployments dispatch different launches of its FlyDSL kernel here; the shape is checked for correctness and not timed"
+  }
+ },
+ "oracle_dtype": "float64"
+}

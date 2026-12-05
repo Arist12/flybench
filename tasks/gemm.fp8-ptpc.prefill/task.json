@@ -1,0 +1,669 @@
+{
+ "schema": "flybench.task/1",
+ "id": "gemm.fp8-ptpc.prefill",
+ "title": "fp8 GEMM, preshuffled weights, per-token / per-channel scales",
+ "family": "gemm",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.aiter.kernels.preshuffle_gemm",
+  "symbols": [
+   "compile_preshuffle_gemm"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/kernels/preshuffle_gemm.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/kernels/preshuffle_gemm.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_preshuffle_gemm.py"
+  ],
+  "expect": {
+   "passed": 8,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8",
+  "int8"
+ ],
+ "distributions": [
+  "normal"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "fp8": {
+    "atol": 0.00018,
+    "rtol": 0.0078125
+   },
+   "int8": {
+    "atol": 1.9e-05,
+    "rtol": 0.0078125
+   }
+  }
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 10,
+  "warmup_calls": 3,
+  "compile_budget_s": 1800,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-eager",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "K": 6144,
+    "M": 448,
+    "N": 2560,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t2",
+    "K": 6144,
+    "M": 1600,
+    "N": 2560,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t3",
+    "K": 6144,
+    "M": 6912,
+    "N": 2560,
+    "dtype": "fp8"
+   },
+   {
+    "id": "t4",
+    "K": 6144,
+    "M": 14208,
+    "N": 2560,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1",
+    "K": 1024,
+    "M": 16,
+    "N": 1024,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c2",
+    "K": 2048,
+    "M": 33,
+    "N": 1024,
+    "dtype": "int8"
+   },
+   {
+    "id": "c3",
+    "K": 7168,
+    "M": 129,
+    "N": 2112,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c4",
+    "K": 2048,
+    "M": 1,
+    "N": 1280,
+    "dtype": "int8"
+   },
+   {
+    "id": "c5",
+    "K": 8192,
+    "M": 16,
+    "N": 5120,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c6",
+    "K": 7168,
+    "M": 256,
+    "N": 2112,
+    "dtype": "int8"
+   },
+   {
+    "id": "c7",
+    "K": 5120,
+    "M": 16,
+    "N": 40960,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c8",
+    "K": 8320,
+    "M": 5120,
+    "N": 5120,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c9",
+    "K": 7168,
+    "M": 1,
+    "N": 36864,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c10",
+    "K": 25600,
+    "M": 2048,
+    "N": 5120,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c11",
+    "K": 16384,
+    "M": 8,
+    "N": 6144,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c12",
+    "K": 4096,
+    "M": 32,
+    "N": 9216,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c13",
+    "K": 7168,
+    "M": 8192,
+    "N": 12288,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c14",
+    "K": 2048,
+    "M": 2048,
+    "N": 16384,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c15",
+    "K": 8320,
+    "M": 9728,
+    "N": 8192,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c16",
+    "K": 8320,
+    "M": 9728,
+    "N": 8192,
+    "dtype": "int8"
+   },
+   {
+    "id": "c17",
+    "K": 5120,
+    "M": 16,
+    "N": 77824,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c18",
+    "K": 7168,
+    "M": 256,
+    "N": 2112,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c19",
+    "K": 7168,
+    "M": 512,
+    "N": 2112,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c20",
+    "K": 8192,
+    "M": 8192,
+    "N": 8192,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c21",
+    "K": 1280,
+    "M": 6,
+    "N": 16384,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c22",
+    "K": 4096,
+    "M": 6,
+    "N": 5120,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c23",
+    "K": 2048,
+    "M": 6,
+    "N": 7168,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c24",
+    "K": 7168,
+    "M": 6,
+    "N": 2048,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c25",
+    "K": 1536,
+    "M": 6,
+    "N": 8192,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c26",
+    "K": 2048,
+    "M": 4,
+    "N": 12288,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c27",
+    "K": 2048,
+    "M": 8,
+    "N": 12288,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c28",
+    "K": 4096,
+    "M": 4,
+    "N": 10240,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c29",
+    "K": 4096,
+    "M": 8,
+    "N": 10240,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c30",
+    "K": 4096,
+    "M": 4,
+    "N": 6144,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c31",
+    "K": 4096,
+    "M": 8,
+    "N": 6144,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c32",
+    "K": 5120,
+    "M": 6,
+    "N": 1792,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c33",
+    "K": 4096,
+    "M": 4,
+    "N": 2048,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c34",
+    "K": 4096,
+    "M": 4,
+    "N": 4096,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c35",
+    "K": 6144,
+    "M": 4,
+    "N": 2624,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c36",
+    "K": 2048,
+    "M": 4,
+    "N": 4096,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c37",
+    "K": 8320,
+    "M": 5120,
+    "N": 2048,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c38",
+    "K": 8320,
+    "M": 5133,
+    "N": 5120,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c39",
+    "K": 8320,
+    "M": 5120,
+    "N": 5120,
+    "dtype": "int8"
+   },
+   {
+    "id": "c40",
+    "K": 8320,
+    "M": 5120,
+    "N": 2048,
+    "dtype": "int8"
+   },
+   {
+    "id": "c41",
+    "K": 8320,
+    "M": 5133,
+    "N": 5120,
+    "dtype": "int8"
+   },
+   {
+    "id": "c42",
+    "K": 4096,
+    "M": 12,
+    "N": 6144,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c43",
+    "K": 6144,
+    "M": 8,
+    "N": 2624,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c44",
+    "K": 4096,
+    "M": 8,
+    "N": 4096,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c45",
+    "K": 4096,
+    "M": 8,
+    "N": 2048,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c46",
+    "K": 4096,
+    "M": 6,
+    "N": 6144,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c47",
+    "K": 2048,
+    "M": 16,
+    "N": 12288,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c48",
+    "K": 4096,
+    "M": 12,
+    "N": 10240,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c49",
+    "K": 2048,
+    "M": 12,
+    "N": 7168,
+    "dtype": "fp8"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t2",
+   "t3",
+   "t4"
+  ],
+  "family": {
+   "K": [
+    512,
+    8192
+   ],
+   "M": [
+    1,
+    32768
+   ],
+   "N": [
+    64,
+    16384
+   ],
+   "dtypes": [
+    "fp8",
+    "int8"
+   ],
+   "max_elements": 824633720832
+  },
+  "edges": [
+   {
+    "M": 1,
+    "dtype": "fp8"
+   },
+   {
+    "K": "min",
+    "M": 1,
+    "N": "min",
+    "dtype": "int8"
+   },
+   {
+    "M": "prime"
+   },
+   {
+    "M": {
+     "mod": [
+      16,
+      15
+     ]
+    },
+    "N": {
+     "mod": [
+      256,
+      64
+     ]
+    }
+   },
+   {
+    "K": {
+     "mod": [
+      256,
+      128
+     ]
+    },
+    "M": {
+     "below": 33
+    }
+   },
+   {
+    "M": {
+     "below": 33
+    },
+    "N": "max"
+   },
+   {
+    "K": "max",
+    "M": {
+     "mod": [
+      64,
+      33
+     ]
+    }
+   },
+   {
+    "M": "max",
+    "dtype": "int8"
+   },
+   {
+    "K": {
+     "mod": [
+      256,
+      128
+     ]
+    },
+    "M": {
+     "below": 33
+    },
+    "N": "max",
+    "dtype": "fp8"
+   },
+   {
+    "K": {
+     "mod": [
+      256,
+      128
+     ]
+    },
+    "M": {
+     "below": 33
+    },
+    "N": "max",
+    "dtype": "int8"
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "sites": [
+      "linear_attn.out_proj",
+      "self_attn.o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4-monokernel",
+     "phase": "prefill",
+     "sites": [
+      "linear_attn.out_proj",
+      "self_attn.o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t2": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "sites": [
+      "linear_attn.out_proj",
+      "self_attn.o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4-monokernel",
+     "phase": "prefill",
+     "sites": [
+      "linear_attn.out_proj",
+      "self_attn.o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t3": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "sites": [
+      "linear_attn.out_proj",
+      "self_attn.o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4-monokernel",
+     "phase": "prefill",
+     "sites": [
+      "linear_attn.out_proj",
+      "self_attn.o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t4": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "sites": [
+      "linear_attn.out_proj",
+      "self_attn.o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4-monokernel",
+     "phase": "prefill",
+     "sites": [
+      "linear_attn.out_proj",
+      "self_attn.o_proj"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ]
+  },
+  "excluded": {}
+ },
+ "oracle_dtype": "float64"
+}

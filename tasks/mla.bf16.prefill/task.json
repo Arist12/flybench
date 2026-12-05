@@ -1,0 +1,400 @@
+{
+ "schema": "flybench.task/1",
+ "id": "mla.bf16.prefill",
+ "title": "MLA prefill attention in MHA form, QK 192 / V 128, over a cached prefix",
+ "family": "attention",
+ "starter_origin": "adoption",
+ "models": [
+  "Kimi-K3"
+ ],
+ "entry": {
+  "module": "kernels.attention.mla_prefill",
+  "symbols": [
+   "mla_prefill_varlen"
+  ]
+ },
+ "editable": [
+  "kernels/attention/mla_prefill.py"
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "source_files": [
+  "kernels/attention/mla_prefill.py",
+  "kernels/attention/flash_attn_generic.py",
+  "kernels/attention/flash_attn_utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "mla-prefill.patch",
+   "sha256": "6caf9602afdff766c92c806852be2eef794d1477f818c984e1c58a2461640b26"
+  },
+  {
+   "file": "mla-prefill-varlen.patch",
+   "sha256": "e4b0c799913f3e8b2d65c9a6a24b9231782b3e50cd2cce9e979bb641bb528cdd"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_attention_mla_prefill.py"
+  ],
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "distributions": [
+  "structured",
+  "uniform"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.012
+  },
+  "calibration": "t = 0.012: twice the worst error of production's kernel (vLLM's fmha, 0.0059 x (|ref| + rms/2) over the timed shapes, both distributions, in the release run), above the bf16 attention tasks' 0.01 (paged-attn.bf16.decode); the starting kernel passes it."
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 10,
+  "warmup_calls": 3,
+  "compile_budget_s": 900,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-eager",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "B": 1,
+    "H": 12,
+    "L": 1,
+    "M": 85,
+    "N": 65536,
+    "causal": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t2",
+    "B": 3,
+    "H": 12,
+    "L": 1,
+    "M": 1024,
+    "N": 65536,
+    "causal": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t3",
+    "B": 3,
+    "H": 12,
+    "L": 1,
+    "M": 1024,
+    "N": 16935,
+    "causal": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t4",
+    "B": 3,
+    "H": 12,
+    "L": 1,
+    "M": 1024,
+    "N": 1024,
+    "causal": 2,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t5",
+    "B": 2,
+    "H": 12,
+    "L": 1,
+    "M": 2048,
+    "N": 64932,
+    "causal": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t6",
+    "B": 1,
+    "H": 12,
+    "L": 1,
+    "M": 4096,
+    "N": 65536,
+    "causal": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t7",
+    "B": 1,
+    "H": 12,
+    "L": 1,
+    "M": 4096,
+    "N": 13863,
+    "causal": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t8",
+    "B": 1,
+    "H": 12,
+    "L": 1,
+    "M": 4096,
+    "N": 62884,
+    "causal": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t9",
+    "B": 1,
+    "H": 12,
+    "L": 1,
+    "M": 4096,
+    "N": 34927,
+    "causal": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "t10",
+    "B": 1,
+    "H": 12,
+    "L": 1,
+    "M": 4096,
+    "N": 4096,
+    "causal": 2,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t2",
+   "t3",
+   "t4",
+   "t5",
+   "t6",
+   "t7",
+   "t8",
+   "t9",
+   "t10"
+  ],
+  "family": {
+   "B": [
+    1,
+    3
+   ],
+   "H": [
+    8,
+    12
+   ],
+   "M": [
+    1,
+    8192
+   ],
+   "N": [
+    1,
+    262144
+   ],
+   "causal": [
+    1,
+    2
+   ],
+   "dtypes": [
+    "bf16"
+   ],
+   "max_elements": 9000000000
+  },
+  "edges": [
+   {
+    "B": 1,
+    "M": 1,
+    "N": "min"
+   },
+   {
+    "B": 3,
+    "M": "prime",
+    "N": "prime",
+    "causal": 2
+   },
+   {
+    "B": 2,
+    "H": 8,
+    "M": 4097,
+    "N": 4097,
+    "causal": 2
+   },
+   {
+    "B": 3,
+    "H": 12,
+    "M": 300,
+    "N": "max",
+    "causal": 1
+   },
+   {
+    "M": {
+     "mod": [
+      128,
+      1
+     ]
+    },
+    "N": {
+     "mod": [
+      256,
+      7
+     ]
+    },
+    "causal": 1
+   },
+   {
+    "B": 1,
+    "M": 1,
+    "N": "max",
+    "causal": 1
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t2": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t3": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t4": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t5": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t6": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t7": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t8": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t9": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ],
+   "t10": [
+    {
+     "model": "Kimi-K3",
+     "engine": "vllm",
+     "configuration": "vllm-tp8-dspark",
+     "phase": "prefill",
+     "sites": [
+      "self_attn(MLA)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    }
+   ]
+  },
+  "excluded": {}
+ },
+ "oracle_dtype": "float64"
+}

@@ -1,0 +1,785 @@
+{
+ "schema": "flybench.task/1",
+ "id": "mono.dsv41-vllm-layer.decode",
+ "title": "DeepSeek-V4.1-Flash decode layer at one TP rank under vLLM (monokernels)",
+ "family": "monokernel",
+ "starter_origin": "upstream",
+ "models": [
+  "DeepSeek-V4.1-Flash"
+ ],
+ "entry": {
+  "module": "kernels.monokernel.dsv41.runner",
+  "symbols": [
+   "DSV41MonoLayer"
+  ]
+ },
+ "editable": [
+  "kernels/monokernel/dsv41/__init__.py",
+  "kernels/monokernel/dsv41/attention/__init__.py",
+  "kernels/monokernel/dsv41/attention/back.py",
+  "kernels/monokernel/dsv41/attention/device.py",
+  "kernels/monokernel/dsv41/attention/front.py",
+  "kernels/monokernel/dsv41/attention/gemv.py",
+  "kernels/monokernel/dsv41/attention/plan.py",
+  "kernels/monokernel/dsv41/common/__init__.py",
+  "kernels/monokernel/dsv41/common/arch.py",
+  "kernels/monokernel/dsv41/common/gfx942.py",
+  "kernels/monokernel/dsv41/common/mx.py",
+  "kernels/monokernel/dsv41/common/ops.py",
+  "kernels/monokernel/dsv41/common/peer_memory.py",
+  "kernels/monokernel/dsv41/common/plan.py",
+  "kernels/monokernel/dsv41/common/sync.py",
+  "kernels/monokernel/dsv41/keylist.py",
+  "kernels/monokernel/dsv41/layer.py",
+  "kernels/monokernel/dsv41/runner.py",
+  "kernels/monokernel/dsv41/sources.py",
+  "kernels/monokernel/dsv41/stages/__init__.py",
+  "kernels/monokernel/dsv41/stages/dims.py",
+  "kernels/monokernel/dsv41/stages/gemv.py",
+  "kernels/monokernel/dsv41/stages/moe.py",
+  "kernels/monokernel/dsv41/stages/moe_plan.py",
+  "kernels/monokernel/dsv41/stages/moe_shape.py",
+  "kernels/monokernel/dsv41/stages/router.py",
+  "kernels/monokernel/dsv41/stages/seam.py",
+  "kernels/monokernel/dsv41/weights942.py"
+ ],
+ "subtree": [
+  "kernels/monokernel/"
+ ],
+ "source_files": [
+  "kernels/monokernel/dsv41/__init__.py",
+  "kernels/monokernel/dsv41/attention/__init__.py",
+  "kernels/monokernel/dsv41/attention/back.py",
+  "kernels/monokernel/dsv41/attention/device.py",
+  "kernels/monokernel/dsv41/attention/front.py",
+  "kernels/monokernel/dsv41/attention/gemv.py",
+  "kernels/monokernel/dsv41/attention/plan.py",
+  "kernels/monokernel/dsv41/common/__init__.py",
+  "kernels/monokernel/dsv41/common/arch.py",
+  "kernels/monokernel/dsv41/common/gfx942.py",
+  "kernels/monokernel/dsv41/common/mx.py",
+  "kernels/monokernel/dsv41/common/ops.py",
+  "kernels/monokernel/dsv41/common/peer_memory.py",
+  "kernels/monokernel/dsv41/common/plan.py",
+  "kernels/monokernel/dsv41/common/sync.py",
+  "kernels/monokernel/dsv41/keylist.py",
+  "kernels/monokernel/dsv41/layer.py",
+  "kernels/monokernel/dsv41/runner.py",
+  "kernels/monokernel/dsv41/sources.py",
+  "kernels/monokernel/dsv41/stages/__init__.py",
+  "kernels/monokernel/dsv41/stages/dims.py",
+  "kernels/monokernel/dsv41/stages/gemv.py",
+  "kernels/monokernel/dsv41/stages/moe.py",
+  "kernels/monokernel/dsv41/stages/moe_plan.py",
+  "kernels/monokernel/dsv41/stages/moe_shape.py",
+  "kernels/monokernel/dsv41/stages/router.py",
+  "kernels/monokernel/dsv41/stages/seam.py",
+  "kernels/monokernel/dsv41/weights942.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "vllm-dsv41-mono-9c1d45c2.patch",
+   "sha256": "ff3d7754610ebd7b16da3927bf264b5114bd5fa9de9b0cc20900620e4bc17146"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_monokernel_dsv41_decode_layer.py"
+  ],
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "mxfp4"
+ ],
+ "distributions": [
+  "normal"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "mxfp4": 0.52
+  }
+ },
+ "determinism": "repeat",
+ "timing": {
+  "pairs": 6,
+  "calls_per_block": 5,
+  "warmup_calls": 2,
+  "compile_budget_s": 1200,
+  "trial_timeout_s": 120
+ },
+ "exec_mode": "cold-graph",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "K": 6,
+    "N": 131072,
+    "S": 6,
+    "TP": 2,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp2.w6/decode/1"
+   },
+   {
+    "id": "t2",
+    "K": 4,
+    "N": 131072,
+    "S": 6,
+    "TP": 2,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp2.w6/decode/1"
+   },
+   {
+    "id": "t3",
+    "K": 3,
+    "N": 131072,
+    "S": 6,
+    "TP": 2,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp2.w6/decode/1"
+   },
+   {
+    "id": "t4",
+    "K": 5,
+    "N": 131072,
+    "S": 6,
+    "TP": 2,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp2.w6/decode/1"
+   },
+   {
+    "id": "t5",
+    "K": 5,
+    "N": 131072,
+    "S": 6,
+    "TP": 4,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp4.w6/decode/1"
+   },
+   {
+    "id": "t6",
+    "K": 2,
+    "N": 131072,
+    "S": 6,
+    "TP": 4,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp4.w6/decode/1"
+   },
+   {
+    "id": "t7",
+    "K": 4,
+    "N": 131072,
+    "S": 6,
+    "TP": 4,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp4.w6/decode/1"
+   },
+   {
+    "id": "t8",
+    "K": 1,
+    "N": 131072,
+    "S": 6,
+    "TP": 4,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp4.w6/decode/1"
+   },
+   {
+    "id": "t9",
+    "K": 1,
+    "N": 131072,
+    "S": 6,
+    "TP": 2,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp2.w6/decode/1"
+   },
+   {
+    "id": "t10",
+    "K": 6,
+    "N": 300000,
+    "S": 6,
+    "TP": 2,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp2.w6/decode/1"
+   },
+   {
+    "id": "t11",
+    "K": 2,
+    "N": 131072,
+    "S": 12,
+    "TP": 2,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp2.w6/decode/2"
+   },
+   {
+    "id": "t12",
+    "K": 2,
+    "N": 131072,
+    "S": 48,
+    "TP": 2,
+    "dtype": "mxfp4",
+    "routing": "DeepSeek-V4.1-Flash.vllm.tp2.w6/decode/8"
+   },
+   {
+    "id": "c1",
+    "K": 6,
+    "N": 40000,
+    "S": 6,
+    "TP": 2,
+    "dtype": "mxfp4"
+   },
+   {
+    "id": "c2",
+    "K": 4,
+    "N": 40000,
+    "S": 12,
+    "TP": 2,
+    "dtype": "mxfp4"
+   },
+   {
+    "id": "c3",
+    "K": 4,
+    "N": 40000,
+    "S": 36,
+    "TP": 2,
+    "dtype": "mxfp4"
+   },
+   {
+    "id": "c4",
+    "K": 4,
+    "N": 40000,
+    "S": 48,
+    "TP": 2,
+    "dtype": "mxfp4"
+   },
+   {
+    "id": "c5",
+    "K": 4,
+    "N": 40000,
+    "S": 12,
+    "TP": 4,
+    "dtype": "mxfp4"
+   },
+   {
+    "id": "c6",
+    "K": 6,
+    "N": 40000,
+    "S": 6,
+    "TP": 8,
+    "dtype": "mxfp4"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t2",
+   "t3",
+   "t4",
+   "t5",
+   "t6",
+   "t7",
+   "t8",
+   "t9",
+   "t10",
+   "t11",
+   "t12"
+  ],
+  "family": {
+   "K": [
+    1,
+    8
+   ],
+   "N": [
+    1,
+    1048000
+   ],
+   "S": [
+    1,
+    48
+   ],
+   "TP": [
+    2,
+    8
+   ],
+   "dtypes": [
+    "mxfp4"
+   ]
+  },
+  "edges": [
+   {
+    "K": 1,
+    "N": 1,
+    "S": 1,
+    "TP": 2,
+    "dtype": "mxfp4"
+   },
+   {
+    "K": 4,
+    "S": "max",
+    "TP": 2,
+    "dtype": "mxfp4"
+   },
+   {
+    "K": 5,
+    "N": {
+     "below": 1024
+    },
+    "S": "prime",
+    "dtype": "mxfp4"
+   },
+   {
+    "K": 2,
+    "S": 7,
+    "TP": 4,
+    "dtype": "mxfp4"
+   },
+   {
+    "K": 3,
+    "S": {
+     "mod": [
+      6,
+      5
+     ]
+    },
+    "TP": 2,
+    "dtype": "mxfp4"
+   },
+   {
+    "K": 7,
+    "S": "max",
+    "TP": 2,
+    "dtype": "mxfp4"
+   },
+   {
+    "K": 8,
+    "S": 5,
+    "TP": 8,
+    "dtype": "mxfp4"
+   },
+   {
+    "K": 6,
+    "N": {
+     "below": 512
+    },
+    "S": 13,
+    "TP": 8,
+    "dtype": "mxfp4"
+   }
+  ],
+  "provenance": {
+   "t1": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 6)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk32k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 6)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk8k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 6)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 6)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t2": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 4)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk32k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 4)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk8k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 4)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 4)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t3": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 3)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk32k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 3)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk8k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 3)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 3)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t4": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 5)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk32k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 5)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk8k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 5)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 5)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t5": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp4-dspark-w6",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 5)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t6": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp4-dspark-w6",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 2)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t7": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp4-dspark-w6",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 4)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t8": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp4-dspark-w6",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 1)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t9": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 1)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk32k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 1)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk8k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 1)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 1)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t10": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 6)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk32k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 6)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk8k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 6)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 6)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t11": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 2)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk8k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 2)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 2)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ],
+   "t12": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp2-dspark",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 2)"
+     ],
+     "basis": "derived",
+     "recipe": "vLLM recipes"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk8k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 2)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    },
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp2-dspark-w6-chunk16k",
+     "phase": "decode",
+     "sites": [
+      "DSV41MonoLayer.forward (K 2)"
+     ],
+     "basis": "derived",
+     "recipe": "InferenceX"
+    }
+   ]
+  },
+  "excluded": {},
+  "interpolate": "S"
+ },
+ "oracle_dtype": "float64"
+}

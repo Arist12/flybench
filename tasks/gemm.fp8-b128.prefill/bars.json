@@ -1,0 +1,504 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "aiter ck row (M 48) of gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "51290ecfc7300c8884b38fd905a90e8bc3d16d00eefa512788ac9ecd00f7c7c0",
+     "name": "sglang-rocm720-285579b6"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": null,
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter ck row (M 48) of gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  },
+  "t10": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "51290ecfc7300c8884b38fd905a90e8bc3d16d00eefa512788ac9ecd00f7c7c0",
+     "name": "sglang-rocm720-285579b6"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 547.045,
+    "production_us": 1124.841,
+    "run": "release"
+   },
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "void ck::kernel_gemm_xdl_cshuffle_v3_multi_d_blockscale_b_preshuffle<ck::GridwiseGemmMultiD_blocksca",
+     "library": "ck",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t11": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "51290ecfc7300c8884b38fd905a90e8bc3d16d00eefa512788ac9ecd00f7c7c0",
+     "name": "sglang-rocm720-285579b6"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 1018.989,
+    "production_us": 2211.11,
+    "run": "release"
+   },
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "void ck::kernel_gemm_xdl_cshuffle_v3_multi_d_blockscale_b_preshuffle<ck::GridwiseGemmMultiD_blocksca",
+     "library": "ck",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t12": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "51290ecfc7300c8884b38fd905a90e8bc3d16d00eefa512788ac9ecd00f7c7c0",
+     "name": "sglang-rocm720-285579b6"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 108.001,
+    "production_us": 170.112,
+    "run": "release"
+   },
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "void ck::kernel_gemm_xdl_cshuffle_v3_multi_d_blockscale_b_preshuffle<ck::GridwiseGemmMultiD_blocksca",
+     "library": "ck",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t2": {
+   "bar": {
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps1",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "581579ab51ca26ddd4a08a6aa6aa983a78aaf276",
+    "engine": "sglang",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps1",
+    "key": [
+     "gfx950",
+     256,
+     1920,
+     7168,
+     2048
+    ],
+    "level": "exact",
+    "op": "gemm_a8w8_blockscale_bpreshuffle",
+    "repository": "aiter",
+    "row": "967492706930c2ee",
+    "table": "a8w8_blockscale_bpreshuffle_tuned_gemm_dsv3.csv"
+   },
+   "production_kernel": {
+    "commit": "581579ab51ca26ddd4a08a6aa6aa983a78aaf276",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps1",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps0",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "engine": "vllm",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps0",
+    "key": [
+     "gfx950",
+     256,
+     4096,
+     4096,
+     2048
+    ],
+    "level": "getPaddedM level 1",
+    "op": "gemm_a8w8_blockscale",
+    "repository": "aiter",
+    "row": "a62b1dcb3d8676de",
+    "table": "a8w8_blockscale_tuned_gemm_qwen3_235b.csv"
+   },
+   "production_kernel": {
+    "commit": "ad0554a97858d8089e92c2d8b5db7017a6efc0f2",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps0",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "51290ecfc7300c8884b38fd905a90e8bc3d16d00eefa512788ac9ecd00f7c7c0",
+     "name": "sglang-rocm720-285579b6"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 53.721,
+    "production_us": 74.88,
+    "run": "release"
+   },
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "void ck::kernel_gemm_xdl_cshuffle_v3_multi_d_blockscale_b_preshuffle<ck::GridwiseGemmMultiD_blocksca",
+     "library": "ck",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t5": {
+   "bar": {
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps1",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "commit": "581579ab51ca26ddd4a08a6aa6aa983a78aaf276",
+    "engine": "sglang",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps1",
+    "key": [
+     "gfx950",
+     256,
+     8192,
+     2048,
+     7168
+    ],
+    "level": "getPaddedM level 1",
+    "op": "gemm_a8w8_blockscale_bpreshuffle",
+    "repository": "aiter",
+    "row": "4f446041cfd5f6d6",
+    "table": "dsv4_a8w8_blockscale_bpreshuffle_tuned_gemm.csv"
+   },
+   "production_kernel": {
+    "commit": "581579ab51ca26ddd4a08a6aa6aa983a78aaf276",
+    "entry": "production's launch table for the task",
+    "image": "vllm/vllm-openai-rocm:nightly 8586ccbcf 0dba2518@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a",
+    "kernel": "flydsl_blockscale_8w_256x256x128_F8_F8_B16_ps1",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t6": {
+   "bar": {
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "8a256119fd39e117aab344874c8695eea0a929a2913821a79471684a1b6585f4",
+     "name": "sglang-1438dd8b-e7d2453f"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang@sha256:1438dd8b9000adaefb5828edb1cc5713992815d4296f4ad1a1e98dee4e9c7e5f",
+     "read_at": "aiter e7d2453f25e5aaeea72a3a40b284ba453e026624 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": null,
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  },
+  "t7": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "51290ecfc7300c8884b38fd905a90e8bc3d16d00eefa512788ac9ecd00f7c7c0",
+     "name": "sglang-rocm720-285579b6"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 57.1,
+    "production_us": 108.041,
+    "run": "release"
+   },
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "void ck::kernel_gemm_xdl_cshuffle_v3_multi_d_blockscale_b_preshuffle<ck::GridwiseGemmMultiD_blocksca",
+     "library": "ck",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t8": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "51290ecfc7300c8884b38fd905a90e8bc3d16d00eefa512788ac9ecd00f7c7c0",
+     "name": "sglang-rocm720-285579b6"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 492.675,
+    "production_us": 967.029,
+    "run": "release"
+   },
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "void ck::kernel_gemm_xdl_cshuffle_v3_multi_d_blockscale_b_preshuffle<ck::GridwiseGemmMultiD_blocksca",
+     "library": "ck",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t9": {
+   "bar": {
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_bpreshuffle",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "library": "ck",
+    "production": {
+     "call": "gemm_a8w8_blockscale_bpreshuffle(x fp8 [M, K], w (16, 16)-preshuffled fp8 [N, K], x_scale [M, K/128] column-major, w_scale [N/128, K/128], dtype=bf16, out=...): its dispatch looks (cu_num, M, N, K) up in aiter's merged tuned table and runs the row's CK, CK-tile, asm or Triton kernel, else its untuned CK default",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash, DeepSeek-V4-Pro; gfx950 images built before 2026-11-17)",
+     "image": "lmsysorg/sglang-rocm@sha256:b28fe77ae3d1c6022da1b579687a5f5ecec08269081301a4887d2093cfd34ae9",
+     "read_at": "aiter 285579b6211b0da30f35b91a890c29c823597cd1 aiter/ops/gemm_op_a8w8.py",
+     "site": "SGLang's fp8 block-scaled linear (block_quant=128, SGLANG_USE_AITER) -> aiter gemm_a8w8_blockscale_bpreshuffle"
+    }
+   },
+   "launch": null,
+   "production": {
+    "engine": "sglang"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter gemm_a8w8_blockscale_bpreshuffle",
+    "kernel": "aiter's default CK gemm_a8w8_blockscale_bpreshuffle at aiter 285579b6",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "gemm.fp8-b128.prefill"
+}

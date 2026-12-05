@@ -1,0 +1,383 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "t1": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_flydsl_bmm",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel_name": "flydsl_bmm_mxfp8_mfma_t16x32x256_w1x2_nb5_sk1_nt_sps"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle(x, w, x_scale, w_scale, bf16) -> tuned row (libtype flydsl) -> aiter.ops.flydsl.batched_gemm_a8w8.run_bmm_a8w8_mxfp8(x, w, x_scale, w_scale, out, kernel_name=<the row's kernelName>)",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, InferenceX's MI355X vLLM recipe)",
+     "image": "vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616 (amd-aiter 0.1.29.post1, FlyDSL 0.5.0); run here in the environment of aiter cfd29639 (the same commit) with FlyDSL 0.5.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/ops/batched_gemm_op_a8w8.py, aiter/ops/opus/policy.py, aiter/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv)",
+     "site": "vLLM rocm_dsv41_mxfp8_wo_a_bmm -> _aiter_wo_a_bmm -> aiter batched_gemm_a8w8_mxscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 6.104,
+    "production_us": 6.377,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t16x32x256_w1x2_nb5_sk1_nt_sps",
+    "key": [
+     4,
+     1,
+     1024,
+     4096
+    ],
+    "level": "table",
+    "table": "dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv (aiter 0.1.29.post1, gfx950, 256 CUs, 32x32)"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle",
+    "kernel": "flydsl_bmm_mxfp8_mfma_t16x32x256_w1x2_nb5_sk1_nt_sps",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "library": "flydsl",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t2": {
+   "bar": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t64x64x128_w4x2_nb5_sk4",
+    "library": "flydsl",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_flydsl_bmm",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel_name": "flydsl_bmm_mxfp8_mfma_t64x64x128_w4x2_nb5_sk4"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle(x, w, x_scale, w_scale, bf16) -> tuned row (libtype flydsl) -> aiter.ops.flydsl.batched_gemm_a8w8.run_bmm_a8w8_mxfp8(x, w, x_scale, w_scale, out, kernel_name=<the row's kernelName>)",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, InferenceX's MI355X vLLM recipe)",
+     "image": "vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616 (amd-aiter 0.1.29.post1, FlyDSL 0.5.0); run here in the environment of aiter cfd29639 (the same commit) with FlyDSL 0.5.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/ops/batched_gemm_op_a8w8.py, aiter/ops/opus/policy.py, aiter/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv)",
+     "site": "vLLM rocm_dsv41_mxfp8_wo_a_bmm -> _aiter_wo_a_bmm -> aiter batched_gemm_a8w8_mxscale_bpreshuffle"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t64x64x128_w4x2_nb5_sk4",
+    "key": [
+     2,
+     128,
+     1024,
+     4096
+    ],
+    "level": "table",
+    "table": "dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv (aiter 0.1.29.post1, gfx950, 256 CUs, 32x32)"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle",
+    "kernel": "flydsl_bmm_mxfp8_mfma_t64x64x128_w4x2_nb5_sk4",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t3": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_flydsl_bmm",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel_name": "flydsl_bmm_mxfp8_mfma_t64x32x256_w2x2_nb4_sk1"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle(x, w, x_scale, w_scale, bf16) -> tuned row (libtype flydsl) -> aiter.ops.flydsl.batched_gemm_a8w8.run_bmm_a8w8_mxfp8(x, w, x_scale, w_scale, out, kernel_name=<the row's kernelName>)",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, InferenceX's MI355X vLLM recipe)",
+     "image": "vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616 (amd-aiter 0.1.29.post1, FlyDSL 0.5.0); run here in the environment of aiter cfd29639 (the same commit) with FlyDSL 0.5.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/ops/batched_gemm_op_a8w8.py, aiter/ops/opus/policy.py, aiter/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv)",
+     "site": "vLLM rocm_dsv41_mxfp8_wo_a_bmm -> _aiter_wo_a_bmm -> aiter batched_gemm_a8w8_mxscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 8.927,
+    "production_us": 8.949,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t64x32x256_w2x2_nb4_sk1",
+    "key": [
+     4,
+     112,
+     1024,
+     4096
+    ],
+    "level": "table",
+    "table": "dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv (aiter 0.1.29.post1, gfx950, 256 CUs, 32x32)"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle",
+    "kernel": "flydsl_bmm_mxfp8_mfma_t64x32x256_w2x2_nb4_sk1",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "flydsl_bmm_mxfp8_mfma_t64x32x256_w2x2_nb4_sk1",
+     "library": "flydsl",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t4": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_flydsl_bmm",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel_name": "flydsl_bmm_mxfp8_mfma_t64x64x256_w1x2_nb3_sk1_bd2_xcd"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle(x, w, x_scale, w_scale, bf16) -> tuned row (libtype flydsl) -> aiter.ops.flydsl.batched_gemm_a8w8.run_bmm_a8w8_mxfp8(x, w, x_scale, w_scale, out, kernel_name=<the row's kernelName>)",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, InferenceX's MI355X vLLM recipe)",
+     "image": "vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616 (amd-aiter 0.1.29.post1, FlyDSL 0.5.0); run here in the environment of aiter cfd29639 (the same commit) with FlyDSL 0.5.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/ops/batched_gemm_op_a8w8.py, aiter/ops/opus/policy.py, aiter/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv)",
+     "site": "vLLM rocm_dsv41_mxfp8_wo_a_bmm -> _aiter_wo_a_bmm -> aiter batched_gemm_a8w8_mxscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 13.343,
+    "production_us": 13.421,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t64x64x256_w1x2_nb3_sk1_bd2_xcd",
+    "key": [
+     2,
+     576,
+     1024,
+     4096
+    ],
+    "level": "table",
+    "table": "dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv (aiter 0.1.29.post1, gfx950, 256 CUs, 32x32)"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle",
+    "kernel": "flydsl_bmm_mxfp8_mfma_t64x64x256_w1x2_nb3_sk1_bd2_xcd",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "flydsl_bmm_mxfp8_mfma_t64x64x256_w1x2_nb3_sk1_bd2_xcd",
+     "library": "flydsl",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t5": {
+   "bar": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t96x64x256_w2x2_nb3_sk1_xcd",
+    "library": "flydsl",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_flydsl_bmm",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel_name": "flydsl_bmm_mxfp8_mfma_t96x64x256_w2x2_nb3_sk1_xcd"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle(x, w, x_scale, w_scale, bf16) -> tuned row (libtype flydsl) -> aiter.ops.flydsl.batched_gemm_a8w8.run_bmm_a8w8_mxfp8(x, w, x_scale, w_scale, out, kernel_name=<the row's kernelName>)",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, InferenceX's MI355X vLLM recipe)",
+     "image": "vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616 (amd-aiter 0.1.29.post1, FlyDSL 0.5.0); run here in the environment of aiter cfd29639 (the same commit) with FlyDSL 0.5.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/ops/batched_gemm_op_a8w8.py, aiter/ops/opus/policy.py, aiter/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv)",
+     "site": "vLLM rocm_dsv41_mxfp8_wo_a_bmm -> _aiter_wo_a_bmm -> aiter batched_gemm_a8w8_mxscale_bpreshuffle"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t96x64x256_w2x2_nb3_sk1_xcd",
+    "key": [
+     4,
+     288,
+     1024,
+     4096
+    ],
+    "level": "table",
+    "table": "dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv (aiter 0.1.29.post1, gfx950, 256 CUs, 32x32)"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle",
+    "kernel": "flydsl_bmm_mxfp8_mfma_t96x64x256_w2x2_nb3_sk1_xcd",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "t6": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_flydsl_bmm",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel_name": "flydsl_bmm_mxfp8_mfma_t128x128x128_w1x4_nb4_sk1_bd3_xcd"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle(x, w, x_scale, w_scale, bf16) -> tuned row (libtype flydsl) -> aiter.ops.flydsl.batched_gemm_a8w8.run_bmm_a8w8_mxfp8(x, w, x_scale, w_scale, out, kernel_name=<the row's kernelName>)",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, InferenceX's MI355X vLLM recipe)",
+     "image": "vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616 (amd-aiter 0.1.29.post1, FlyDSL 0.5.0); run here in the environment of aiter cfd29639 (the same commit) with FlyDSL 0.5.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/ops/batched_gemm_op_a8w8.py, aiter/ops/opus/policy.py, aiter/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv)",
+     "site": "vLLM rocm_dsv41_mxfp8_wo_a_bmm -> _aiter_wo_a_bmm -> aiter batched_gemm_a8w8_mxscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 22.29,
+    "production_us": 22.44,
+    "run": "release"
+   },
+   "production": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t128x128x128_w1x4_nb4_sk1_bd3_xcd",
+    "key": [
+     4,
+     800,
+     1024,
+     4096
+    ],
+    "level": "table",
+    "table": "dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv (aiter 0.1.29.post1, gfx950, 256 CUs, 32x32)"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle",
+    "kernel": "flydsl_bmm_mxfp8_mfma_t128x128x128_w1x4_nb4_sk1_bd3_xcd",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "flydsl_bmm_mxfp8_mfma_t128x128x128_w1x4_nb4_sk1_bd3_xcd",
+     "library": "flydsl",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "t7": {
+   "bar": {
+    "kernel": "flydsl_mxfp8_4w_256x256x128_F8_F8_B16_xcd1_nt",
+    "library": "flydsl",
+    "set_by": "upstream dispatch",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_flydsl_bmm",
+    "environment": {
+     "manifest": "c0a60c4c144016331a9d7305d649c0fb7fca49348a9fe91055f9bbcec2796476",
+     "name": "vllm-0dba2518-cfd29639"
+    },
+    "kwargs": {
+     "kernel_name": "flydsl_bmm_mxfp8_mfma_t256x256x128_w1x4_nb2_sk1_bd1_xcd"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle(x, w, x_scale, w_scale, bf16) -> tuned row (libtype flydsl) -> aiter.ops.flydsl.batched_gemm_a8w8.run_bmm_a8w8_mxfp8(x, w, x_scale, w_scale, out, kernel_name=<the row's kernelName>)",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, InferenceX's MI355X vLLM recipe)",
+     "image": "vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616 (amd-aiter 0.1.29.post1, FlyDSL 0.5.0); run here in the environment of aiter cfd29639 (the same commit) with FlyDSL 0.5.0",
+     "read_at": "aiter cfd296392661bee433a83e444faf9a52b8173153 (aiter/ops/batched_gemm_op_a8w8.py, aiter/ops/opus/policy.py, aiter/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv)",
+     "site": "vLLM rocm_dsv41_mxfp8_wo_a_bmm -> _aiter_wo_a_bmm -> aiter batched_gemm_a8w8_mxscale_bpreshuffle"
+    }
+   },
+   "launch": {},
+   "launch_from": "upstream",
+   "opportunity": {
+    "flydsl_us": 49.62,
+    "production_us": 63.35,
+    "run": "calibration"
+   },
+   "production": {
+    "kernel": "flydsl_bmm_mxfp8_mfma_t256x256x128_w1x4_nb2_sk1_bd1_xcd",
+    "key": [
+     4,
+     4096,
+     1024,
+     4096
+    ],
+    "level": "table",
+    "table": "dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv (aiter 0.1.29.post1, gfx950, 256 CUs, 32x32)"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.ops.batched_gemm_op_a8w8.batched_gemm_a8w8_mxscale_bpreshuffle",
+    "kernel": "flydsl_bmm_mxfp8_mfma_t256x256x128_w1x4_nb2_sk1_bd1_xcd",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "upstream_commit": "7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd"
+  }
+ },
+ "task": "bmm.mxfp8.prefill"
+}

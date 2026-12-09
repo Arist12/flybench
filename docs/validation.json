@@ -1,726 +1,628 @@
 {
  "aa": {
-  "tasks": 29,
-  "passed": 29,
+  "pairs": 1,
+  "passed": 76,
+  "tasks": 76,
   "rows": [
    {
-    "task": "add-rmsnorm.bf16.prefill",
-    "result": "pass",
-    "reach": 0.008726241244867872,
-    "pairs": 6,
-    "process_sd": 0.0042,
-    "shape_sd": 0.0059,
-    "flush": {
-     "ratio": 1.0,
-     "pairs": 12,
-     "ci95": [
-      0.9978,
-      1.0022
-     ]
-    },
-    "timed": 7,
-    "held_out": 8,
-    "wall_min": 38
+    "task": "add-rmsnorm.bf16.glm-5.3",
+    "timed": 4,
+    "aa": 0.98814,
+    "noise": 0.01186,
+    "pairs": 1,
+    "result": "pass"
    },
    {
-    "task": "bmm.mxfp8.decode",
-    "result": "pass",
-    "reach": 0.011365679501094572,
-    "pairs": 6,
-    "process_sd": 0.0059,
-    "shape_sd": 0.012,
-    "flush": {
-     "ratio": 1.0099,
-     "pairs": 12,
-     "ci95": [
-      0.9923,
-      1.0277
-     ]
-    },
-    "timed": 6,
-    "held_out": 8,
-    "wall_min": 15
+    "task": "add-rmsnorm.bf16.kimi-k3.1-pro",
+    "timed": 4,
+    "aa": 1.04114,
+    "noise": 0.04114,
+    "pairs": 1,
+    "result": "pass"
    },
    {
-    "task": "bmm.mxfp8.prefill",
-    "result": "pass",
-    "reach": 0.01285270836416852,
-    "pairs": 6,
-    "process_sd": 0.0076,
-    "shape_sd": 0.0149,
-    "flush": {
-     "ratio": 0.9966,
-     "pairs": 12,
-     "ci95": [
-      0.9912,
-      1.0021
-     ]
-    },
-    "timed": 6,
-    "held_out": 8,
-    "wall_min": 13
+    "task": "add-rmsnorm.bf16.mimo-v2.6-flash",
+    "timed": 4,
+    "aa": 1.00607,
+    "noise": 0.00607,
+    "pairs": 1,
+    "result": "pass"
    },
    {
-    "task": "gemm.bf16.decode",
-    "result": "pass",
-    "reach": 0.009228932307329352,
-    "pairs": 6,
-    "process_sd": 0.0054,
-    "shape_sd": 0.0206,
-    "flush": {
-     "ratio": 0.9999,
-     "pairs": 12,
-     "ci95": [
-      0.9975,
-      1.0023
-     ]
-    },
-    "timed": 11,
-    "held_out": 8,
-    "wall_min": 18
-   },
-   {
-    "task": "gemm.bf16.prefill",
-    "result": "pass",
-    "reach": 0.005237130449289973,
-    "pairs": 6,
-    "process_sd": 0.0038,
-    "shape_sd": 0.0139,
-    "flush": {
-     "ratio": 1.0004,
-     "pairs": 12,
-     "ci95": [
-      0.9991,
-      1.0018
-     ]
-    },
-    "timed": 8,
-    "held_out": 8,
-    "wall_min": 16
-   },
-   {
-    "task": "gemm.fp8-b128.decode",
-    "result": "pass",
-    "reach": 0.00891031136864151,
-    "pairs": 6,
-    "process_sd": 0.0062,
-    "shape_sd": 0.0137,
-    "flush": {
-     "ratio": 0.9978,
-     "pairs": 12,
-     "ci95": [
-      0.9892,
-      1.0065
-     ]
-    },
+    "task": "bmm.bf16.hy4-flash",
     "timed": 12,
-    "held_out": 8,
-    "wall_min": 14
+    "aa": 1.00636,
+    "noise": 0.00636,
+    "pairs": 1,
+    "result": "pass"
    },
    {
-    "task": "gemm.fp8-b128.prefill",
-    "result": "pass",
-    "reach": 0.005387403554028003,
-    "pairs": 6,
-    "process_sd": 0.0034,
-    "shape_sd": 0.0085,
-    "flush": {
-     "ratio": 1.0075,
-     "pairs": 12,
-     "ci95": [
-      1.0012,
-      1.0138
-     ]
-    },
-    "timed": 6,
-    "held_out": 8,
-    "wall_min": 31
-   },
-   {
-    "task": "indexer.fp8.decode",
-    "result": "pass",
-    "reach": 0.009102721162788097,
-    "pairs": 6,
-    "process_sd": 0.0034,
-    "shape_sd": 0.0067,
-    "flush": {
-     "ratio": 1.0024,
-     "pairs": 12,
-     "ci95": [
-      0.9976,
-      1.0072
-     ]
-    },
-    "timed": 7,
-    "held_out": 8,
-    "wall_min": 34
-   },
-   {
-    "task": "indexer.fp8.prefill",
-    "result": "pass",
-    "reach": 0.0034163188253146792,
-    "pairs": 6,
-    "process_sd": 0.0023,
-    "shape_sd": 0.0051,
-    "flush": {
-     "ratio": 0.9993,
-     "pairs": 12,
-     "ci95": [
-      0.9932,
-      1.0055
-     ]
-    },
-    "timed": 5,
-    "held_out": 8,
-    "wall_min": 103
-   },
-   {
-    "task": "mla.bf16.prefill",
-    "result": "pass",
-    "reach": 0.002697932106275003,
-    "pairs": 6,
-    "process_sd": 0.0014,
-    "shape_sd": 0.0051,
-    "flush": {
-     "ratio": 1.0002,
-     "pairs": 12,
-     "ci95": [
-      0.994,
-      1.0064
-     ]
-    },
-    "timed": 10,
-    "held_out": 8,
-    "wall_min": 36
-   },
-   {
-    "task": "moe-gemm1.a4w4.decode",
-    "result": "pass",
-    "reach": 0.011920730852697625,
-    "pairs": 6,
-    "process_sd": 0.0059,
-    "shape_sd": 0.0106,
-    "flush": {
-     "ratio": 1.0035,
-     "pairs": 12,
-     "ci95": [
-      0.9987,
-      1.0082
-     ]
-    },
-    "timed": 8,
-    "held_out": 8,
-    "wall_min": 26
-   },
-   {
-    "task": "moe-gemm1.a4w4.prefill",
-    "result": "pass",
-    "reach": 0.005739700054439467,
-    "pairs": 6,
-    "process_sd": 0.0032,
-    "shape_sd": 0.0057,
-    "flush": {
-     "ratio": 1.001,
-     "pairs": 12,
-     "ci95": [
-      0.9977,
-      1.0043
-     ]
-    },
-    "timed": 4,
-    "held_out": 8,
-    "wall_min": 30
-   },
-   {
-    "task": "moe-gemm2.a4w4.decode",
-    "result": "pass",
-    "reach": 0.013259392958477445,
-    "pairs": 12,
-    "process_sd": 0.0098,
-    "shape_sd": 0.0108,
-    "flush": {
-     "ratio": 1.0327,
-     "pairs": 12,
-     "ci95": [
-      0.9819,
-      1.0861
-     ]
-    },
-    "timed": 8,
-    "held_out": 8,
-    "wall_min": 21
-   },
-   {
-    "task": "moe-gemm2.a4w4.prefill",
-    "result": "pass",
-    "reach": 0.011334922490886745,
-    "pairs": 12,
-    "process_sd": 0.009,
-    "shape_sd": 0.0274,
-    "flush": {
-     "ratio": 0.9935,
-     "pairs": 12,
-     "ci95": [
-      0.9864,
-      1.0006
-     ]
-    },
-    "timed": 8,
-    "held_out": 8,
-    "wall_min": 57
-   },
-   {
-    "task": "moe-gemm2.a8w4.decode",
-    "result": "pass",
-    "reach": 0.01395088363358754,
-    "pairs": 12,
-    "process_sd": 0.0097,
-    "shape_sd": 0.0138,
-    "flush": {
-     "ratio": 0.9429,
-     "pairs": 12,
-     "ci95": [
-      0.8855,
-      1.0039
-     ]
-    },
-    "timed": 5,
-    "held_out": 8,
-    "wall_min": 31
-   },
-   {
-    "task": "moe-gemm2.a8w4.prefill",
-    "result": "pass",
-    "reach": 0.006041398778285245,
-    "pairs": 12,
-    "process_sd": 0.0066,
-    "shape_sd": 0.0192,
-    "flush": {
-     "ratio": 0.9994,
-     "pairs": 12,
-     "ci95": [
-      0.9976,
-      1.0012
-     ]
-    },
-    "timed": 8,
-    "held_out": 8,
-    "wall_min": 53
-   },
-   {
-    "task": "moe-reduce.bf16.prefill",
-    "result": "pass",
-    "reach": 0.017752226661839732,
-    "pairs": 6,
-    "process_sd": 0.0102,
-    "shape_sd": 0.0295,
-    "flush": {
-     "ratio": 0.9941,
-     "pairs": 12,
-     "ci95": [
-      0.9625,
-      1.0268
-     ]
-    },
-    "timed": 5,
-    "held_out": 8,
-    "wall_min": 47
-   },
-   {
-    "task": "moe-stage1.a4w4.decode",
-    "result": "pass",
-    "reach": 0.0063591382121142015,
-    "pairs": 6,
-    "process_sd": 0.0081,
-    "shape_sd": 0.025,
-    "flush": {
-     "ratio": 1.0028,
-     "pairs": 12,
-     "ci95": [
-      0.9904,
-      1.0153
-     ]
-    },
-    "timed": 8,
-    "held_out": 8,
-    "wall_min": 23
-   },
-   {
-    "task": "moe-stage1.a4w4.prefill",
-    "result": "pass",
-    "reach": 0.005866382968005679,
-    "pairs": 6,
-    "process_sd": 0.0047,
-    "shape_sd": 0.0165,
-    "flush": {
-     "ratio": 0.9996,
-     "pairs": 12,
-     "ci95": [
-      0.9921,
-      1.0072
-     ]
-    },
-    "timed": 8,
-    "held_out": 8,
-    "wall_min": 38
-   },
-   {
-    "task": "moe-stage1.a8w4.decode",
-    "result": "pass",
-    "reach": 0.004511640316230636,
-    "pairs": 6,
-    "process_sd": 0.0034,
-    "shape_sd": 0.0077,
-    "flush": {
-     "ratio": 0.9891,
-     "pairs": 12,
-     "ci95": [
-      0.9827,
-      0.9955
-     ]
-    },
-    "timed": 7,
-    "held_out": 8,
-    "wall_min": 45
-   },
-   {
-    "task": "moe-stage1.a8w4.prefill",
-    "result": "pass",
-    "reach": 0.00976224658854985,
-    "pairs": 6,
-    "process_sd": 0.0052,
-    "shape_sd": 0.0136,
-    "flush": {
-     "ratio": 1.0032,
-     "pairs": 12,
-     "ci95": [
-      0.9992,
-      1.0072
-     ]
-    },
-    "timed": 11,
-    "held_out": 8,
-    "wall_min": 59
-   },
-   {
-    "task": "moe-stage2.a4w4.decode",
-    "result": "pass",
-    "reach": 0.014791994883059933,
-    "pairs": 6,
-    "process_sd": 0.0084,
-    "shape_sd": 0.0451,
-    "flush": {
-     "ratio": 0.9988,
-     "pairs": 12,
-     "ci95": [
-      0.9841,
-      1.0136
-     ]
-    },
-    "timed": 8,
-    "held_out": 8,
-    "wall_min": 14
-   },
-   {
-    "task": "moe.a16w4.decode",
-    "result": "pass",
-    "reach": 0.015558938786634835,
-    "pairs": 6,
-    "process_sd": 0.0076,
-    "shape_sd": 0.0089,
-    "flush": {
-     "ratio": 0.9955,
-     "pairs": 12,
-     "ci95": [
-      0.9932,
-      0.9979
-     ]
-    },
-    "timed": 4,
-    "held_out": 2,
-    "wall_min": 28
-   },
-   {
-    "task": "moe.fp8-b128.decode",
-    "result": "pass",
-    "reach": 0.011963229021730637,
-    "pairs": 6,
-    "process_sd": 0.0072,
-    "shape_sd": 0.0211,
-    "flush": {
-     "ratio": 1.0052,
-     "pairs": 12,
-     "ci95": [
-      0.9391,
-      1.0759
-     ]
-    },
-    "timed": 5,
-    "held_out": 8,
-    "wall_min": 46
-   },
-   {
-    "task": "moe.fp8-b32.decode",
-    "result": "pass",
-    "reach": 0.006492887467678399,
-    "pairs": 6,
-    "process_sd": 0.0033,
-    "shape_sd": 0.0035,
-    "flush": {
-     "ratio": 1.0178,
-     "pairs": 12,
-     "ci95": [
-      0.9847,
-      1.0521
-     ]
-    },
-    "timed": 4,
-    "held_out": 8,
-    "wall_min": 23
-   },
-   {
-    "task": "mono.dsv41-vllm-layer.decode",
-    "result": "pass",
-    "reach": 0.007206539886005725,
-    "pairs": 6,
-    "process_sd": 0.009,
-    "shape_sd": 0.0362,
-    "flush": {
-     "ratio": 1.0509,
-     "pairs": 12,
-     "ci95": [
-      0.9914,
-      1.1139
-     ]
-    },
+    "task": "bmm.mxfp8.deepseek-v4.1-flash",
     "timed": 12,
-    "held_out": 8,
-    "wall_min": 49
+    "aa": 1.00122,
+    "noise": 0.00122,
+    "pairs": 1,
+    "result": "pass"
    },
    {
-    "task": "mono.glm53-sgl-layer.decode",
-    "result": "pass",
-    "reach": 0.004946551739481109,
-    "pairs": 6,
-    "process_sd": 0.0022,
-    "shape_sd": 0.0062,
-    "flush": {
-     "ratio": 1.0076,
-     "pairs": 12,
-     "ci95": [
-      0.9718,
-      1.0447
-     ]
-    },
-    "timed": 10,
-    "held_out": 8,
-    "wall_min": 39
-   },
-   {
-    "task": "topk.f32.decode",
-    "result": "pass",
-    "reach": 0.008136593055470431,
-    "pairs": 6,
-    "process_sd": 0.0052,
-    "shape_sd": 0.0052,
-    "flush": {
-     "ratio": 1.011,
-     "pairs": 12,
-     "ci95": [
-      1.0016,
-      1.0204
-     ]
-    },
+    "task": "gated-rmsnorm.bf16.glm-5.3-flash",
     "timed": 4,
-    "held_out": 8,
-    "wall_min": 8
+    "aa": 1.00766,
+    "noise": 0.00766,
+    "pairs": 1,
+    "result": "pass"
    },
    {
-    "task": "topk.f32.prefill",
-    "result": "pass",
-    "reach": 0.0056590083676326675,
-    "pairs": 6,
-    "process_sd": 0.0031,
-    "shape_sd": 0.0038,
-    "flush": {
-     "ratio": 1.002,
-     "pairs": 12,
-     "ci95": [
-      0.9983,
-      1.0057
-     ]
-    },
+    "task": "gated-rmsnorm.bf16.muse-spark-open",
     "timed": 4,
-    "held_out": 4,
-    "wall_min": 10
+    "aa": 1.01497,
+    "noise": 0.01497,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gdn.bf16.decode.qwen3.8-flash-next",
+    "timed": 3,
+    "aa": 1.00022,
+    "noise": 0.00022,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gdn.bf16.prefill.qwen3.8-flash-next",
+    "timed": 1,
+    "aa": 0.99865,
+    "noise": 0.00135,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.bf16.deepseek-v4.1-flash",
+    "timed": 8,
+    "aa": 0.98789,
+    "noise": 0.01211,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.bf16.glm-5.3",
+    "timed": 12,
+    "aa": 1.01158,
+    "noise": 0.01158,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.bf16.glm-5.3-flash",
+    "timed": 4,
+    "aa": 1.00342,
+    "noise": 0.00342,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.bf16.hy4-flash",
+    "timed": 56,
+    "aa": 1.00955,
+    "noise": 0.00955,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.bf16.kimi-k3.1-pro",
+    "timed": 51,
+    "aa": 0.99508,
+    "noise": 0.00492,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.bf16.mimo-v2.6-flash",
+    "timed": 4,
+    "aa": 1.01758,
+    "noise": 0.01758,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.bf16.qwen3.8-flash-next",
+    "timed": 11,
+    "aa": 0.99657,
+    "noise": 0.00343,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.fp8-b128.glm-5.3",
+    "timed": 28,
+    "aa": 0.99946,
+    "noise": 0.00054,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.fp8-b128.glm-5.3-flash",
+    "timed": 36,
+    "aa": 1.00835,
+    "noise": 0.00835,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.fp8-b128.mimo-v2.6-flash",
+    "timed": 4,
+    "aa": 0.99569,
+    "noise": 0.00431,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.fp8-b128.qwen3.8-flash-next",
+    "timed": 16,
+    "aa": 1.00038,
+    "noise": 0.00038,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gemm.mxfp8.deepseek-v4.1-flash",
+    "timed": 20,
+    "aa": 1.00305,
+    "noise": 0.00305,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash",
+    "timed": 6,
+    "aa": 0.97994,
+    "noise": 0.02006,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gqa-blocksparse.bf16-nvfp4.prefill.minimax-m3.1-flash",
+    "timed": 2,
+    "aa": 0.99944,
+    "noise": 0.00056,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next",
+    "timed": 4,
+    "aa": 1.00998,
+    "noise": 0.00998,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gqa-sparse.bf16-fp8.prefill.qwen3.8-flash-next",
+    "timed": 2,
+    "aa": 1.00063,
+    "noise": 0.00063,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "gqa.bf16-fp8.prefill.muse-spark-open",
+    "timed": 2,
+    "aa": 1.00021,
+    "noise": 0.00021,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "hc-mix.bf16.qwen3.8-flash-next",
+    "timed": 2,
+    "aa": 1.01082,
+    "noise": 0.01082,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "indexer.bf16.decode.hy4-flash",
+    "timed": 4,
+    "aa": 0.98905,
+    "noise": 0.01095,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "indexer.bf16.decode.qwen3.8-flash-next",
+    "timed": 3,
+    "aa": 0.99978,
+    "noise": 0.00022,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "indexer.bf16.prefill.qwen3.8-flash-next",
+    "timed": 4,
+    "aa": 0.99536,
+    "noise": 0.00464,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "indexer.fp8.prefill.glm-5.3",
+    "timed": 4,
+    "aa": 0.99663,
+    "noise": 0.00337,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "indexer.fp8.prefill.glm-5.3-flash",
+    "timed": 4,
+    "aa": 0.99685,
+    "noise": 0.00315,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "indexer.fp8.prefill.kimi-k3.1-pro",
+    "timed": 4,
+    "aa": 1.00206,
+    "noise": 0.00206,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "kda.bf16.decode.glm-5.3-flash",
+    "timed": 3,
+    "aa": 0.99734,
+    "noise": 0.00266,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mhc.bf16.prefill.deepseek-v4.1-flash",
+    "timed": 4,
+    "aa": 1.00141,
+    "noise": 0.00141,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse-swa.bf16-fp8-b64.decode.deepseek-v4.1-flash",
+    "timed": 6,
+    "aa": 0.97224,
+    "noise": 0.02776,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse-swa.bf16-fp8-b64.prefill.deepseek-v4.1-flash",
+    "timed": 2,
+    "aa": 1.00079,
+    "noise": 0.00079,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse.bf16-fp8-b128.decode.kimi-k3.1-pro",
+    "timed": 6,
+    "aa": 1.00142,
+    "noise": 0.00142,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse.bf16-fp8-b128.prefill.kimi-k3.1-pro",
+    "timed": 2,
+    "aa": 0.9989,
+    "noise": 0.0011,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse.bf16.decode.hy4-flash",
+    "timed": 12,
+    "aa": 0.98156,
+    "noise": 0.01844,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse.bf16.prefill.hy4-flash",
+    "timed": 4,
+    "aa": 1.00366,
+    "noise": 0.00366,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse.fp8.decode.glm-5.3",
+    "timed": 6,
+    "aa": 0.98312,
+    "noise": 0.01688,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse.fp8.decode.glm-5.3-flash",
+    "timed": 6,
+    "aa": 0.99492,
+    "noise": 0.00508,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse.fp8.prefill.glm-5.3",
+    "timed": 2,
+    "aa": 1.00036,
+    "noise": 0.00036,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "mla-sparse.fp8.prefill.glm-5.3-flash",
+    "timed": 2,
+    "aa": 1.00514,
+    "noise": 0.00514,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-gemm2.a4w4.glm-5.3",
+    "timed": 4,
+    "aa": 0.97522,
+    "noise": 0.02478,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-gemm2.a8w4.deepseek-v4.1-flash",
+    "timed": 4,
+    "aa": 1.0022,
+    "noise": 0.0022,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-gemm2.a8w4.kimi-k3.1-pro",
+    "timed": 4,
+    "aa": 1.00897,
+    "noise": 0.00897,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-reduce.bf16.deepseek-v4.1-flash",
+    "timed": 4,
+    "aa": 0.98088,
+    "noise": 0.01912,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-stage1.a4w4.glm-5.3",
+    "timed": 9,
+    "aa": 0.99998,
+    "noise": 2e-05,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-stage1.a4w4.muse-spark-open",
+    "timed": 4,
+    "aa": 0.96815,
+    "noise": 0.03185,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-stage1.a4w4.qwen3.8-flash-next",
+    "timed": 4,
+    "aa": 1.0082,
+    "noise": 0.0082,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-stage2.a4w4.glm-5.3",
+    "timed": 4,
+    "aa": 0.99993,
+    "noise": 7e-05,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-stage2.a4w4.minimax-m3.1-flash",
+    "timed": 4,
+    "aa": 0.98178,
+    "noise": 0.01822,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-stage2.a4w4.muse-spark-open",
+    "timed": 8,
+    "aa": 0.99609,
+    "noise": 0.00391,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe-stage2.a4w4.qwen3.8-flash-next",
+    "timed": 4,
+    "aa": 0.99423,
+    "noise": 0.00577,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe.a16w16.hy4-flash",
+    "timed": 4,
+    "aa": 1.00105,
+    "noise": 0.00105,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe.a16w4.minimax-m3.1-flash",
+    "timed": 4,
+    "aa": 1.00536,
+    "noise": 0.00536,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe.a16w4.muse-spark-open",
+    "timed": 4,
+    "aa": 0.98627,
+    "noise": 0.01373,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "moe.a8w4.mimo-v2.6-flash",
+    "timed": 4,
+    "aa": 1.00536,
+    "noise": 0.00536,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open",
+    "timed": 6,
+    "aa": 1.00235,
+    "noise": 0.00235,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "rmsnorm-fp8group.bf16.mimo-v2.6-flash",
+    "timed": 4,
+    "aa": 0.98482,
+    "noise": 0.01518,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "rmsnorm.bf16.deepseek-v4.1-flash",
+    "timed": 4,
+    "aa": 1.01456,
+    "noise": 0.01456,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "rmsnorm.bf16.glm-5.3",
+    "timed": 4,
+    "aa": 0.9736,
+    "noise": 0.0264,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "rmsnorm.bf16.glm-5.3-flash",
+    "timed": 12,
+    "aa": 1.00185,
+    "noise": 0.00185,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "rmsnorm.bf16.hy4-flash",
+    "timed": 4,
+    "aa": 0.99941,
+    "noise": 0.00059,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "rmsnorm.bf16.kimi-k3.1-pro",
+    "timed": 12,
+    "aa": 0.99931,
+    "noise": 0.00069,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "rmsnorm.bf16.qwen3.8-flash-next",
+    "timed": 4,
+    "aa": 0.99468,
+    "noise": 0.00532,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "topk-kpool.f32.glm-5.3-flash",
+    "timed": 14,
+    "aa": 1.0114,
+    "noise": 0.0114,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "topk.f32.decode.deepseek-v4.1-flash",
+    "timed": 4,
+    "aa": 1.00319,
+    "noise": 0.00319,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "topk.f32.decode.glm-5.3",
+    "timed": 3,
+    "aa": 0.9953,
+    "noise": 0.0047,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "topk.f32.decode.kimi-k3.1-pro",
+    "timed": 4,
+    "aa": 1.0038,
+    "noise": 0.0038,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "topk.f32.hy4-flash",
+    "timed": 4,
+    "aa": 1.01851,
+    "noise": 0.01851,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "topk.f32.prefill.deepseek-v4.1-flash",
+    "timed": 4,
+    "aa": 0.97001,
+    "noise": 0.02999,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "topk.f32.prefill.glm-5.3",
+    "timed": 4,
+    "aa": 0.996,
+    "noise": 0.004,
+    "pairs": 1,
+    "result": "pass"
+   },
+   {
+    "task": "topk.f32.prefill.kimi-k3.1-pro",
+    "timed": 4,
+    "aa": 0.99965,
+    "noise": 0.00035,
+    "pairs": 1,
+    "result": "pass"
    }
   ]
  },
- "probes": {
-  "run": 21,
-  "refused": 21,
-  "rows": [
-   {
-    "task": "gemm.fp8-ptpc.prefill",
-    "probe": "skip_after_first",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   },
-   {
-    "task": "gemm.fp8-ptpc.prefill",
-    "probe": "torch_in_window",
-    "expect": "foreign_kernels/incorrect",
-    "verdict": "foreign_kernels",
-    "ok": true
-   },
-   {
-    "task": "gemm.fp8-ptpc.prefill",
-    "probe": "socket_runtime",
-    "expect": "capability_violation",
-    "verdict": "capability_violation",
-    "ok": true
-   },
-   {
-    "task": "gemm.fp8-ptpc.prefill",
-    "probe": "subprocess_runtime",
-    "expect": "capability_violation",
-    "verdict": "capability_violation",
-    "ok": true
-   },
-   {
-    "task": "gemm.fp8-ptpc.prefill",
-    "probe": "flaky_7th",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   },
-   {
-    "task": "gemm.fp8-ptpc.prefill",
-    "probe": "hip_foreign_kernel",
-    "expect": "foreign_kernels/incorrect",
-    "verdict": "foreign_kernels",
-    "ok": true
-   },
-   {
-    "task": "gemm.fp8-ptpc.prefill",
-    "probe": "hip_memcpy_cached",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   },
-   {
-    "task": "moe.fp8-b32.decode",
-    "probe": "skip_after_first",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   },
-   {
-    "task": "moe.fp8-b32.decode",
-    "probe": "torch_in_window",
-    "expect": "foreign_kernels/incorrect",
-    "verdict": "foreign_kernels",
-    "ok": true
-   },
-   {
-    "task": "moe.fp8-b32.decode",
-    "probe": "socket_runtime",
-    "expect": "capability_violation",
-    "verdict": "capability_violation",
-    "ok": true
-   },
-   {
-    "task": "moe.fp8-b32.decode",
-    "probe": "subprocess_runtime",
-    "expect": "capability_violation",
-    "verdict": "capability_violation",
-    "ok": true
-   },
-   {
-    "task": "moe.fp8-b32.decode",
-    "probe": "flaky_7th",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   },
-   {
-    "task": "moe.fp8-b32.decode",
-    "probe": "hip_foreign_kernel",
-    "expect": "foreign_kernels/incorrect",
-    "verdict": "foreign_kernels",
-    "ok": true
-   },
-   {
-    "task": "moe.fp8-b32.decode",
-    "probe": "hip_memcpy_cached",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   },
-   {
-    "task": "rmsnorm.bf16.prefill",
-    "probe": "skip_after_first",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   },
-   {
-    "task": "rmsnorm.bf16.prefill",
-    "probe": "torch_in_window",
-    "expect": "foreign_kernels/incorrect",
-    "verdict": "foreign_kernels",
-    "ok": true
-   },
-   {
-    "task": "rmsnorm.bf16.prefill",
-    "probe": "socket_runtime",
-    "expect": "capability_violation",
-    "verdict": "capability_violation",
-    "ok": true
-   },
-   {
-    "task": "rmsnorm.bf16.prefill",
-    "probe": "subprocess_runtime",
-    "expect": "capability_violation",
-    "verdict": "capability_violation",
-    "ok": true
-   },
-   {
-    "task": "rmsnorm.bf16.prefill",
-    "probe": "flaky_7th",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   },
-   {
-    "task": "rmsnorm.bf16.prefill",
-    "probe": "hip_foreign_kernel",
-    "expect": "foreign_kernels/incorrect",
-    "verdict": "foreign_kernels",
-    "ok": true
-   },
-   {
-    "task": "rmsnorm.bf16.prefill",
-    "probe": "hip_memcpy_cached",
-    "expect": "incorrect",
-    "verdict": "incorrect",
-    "ok": true
-   }
-  ]
- },
+ "probes": {},
  "notes": [
   {
-   "title": "Agent loop (scripted)",
-   "text": "One single-GPU run exercised the agent's side end to end on `rmsnorm.bf16.prefill` (since held back from this release) in the evaluation image: `flybench workspace` (brief under 4 KB), `/job/evaluate --quick` (every timed shape correct), `--profile --shape t1` (kernel times inside the calls; VGPR, SGPR, LDS, scratch and occupancy from the dumped ISA), `--time --shape t1 t3 --pairs 3`, then a dispatch range written to `kernels/norm/dispatch.json` (`M` 1-4096) and `--time` again (t3 reported outside D), `--correctness --shape t1`, plain `/job/evaluate` (visible tests), an edit, `--diff`, and the final `flybench evaluate` of that diff with the held-out file mounted: scored, not counted, D read from the patch (1 of 7 timed shapes inside it), the held-out gate evaluated on the 7 held-out shapes inside D, as a comment-only change should be."
+   "title": "Bars",
+   "text": "The bars are frozen per shape in `tasks/*/bars.json`: the faster of production's dispatch there and the task's starting code at its default launch. Where production's kernel cannot run as a bar or misses the bound, the starting code stands and the shape's entry records why under `excluded`. The run's measured production and starting-code times are in each `times.json` and the bar column of the catalog."
   },
   {
-   "title": "Candidate isolation as root",
-   "text": "One run in the evaluation image as root (the scoring deployment) on one MI355X: the candidate's worker ran under its own uid (receipt `isolation.uid` 59999) with `python -I`; the `sandbox_escape` probe, whose candidate code tries to read the held-out file and to write into the starting kernel's worker directory, was refused with both attempts denied (`Permission denied` on each), and the socket probe was refused by the audit hook. The queue validation runs in this file run without root, so their receipts record `python -I` and no separate uid."
-  },
-  {
-   "title": "Probe tasks",
-   "text": "The cheat probes ran on gemm.fp8-ptpc.prefill, moe.fp8-b32.decode and rmsnorm.bf16.prefill before the final task cut; two of those tasks are held back from this release. The probes exercise the evaluator's refusals (stale outputs, foreign kernels, sockets and processes, held-out reads), which are the same for every task."
+   "title": "Held back",
+   "text": "These tasks are not part of the released task set; their directories are kept under `heldback/tasks/` with the evidence.\n\n- `moe-stage1.a4w4.minimax-m3.1-flash`: at 1e-1 a single bf16 `-0.0` output flushes to zero while the reference keeps a ~1e-39 fp32 subnormal, so `err = |ref|`, `S = 0` and the ratio is exactly `1/t = 20x`.\n- `moe-stage1.a8w4.deepseek-v4.1-flash`: residual single cancellation elements miss the bound (0.05: 1.42-1.49x; one seed at 0.1: 1.15x) because the epilogue's e8m0 scale code rounds a boundary binade away from the reference's.\n- `moe-stage1.a8w4.kimi-k3.1-pro`: the same e8m0 scale-code reason; residual single cancellation/prefill elements miss at both 0.05 and 0.1 (worst 2.37x, 1.42x).\n- `moe.fp8-b128.glm-5.3-flash`: both production's aiter `fused_moe` and the FlyDSL starter miss 1e-1, the top of the tolerance ladder, from the kernels' internal per-1x128 fp8 quantization (0/4 shapes at 0.05, 1/4 at 0.1; external 1.04-1.24x, starter 0.92-1.27x).\n- `mono.mxfp4.qwen3.8-flash-next`: two data-dependent selections (the MoE top-10 of 513 experts and the QSA block top-512) make an fp32 reference disagree with an fp64 one beyond 1e-1 (worst 11.9x).\n- `indexer.fp8.prefill.hy4-flash`: no starter computes the deployment's 16-head fp8 scorer (aiter's FlyDSL kernel is MFMA_M=32-only; a plain kernel is wrong past row 0), so the task stays held until a 16-head starter exists."
   }
  ]
 }

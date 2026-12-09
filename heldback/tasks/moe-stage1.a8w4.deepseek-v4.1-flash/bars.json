@@ -1,0 +1,86 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1536": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter"
+  },
+  "c1-m16384": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter"
+  },
+  "c1-m3072": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter"
+  },
+  "c1-m6144": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter"
+  },
+  "c2-m1536": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter"
+  },
+  "c2-m16384": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter"
+  },
+  "c2-m3072": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter"
+  },
+  "c2-m6144": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter"
+  }
+ },
+ "task": "moe-stage1.a8w4.deepseek-v4.1-flash"
+}

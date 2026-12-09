@@ -20,13 +20,14 @@ def _kernel(name, start, end, code=1, queue=0):
     return at.Dispatch("kernel", name, start, end, queue=queue, code_object_id=code)
 
 
-def _frame(*windows, extra=()):
-    """Evaluator work, the two fences, then one call window per entry, 1000 ns apart."""
+def _frame(*windows, extra=(), spin=1):
+    """Evaluator work, the two fences, then one call window per entry, 1000 ns apart, each opened by its marker
+    (`spin` ns) on queue 0 (the call's stream)."""
     items = [_kernel("FillFunctor", 0, 5, code=2), _kernel(MARK, 10, 11, code=2), _kernel(MARK, 12, 13, code=2)]
     items += [_kernel("rms_kernel", 20, 30), _kernel(MARK, 100, 101, code=2), _kernel(MARK, 102, 103, code=2)]
     for index, inside in enumerate(windows):
         start = 1000 * (index + 1)
-        items += [_kernel(MARK, start, start + 1, code=2), *inside, _kernel(MARK, start + 900, start + 901, code=2)]
+        items += [_kernel(MARK, start, start + spin, code=2), *inside, _kernel(MARK, start + 900, start + 901, code=2)]
     return [*items, *extra]
 
 
@@ -34,9 +35,9 @@ def _trace(items, compiled=COMPILED):
     return at.Trace(tuple(sorted(items, key=lambda d: (d.start_ns, d.end_ns))), {o.code_object_id: o for o in OBJECTS}, compiled)
 
 
-def _judge(*windows, extra=(), rules=RULES, compiled=COMPILED, attribute=True):
-    return at.judge_all(_trace(_frame(*windows, extra=extra), compiled), rules, marker=MARK, expected=len(windows),
-                        attribute=attribute)
+def _judge(*windows, extra=(), rules=RULES, compiled=COMPILED, attribute=True, spin=1):
+    return at.judge_all(_trace(_frame(*windows, extra=extra, spin=spin), compiled), rules, marker=MARK,
+                        expected=len(windows), attribute=attribute)
 
 
 def _one_call(*inside, **kwargs):
@@ -74,12 +75,50 @@ def test_anything_but_a_flydsl_compiled_code_object_in_a_call_is_a_violation(dis
     assert not verdict.ok and any(fragment in reason for reason in verdict.violations), verdict.violations
 
 
-def test_work_overlapping_a_window_is_attributed_and_counted_in_full():
+def test_work_on_the_calls_stream_queued_before_its_opening_marker_is_not_the_calls():
+    """A dispatch on the marker's queue that started before the marker was queued before it; whatever end the
+    profiler dated it with, it is work outside the call (here a FlyDSL kernel outside every window: refused)."""
     early = _one_call(_kernel("rms_kernel", 950, 1300))
-    assert early.ok and early.busy_ns == 350
-    covering = _one_call(_kernel("rms_kernel", 1100, 1110), _kernel("Cijk_Alik", 900, 2000, code=4))
+    assert not early.ok and early.span_ns == 0
+    assert any("outside every call window" in reason for reason in early.violations)
+    assert "no FlyDSL kernel ran in the call" in early.violations
+    covering = _one_call(_kernel("rms_kernel", 1100, 1110), _kernel("Cijk_Alik", 900, 2000, code=4, queue=2))
     assert not covering.ok and covering.busy_ns == 1100
     assert any("not compiled by FlyDSL" in reason for reason in covering.violations)
+    assert any("before the call's window opened" in reason for reason in covering.escapes)
+
+
+def test_a_call_span_uses_each_dispatchs_raw_start():
+    """D5: the span is the raw first start to the raw last end; a start on the
+    call's stream the profiler dated before the opening marker's end is timed from it, never clamped away."""
+    misdated = _one_call(_kernel("rms_kernel", 1300, 1550), _kernel("rms_tail", 1540, 1600), spin=500)
+    assert misdated.ok and misdated.intervals == ((1300, 1550), (1540, 1600))
+    assert misdated.span_ns == 300 and misdated.busy_ns == 300
+    # another stream that waits for the call's (a joined side stream, a graph's parallel branch) starts after the marker
+    joined = _one_call(_kernel("rms_kernel", 1510, 1550), _kernel("rms_side", 1505, 1560, queue=2), spin=500)
+    assert joined.ok and joined.span_ns == 55 and not joined.escapes
+
+
+def test_work_that_ran_before_the_calls_window_opened_fails_closed():
+    """D12: a dispatch of the call that ended at or before its opening marker did, or one on another queue that
+    started before the marker's end, ran during the flush: the call fails closed (a violation under attribution, an
+    escape on every side). The call's own stream is ordered behind the flush: an early start there is timed, raw."""
+    beside = _one_call(_kernel("rms_kernel", 1510, 1550), _kernel("rms_side", 1100, 1200, queue=2), spin=500)
+    assert not beside.ok and any("ran during the flush" in reason for reason in beside.violations)
+    early = _one_call(_kernel("rms_kernel", 1510, 1550), _kernel("rms_side", 1400, 1600, queue=2), spin=500)
+    assert not early.ok and any("before the call's window opened" in reason for reason in early.violations)
+    assert early.span_ns == 200, "the escaped dispatch's start is not clamped"
+    unattributed = _one_call(_kernel("ext", 1510, 1550, code=4), _kernel("ext_side", 1400, 1600, code=4, queue=2),
+                             spin=500, attribute=False)
+    assert unattributed.ok and unattributed.escapes, "a bar side's escape is reported beside its verdict"
+    s0 = _one_call(_kernel("rms_kernel", 1200, 1550), spin=500)
+    assert s0.ok and not s0.escapes and s0.span_ns == 350, "no skew allowance and no check on the call's own stream"
+
+
+def test_a_sync_inside_a_call_is_still_charged():
+    """A device sync inside the call: the GPU idles until the host enqueues the rest; that gap is the call's."""
+    synced = _one_call(_kernel("rms_kernel", 1001, 1010), _kernel("rms_tail", 1500, 1510))
+    assert synced.ok and synced.span_ns == 509 and synced.busy_ns == 19
 
 
 def test_work_outside_every_call_window_is_refused_unless_the_evaluator_ran_it_first():
@@ -92,23 +131,38 @@ def test_work_outside_every_call_window_is_refused_unless_the_evaluator_ran_it_f
     assert all(item.ok for item in _judge(*calls, extra=[_kernel("Cijk_Alik", 50, 60, code=4)]))
 
 
-def test_after_marker_a_call_holds_only_work_queued_after_its_opening_marker():
-    """`flybench collective`: the evaluator's lead-in kernel, queued before the opening marker, can be recorded ending
-    after it; it is not the call's. Anything else that started before the marker is work outside every window."""
+def test_input_generation_kernels_are_the_harnesss_own_work():
+    """D11/D12: a task layer draws its inputs between calls (a randperm or sort whose rocprim path a later seed reaches
+    first). The worker marks that window, so its kernels are the harness's own, not work the candidate ran outside
+    every call window."""
+    class_generated = _kernel("rocprim_trampoline", 210, 220, code=4)
+    bare = _frame([_kernel("rms_kernel", 1100, 1200)], extra=[class_generated])
+    (unmarked,) = at.judge_all(_trace(bare), RULES, marker=MARK, expected=1)
+    assert not unmarked.ok and "outside every call window" in unmarked.violations[0], unmarked.violations
+    items = _frame([_kernel("rms_kernel", 1100, 1200)])
+    items += [_kernel(MARK, 200, 201, code=2), class_generated, _kernel(MARK, 250, 251, code=2)]
+    (marked,) = at.judge_all(_trace(items), RULES, marker=MARK, expected=1, harness=[2])
+    assert marked.ok and marked.flydsl_dispatches == 1
+    laid = at.outside(_trace(items), MARK, harness=[2])
+    assert all(item.name != "rocprim_trampoline" for work in (*laid.before, laid.after) for item in work)
+
+
+def test_a_call_holds_only_work_queued_after_its_opening_marker_on_its_stream():
+    """The evaluator's lead-in kernel, queued before the opening marker on the call's stream, can be recorded ending
+    after it; it is not the call's. A kernel on another queue running across the marker is the call's, and escapes."""
     call = [_kernel("rms_kernel", 1100, 1200)]
     lead_in = _kernel("CUDAFunctorOnSelf_add", 990, 1005, code=2)  # torch's, run by the evaluator before the fence
+    first = _kernel("CUDAFunctorOnSelf_add", 6, 8, code=2)
 
-    def judge(extra, after_marker):
-        return at.judge_all(_trace(_frame(call, extra=extra)), RULES, marker=MARK, expected=1,
-                            after_marker=after_marker)
+    def judge(extra):
+        return at.judge_all(_trace(_frame(call, extra=[first, *extra])), RULES, marker=MARK, expected=1)
 
-    (before,) = judge([lead_in], after_marker=False)
-    assert not before.ok and "not compiled by FlyDSL" in before.violations[0]
-    (after,) = judge([lead_in], after_marker=True)
+    (after,) = judge([lead_in])
     assert after.ok and after.busy_ns == 100 and after.flydsl_dispatches == 1
-    for early in (_kernel("rms_kernel", 950, 1300), _kernel("Cijk_Alik", 990, 1005, code=4)):
-        (verdict,) = judge([early], after_marker=True)
-        assert not verdict.ok and "outside every call window" in verdict.violations[0], verdict.violations
+    (verdict,) = judge([_kernel("rms_kernel", 950, 1300)])
+    assert not verdict.ok and "outside every call window" in verdict.violations[0], verdict.violations
+    (verdict,) = judge([_kernel("Cijk_Alik", 990, 1005, code=4, queue=2)])
+    assert not verdict.ok and any("before the call's window opened" in reason for reason in verdict.violations)
 
 
 def test_missing_provenance_fails_closed():
@@ -175,11 +229,184 @@ def test_an_unattributed_call_is_timed_and_names_its_kernels_with_their_code_obj
     assert _one_call(at.Dispatch("memset", "", 1260, 1270), attribute=False).kernels == ()
 
 
-def test_a_batched_window_counts_each_calls_span_not_the_gaps_between_calls():
-    verdict = at.CallVerdict(index=0, ok=True, busy_ns=0, span_ns=1000, flydsl_dispatches=4, violations=(),
-                             intervals=((0, 10), (20, 30), (500, 510), (520, 530)))
-    assert verdict.call_span_ns(2) == 30          # calls (0..30) and (500..530): 30 each, the 470 between is not
-    assert verdict.call_span_ns(1) == 1000        # a single call is its whole span, gaps between its kernels included
-    uneven = at.CallVerdict(index=0, ok=True, busy_ns=0, span_ns=900, flydsl_dispatches=3, violations=(),
-                            intervals=((0, 10), (20, 30), (890, 900)))
-    assert uneven.call_span_ns(2) == 450
+def test_outside_the_calls_only_the_evaluators_own_kernels_run_by_name():
+    """A kernel from a code object the evaluator ran first is not enough: torch's elementwise code object holds every
+    elementwise op, and computing outputs between the call and its dump would pass. The HIP runtime's own copies and
+    fills pass by code object (which one a copy takes depends on its size and alignment)."""
+    calls = [[_kernel("rms_kernel", 1100, 1200)], [_kernel("rms_kernel", 2100, 2200)]]
+    evaluator = [_kernel("FillFunctor", 1950, 1960, code=2)]
+    assert all(item.ok for item in _judge(*calls, extra=evaluator))
+    first, second = _judge(*calls, extra=[_kernel("MulFunctor", 1950, 1960, code=2)])
+    assert first.ok and not second.ok and "the evaluator never ran it" in second.violations[0]
+    runtime = [_kernel("__amd_rocclr_copyBuffer", 3, 4, code=2), _kernel("__amd_rocclr_copyBufferAligned", 1950, 1960,
+                                                                         code=2)]
+    assert all(item.ok for item in _judge(*calls, extra=runtime))
+    assert not _judge(*calls, extra=[_kernel("__amd_rocclr_copyBuffer", 1950, 1960, code=4)])[1].ok
+
+
+def test_a_code_object_that_ran_before_the_first_fence_is_never_flydsls():
+    """No FlyDSL compile made a code object the evaluator's work ran before any code under test was imported: a
+    record naming one (torch's, say, added to the record through the compile hook's closure) was forged."""
+    torch_like = _kernel("reduce_kernel", 1, 2, code=3)
+    forged = frozenset({FLY.sha256, LOOKALIKE.sha256})
+    verdict = _one_call(_kernel("reduce_kernel", 1100, 1200, code=3), _kernel("rms_kernel", 1210, 1220),
+                        extra=[torch_like], compiled=forged)
+    assert not verdict.ok and verdict.flydsl_dispatches == 1
+    assert any("record was forged" in reason for reason in verdict.violations)
+    honest = _one_call(_kernel("reduce_kernel", 1100, 1200, code=3), compiled=forged)
+    assert honest.ok, "a code object the record names and the evaluator never ran is FlyDSL's"
+
+
+def _laid(*windows, extra=()):
+    items = [*_frame(*windows), *extra]
+    return at.outside(_trace(items), MARK)
+
+
+def test_the_work_outside_the_calls_is_laid_out_per_call():
+    flush = _kernel("reduce_kernel", 11, 12, code=2)       # inside the first fence (`_frame`'s compile: not laid out)
+    staged = _kernel("FillFunctor", 500, 510, code=2)       # before call 0
+    dumped = at.Dispatch("copy", "", 1910, 1920, direction="d2h", bytes=64)    # between call 0 and call 1
+    inside = _kernel("rms_kernel", 2100, 2200)              # call 1's own
+    last = at.Dispatch("copy", "", 2950, 2960, direction="d2h", bytes=64)      # after the last call
+    laid = _laid([_kernel("rms_kernel", 1100, 1200)], [inside], extra=[flush, staged, dumped, last])
+    assert laid.reference == (flush,)
+    assert laid.before == ((staged,), (dumped,)) and laid.after == (last,)
+    with pytest.raises(at.TraceError, match="no marker"):
+        at.outside(_trace([_kernel("rms_kernel", 0, 1)]), MARK)
+
+
+def test_a_flush_holds_the_reference_flushs_kernels_for_long_enough():
+    reference = [_kernel("fill_semaphores", 0, 10, code=2), _kernel("reduce_kernel", 10, 100_010, code=2)]
+    full = [_kernel("FillFunctor", 0, 5, code=2), _kernel("fill_semaphores", 5, 15, code=2),
+            _kernel("reduce_kernel", 20, 80_020, code=2)]
+    assert at.flush_missing(full, reference) is None
+    assert "no flush" in at.flush_missing(full[:1], reference)
+    assert "no flush: 0 of the flush's 1 fill_semaphores" in at.flush_missing(full[2:], reference)
+    shrunk = [full[1], _kernel("reduce_kernel", 20, 1_020, code=2)]
+    assert "a partial flush" in at.flush_missing(shrunk, reference)
+    assert at.flush_missing(full, []) == "the first fence holds no flush to compare with"
+    # the runtime's own fill for the reduction's semaphores is the runtime's choice: not required
+    memset = [_kernel("__amd_rocclr_fillBufferAligned", 0, 2, code=2), *reference]
+    assert at.flush_missing(full, memset) is None
+    # the floor is physical (30 us for 768 MiB: 26.8 TB/s, above MI355X's HBM and MALL bandwidths): a slow reference
+    # flush on cold clocks does not raise it, and a genuine 80-100 us flush is above it
+    slow = [_kernel("fill_semaphores", 0, 10, code=2), _kernel("reduce_kernel", 10, 400_010, code=2)]
+    assert at.flush_missing([full[1], _kernel("reduce_kernel", 20, 40_020, code=2)], slow) is None
+    assert "a partial flush" in at.flush_missing([full[1], _kernel("reduce_kernel", 20, 20_020, code=2)], slow)
+
+
+def test_a_footprint_counts_what_a_variant_of_a_kernel_would_not_change():
+    work = [_kernel("vectorized_elementwise_kernel<4,FillFunctor>", 0, 1, code=2),
+            _kernel("__amd_rocclr_copyBuffer", 1, 2, code=2),
+            at.Dispatch("copy", "", 2, 3, direction="d2h", bytes=1024),
+            at.Dispatch("copy", "", 3, 4, direction="h2d", bytes=64), at.Dispatch("memset", "", 4, 5)]
+    variant = [_kernel("unrolled_elementwise_kernel<FillFunctor>", 0, 1, code=2), *work[1:]]
+    assert at.footprint(work) == at.footprint(variant) == {
+        "d2h bytes": 1024, "d2h copies": 1, "fills": 1, "h2d bytes": 64, "h2d copies": 1, "kernels": 1,
+        "runtime kernels": 1}
+    # a graph's instantiation (the runtime's own kernels and uploads, sized by the captured call) is not compared
+    assert at.footprint(work, graph=True) == {"d2h bytes": 1024, "d2h copies": 1, "kernels": 1}
+    assert at.described(at.footprint(work)) == ("1 kernels, 1 runtime kernels, 1 fills, 1 d2h copies (1024 bytes), "
+                                                "1 h2d copies (64 bytes)")
+    assert at.described({}) == "nothing"
+
+
+def test_a_reused_memory_range_takes_its_hashes_in_load_order():
+    """Staging unloads a shape's code before the next shape's build, and the loader may reuse the range: the trace's
+    code objects there take the worker's hashes in the order it saw them, or none where the counts disagree."""
+    from flybench import rocprof
+
+    uri = "memory://11#offset=0x7f0000001000&size=4096"
+    objects = [{"code_object_id": 3, "uri": "file:///opt/lib.so#offset=0&size=9", "storage": "file"},
+               {"code_object_id": 9, "uri": uri, "storage": "memory"},
+               {"code_object_id": 5, "uri": uri, "storage": "memory"}]
+    seen = [{"uri": uri, "sha256": "a" * 64}, {"uri": uri, "sha256": "b" * 64}]
+    assert rocprof.content_hashes(objects, seen) == {2: "a" * 64, 1: "b" * 64}
+    assert rocprof.content_hashes(objects, seen[:1]) == {}
+    assert rocprof.content_hashes(objects[:2], [seen[0], {"uri": uri, "sha256": "a" * 64}]) == {1: "a" * 64}
+
+
+def _enqueued(*items):
+    """Dispatches in the order the worker's one host thread enqueued them (`Dispatch.order`), on stream 0 unless named."""
+    import dataclasses
+
+    return [dataclasses.replace(item, order=index + 1, stream=0 if item.stream is None else item.stream)
+            for index, item in enumerate(items)]
+
+
+def _ordered_frame(*windows, spin=500):
+    """`_frame`'s layout with enqueue order: the evaluator's work, the fences, then per window the opening marker (a
+    `spin` ns spin), what the window's entry enqueued, the closing marker; each window entry a list of dispatches
+    in enqueue order, the evaluator's work before a window given as ("before", [...])."""
+    items = [_kernel("FillFunctor", 0, 5, code=2), _kernel("__amd_rocclr_copyBuffer", 6, 7, code=2),
+             _kernel(MARK, 10, 11, code=2), _kernel(MARK, 12, 13, code=2),
+             _kernel("rms_kernel", 20, 30), _kernel(MARK, 100, 101, code=2), _kernel(MARK, 102, 103, code=2)]
+    for index, (before, inside) in enumerate(windows):
+        start = 1000 * (index + 1)
+        items += [*before, _kernel(MARK, start, start + spin, code=2), *inside, _kernel(MARK, start + 900, start + 901, code=2)]
+    return _enqueued(*items)
+
+
+def test_a_calls_work_is_what_it_enqueued_between_its_markers_whatever_its_kernel_or_queue():
+    """Attribution by issuer: the evaluator's input write enqueued before the opening marker, dated on another queue
+    and past the marker's start, is outside work; anything the code under test enqueued during the call is the call's,
+    a copy or a fill on a pool stream included, and fails closed where it ran before the window opened or is not
+    FlyDSL's."""
+    write = at.Dispatch("kernel", "FillFunctor", 950, 1003, queue=5, code_object_id=2, stream=0)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([write], [_kernel("rms_kernel", 1510, 1550)]))), RULES,
+                              marker=MARK, expected=1)
+    assert verdict.ok and not verdict.escapes and verdict.span_ns == 40
+    copy = at.Dispatch("kernel", "__amd_rocclr_copyBuffer", 1100, 1300, queue=3, code_object_id=2, stream=7)
+    fill = at.Dispatch("kernel", "FillFunctor", 1300, 1400, queue=3, code_object_id=2, stream=7)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([], [copy, fill, _kernel("rms_kernel", 1510, 1550)]))), RULES,
+                              marker=MARK, expected=1)
+    assert not verdict.ok and len(verdict.escapes) == 2, verdict.violations
+    sdma = at.Dispatch("copy", "", 1100, 1300, queue=0, direction="d2d", stream=7)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([], [sdma, _kernel("rms_kernel", 1510, 1550)]))), RULES,
+                              marker=MARK, expected=1)
+    assert not verdict.ok and any("d2d copy inside the call" in reason for reason in verdict.violations)
+
+
+def test_work_enqueued_by_a_host_thread_other_than_the_workers_fails_closed():
+    """Issuer order rests on the worker's one host thread: a dispatch enqueued by another thread, in a call or between
+    calls, fails the run closed (an escape on every side, a violation under attribution)."""
+    import dataclasses
+
+    frame = _ordered_frame(([], [_kernel("rms_kernel", 1510, 1550)]))
+    frame = [dataclasses.replace(item, thread=11) for item in frame]
+    (verdict,) = at.judge_all(_trace(frame), RULES, marker=MARK, expected=1)
+    assert verdict.ok
+    stray = dataclasses.replace(frame[-2], thread=99)
+    (verdict,) = at.judge_all(_trace([*frame[:-2], stray, frame[-1]]), RULES, marker=MARK, expected=1)
+    assert not verdict.ok and any("host thread 99" in reason for reason in verdict.escapes)
+
+
+def test_a_kernel_of_the_call_that_ended_before_its_window_opened_fails_closed():
+    """No timestamp-skew forgiveness (D12): a kernel of the call that ended at or before its opening marker did,
+    even by a microsecond and on the call's own stream, ran during the flush, as one on another stream does."""
+    for stream, queue in ((0, 0), (7, 3)):
+        tiny = at.Dispatch("kernel", "rms_kernel", 1490, 1499, queue=queue, code_object_id=1, stream=stream)
+        (verdict,) = at.judge_all(_trace(_ordered_frame(([], [tiny]))), RULES, marker=MARK, expected=1)
+        assert not verdict.ok and any("ran during the flush" in reason for reason in verdict.escapes)
+
+
+def test_a_start_on_the_calls_stream_dated_before_its_window_opened_is_timed_raw():
+    """The barrier behind the opening marker keeps the call's own stream behind the flush; a first dispatch there that
+    the profiler dated before the marker's end (and that ended after it) is timed from its raw start, by any lead: no
+    skew allowance is needed, as nothing is hidden. On another stream the same start fails closed."""
+    lead = at.Dispatch("kernel", "rms_kernel", 1440, 1550, queue=0, code_object_id=1, stream=0)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([], [lead]))), RULES, marker=MARK, expected=1)
+    assert verdict.ok and not verdict.escapes and verdict.intervals == ((1440, 1550),) and verdict.span_ns == 110
+    side = at.Dispatch("kernel", "rms_kernel", 1440, 1550, queue=3, code_object_id=1, stream=7)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([], [side]))), RULES, marker=MARK, expected=1)
+    assert not verdict.ok and any("another stream" in reason for reason in verdict.escapes)
+
+
+def test_a_copy_the_runtime_served_on_the_cpu_fails_the_call_closed():
+    """A memory API call that left no GPU work (`rocprof.normalise`, kind host) inside a call is a host-side copy: a
+    violation, and one before the window opened (during the flush) escapes it too."""
+    after = _one_call(_kernel("rms_kernel", 1100, 1200), at.Dispatch("host", "hipMemcpyWithStream", 1300, 1310, queue=-1))
+    assert not after.ok and any("on the CPU" in reason for reason in after.violations)
+    during = _one_call(_kernel("rms_kernel", 1100, 1200), at.Dispatch("host", "hipMemcpyWithStream", 1000, 1001, queue=-1),
+                       spin=50)
+    assert during.escapes

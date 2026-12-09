@@ -1,0 +1,55 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_chunk_gdn",
+    "environment": {
+     "manifest": "9aff118c58816386b8aae09a4043030632406f955ada8b7ec11135769a483e1a",
+     "name": "sglang-08e2fbd5-fla"
+    },
+    "kwargs": {
+     "vendor": "sgl_a841149"
+    },
+    "library": "triton",
+    "production": {
+     "call": "chunk_gated_delta_rule(q, k, v, g, beta, initial_state=ssm_states, initial_state_indices=cache_indices, cu_seqlens=query_start_loc, head_first=False, use_qk_l2norm_in_kernel=True[, inplace_update=True])",
+     "engine": "SGLang a841149815 (InferenceX qwen3.8next-fp8, TP1)",
+     "site": "python/sglang/srt/layers/attention/linear/gdn_backend.py forward_extend -> kernels/gdn_triton.py extend -> kernels/ops/attention/fla/chunk.py"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "a841149815",
+    "entry": "sglang TritonGDNKernel.extend -> chunk_gated_delta_rule",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261128@sha256:08e2fbd5",
+    "kernel": "SGLang FLA chunk_gated_delta_rule chain (a841149815; l2norm, cumsum, kkt/solve, recompute_w_u, chunk_h, chunk_o)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "SGLang FLA chunk_gated_delta_rule chain (a841149815; l2norm, cumsum, kkt/solve, recompute_w_u, chunk_h, chunk_o)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 2322.0613,
+    "flydsl_us": 807.2746,
+    "run": "clean-release calibration"
+   }
+  }
+ },
+ "task": "gdn.bf16.prefill.qwen3.8-flash-next"
+}

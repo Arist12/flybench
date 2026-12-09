@@ -1,0 +1,40 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m4": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sgl_amd_mono_qwen38fn",
+    "environment": {
+     "manifest": "f0206e3512cfb146f53d2d20a017801b8c4f7818d00482c11eb735ab910dfd53",
+     "name": "sgl-amd-mono-e52803f9"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "build_qwen38_flash_next_kernel(MonoBuild(plan='gdn,gdn,gdn,qsa', nreq=R, ntok=4, ssm_bf16=True, seq_p0=True, ring=4, first_src='global', ...))(h_in, h_out, pointer table, scratch, epoch, launch 2..11, stream)",
+     "engine": "SGLang 0.5.23.dev20261110 (670265cd) with --enable-amd-monokernel, Qwen3.8-Flash-Next MXFP4 at TP1, concurrency 1-8",
+     "environment": "sgl-amd-mono-e52803f9 holds the same sgl-amd-mono commit, aiter commit and FlyDSL 0.4.0 build; it was taken from SGLang's ROCm 7.2.0 image of 2026-11-05 and runs on the evaluator's torch, not this image's",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a: sgl-amd-mono e52803f9, aiter 285579b6, FlyDSL 0.4.0, torch 2.11.0+rocm10",
+     "read_at": "sgl-amd-mono e52803f9d2b7dabff4bfd2f53ec25c03d56af947 (qwen38_flash_next/gfx950/kernel.py, runner.py VerifyRunner)",
+     "site": "VerifyRunner.launch: launches 2-11 of each target verify step (3 GDN + 1 QSA layers each)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "e52803f9d2b7dabff4bfd2f53ec25c03d56af947",
+    "entry": "sgl_amd_mono.qwen38_flash_next.gfx950.kernel.build_qwen38_flash_next_kernel",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "build_qwen38_flash_next_kernel (sgl-amd-mono qwen38_flash_next, middle launch, plan gdn,gdn,gdn,qsa)",
+    "library": "flydsl",
+    "repository": "sgl-amd-mono"
+   }
+  }
+ },
+ "task": "mono.mxfp4.qwen3.8-flash-next"
+}

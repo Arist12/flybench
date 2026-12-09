@@ -1,0 +1,206 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m320": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_tilelang_qsa_prefill",
+    "environment": {
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
+    },
+    "library": "tilelang",
+    "production": {
+     "call": "qsa_mqa_prefill_relative(q [R,4,128], compressed_keys [N,1,128] packed, row_starts, row_ends, max_row_keys) in row chunks of <= 128 MiB of logits",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1, chunked prefill 16384)",
+     "read_at": "lmsysorg/sglang-rocm 08e2fbd5 /sgl-workspace/sglang/python/sglang/srt/layers/attention/qsa/qsa_indexer.py:436-527; qsa/mqa.py",
+     "site": "QSAIndexer.select_prefill_tokens -> qsa.mqa.qsa_mqa_prefill_relative -> tilelang_qsa_mqa_prefill_relative"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 63.0824,
+    "flydsl_us": 35.0273,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "QSAIndexer.select_prefill_tokens -> qsa.mqa.qsa_mqa_prefill_relative -> tilelang_qsa_mqa_prefill_relative",
+    "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel",
+    "library": "tilelang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "tilelang",
+     "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m4": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_tilelang_qsa_prefill",
+    "environment": {
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
+    },
+    "library": "tilelang",
+    "production": {
+     "call": "qsa_mqa_prefill_relative(q [R,4,128], compressed_keys [N,1,128] packed, row_starts, row_ends, max_row_keys) in row chunks of <= 128 MiB of logits",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1, chunked prefill 16384)",
+     "read_at": "lmsysorg/sglang-rocm 08e2fbd5 /sgl-workspace/sglang/python/sglang/srt/layers/attention/qsa/qsa_indexer.py:436-527; qsa/mqa.py",
+     "site": "QSAIndexer.select_prefill_tokens -> qsa.mqa.qsa_mqa_prefill_relative -> tilelang_qsa_mqa_prefill_relative"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 45.5119,
+    "flydsl_us": 9.0631,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "QSAIndexer.select_prefill_tokens -> qsa.mqa.qsa_mqa_prefill_relative -> tilelang_qsa_mqa_prefill_relative",
+    "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel",
+    "library": "tilelang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "tilelang",
+     "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m48": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_tilelang_qsa_prefill",
+    "environment": {
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
+    },
+    "library": "tilelang",
+    "production": {
+     "call": "qsa_mqa_prefill_relative(q [R,4,128], compressed_keys [N,1,128] packed, row_starts, row_ends, max_row_keys) in row chunks of <= 128 MiB of logits",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1, chunked prefill 16384)",
+     "read_at": "lmsysorg/sglang-rocm 08e2fbd5 /sgl-workspace/sglang/python/sglang/srt/layers/attention/qsa/qsa_indexer.py:436-527; qsa/mqa.py",
+     "site": "QSAIndexer.select_prefill_tokens -> qsa.mqa.qsa_mqa_prefill_relative -> tilelang_qsa_mqa_prefill_relative"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 48.916,
+    "flydsl_us": 10.9728,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "QSAIndexer.select_prefill_tokens -> qsa.mqa.qsa_mqa_prefill_relative -> tilelang_qsa_mqa_prefill_relative",
+    "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel",
+    "library": "tilelang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "tilelang",
+     "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_tilelang_qsa_prefill",
+    "environment": {
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
+    },
+    "library": "tilelang",
+    "production": {
+     "call": "qsa_mqa_prefill_relative(q [R,4,128], compressed_keys [N,1,128] packed, row_starts, row_ends, max_row_keys) in row chunks of <= 128 MiB of logits",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1, chunked prefill 16384)",
+     "read_at": "lmsysorg/sglang-rocm 08e2fbd5 /sgl-workspace/sglang/python/sglang/srt/layers/attention/qsa/qsa_indexer.py:436-527; qsa/mqa.py",
+     "site": "QSAIndexer.select_prefill_tokens -> qsa.mqa.qsa_mqa_prefill_relative -> tilelang_qsa_mqa_prefill_relative"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 1775.4365,
+    "flydsl_us": 898.208,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "QSAIndexer.select_prefill_tokens -> qsa.mqa.qsa_mqa_prefill_relative -> tilelang_qsa_mqa_prefill_relative",
+    "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel",
+    "library": "tilelang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "tilelang",
+     "kernel": "SGLang TileLang _tilelang_qsa_mqa_prefill_relative_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  }
+ },
+ "task": "indexer.bf16.prefill.qwen3.8-flash-next"
+}

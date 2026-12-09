@@ -5,23 +5,6 @@ This repository contains patches that apply to FlyDSL (https://github.com/ROCm/F
 code from:
 - aiter (https://github.com/ROCm/aiter), MIT License, Copyright Advanced Micro Devices, Inc.:
   patches/aiter-flydsl-7a8a0a37.patch, patches/aiter-flydsl-bmm-mxfp8-7a8a0a37.patch,
-  patches/aiter-flydsl-paged-mqa-logits-7a8a0a37.patch, patches/aiter-flydsl-topk-7a8a0a37.patch
-- vLLM (https://github.com/vllm-project/vllm), Apache-2.0: patches/vllm-dsv41-mono-9c1d45c2.patch
+  patches/aiter-flydsl-topk-7a8a0a37.patch
 - sgl-amd-mono (https://github.com/sgl-project/sgl-amd-mono), Apache-2.0: patches/sgl-amd-mono-*.patch
 Those files keep their original licenses and notices.
-
-plugins/flydsl-gfx950/skills/ (optional agent-side material, not part of the benchmark): the skills llvm,
-isa-resource-diff, lds-optimization, prefetch-data-load, gemm-optimization and flydsl-kernel-authoring are from
-FlyDSL v0.5.5 (https://github.com/ROCm/FlyDSL, commit f9b9d2e9, .claude/skills/), Copyright 2025 FlyDSL Project
-Contributors, Licensed under the Apache License, Version 2.0. flybench modified them:
-- removed flydsl-kernel-authoring/evals/, flydsl-kernel-authoring/skill-card.md and llvm/references/arch-gfx1250.md
-  (and the references to that file);
-- llvm/SKILL.md, llvm/scripts/llvm_ir_attrs.py, llvm/scripts/llvm_knob_check.py: removed the docker-exec and
-  host-Python instructions;
-- flydsl-kernel-authoring/SKILL.md: removed the remote-host section; links to FlyDSL skills not shipped here now
-  point to flydsl-055-idioms;
-- isa-resource-diff/SKILL.md, lds-optimization/SKILL.md, gemm-optimization/SKILL.md, prefetch-data-load/SKILL.md,
-  llvm/references/amdgpu-attributes.md, flydsl-kernel-authoring/references/data-movement.md: links to FlyDSL skills
-  not shipped here replaced by plain text or flydsl-055-idioms; prefetch-data-load/SKILL.md also drops the advice
-  to time with HIP events instead of a rocprofv3 kernel trace.
-The skill flydsl-055-idioms is flybench's own.

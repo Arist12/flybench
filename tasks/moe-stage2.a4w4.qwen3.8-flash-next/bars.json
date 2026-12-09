@@ -1,0 +1,167 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m16384": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 852.7576,
+    "production_us": 855.0268,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "production dispatches this FlyDSL kernel at this layer (its aiter 285579b6 has no tuned row for E 513 / K 2560 / N 768 / top 11); the task layer carries production's launch table (launch(shape)) and prepare() is the same code for both sides",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "key": [],
+    "launch": {
+     "b_nt": 0,
+     "block_m": 64,
+     "tile_k": 256,
+     "tile_n": 128
+    },
+    "repository": "aiter",
+    "table": "the task layer's production launch table (launch(shape))"
+   },
+   "production_kernel": {
+    "entry": "the task layer's prepare(shape) with its own launch(shape) table",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "the task's FlyDSL kernel at production's launch",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {},
+    "launch_from": "production"
+   }
+  },
+  "c1-m320": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 98.6568,
+    "production_us": 99.1669,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "production dispatches this FlyDSL kernel at this layer (its aiter 285579b6 has no tuned row for E 513 / K 2560 / N 768 / top 11); the task layer carries production's launch table (launch(shape)) and prepare() is the same code for both sides",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "key": [],
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "tile_k": 256,
+     "tile_n": 128
+    },
+    "repository": "aiter",
+    "table": "the task layer's production launch table (launch(shape))"
+   },
+   "production_kernel": {
+    "entry": "the task layer's prepare(shape) with its own launch(shape) table",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "the task's FlyDSL kernel at production's launch",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {},
+    "launch_from": "production"
+   }
+  },
+  "c1-m4": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "production": {
+    "evidence": "production dispatches this FlyDSL kernel at this layer (its aiter 285579b6 has no tuned row for E 513 / K 2560 / N 768 / top 11); the task layer carries production's launch table (launch(shape)) and prepare() is the same code for both sides",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "key": [],
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "tile_k": 256,
+     "tile_n": 128
+    },
+    "repository": "aiter",
+    "table": "the task layer's production launch table (launch(shape))"
+   },
+   "production_kernel": {
+    "entry": "the task layer's prepare(shape) with its own launch(shape) table",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "c1-m48": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 62.3225,
+    "production_us": 62.3499,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "production dispatches this FlyDSL kernel at this layer (its aiter 285579b6 has no tuned row for E 513 / K 2560 / N 768 / top 11); the task layer carries production's launch table (launch(shape)) and prepare() is the same code for both sides",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "key": [],
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "tile_k": 256,
+     "tile_n": 128
+    },
+    "repository": "aiter",
+    "table": "the task layer's production launch table (launch(shape))"
+   },
+   "production_kernel": {
+    "entry": "the task layer's prepare(shape) with its own launch(shape) table",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "the task's FlyDSL kernel at production's launch",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {},
+    "launch_from": "production"
+   }
+  }
+ },
+ "task": "moe-stage2.a4w4.qwen3.8-flash-next"
+}

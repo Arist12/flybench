@@ -5,26 +5,68 @@
  "aiter-flydsl-bmm-mxfp8-7a8a0a37.patch": {
   "sha256": "9c8a1d474969e225f64ccd65677c0ca72aee60d48d1381ffbd851d63acf19f68"
  },
- "aiter-flydsl-paged-mqa-logits-7a8a0a37.patch": {
-  "sha256": "614e615d86fdcd384ac76b0fb0d66e63845612a742ecf7d28459abb87705a2d4"
+ "aiter-flydsl-hcnorm-7a8a0a37.patch": {
+  "sha256": "9703e4164612ab7edc7fa2b5cf3f7a26e538a7b5a063ca749132fdb71bd7d744"
+ },
+ "aiter-flydsl-kda-7a8a0a37.patch": {
+  "sha256": "b1c32ccc560c02249fccf93c1d6e4aabc39861339bfbcc5dde8a6749a681782f"
+ },
+ "aiter-flydsl-linattn-7a8a0a37.patch": {
+  "sha256": "145f6b54fb8958af16691e2b208dc318989c801634d6ea83b36a359e4ef1e8bb"
+ },
+ "aiter-flydsl-mega-mhc-7a8a0a37.patch": {
+  "sha256": "fa9df2de7fd7d35a7c3a7decbf9f5e626202d9b4120a4e609632e09b943ea0ee"
+ },
+ "aiter-flydsl-qsa-decode-7a8a0a37.patch": {
+  "sha256": "28b2aee72fb8cb201e8866453d7d3eddab2989f9c9f15f53bad324589227b36c"
+ },
+ "aiter-flydsl-qsa-logits-7a8a0a37.patch": {
+  "sha256": "1c933dfc3343d6a6039b918433dd17dc5bf54b59c115c1ceea3a595c7ec55cc4"
+ },
+ "aiter-flydsl-sparse-pa-nvfp4-7a8a0a37.patch": {
+  "sha256": "75c1283c940f7d081b47707b4289ebcd09df5b86b2435fc7148f6e5ee5c64d85"
  },
  "aiter-flydsl-topk-7a8a0a37.patch": {
   "sha256": "f0a6c40b26d5f1e0f5881a5eb7027fccfcb37e30abf7b7a47b0acee083689c62"
  },
+ "bmm-bf16-hy4-flash.patch": {
+  "sha256": "17fd771063e09970b1bfac7173af9f43606a9edbc516b422545e9ad3ec32910f"
+ },
  "bmm-mxfp8-4wave-rowmajor-x-scale.patch": {
   "sha256": "4c81eb3f26214f843054c79620033a2f39e33f1413c23602e3252190c1b3a9bd"
  },
- "mla-prefill-varlen.patch": {
-  "sha256": "e4b0c799913f3e8b2d65c9a6a24b9231782b3e50cd2cce9e979bb641bb528cdd"
+ "gated-rmsnorm-bench.patch": {
+  "sha256": "d22e51c07af35dc26ef372f7c5c6399c3f6dac9b661d90e2b5dda5da51ea88f2"
  },
- "mla-prefill.patch": {
-  "sha256": "6caf9602afdff766c92c806852be2eef794d1477f818c984e1c58a2461640b26"
+ "gqa-bf16-fp8-prefill.patch": {
+  "sha256": "735d2e33aca4d3a4f0f4a0e2e467ba0826b1e0dc755e5354e3418d7fe44ff05e"
+ },
+ "gqa-blocksparse-nvfp4-entry.patch": {
+  "sha256": "dfde089d5250f4032bcb07e8cea4518dae367aa32ca2f099c72f43803eefb413"
+ },
+ "hc-bench.patch": {
+  "sha256": "154a35c2ef53e424f4351f68c23951ef141a396573d82461a944022ad57c1a09"
+ },
+ "mla-sparse-b128-decode.patch": {
+  "sha256": "c624270700935842f9e33bc3049c1f2406c2eb8a0c12c2f3a8ed8cdef6178d8e"
+ },
+ "mla-sparse-b128-prefill.patch": {
+  "sha256": "f24cf82fa3d784c480d0d28b3e1bb09f8131cf8125b8a3d9076252a9a9374300"
+ },
+ "mla-sparse-decode.patch": {
+  "sha256": "e6b483cec503126ca3816ee8309c2f2a4b7b5598bb18f913e1951a02355d3fad"
+ },
+ "mla-sparse-prefill.patch": {
+  "sha256": "7363b3fc85dbc8e44dab18821728868d3f11e53e6a76cba5ad270985a756eea8"
+ },
+ "mla-sparse-swa.patch": {
+  "sha256": "d9bd1ec38e587d47ac93167872dad4e9200fd23369ecd092181f51cb23a5be87"
  },
  "moe-a16w4-layer.patch": {
-  "sha256": "5b620e2f93942ebab5f6cb5a6a7d4044710c9f56fb0e85678f85e9edbb262642"
+  "sha256": "3e6855078d27eff7f15db3cdfe8fd8ec4bc34592e8b64eb939bff23d594e0da5"
  },
  "moe-blockscale-2stage.patch": {
-  "sha256": "f7a8d057ea370e946ca6504a707d8357722b292ea732724d7774dc2ceb9e7a04"
+  "sha256": "f5ea51217ddd584c205df566921e1faedc8e7aaff577926a00163d48bc01473f"
  },
  "moe-fp8-b32.patch": {
   "sha256": "bebfa8883beba2d4be60c7321f9b021a04f453384340e6422af97ddfd4cc8c6e"
@@ -35,16 +77,19 @@
  "mxfp8-gemm-8wave-partial-scale-group.patch": {
   "sha256": "54bba40e121163735a140b5389ba0e3b3319229efa9d72e9d521f4229a13815d"
  },
- "pa-decode-ragged-partitions.patch": {
-  "sha256": "faf580d528b60a8e702cdffbda07e583bc5d7913884afa0f0562efec93b4b142"
+ "paged-attn-norm-gate.patch": {
+  "sha256": "970db9a74eee8ca6414c551ad3df9504a0925233568eb56fa18c105ca77ddc5f"
  },
- "pa-decode-ragged.patch": {
-  "sha256": "9514ea1fbe20e2aea63a9fddac322b8c1c266ca1138c12b22aa07e12eaa42759"
+ "rmsnorm-fp8group-bench.patch": {
+  "sha256": "b59cea1a7a3eeda9f79dd75c459a2cb29d9350d47c7ad9d543786616e0d30843"
  },
  "sgl-amd-mono-glm53-b444319c.patch": {
   "sha256": "b1d6c4392de200b3150758d91920391d15aefe0ba1b836dbe0d451bcca6401b8"
  },
- "vllm-dsv41-mono-9c1d45c2.patch": {
-  "sha256": "ff3d7754610ebd7b16da3927bf264b5114bd5fa9de9b0cc20900620e4bc17146"
+ "sgl-amd-mono-qwen38fn-b444319c.patch": {
+  "sha256": "87ca8217f145eeba40d7c6d2a593bd196e406e651e256fa0449aa348e7710fb1"
+ },
+ "mla-sparse-bf16-decode.patch": {
+  "sha256": "7c59a2046f21f5c6d09d3dfd9dff4b5ebabc354990bd522dedfed8bcd7a8e338"
  }
 }

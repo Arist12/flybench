@@ -1,14 +1,15 @@
 Stock patch: moe-a16w4-layer
 Entry point (written for this benchmark): compile_moe_a16w4, the MoE layer from bf16 tokens over MXFP4 experts built
-from FlyDSL's a16wmix stages (stage 1 with SiLU, stage 2 with routed weights and bf16 atomics), with its test.
-The stages themselves are unchanged.
+from FlyDSL's a16wmix stages (stage 1 with SiLU or SwiGLU-OAI, stage 2 with routed weights and bf16 atomics, or each
+route's row unweighted through stage 2's reduce epilog; each stage's launch optional, as aiter's fused MoE passes its
+tuned rows), with its test. The stages themselves are unchanged.
 
 diff --git a/kernels/moe/moe_2stage_a16wmix/a16w4_layer.py b/kernels/moe/moe_2stage_a16wmix/a16w4_layer.py
 new file mode 100644
-index 00000000..a11b654b
+index 00000000..6dad677a
 --- /dev/null
 +++ b/kernels/moe/moe_2stage_a16wmix/a16w4_layer.py
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,98 @@
 +# SPDX-License-Identifier: Apache-2.0
 +# Copyright (C) 2025-2026 FlyDSL Project Contributors
 +
@@ -17,7 +18,12 @@ index 00000000..a11b654b
 +and ``e8m0_shuffle``, the layout SGLang's Quark MXFP4 MoE loader gives aiter on gfx950).
 +
 +``compile_moe_a16w4`` runs the a16wmix stages one after the other: stage 1 into a zeroed bf16 intermediate by sorted
-+row, stage 2 with bf16 atomics into a zeroed output. Correct, not tuned: the tiles are the first that divide the layer.
++row, stage 2 with bf16 atomics into a zeroed output (or, ``per_slot``, stage 2's reduce epilog: each route's own row,
++unweighted, at ``token * topk + slot``, the rows of routes another rank runs left as they are). Correct, not tuned: by
++default the tiles are the first that divide the layer; a caller may pass each stage's launch (the tiles, waves per EU, B
++cache mode, XCD swizzle, stage 1's K waves, stage 2's persistence), as aiter's fused MoE passes its tuned rows to the
++same stages. ``act`` is stage 1's activation: ``"silu"`` or ``"swiglu"`` (SwiGLU-OAI, ``g' sigmoid(1.702 g') (u' + 1)``
++with ``g' = min(g, L)`` and ``u' = clamp(u, -L, L)``, ``L = swiglu_limit``).
 +"""
 +
 +import functools
@@ -38,12 +44,15 @@ index 00000000..a11b654b
 +
 +
 +@functools.cache
-+def compile_moe_a16w4(*, model_dim, inter_dim, experts, topk, block_m):
++def compile_moe_a16w4(*, model_dim, inter_dim, experts, topk, block_m, act="silu", swiglu_limit=None, tile_n1=None,
++                      tile_k1=256, k_wave1=1, waves_per_eu1=None, b_nt1=0, xcd_swizzle1=0, tile_n2=None, tile_k2=None,
++                      waves_per_eu2=None, b_nt2=0, xcd_swizzle2=0, persist2=False, per_slot=False):
 +    """The layer's launcher for one shape class: ``launch(out, x, w1, w1_scale, w2, w2_scale, sorted_token_ids,
 +    sorted_weights, sorted_expert_ids, num_valid_ids, tokens, stream=None)`` overwrites ``out``.
 +
 +    - ``x`` bf16 ``[tokens, model_dim]``; ``out`` bf16 ``[tokens, model_dim]`` (every row written, zero where no route
-+      of this rank lands);
++      of this rank lands), or with ``per_slot`` ``[tokens, topk, model_dim]``: each route of this rank's row of the
++      down projection, unweighted (``sorted_weights`` unread), the others not written;
 +    - ``w1`` MXFP4 ``[experts, 2 * inter_dim, model_dim / 2]`` bytes (gate rows, then up rows), ``w2``
 +      ``[experts, model_dim, inter_dim / 2]`` bytes, both preshuffled as ``shuffle_weight(w, (16, 16))``; ``w1_scale``
 +      and ``w2_scale`` their e8m0 bytes, one per 32 values of a row, in ``e8m0_shuffle``'s layout;
@@ -57,16 +66,22 @@ index 00000000..a11b654b
 +        raise ValueError(f"model_dim {model_dim} must be a multiple of 256 and inter_dim {inter_dim} of 128")
 +    if block_m not in (16, 32, 64):
 +        raise ValueError(f"block_m {block_m} must be 16, 32 or 64")
++    if act not in ("silu", "swiglu"):
++        raise ValueError(f"act {act!r} must be 'silu' or 'swiglu'")
++    limit = float("inf") if act == "silu" else float(7.0 if swiglu_limit is None else swiglu_limit)
 +    arch = a16wmix_resolve_arch()
-+    tile_n1 = _tile(inter_dim, (256, 128, 64))
-+    tile_n2 = _tile(model_dim, (256, 128, 64))
-+    tile_k2 = _tile(inter_dim, (256, 128))
++    tile_n1 = int(tile_n1) if tile_n1 else _tile(inter_dim, (256, 128, 64))
++    tile_n2 = int(tile_n2) if tile_n2 else _tile(model_dim, (256, 128, 64))
++    tile_k2 = int(tile_k2) if tile_k2 else _tile(inter_dim, (256, 128))
 +    gemm1 = compile_gemm1_a16w4_port(BM=block_m, D_HIDDEN=model_dim, D_INTER=inter_dim, NE=experts, TOPK=topk,
-+                                     TILE_N=tile_n1, TILE_K=256, act="silu", b_cache_mod=0, xcd_swizzle=0,
-+                                     waves_per_eu=None, w_dtype="fp4", w_layout="standard", k_wave=1, rocm_arch=arch)
++                                     TILE_N=tile_n1, TILE_K=int(tile_k1), act=act, b_cache_mod=int(b_nt1),
++                                     xcd_swizzle=int(xcd_swizzle1), waves_per_eu=waves_per_eu1, w_dtype="fp4",
++                                     w_layout="standard", k_wave=int(k_wave1), rocm_arch=arch)
 +    gemm2 = compile_gemm2_a16w4_port(BM=block_m, NE=experts, N_OUT=model_dim, D_INTER=inter_dim, TILE_N=tile_n2,
-+                                     TILE_K=tile_k2, xcd_swizzle=0, b_cache_mod=0, waves_per_eu=None, w_dtype="fp4",
-+                                     persist=False, rocm_arch=arch, epilog="atomic", topk=1)
++                                     TILE_K=tile_k2, xcd_swizzle=int(xcd_swizzle2), b_cache_mod=int(b_nt2),
++                                     waves_per_eu=waves_per_eu2, w_dtype="fp4", persist=bool(persist2), rocm_arch=arch,
++                                     epilog="reduce" if per_slot else "atomic", topk=topk if per_slot else 1)
++    ones = {}
 +
 +    def launch(out, x, w1, w1_scale, w2, w2_scale, sorted_token_ids, sorted_weights, sorted_expert_ids,
 +               num_valid_ids, tokens, stream=None):
@@ -74,12 +89,19 @@ index 00000000..a11b654b
 +        rows = int(sorted_token_ids.numel())
 +        max_m_blocks = int(sorted_expert_ids.numel())
 +        inter = torch.zeros(rows, inter_dim, dtype=torch.bfloat16, device=x.device)
-+        out.zero_()
++        if per_slot:  # the reduce epilog scales each row by its route weight: unit weights, made once per size
++            key = (rows, x.device)
++            if key not in ones:
++                ones[key] = torch.ones(rows, dtype=torch.float32, device=x.device)
++            sorted_weights = ones[key]
++        else:
++            out.zero_()
 +        grid1 = gemm1_a16w4_grid(block_m, INTER=inter_dim, TILE_N=tile_n1, max_m_blocks=max_m_blocks)
 +        _run_compiled(gemm1, x.data_ptr(), w1.data_ptr(), w1_scale.data_ptr(), sorted_expert_ids.data_ptr(),
 +                      num_valid_ids.data_ptr(), sorted_token_ids.data_ptr(), int(tokens), int(grid1), 1.0, 1.0, 1.0,
-+                      1.0, float("inf"), inter.data_ptr(), stream)
-+        grid2 = gemm2_a16w4_grid(block_m, N_OUT=model_dim, TILE_N=tile_n2, max_m_blocks=max_m_blocks, persist=False)
++                      1.0, limit, inter.data_ptr(), stream)
++        grid2 = gemm2_a16w4_grid(block_m, N_OUT=model_dim, TILE_N=tile_n2, max_m_blocks=max_m_blocks,
++                                 persist=bool(persist2))
 +        _run_compiled(gemm2, inter.data_ptr(), w2.data_ptr(), w2_scale.data_ptr(), sorted_expert_ids.data_ptr(),
 +                      num_valid_ids.data_ptr(), sorted_token_ids.data_ptr(), sorted_weights.data_ptr(), int(tokens),
 +                      int(max_m_blocks), int(grid2), out.data_ptr(), stream)

@@ -1,0 +1,145 @@
+diff --git a/kernels/aiter/topk/topk_grouped.py b/kernels/aiter/topk/topk_grouped.py
+new file mode 100644
+index 0000000..d202e54
+--- /dev/null
++++ b/kernels/aiter/topk/topk_grouped.py
+@@ -0,0 +1,139 @@
++# SPDX-License-Identifier: MIT
++# Copyright (C) 2024-2026, Advanced Micro Devices, Inc. All rights reserved.
++
++"""Grouped, bias-corrected top-k over fp32 router logits, adapted from aiter's FlyDSL per-row top-k.
++
++`grouped_topk_bias` is the operator vLLM's ROCm fused-MoE router calls as `rocm_aiter_biased_grouped_topk`
++(`aiter.ops.topk.biased_grouped_topk`): score every expert with a sigmoid, add the routing correction bias, keep
++the top-k by that biased score, and write each selected expert's gate weight - its unbiased score, renormalized over
++the row and scaled by the routed scaling factor - beside its expert id.
++
++The selection is aiter's one-block radix top-k (`flydsl_radix_topk_one_block`), unchanged; the two passes around
++it are FlyDSL kernels here: one elementwise pass writing the scores and the biased scores, and one row pass
++gathering the selected scores, summing them and writing the renormalized weights. The served grouping is one group
++of 512 experts, where the operator's group step keeps every expert; a call that names more groups has to bring its
++own group mask.
++"""
++
++from functools import cache
++
++import torch
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++from flydsl.expr import const_expr, gpu, range_constexpr
++
++from kernels.aiter.kernels.act import sigmoid_f32
++from kernels.aiter.kernels.kernels_common import kernel_signature
++from kernels.aiter.kernels.tensor_shim import _run_compiled, ptr_arg
++from kernels.aiter.topk.topk_per_row import flydsl_radix_topk_one_block
++
++#: One thread an element of the score pass; one thread a row of the weight pass.
++_SCORE_THREADS = 256
++_WEIGHT_THREADS = 256
++
++
++def _typed(base, elem):
++    """`base` as a pointer to `elem` (`fx.Pointer` arguments carry no element type of their own)."""
++    return fx.recast_iter(fx.PointerType.get(elem.ir_type, fx.AddressSpace.Global, elem.width // 8), base)
++
++
++@cache
++def build_score_module(experts: int, threads: int = _SCORE_THREADS):
++    """Compile the score pass: `scores[i, e] = sigmoid(logits[i, e])`, `choice[i, e] = scores[i, e] + bias[e]`."""
++    grid_x = (experts + threads - 1) // threads
++
++    @flyc.kernel(name="topk_grouped_score_f32" + kernel_signature(experts=experts, threads=threads),
++                 known_block_size=[threads, 1, 1])
++    def score_kernel(logits: fx.Pointer, bias: fx.Pointer, scores: fx.Pointer, choice: fx.Pointer,
++                     experts_n: fx.Int32):
++        row = fx.Int32(gpu.block_id("y"))
++        col = fx.Int32(gpu.block_id("x") * threads + gpu.thread_id("x"))
++        if col < experts_n:
++            at = fx.Int64(row) * fx.Int64(experts_n) + fx.Int64(col)
++            score = sigmoid_f32(fx.ptr_load(fx.add_offset(_typed(logits, fx.Float32), at)))
++            fx.ptr_store(score, fx.add_offset(_typed(scores, fx.Float32), at))
++            fix = fx.ptr_load(fx.add_offset(_typed(bias, fx.Float32), fx.Int64(col)))
++            fx.ptr_store(score + fix, fx.add_offset(_typed(choice, fx.Float32), at))
++
++    @flyc.jit
++    def launch(logits: fx.Pointer, bias: fx.Pointer, scores: fx.Pointer, choice: fx.Pointer,
++               experts_n: fx.Int32, rows: fx.Int32, stream: fx.Stream):
++        score_kernel(logits, bias, scores, choice, experts_n).launch(
++            grid=(grid_x, rows, 1), block=(threads, 1, 1), stream=stream)
++
++    return launch
++
++
++@cache
++def build_weights_module(k: int, renorm: bool, threads: int = _WEIGHT_THREADS):
++    """Compile the weight pass: gather the k selected scores, sum them in rank order, write `score * (scale / sum)`
++    (or `score * scale` without renormalization). One thread a row."""
++    kk = k
++
++    @flyc.kernel(name="topk_grouped_weights_f32" + kernel_signature(k=kk, renorm=renorm, threads=threads),
++                 known_block_size=[threads, 1, 1])
++    def weights_kernel(scores: fx.Pointer, ids: fx.Pointer, weights: fx.Pointer, rows: fx.Int32,
++                       experts_n: fx.Int32, scale: fx.Float32):
++        row = fx.Int32(gpu.block_id("x") * threads + gpu.thread_id("x"))
++        if row < rows:
++            row_ids = fx.add_offset(_typed(ids, fx.Int32), fx.Int64(row) * fx.Int64(kk))
++            row_scores = fx.add_offset(_typed(scores, fx.Float32), fx.Int64(row) * fx.Int64(experts_n))
++            row_weights = fx.add_offset(_typed(weights, fx.Float32), fx.Int64(row) * fx.Int64(kk))
++            total = fx.Float32(0.0)
++            for j in range_constexpr(kk):
++                total = total + fx.ptr_load(fx.add_offset(row_scores, fx.ptr_load(fx.add_offset(row_ids, fx.Int64(j)))))
++            if const_expr(renorm):
++                ratio = scale / total
++            else:
++                ratio = scale
++            for j in range_constexpr(kk):
++                value = fx.ptr_load(fx.add_offset(row_scores, fx.ptr_load(fx.add_offset(row_ids, fx.Int64(j)))))
++                fx.ptr_store(value * ratio, fx.add_offset(row_weights, fx.Int64(j)))
++
++    @flyc.jit
++    def launch(scores: fx.Pointer, ids: fx.Pointer, weights: fx.Pointer, rows: fx.Int32,
++               experts_n: fx.Int32, scale: fx.Float32, stream: fx.Stream):
++        weights_kernel(scores, ids, weights, rows, experts_n, scale).launch(
++            grid=((rows + threads - 1) // threads, 1, 1), block=(threads, 1, 1), stream=stream)
++
++    return launch
++
++
++def workspace(rows: int, experts: int, device: torch.device):
++    """The call's scratch tensors: the scores, the biased scores, and each row's full length (`rows` int32)."""
++    return (torch.empty((rows, experts), dtype=torch.float32, device=device),
++            torch.empty((rows, experts), dtype=torch.float32, device=device),
++            torch.full((rows,), experts, dtype=torch.int32, device=device))
++
++
++def grouped_topk_bias(gating_output: torch.Tensor, correction_bias: torch.Tensor, topk_weights: torch.Tensor,
++                      topk_ids: torch.Tensor, num_expert_group: int, topk_group: int, need_renorm: bool,
++                      routed_scaling_factor: float = 1.0, num_valid_rows: torch.Tensor | None = None,
++                      stream: torch.cuda.Stream | None = None, scratch=None) -> None:
++    """Pick each row's top-k experts by sigmoid score plus bias and write their gate weights and ids in place.
++
++    `gating_output` `[rows, experts]` fp32, `correction_bias` `[experts]` fp32, `topk_weights` `[rows, k]` fp32,
++    `topk_ids` `[rows, k]` int32. The grouping is the served one (`num_expert_group == topk_group == 1`: the one
++    group holds every expert and is selected). No padding rows (`num_valid_rows`). `scratch` is the call's
++    `workspace(rows, experts, device)`, allocated here when not given; nothing outside the kernels' writes touches it.
++    """
++    if num_valid_rows is not None:
++        raise NotImplementedError("the served call has no padding-row count")
++    if num_expert_group != 1 or topk_group != 1:
++        raise NotImplementedError(f"the served call is one expert group, got {num_expert_group} groups and "
++                                  f"topk_group {topk_group}; add the group mask before serving more")
++    rows, experts = int(gating_output.shape[0]), int(gating_output.shape[1])
++    k = int(topk_ids.shape[1])
++    device = gating_output.device
++    if stream is None:
++        stream = torch.cuda.current_stream(device)
++    scores, choice, ends = scratch if scratch is not None else workspace(rows, experts, device)
++    _run_compiled(build_score_module(experts), ptr_arg(gating_output, fx.Float32),
++                  ptr_arg(correction_bias, fx.Float32), ptr_arg(scores, fx.Float32),
++                  ptr_arg(choice, fx.Float32), experts, rows, stream)
++    flydsl_radix_topk_one_block(choice, None, ends, topk_ids, None, rows, int(choice.stride(0)), 1, k, False,
++                                is_decode=True, next_n=1)
++    _run_compiled(build_weights_module(k, bool(need_renorm)), ptr_arg(scores, fx.Float32),
++                  ptr_arg(topk_ids, fx.Int32), ptr_arg(topk_weights, fx.Float32), rows, experts,
++                  float(routed_scaling_factor), stream)

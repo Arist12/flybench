@@ -1,0 +1,630 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m12": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      8,
+      12,
+      192,
+      512
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     8,
+     12,
+     192,
+     512
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      8,
+      24,
+      192,
+      512
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     8,
+     24,
+     192,
+     512
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      8,
+      6,
+      192,
+      512
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     8,
+     6,
+     192,
+     512
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      8,
+      8192,
+      192,
+      512
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     8,
+     8192,
+     192,
+     512
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c2-m12": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      8,
+      12,
+      512,
+      256
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     8,
+     12,
+     512,
+     256
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c2-m24": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      8,
+      24,
+      512,
+      256
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     8,
+     24,
+     512,
+     256
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c2-m6": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      8,
+      6,
+      512,
+      256
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     8,
+     6,
+     512,
+     256
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c2-m8192": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      8,
+      8192,
+      512,
+      256
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     8,
+     8192,
+     512,
+     256
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c3-m12": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      4,
+      12,
+      192,
+      512
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     4,
+     12,
+     192,
+     512
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c3-m24": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      4,
+      24,
+      192,
+      512
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     4,
+     24,
+     192,
+     512
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c3-m6": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      4,
+      6,
+      192,
+      512
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     4,
+     6,
+     192,
+     512
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  },
+  "c3-m8192": {
+   "bar": {
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_torch_bmm",
+    "library": "hipblaslt",
+    "production": {
+     "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+     "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "torch.bmm (hipBLASLt)",
+     "key": [
+      4,
+      8192,
+      192,
+      512
+     ],
+     "level": "default",
+     "repository": "pytorch",
+     "table": null
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "vLLM HYV4FlashForCausalLM attention -> torch.bmm on the absorbed MLA query -> PyTorch batched GEMM (hipBLASLt, bf16 in, fp32 accumulate, bf16 out)",
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "file": null,
+    "kernel": "torch.bmm (hipBLASLt)",
+    "key": [
+     4,
+     8192,
+     192,
+     512
+    ],
+    "level": "default",
+    "repository": "pytorch",
+    "table": null
+   },
+   "production_kernel": {
+    "commit": "c2cc003c5b644095cabcd5212d2967546ce344f8",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "torch.bmm (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "pytorch"
+   }
+  }
+ },
+ "task": "bmm.bf16.hy4-flash"
+}

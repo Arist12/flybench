@@ -1,0 +1,202 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_norm_gate",
+    "environment": {
+     "manifest": "37423c0aa896a35c59e8e9138eaffb6f399197324185b4c63c22d82ed2e64e1d",
+     "name": "hcnorm-sglang-d231181d-ops"
+    },
+    "kwargs": {
+     "vendor": "sgl_c722c0a1"
+    },
+    "library": "triton",
+    "production": {
+     "call": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
+     "engine": "sglang c722c0a1 (InferenceX musespark mi355x-fp4-mtp TP8 (DFLASH 8))",
+     "site": "srt/rocm_muse_spark/model.py:599,682-707 (o_gate = qkv.split(...)[3]: row 2304; decode verify merges it into the split-KV reduce, the paged-attn-norm-gate op)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "c722c0a1",
+    "entry": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
+    "image": "lmsysorg/sglang-rocm@sha256:d231181d",
+    "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 57.0083,
+    "flydsl_us": 29.8179,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m224": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_norm_gate",
+    "environment": {
+     "manifest": "37423c0aa896a35c59e8e9138eaffb6f399197324185b4c63c22d82ed2e64e1d",
+     "name": "hcnorm-sglang-d231181d-ops"
+    },
+    "kwargs": {
+     "vendor": "sgl_c722c0a1"
+    },
+    "library": "triton",
+    "production": {
+     "call": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
+     "engine": "sglang c722c0a1 (InferenceX musespark mi355x-fp4-mtp TP8 (DFLASH 8))",
+     "site": "srt/rocm_muse_spark/model.py:599,682-707 (o_gate = qkv.split(...)[3]: row 2304; decode verify merges it into the split-KV reduce, the paged-attn-norm-gate op)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "c722c0a1",
+    "entry": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
+    "image": "lmsysorg/sglang-rocm@sha256:d231181d",
+    "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.6669,
+    "flydsl_us": 3.6658,
+    "run": "release calibration"
+   }
+  },
+  "c1-m288": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_norm_gate",
+    "environment": {
+     "manifest": "37423c0aa896a35c59e8e9138eaffb6f399197324185b4c63c22d82ed2e64e1d",
+     "name": "hcnorm-sglang-d231181d-ops"
+    },
+    "kwargs": {
+     "vendor": "sgl_c722c0a1"
+    },
+    "library": "triton",
+    "production": {
+     "call": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
+     "engine": "sglang c722c0a1 (InferenceX musespark mi355x-fp4-mtp TP8 (DFLASH 8))",
+     "site": "srt/rocm_muse_spark/model.py:599,682-707 (o_gate = qkv.split(...)[3]: row 2304; decode verify merges it into the split-KV reduce, the paged-attn-norm-gate op)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "c722c0a1",
+    "entry": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
+    "image": "lmsysorg/sglang-rocm@sha256:d231181d",
+    "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.7264,
+    "flydsl_us": 3.6886,
+    "run": "final aa timing"
+   }
+  },
+  "c1-m464": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_norm_gate",
+    "environment": {
+     "manifest": "37423c0aa896a35c59e8e9138eaffb6f399197324185b4c63c22d82ed2e64e1d",
+     "name": "hcnorm-sglang-d231181d-ops"
+    },
+    "kwargs": {
+     "vendor": "sgl_c722c0a1"
+    },
+    "library": "triton",
+    "production": {
+     "call": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
+     "engine": "sglang c722c0a1 (InferenceX musespark mi355x-fp4-mtp TP8 (DFLASH 8))",
+     "site": "srt/rocm_muse_spark/model.py:599,682-707 (o_gate = qkv.split(...)[3]: row 2304; decode verify merges it into the split-KV reduce, the paged-attn-norm-gate op)"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "c722c0a1",
+    "entry": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
+    "image": "lmsysorg/sglang-rocm@sha256:d231181d",
+    "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.7964,
+    "flydsl_us": 3.7334,
+    "run": "clean-release calibration"
+   }
+  }
+ },
+ "task": "gated-rmsnorm.bf16.muse-spark-open"
+}

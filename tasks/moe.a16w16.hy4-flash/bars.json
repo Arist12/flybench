@@ -1,0 +1,158 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2"
+   },
+   "external": {
+    "callable": "external_aiter_fused_moe",
+    "environment": {
+     "manifest": "9616d5bfce55b8990b2ee2a08eb19566070f7e7e72827be454727a6fcd7353b4",
+     "name": "vllm-cfd29639-fmoe"
+    },
+    "library": "ck",
+    "production": {
+     "call": "vLLM FusedMoEKernel.apply -> AiterExperts.apply -> aiter fused_moe(bf16 [M, 1536], shuffle_weight(w1, (16,16)) [512, 384, 1536], shuffle_weight(w2, (16,16)) [512, 1536, 192], topk_weights/topk_ids [M, 16], QuantType.No, ActivationType.Silu, swiglu_limit 10.0): no tuned row for gfx950/256 CU/model 1536/inter 192/E 512/top 16/bf16 No, so `_fused_moe_impl` takes the 2-stage default (block_m 32) and runs the CK b16_b16 preshuffle_on_b16_silu_no_mulWeightStage2 pair",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100",
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "read_at": "amd-aiter 0.1.29.post1 cfd29639 aiter/fused_moe.py (get_2stage_cfgs, _can_reroute_bf16_to_a16wmix, fused_moe_2stages); vLLM 1dd7481d fused_moe/oracle/unquantized.py, experts/rocm_aiter_moe.py",
+     "site": "vLLM HYV4FlashForCausalLM language_model.model.layers.*.mlp.experts (FusedMoE routed experts)",
+     "table": "none"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "engine": "vllm",
+    "evidence": "coverage task: vLLM FusedMoEKernel with bf16 experts at image 1dd7481d; the pinned aiter 0.1.29.post1 dispatch is the CK 2-stage b16xb16 pair (preshuffle_on), not the FlyDSL a16w16 port (that reroute needs inter_dim % 128 == 0; 192 does not)",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter fused_moe (2-stage CK)",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2"
+   },
+   "external": {
+    "callable": "external_aiter_fused_moe",
+    "environment": {
+     "manifest": "9616d5bfce55b8990b2ee2a08eb19566070f7e7e72827be454727a6fcd7353b4",
+     "name": "vllm-cfd29639-fmoe"
+    },
+    "library": "ck",
+    "production": {
+     "call": "vLLM FusedMoEKernel.apply -> AiterExperts.apply -> aiter fused_moe(bf16 [M, 1536], shuffle_weight(w1, (16,16)) [512, 384, 1536], shuffle_weight(w2, (16,16)) [512, 1536, 192], topk_weights/topk_ids [M, 16], QuantType.No, ActivationType.Silu, swiglu_limit 10.0): no tuned row for gfx950/256 CU/model 1536/inter 192/E 512/top 16/bf16 No, so `_fused_moe_impl` takes the 2-stage default (block_m 32) and runs the CK b16_b16 preshuffle_on_b16_silu_no_mulWeightStage2 pair",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100",
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "read_at": "amd-aiter 0.1.29.post1 cfd29639 aiter/fused_moe.py (get_2stage_cfgs, _can_reroute_bf16_to_a16wmix, fused_moe_2stages); vLLM 1dd7481d fused_moe/oracle/unquantized.py, experts/rocm_aiter_moe.py",
+     "site": "vLLM HYV4FlashForCausalLM language_model.model.layers.*.mlp.experts (FusedMoE routed experts)",
+     "table": "none"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "engine": "vllm",
+    "evidence": "coverage task: vLLM FusedMoEKernel with bf16 experts at image 1dd7481d; the pinned aiter 0.1.29.post1 dispatch is the CK 2-stage b16xb16 pair (preshuffle_on), not the FlyDSL a16w16 port (that reroute needs inter_dim % 128 == 0; 192 does not)",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter fused_moe (2-stage CK)",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2"
+   },
+   "external": {
+    "callable": "external_aiter_fused_moe",
+    "environment": {
+     "manifest": "9616d5bfce55b8990b2ee2a08eb19566070f7e7e72827be454727a6fcd7353b4",
+     "name": "vllm-cfd29639-fmoe"
+    },
+    "library": "ck",
+    "production": {
+     "call": "vLLM FusedMoEKernel.apply -> AiterExperts.apply -> aiter fused_moe(bf16 [M, 1536], shuffle_weight(w1, (16,16)) [512, 384, 1536], shuffle_weight(w2, (16,16)) [512, 1536, 192], topk_weights/topk_ids [M, 16], QuantType.No, ActivationType.Silu, swiglu_limit 10.0): no tuned row for gfx950/256 CU/model 1536/inter 192/E 512/top 16/bf16 No, so `_fused_moe_impl` takes the 2-stage default (block_m 32) and runs the CK b16_b16 preshuffle_on_b16_silu_no_mulWeightStage2 pair",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100",
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "read_at": "amd-aiter 0.1.29.post1 cfd29639 aiter/fused_moe.py (get_2stage_cfgs, _can_reroute_bf16_to_a16wmix, fused_moe_2stages); vLLM 1dd7481d fused_moe/oracle/unquantized.py, experts/rocm_aiter_moe.py",
+     "site": "vLLM HYV4FlashForCausalLM language_model.model.layers.*.mlp.experts (FusedMoE routed experts)",
+     "table": "none"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "engine": "vllm",
+    "evidence": "coverage task: vLLM FusedMoEKernel with bf16 experts at image 1dd7481d; the pinned aiter 0.1.29.post1 dispatch is the CK 2-stage b16xb16 pair (preshuffle_on), not the FlyDSL a16w16 port (that reroute needs inter_dim % 128 == 0; 192 does not)",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter fused_moe (2-stage CK)",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2"
+   },
+   "external": {
+    "callable": "external_aiter_fused_moe",
+    "environment": {
+     "manifest": "9616d5bfce55b8990b2ee2a08eb19566070f7e7e72827be454727a6fcd7353b4",
+     "name": "vllm-cfd29639-fmoe"
+    },
+    "library": "ck",
+    "production": {
+     "call": "vLLM FusedMoEKernel.apply -> AiterExperts.apply -> aiter fused_moe(bf16 [M, 1536], shuffle_weight(w1, (16,16)) [512, 384, 1536], shuffle_weight(w2, (16,16)) [512, 1536, 192], topk_weights/topk_ids [M, 16], QuantType.No, ActivationType.Silu, swiglu_limit 10.0): no tuned row for gfx950/256 CU/model 1536/inter 192/E 512/top 16/bf16 No, so `_fused_moe_impl` takes the 2-stage default (block_m 32) and runs the CK b16_b16 preshuffle_on_b16_silu_no_mulWeightStage2 pair",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100",
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "read_at": "amd-aiter 0.1.29.post1 cfd29639 aiter/fused_moe.py (get_2stage_cfgs, _can_reroute_bf16_to_a16wmix, fused_moe_2stages); vLLM 1dd7481d fused_moe/oracle/unquantized.py, experts/rocm_aiter_moe.py",
+     "site": "vLLM HYV4FlashForCausalLM language_model.model.layers.*.mlp.experts (FusedMoE routed experts)",
+     "table": "none"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "engine": "vllm",
+    "evidence": "coverage task: vLLM FusedMoEKernel with bf16 experts at image 1dd7481d; the pinned aiter 0.1.29.post1 dispatch is the CK 2-stage b16xb16 pair (preshuffle_on), not the FlyDSL a16w16 port (that reroute needs inter_dim % 128 == 0; 192 does not)",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter fused_moe (2-stage CK)",
+    "kernel": "moe_ck2stages_gemm1 + moe_ck2stages_gemm2",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "moe.a16w16.hy4-flash"
+}

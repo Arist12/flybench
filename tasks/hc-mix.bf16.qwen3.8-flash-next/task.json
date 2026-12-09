@@ -1,0 +1,147 @@
+{
+ "schema": "flybench.task/1",
+ "id": "hc-mix.bf16.qwen3.8-flash-next",
+ "title": "The mix on normalized streams, prefill",
+ "family": "hyper-connection",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.aiter.hc_entry",
+  "symbols": [
+   "hc_launcher"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/hc_entry.py",
+  "kernels/aiter/hc_inject_norm.py",
+  "kernels/aiter/hc_mix.py",
+  "kernels/aiter/kernels/tensor_shim.py",
+  "kernels/aiter/kernels/act.py",
+  "kernels/aiter/kernels/mxfp4_gemm_common.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py",
+  "kernels/aiter/kernels/communication_ops_utils.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/hc_entry.py",
+  "kernels/aiter/hc_inject_norm.py",
+  "kernels/aiter/hc_mix.py",
+  "kernels/aiter/kernels/tensor_shim.py",
+  "kernels/aiter/kernels/act.py",
+  "kernels/aiter/kernels/mxfp4_gemm_common.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py",
+  "kernels/aiter/kernels/communication_ops_utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "aiter-flydsl-hcnorm-7a8a0a37.patch",
+   "sha256": "9703e4164612ab7edc7fa2b5cf3f7a26e538a7b5a063ca749132fdb71bd7d744"
+  },
+  {
+   "file": "hc-bench.patch",
+   "sha256": "154a35c2ef53e424f4351f68c23951ef141a396573d82461a944022ad57c1a09"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_hc_mix.py"
+  ],
+  "expect": {
+   "passed": 6,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_hc.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   }
+  },
+  "family": "other",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m4",
+    "M": 4,
+    "HS": 2560,
+    "R": 320,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m48",
+    "M": 48,
+    "HS": 2560,
+    "R": 320,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m4",
+   "c1-m48"
+  ],
+  "phase": {
+   "c1-m4": "decode",
+   "c1-m48": "decode"
+  },
+  "provenance": {
+   "c1-m4": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
+    }
+   ],
+   "c1-m48": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
+    }
+   ]
+  },
+  "excluded": {
+   "c1-m16384": "production runs a different mix at this row count (SGLang 08e2fbd5's torch.compile mix is pending below 2,048 rows and its prefill mix is a different kernel); its hcnorm-sglang-08e2fbd5 external environment is not in the release image, and the task's FlyDSL hc_mix is not what production serves there",
+   "c1-m320": "production runs a different mix at this row count (SGLang 08e2fbd5's torch.compile mix is pending below 2,048 rows); its hcnorm-sglang-08e2fbd5 external environment is not in the release image, and the task's FlyDSL hc_mix is not what production serves there"
+  }
+ }
+}

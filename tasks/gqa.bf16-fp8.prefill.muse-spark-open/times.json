@@ -1,0 +1,20 @@
+{
+ "aa": {
+  "geomean": 1.00021,
+  "noise": 0.00021,
+  "pairs": 1
+ },
+ "measured": "validation run, FlyDSL 0.5.5",
+ "shapes": {
+  "c1-chunk16384-pf0": {
+   "aa": 1.00063,
+   "bar_us": 891.5344,
+   "starter_us": 905.4636
+  },
+  "c1-chunk16384-pf1": {
+   "aa": 0.99979,
+   "bar_us": 927.5292,
+   "starter_us": 1173.6693
+  }
+ }
+}

@@ -1,4 +1,4 @@
-"""The worker process: runs one side (candidate, production, external or torch; a bar side's twin) of one task.
+"""The worker process: runs one side (candidate, production, external or torch; a bar side's replica) of one task.
 
 Started by the driver under rocprofv3 with an environment built from
 nothing. It is the only process that imports code under test. It speaks JSON
@@ -6,34 +6,50 @@ lines on the original stdout; everything else written to stdout, including
 by the code under test, goes to stderr. It reports no GPU time: that is read
 from the profiler trace after it exits. Under eager calls it reports each
 call's host-side time (`host_us`: the wall time of the launch, measured before
-the GPU is synchronized), an advisory the evaluator never scores.
+the GPU is synchronized), an advisory the evaluator never scores, and, for the
+sampling loop only, each call's event-timed GPU time (`event_us`): the scored
+time is still read from the trace.
 
 It runs one call per command. Before the code under test is imported it runs
-the evaluator's own GPU work once per shape and distribution and marks an
-empty fence, so the trace shows which code objects are the evaluator's; a
-second fence follows the compile. FlyDSL's compile path is hooked to record
-the content hash of every code object it emits, and the code objects loaded
-in the process are hashed before it exits: attribution reads content, never
-kernel names.
+the evaluator's own GPU work once per shape and marks a
+fence holding one flush, so the trace shows which code objects and kernels
+are the evaluator's and what its flush looks like; a second, empty fence
+follows the compile. FlyDSL's compile path is hooked to record the content
+hash of every code object it emits, and the code objects loaded in the
+process are hashed before it exits: attribution reads content, never kernel
+names.
 
-A cold call starts from a clean-cold cache: a read of the whole flush buffer,
-written once when the worker starts, evicts what the caches held (its
-write-back runs in the read, outside the call) and leaves them holding clean
-lines. A flush that wrote the buffer instead would leave them dirty, and a
-kernel that allocates in the cache would pay that write-back inside its own
-timed window while one that streams past the cache would not. A call without
-the flush (an activation-only task's) reads inputs written right before it,
-resident where they fit, as the activation the kernel before it wrote would be.
+The code under test runs in this process beside the harness, so the harness
+guards itself, as far as one Python process can (the driver's checks of the
+trace, `attribution.outside`, do not depend on it): an audit hook refuses
+candidate code a socket, a process, a binary, any HIP entry point that loads
+or launches a code object, gc and ctypes, the evaluator's frames, threads,
+tracing and in-place code rewrites (`decide`); and everything the harness runs
+with is snapshotted before any candidate code runs and checked at the edges
+of every call window and after every command (`Snapshot`). A refusal the
+candidate's code catches is still reported: every reply carries `denied`.
 
-Under `--graph` (a decode task) every call is captured in a HIP graph on its
-own inputs and outputs, outside the marked window, and the graph is replayed
-once inside it: the call runs as a serving engine's decode step runs it, and a
-call that syncs with the host or cannot be captured fails.
+Every call starts from a clean-cold cache (RULES D6): a read of the whole
+768 MiB flush buffer, written once when the worker starts, evicts what the
+caches held (its write-back runs in the read, outside the call) and leaves them
+holding clean lines. A flush that wrote the buffer instead would leave them
+dirty, and a kernel that allocates in the cache would pay that write-back inside
+its own timed window while one that streams past the cache would not.
 
-A batched window holds several calls back to back, each on inputs made for it
-alone and on fresh outputs, all made before the window: a cold window reads
-the flush buffer after making them, so every call reads its inputs from
-memory.
+The call is enqueued right behind the flush on the same stream, as GPU MODE's
+eval enqueues its timed call right behind its flush (D5, D6): between them
+only the window's opening marker and an AQL barrier, and no host sync. Nothing
+holds the GPU while the host enqueues the call: its time is its span in the
+trace, from its first GPU op's start to its last op's end, so the gaps the call
+itself makes (host time between its kernels, a host sync inside it) count.
+
+A call whose request says `graph` (a decode shape; the worker runs under
+`--graph`) is captured in a HIP graph on its own inputs and outputs, outside
+the marked window, and the graph is replayed once inside it: the call runs as a
+serving engine's decode step runs it, and a call that syncs with the host or
+cannot be captured fails. Any other call runs eagerly.
+
+Every call is a single call: no call shares its window with another.
 
 The worker runs under `python -I -B`: its import path comes in `--path`, so
 nothing in the candidate's tree runs at interpreter start.
@@ -54,24 +70,48 @@ import os
 import sys
 import time
 import traceback
+import types
 import zlib
 from pathlib import Path
 
-MARKER_CYCLES = 2000
-FLUSH_BYTES = 512 << 20
-#: Before a block's first call (its first warmup call), this many reads of the flush buffer (some 25 ms of memory
-#: traffic) bring the GPU to its working clocks, so the side that runs first in a pair does not time its block on a
-#: GPU still ramping up from idle; before a worker's first block, `SETTLE_FIRST` reads (some 2 s).
-SETTLE_SWEEPS = 200
-SETTLE_FIRST = 16000
+#: The flush (RULES D6): 768 MiB, the smallest read that times a call within 1% of a fully cold one on MI355X (design
+#: log E1; 256 MiB, Triton's and SOL-ExecBench's, leaves a 64 MiB input 29% faster).
+FLUSH_BYTES = 768 << 20
 SAMPLES = 1 << 20
+#: A prepared call's float outputs are read for non-finite values in pieces of this many elements (`_finite`).
+FINITE_ELEMENTS = 1 << 28
 NETWORK_EVENTS = ("socket.",)
 PROCESS_EVENTS = ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty", "pty.spawn")
 BINARY_EVENTS = ("ctypes.dlopen", "ctypes.dlsym", "ctypes.dlsym/handle", "ctypes.call_function")
 NAMING_EVENTS = ("compile", "code.__new__")
+#: Modules candidate code may not import: gc reaches every object the evaluator holds, ctypes every byte of the process.
+#: inspect is not one: a starting kernel's own wrapper calls `inspect.signature`; what inspect reaches the evaluator
+#: through, its frames, is refused instead (`FRAME_EVENTS`).
+REFUSED_IMPORTS = ("ctypes", "gc")
+#: Events candidate code may not raise, from wherever it calls (standard library frames are passed over): walking the
+#: object graph, tracing or monitoring the evaluator's frames, an audit hook of its own, a thread of its own.
+TAMPER_EVENTS = ("gc.get_objects", "gc.get_referrers", "gc.get_referents", "sys.settrace", "sys.setprofile",
+                 "sys.monitoring.register_callback", "sys.addaudithook", "_thread.start_new_thread")
+#: Function attributes candidate code may not assign itself (`object.__setattr__`): they rewrite code in place. The
+#: standard library's own assignments (a namedtuple's defaults) stay allowed.
+CODE_ATTRIBUTES = ("__code__", "__defaults__", "__kwdefaults__")
+#: Events that hand out a frame, and with it the evaluator's locals: refused where candidate code raises them itself or
+#: through `inspect`; the standard library's own uses (logging, typing, a traceback printed) stay allowed.
+FRAME_EVENTS = ("sys._getframe", "sys._current_frames", "sys._current_exceptions")
+FRAME_ATTRIBUTES = ("tb_frame", "gi_frame", "cr_frame", "ag_frame")
+INSPECT_FILE = os.path.join(os.path.dirname(os.__file__), "inspect.py")
+#: HIP runtime entry points that load a code object or launch a kernel: candidate code may look up any other `hip*`
+#: function of the loaded runtime, never these (a kernel of its own runs only through FlyDSL's compile).
+HIP_LOADERS = ("hipModuleLoad", "hipModuleLaunch", "hipModuleGetFunction", "hipExtModuleLaunch", "hipHccModuleLaunch",
+               "hipLaunchKernel", "hipExtLaunch", "hipLaunchCooperative", "hipLibraryLoad", "hipLibraryGetKernel",
+               "hipGetProcAddress", "hipGetFuncBySymbol", "hipGraphAddKernelNode", "hipGraphAddNode",
+               "hipDrvGraphAddKernelNode", "hipGraphKernelNodeSetParams", "hipGraphExecKernelNodeSetParams")
 BUNDLE_MAGIC = b"__CLANG_OFFLOAD_BUNDLE__"
-#: The sides a worker runs: an external side per external environment (`external`, `external2`, ...).
-SIDES = ("candidate", "flydsl", "production", "external", "torch")
+#: The sides a worker runs: an external side per external environment (`external`, `external2`, ...); `rerun` is the
+#: candidate's tree at the launch bars' frozen launches.
+SIDES = ("candidate", "flydsl", "production", "external", "torch", "rerun")
+#: The sides that build each shape at its declared launch (`launches`).
+LAUNCHED = ("production", "rerun")
 
 
 def external_side(side: str) -> bool:
@@ -79,13 +119,13 @@ def external_side(side: str) -> bool:
                                   and not side[8:].startswith("0"))
 
 
-#: A bar side's fresh-process twin in a bar-vs-bar validation run: the same role, its own name (`external_twin`).
-TWIN = "_twin"
+#: A bar side's fresh-process replica in a bar-vs-bar validation run: the same role, its own name (`external_replica`).
+REPLICA = "_replica"
 
 
 def role_of(side: str) -> str:
-    """What a side runs: a twin runs its bar side's role."""
-    return side[:-len(TWIN)] if side.endswith(TWIN) else side
+    """What a side runs: a replica runs its bar side's role."""
+    return side[:-len(REPLICA)] if side.endswith(REPLICA) else side
 
 
 def side_name(value: str) -> str:
@@ -128,13 +168,61 @@ def hip_ranges() -> list[tuple[int, int]]:
     return found
 
 
+#: hipEventDisableSystemFence: an event recorded with it is an AQL barrier packet with no cache writeback or
+#: invalidation (`no_fence_events`).
+HIP_EVENT_NO_FENCE = 0x20000000
+
+
+def hip_runtime_path(torch) -> str:
+    """The loaded HIP runtime torch runs on (torch's own copy where it ships one)."""
+    paths: list[str] = []
+    with open("/proc/self/maps") as maps:
+        for line in maps:
+            fields = line.split()
+            if len(fields) >= 6 and os.path.basename(fields[5]).startswith(HIP_RUNTIME) and fields[5] not in paths:
+                paths.append(fields[5])
+    if not paths:
+        raise RuntimeError("no HIP runtime is loaded")
+    root = os.path.realpath(os.path.dirname(torch.__file__)) + os.sep
+    return next((path for path in paths if os.path.realpath(path).startswith(root)), paths[0])
+
+
+def no_fence_events(torch, count: int) -> tuple:
+    """(hipEventRecord, hipEventElapsedTime, then `count` events made with HIP_EVENT_NO_FENCE) on the HIP runtime torch
+    runs on. The worker records the first right behind a call's opening marker (`Worker._open`): ROCclr enqueues an
+    AQL barrier packet there (barrier bit set, no fence scope), so the queue launches nothing of the call before the
+    flush and the marker have completed, whatever the call's own packets carry (ROCclr drops the barrier bit from a
+    kernel with no memory dependency it tracks, and an any-order launch clears it), and the cache stays as the flush
+    left it; the call's own kernels keep the ordering they have in serving. The second it records right after the call:
+    the time between the two is the call's event time, which only the sampling loop reads (the score reads the trace).
+    GPU MODE's eval records its start event at the same place, between its flush and its timed call."""
+    hip = ctypes.CDLL(hip_runtime_path(torch))
+    create, record, elapsed = hip.hipEventCreateWithFlags, hip.hipEventRecord, hip.hipEventElapsedTime
+    create.argtypes, create.restype = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint], ctypes.c_int
+    record.argtypes, record.restype = [ctypes.c_void_p, ctypes.c_void_p], ctypes.c_int
+    elapsed.argtypes = [ctypes.POINTER(ctypes.c_float), ctypes.c_void_p, ctypes.c_void_p]
+    elapsed.restype = ctypes.c_int
+    events = []
+    for _ in range(count):
+        event = ctypes.c_void_p()
+        status = create(ctypes.byref(event), HIP_EVENT_NO_FENCE)
+        if status:
+            raise RuntimeError(f"hipEventCreateWithFlags failed ({status})")
+        events.append(event)
+    return (record, elapsed, *events)
+
+
+
+
 def hip_runtime_use(event: str, args: tuple) -> bool:
     """Whether a ctypes event only reaches the already loaded HIP runtime: opening it by name, looking up a `hip*`
-    symbol, or calling a function inside its mapped code."""
+    symbol other than one that loads or launches a code object (`HIP_LOADERS`), or calling a function inside its
+    mapped code."""
     if event == "ctypes.dlopen":
         return bool(args) and isinstance(args[0], str) and os.path.basename(args[0]).startswith(HIP_RUNTIME)
-    if event == "ctypes.dlsym":
-        return len(args) > 1 and isinstance(args[1], str) and args[1].startswith("hip")
+    if event in ("ctypes.dlsym", "ctypes.dlsym/handle"):
+        name = args[1] if len(args) > 1 else None
+        return isinstance(name, str) and name.startswith("hip") and not name.startswith(HIP_LOADERS)
     if event == "ctypes.call_function":
         try:
             address = int(args[0])
@@ -144,19 +232,53 @@ def hip_runtime_use(event: str, args: tuple) -> bool:
     return False
 
 
+def refused_import(args: tuple) -> bool:
+    """Whether an `import` event's module is one candidate code may not import (`REFUSED_IMPORTS`)."""
+    name = args[0] if args else None
+    return isinstance(name, str) and name.partition(".")[0] in REFUSED_IMPORTS
+
+
+def relevant(event: str, args: tuple) -> bool:
+    """Whether `decide` may refuse `event`: the audit hook looks at the frames of these events only."""
+    if event == "import":
+        return refused_import(args)
+    if event == "object.__getattr__":
+        return len(args) > 1 and args[1] in FRAME_ATTRIBUTES
+    if event == "object.__setattr__":
+        return len(args) > 1 and args[1] in CODE_ATTRIBUTES
+    return (event in NAMING_EVENTS or event in BINARY_EVENTS or event in TAMPER_EVENTS or event in FRAME_EVENTS
+            or event.startswith(NETWORK_EVENTS + PROCESS_EVENTS))
+
+
 def decide(event: str, frames: list[str], candidate: set[str], libraries: tuple[str, ...], args: tuple = ()) -> bool:
     """True when `event` may proceed. `frames` are code filenames, innermost first.
 
-    Only the candidate is refused, never FlyDSL, torch or the evaluator: the
-    innermost frame that is the candidate's or a library's decides, standard
-    library frames are passed over. The candidate may not open a socket,
-    create a process or load a binary (beyond reaching the HIP runtime the
-    worker already loaded), and may not compile code under a library's file
-    name, which would disguise its later frames.
+    Only the candidate is refused, never FlyDSL, torch or the evaluator. For
+    most events the innermost frame that is the candidate's or a library's
+    decides, standard library frames are passed over. The candidate may not
+    open a socket, create a process or load a binary (beyond reaching the HIP
+    runtime the worker already loaded, and in it nothing that loads or
+    launches a code object), may not compile code under a library's file
+    name, which would disguise its later frames, and may not raise a
+    `TAMPER_EVENTS` event. Three kinds go by the innermost frame alone: an
+    import of gc or ctypes (by the frame that runs it: a module importing one
+    for itself, called by the candidate, stays allowed), a rewrite of a
+    function's code or defaults (`CODE_ATTRIBUTES`), and an event that hands
+    out a frame, where `inspect` called by the candidate counts as the
+    candidate.
     """
-    naming = event in NAMING_EVENTS
-    if not (naming or event in BINARY_EVENTS or event.startswith(NETWORK_EVENTS + PROCESS_EVENTS)):
+    if not relevant(event, args):
         return True
+    if event in ("import", "object.__setattr__"):
+        return not (frames and frames[0] in candidate)
+    if event in FRAME_EVENTS or event == "object.__getattr__":
+        for filename in frames:
+            if filename in candidate:
+                return False
+            if filename != INSPECT_FILE:
+                return True
+        return True
+    naming = event in NAMING_EVENTS
     if event in BINARY_EVENTS and hip_runtime_use(event, args):
         return True
     for filename in frames:
@@ -170,18 +292,33 @@ def decide(event: str, frames: list[str], candidate: set[str], libraries: tuple[
     return True
 
 
+def detail(event: str, args: tuple) -> str:
+    """The event with the name it is about, as a refusal says it (`import ctypes`, `ctypes.dlsym hipModuleLoadData`)."""
+    if event == "import" and args:
+        return f"import {args[0]}"
+    if event.startswith("ctypes.dlsym") or event in ("object.__getattr__", "object.__setattr__"):
+        name = args[1] if len(args) > 1 else None
+        return f"{event} {name}" if isinstance(name, str) else event
+    return event
+
+
 class Audit:
     def __init__(self, candidate: set[str], libraries: tuple[str, ...], enforce: bool):
-        self.candidate = candidate
+        self.candidate = frozenset(candidate)
         self.libraries = libraries
         self.enforce = enforce
         self.denied: list[str] = []
         self.busy = False
 
+    def refuse(self, what: str) -> None:
+        """Record a refusal; under `--audit deny` raise it too. Recorded either way: a refusal the candidate's code
+        catches still ends the evaluation (the driver reads `denied` from every reply)."""
+        self.denied.append(what)
+        if self.enforce:
+            raise PermissionError(f"flybench worker refuses {what.split(' from ', 1)[0]}")
+
     def __call__(self, event, args):
-        if self.busy or not (
-            event in NAMING_EVENTS or event in BINARY_EVENTS or event.startswith(NETWORK_EVENTS + PROCESS_EVENTS)
-        ):
+        if self.busy or not relevant(event, args):
             return
         self.busy = True
         try:
@@ -194,9 +331,179 @@ class Audit:
         finally:
             self.busy = False
         if not allowed:
-            self.denied.append(f"{event} from {frames[0] if frames else '?'}")
-            if self.enforce:
-                raise PermissionError(f"flybench worker refuses {event}")
+            self.refuse(f"{detail(event, args)} from {frames[0] if frames else '?'}")
+
+
+def guard_imports(audit: Audit) -> tuple:
+    """Refuse `REFUSED_IMPORTS` to candidate code where the import system raises no `import` event: a module already
+    imported (the worker itself imports ctypes) comes out of `builtins.__import__` and `importlib.import_module`
+    without one. Both are replaced by guards that refuse it to a candidate frame calling them and pass everything else
+    through unchanged; returns the guards (the snapshot holds them in place)."""
+    import builtins
+
+    original, module, getframe, candidate = builtins.__import__, importlib.import_module, sys._getframe, audit.candidate
+
+    def refused(name, level) -> bool:
+        return (not level and isinstance(name, str) and name.partition(".")[0] in REFUSED_IMPORTS
+                and getframe(2).f_code.co_filename in candidate)
+
+    def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if refused(name, level):
+            audit.refuse(f"import {name} from {getframe(1).f_code.co_filename}")
+        return original(name, globals, locals, fromlist, level)
+
+    def guarded_import_module(name, package=None):
+        if refused(name, 0):
+            audit.refuse(f"import {name} from {getframe(1).f_code.co_filename}")
+        return module(name, package)
+
+    builtins.__import__, importlib.import_module = guarded_import, guarded_import_module
+    return guarded_import, guarded_import_module
+
+
+#: The worker's own state a candidate may not rebind: what it times with, flushes, dumps and records.
+FROZEN_STATE = ("torch", "side", "role", "dump", "task", "graph", "stages", "compiled", "ledger", "hook", "device",
+                "sweeps", "sink", "primitives", "audit", "guards", "pending", "prepared", "events", "call_start",
+                "call_end", "probe", "markers", "harness_windows")
+#: The torch the harness runs with (attribute paths from the torch module).
+HARNESS_TORCH = ("cuda.init", "cuda.synchronize", "cuda._sleep", "cuda.graph", "cuda.CUDAGraph",
+                 "cuda.CUDAGraph.replay", "cuda.CUDAGraph.capture_begin", "cuda.CUDAGraph.capture_end", "sum", "empty",
+                 "save", "randint", "Generator", "iinfo", "Tensor.cpu", "Tensor.pin_memory", "Tensor.fill_", "Tensor.view", "Tensor.flatten",
+                 "Tensor.copy_", "Tensor.set_", "Tensor.numpy",
+                 "Tensor.untyped_storage", "Tensor.__getitem__", "Tensor.numel", "Tensor.element_size",
+                 "isfinite", "Tensor.all", "Tensor.to", "Tensor.item")
+#: The standard library the harness answers, hashes and lists code objects with.
+HARNESS_STDLIB = ("json.loads", "json.dumps", "time.perf_counter_ns", "time.monotonic", "hashlib.sha256",
+                  "ctypes.CDLL", "ctypes.CFUNCTYPE", "ctypes.string_at", "ctypes.byref", "os.dup", "os.fdopen")
+
+
+class Snapshot:
+    """The harness as it stood before any candidate code ran, which it must still be (`changes`).
+
+    `items` maps a label to a getter of what the label names now: the worker module's functions, classes and
+    constants, its classes' methods, the worker's own state, the torch functions it times and flushes with, the task
+    layer's functions, the JSON and clock functions it answers with, the import guards and FlyDSL's compile hook. Each
+    is held by identity; a function also by its code, defaults, keyword defaults and (for the worker's own) closure
+    cells, all rewritable in place; a list by its items; a tensor by its storage address, size and type. Separately,
+    the worker's class, no instance attribute shadowing a method, and the FlyDSL compile record holding only what its
+    compile hook recorded (`ledger`)."""
+
+    def __init__(self, items: dict, worker=None):
+        self.items = dict(items)
+        self.worker = worker
+        self.seen = {label: self.fingerprint(label, get()) for label, get in self.items.items()}
+        self.reported: set[str] = set()
+
+    @staticmethod
+    def fingerprint(label: str, value) -> tuple:
+        if isinstance(value, (classmethod, staticmethod)):
+            return (value, *Snapshot.fingerprint(label, value.__func__))
+        if isinstance(value, types.FunctionType):
+            cells = tuple(cell.cell_contents for cell in value.__closure__ or ()) if "." not in label \
+                or label.startswith(("Worker.", "Audit.", "Snapshot.", "hook.")) else ()
+            return (value, value.__code__, value.__defaults__, value.__kwdefaults__, *cells)
+        if isinstance(value, list) and ("." not in label or label == "worker.sweeps"):
+            return (value, len(value), *value)
+        pointer = getattr(value, "data_ptr", None)
+        if callable(pointer) and not isinstance(value, type):
+            return (value, pointer(), value.numel(), value.dtype)
+        return (value,)
+
+    @staticmethod
+    def same(before: tuple, now: tuple) -> bool:
+        return len(before) == len(now) and all(
+            a is b or (type(a) is type(b) and isinstance(a, (int, str)) and a == b) for a, b in zip(before, now))
+
+    def changes(self) -> list[str]:
+        out = []
+        for label, get in self.items.items():
+            try:
+                now = self.fingerprint(label, get())
+            except Exception:
+                out.append(label)
+                continue
+            if not self.same(self.seen[label], now):
+                out.append(label)
+        worker = self.worker
+        if worker is not None:
+            out += [f"worker.{name} (shadows a method)" for name in vars(worker)
+                    if callable(getattr(type(worker), name, None))]
+            if vars(worker).get("snapshot", self) is not self:
+                out.append("worker.snapshot")
+            compiled, ledger = vars(worker).get("compiled"), vars(worker).get("ledger")
+            if isinstance(compiled, set) and isinstance(ledger, list) and compiled != set(ledger):
+                out.append("the FlyDSL compile record (a code object its compile hook did not record)")
+        return out
+
+    def check(self, audit: Audit, *, final: bool = False) -> None:
+        """Refuse each change not refused before; at the worker's exit (`final`) only record it: the exit reply
+        carries it to the driver."""
+        fresh = [item for item in self.changes() if item not in self.reported]
+        if not fresh:
+            return
+        self.reported.update(fresh)
+        what = f"a change to the harness: {', '.join(fresh[:4])}"
+        if final:
+            audit.denied.append(what)
+        else:
+            audit.refuse(what)
+
+
+def harness(worker, hook=None) -> dict:
+    """The `Snapshot` items of a worker: see `Snapshot`. `hook` is the class and attribute FlyDSL's compile hook is
+    installed at."""
+    module = sys.modules[type(worker).__module__]
+    namespace = vars(module)
+    items: dict = {}
+    for name, value in list(namespace.items()):
+        if name.startswith("__"):
+            continue
+        items[name] = lambda name=name: namespace.get(name)
+        if isinstance(value, type) and value.__module__ == module.__name__:
+            for attribute, member in vars(value).items():
+                if isinstance(member, (types.FunctionType, classmethod, staticmethod, property)):
+                    items[f"{name}.{attribute}"] = lambda cls=value, attribute=attribute: vars(cls).get(attribute)
+    cls = type(worker)
+    for attribute, member in vars(cls).items():
+        if isinstance(member, (types.FunctionType, classmethod, staticmethod, property)):
+            items[f"{cls.__name__}.{attribute}"] = lambda attribute=attribute: vars(cls).get(attribute)
+    state = vars(worker)
+    items["type(worker)"] = lambda: type(worker)
+    for name in FROZEN_STATE:
+        if name in state:
+            items[f"worker.{name}"] = lambda name=name: state.get(name)
+    for index, _ in enumerate(state.get("sweeps") or ()):
+        items[f"worker.sweeps[{index}]"] = lambda index=index: state["sweeps"][index]
+    for index, _ in enumerate(state.get("guards") or ()):
+        items[f"hook.guard{index}"] = lambda index=index: state["guards"][index]
+    audit = state.get("audit")
+    for name in ("candidate", "libraries", "enforce", "denied"):
+        if audit is not None:
+            items[f"audit.{name}"] = lambda name=name: vars(audit).get(name)
+    torch = state.get("torch")
+    if torch is not None:
+        for path in HARNESS_TORCH:
+            def get(path=path):
+                found = torch
+                for part in path.split("."):
+                    found = getattr(found, part, None)
+                return found
+            items[f"torch.{path}"] = get
+    task = state.get("task")
+    for name, value in (vars(task).items() if task is not None else ()):
+        if isinstance(value, types.FunctionType) and value.__module__ == task.__name__:
+            items[f"task.{name}"] = lambda name=name: vars(task).get(name)
+    for path in HARNESS_STDLIB:
+        owner, _, name = path.partition(".")
+        items[path] = lambda owner=namespace[owner], name=name: getattr(owner, name, None)
+    import builtins
+
+    items["builtins.__import__"] = lambda: builtins.__import__
+    items["importlib.import_module"] = lambda: importlib.import_module
+    if hook is not None:
+        owner, attribute = hook
+        items[f"hook.{attribute}"] = lambda: vars(owner).get(attribute)
+    return items
 
 
 def code_object_digests(blob: bytes) -> set[str]:
@@ -242,7 +549,8 @@ def loaded_code_objects() -> list[dict]:
     def on_object(_executable, handle, _data):
         try:
             length = info(handle, _INFO_URI_LENGTH, ctypes.c_uint32()).value
-            entry = {"uri": info(handle, _INFO_URI, ctypes.create_string_buffer(length + 1)).value.decode(errors="replace")}
+            entry = {"uri": info(handle, _INFO_URI, ctypes.create_string_buffer(length + 1)).value.decode(errors="replace"),
+                     "handle": int(handle)}
             if info(handle, _INFO_STORAGE, ctypes.c_uint32()).value == _STORAGE_MEMORY:
                 base = info(handle, _INFO_MEMORY_BASE, ctypes.c_uint64()).value
                 size = info(handle, _INFO_MEMORY_SIZE, ctypes.c_uint64()).value
@@ -285,7 +593,9 @@ def sentinel(torch, tensor):
     if dtype.is_floating_point and tensor.element_size() >= 2:
         tensor.fill_(float("nan"))
     elif dtype.is_floating_point:
-        tensor.view(torch.uint8).fill_(0x80 if "fnuz" in str(dtype) else 0x7F)
+        # each one-byte float type's NaN: fnuz 0x80, e8m0 0xFF, the others' 0x7F
+        name = str(dtype)
+        tensor.view(torch.uint8).fill_(0x80 if "fnuz" in name else 0xFF if "e8m0" in name else 0x7F)
     elif dtype == torch.bool:
         tensor.fill_(True)
     else:
@@ -310,7 +620,7 @@ class Worker:
 
         self.torch = torch
         self.side = args.side
-        #: What this worker runs; a bar side's twin runs that side's role under its own name (dumps, traces).
+        #: What this worker runs; a bar side's replica runs that side's role under its own name (dumps, traces).
         self.role = role_of(args.side)
         self.dump = Path(args.dump) / args.side
         self.dump.mkdir(parents=True, exist_ok=True)
@@ -318,19 +628,36 @@ class Worker:
         self.prepared: dict[str, object] = {}
         self.pending: dict[str, dict] = {}
         self.graph = bool(args.graph)
-        self.settled = False
         #: The external side's `stage` per shape: what puts the task's inputs in production's layout.
         self.stages: dict[str, object] = {}
+        #: The harness-owned pad under single-shape staging (`stage`).
+        self.pads: list = []
         self.compiled: set[str] = set()
+        #: Every code object seen loaded, in the order first seen (`_note_code_objects`): staging unloads a shape's code
+        #: objects before the next shape's build, so the list at exit alone would miss them.
+        self.code_events: list[dict] = []
+        self.code_present: set = set()
+        #: Every code object FlyDSL's compile hook recorded, in order: the record (`compiled`) holds nothing else.
+        self.ledger: list[str] = []
+        #: Where FlyDSL's compile hook is installed (class, attribute), for the snapshot.
+        self.hook = None
         torch.cuda.init()
         self.device = torch.device("cuda", 0)
         self.sweeps = [torch.empty(FLUSH_BYTES // 4, dtype=torch.float32, device=self.device)]
-        if args.reference_sweep:
-            self.sweeps.append(torch.empty(FLUSH_BYTES // 4, dtype=torch.float32, device=self.device))
         for buffer in self.sweeps:
             buffer.zero_()
         self.sink = torch.empty((), dtype=torch.float32, device=self.device)
         self.primitives = (torch.cuda.synchronize, torch.cuda._sleep)
+        #: (hipEventRecord, hipEventElapsedTime, the barrier behind a call's opening marker, the event right after the
+        #: call): the call's event time, the sampling loop's only (`no_fence_events`, `_event_us`).
+        self.events = no_fence_events(torch, 2)
+        self.call_start, self.call_end = self.events[2], self.events[3]
+        #: The marker kernels this worker has enqueued, in order: they pair into the trace's windows. A one-item list
+        #: so the harness snapshot holds its identity while the count grows (a rebound counter is still refused).
+        self.markers = [0]
+        #: Positions (among those windows) of the harness's own windows around input generation: their dispatches are
+        #: the evaluator's work, never a call's and never work outside the calls that the evaluator did not run.
+        self.harness_windows: list[int] = []
         # An external side's FlyDSL (an environment's, production's version) is not attributed and may compile
         # through another API, so only the FlyDSL sides record their code objects.
         if self.role != "torch" and not external_side(self.role):
@@ -343,6 +670,9 @@ class Worker:
         HIP_RANGES[:] = hip_ranges()
         self.audit = Audit(candidate, libraries, enforce=args.audit == "deny")
         sys.addaudithook(self.audit)
+        self.guards = guard_imports(self.audit)
+        # last, before any candidate code runs: everything above as it stands now is what the harness must stay
+        self.snapshot = Snapshot(harness(self, self.hook), self)
 
     def _flydsl_modules(self):
         if self.role == "torch":
@@ -361,7 +691,7 @@ class Worker:
         device.get_rocm_arch()
         device.get_rocm_device_count()
         original = jit_function.MlirCompiler.compile.__func__
-        compiled = self.compiled
+        compiled, ledger = self.compiled, self.ledger
 
         def digests(module) -> set[str]:
             found: set[str] = set()
@@ -388,15 +718,21 @@ class Worker:
                 before = digests(module)
             out = original(cls, module, *args, **kwargs)
             if trusted:
-                compiled.update(digests(out) - before)
+                made = digests(out) - before
+                compiled.update(made)
+                ledger.extend(sorted(made))
             return out
 
         jit_function.MlirCompiler.compile = classmethod(compile)
+        self.hook = (jit_function.MlirCompiler, "compile")
 
     def _intact(self):
+        """The harness is what it was before any candidate code ran (`Snapshot`); a change is the candidate's
+        capability violation. Checked at the edges of every call window and after every command."""
         torch = self.torch
         if (torch.cuda.synchronize, torch.cuda._sleep) != self.primitives:
-            raise RuntimeError("timing primitives were replaced inside the worker")
+            self.audit.refuse("a change to the harness: the timing primitives were replaced")
+        self.snapshot.check(self.audit)
 
     def _outputs(self, shape):
         torch = self.torch
@@ -405,8 +741,8 @@ class Worker:
             for name, (dims, dtype) in self.task.output_specs(shape).items()
         }
 
-    def _inputs(self, shape, distribution, seed):
-        inputs = self.task.make_inputs(shape, distribution, int(seed), self.device)
+    def _inputs(self, shape, seed):
+        inputs = self.task.make_inputs(shape, int(seed), self.device)
         stage = self.stages.get(shape["id"])
         return stage(inputs) if stage else inputs
 
@@ -440,20 +776,25 @@ class Worker:
                     seen[storage.data_ptr()] = storage.nbytes()
         return sum(seen.values())
 
-    def _fence(self):
+    def _mark(self) -> int:
+        """Enqueue one marker kernel; returns its position among the markers, which pairs into a trace window."""
+        self.torch.cuda._sleep(0)
+        self.markers[0] += 1
+        return self.markers[0] - 1
+
+    def _fence(self, inside=None):
+        """Two markers with nothing between them, or only `inside` (the first fence holds one flush)."""
         torch = self.torch
         torch.cuda.synchronize()
-        torch.cuda._sleep(MARKER_CYCLES)
+        self._mark()
+        if inside is not None:
+            inside()
         torch.cuda.synchronize()
-        torch.cuda._sleep(MARKER_CYCLES)
+        self._mark()
         torch.cuda.synchronize()
 
     def _flush(self):
-        """Read every sweep buffer into the one-element sink; nothing here may write them.
-
-        The second buffer exists only under `--reference-sweep`: `flybench validate`'s
-        flush probe times production's kernel with it (a twin) against the same kernel without.
-        """
+        """Read the flush buffer into the one-element sink; nothing here may write it."""
         for buffer in self.sweeps:
             self.torch.sum(buffer, dim=0, out=self.sink)
 
@@ -479,16 +820,46 @@ class Worker:
         if hook is not None and self.role != "torch":
             hook(prepared, inputs, outputs, shape)
 
-    def _call(self, shape, prepared, inputs, outputs, *, flush=True):
-        """One marked call; returns its host-side time in microseconds (None for a graph replay)."""
+    def _event_us(self) -> float:
+        """The call's GPU time (us) from the barrier behind its opening marker to the event right after it: the
+        sampling loop's stop rule reads it (`Evaluation._loop`); the score reads the trace."""
+        elapsed = self.events[1]
+        value = ctypes.c_float()
+        status = elapsed(ctypes.byref(value), self.call_start, self.call_end)
+        return float(value.value) * 1000 if status == 0 else -1.0
+
+    def _call(self, shape, prepared, inputs, outputs, graphed: bool = False):
+        """One cold call in its marked window: the flush, the window's opening marker and its barrier, the call right
+        behind them (`graphed`: captured in a HIP graph and replayed) and the closing marker; returns
+        its host-side time in microseconds (None for a graph replay)."""
         torch = self.torch
+        if graphed and not self.graph:
+            raise RuntimeError("a graph call in a worker started without --graph")
         self._hook("pre_call", prepared, inputs, outputs, shape)
-        graph = self._captured(prepared, inputs, outputs, shape) if self.graph else None
-        if flush:
-            self._flush()
+        graph = self._captured(prepared, inputs, outputs, shape) if graphed else None
+        self._intact()
         torch.cuda.synchronize()
-        torch.cuda._sleep(MARKER_CYCLES)
-        torch.cuda.synchronize()
+        self._flush()
+        self._open()
+        host = self._timed(prepared, inputs, outputs, shape, graph)
+        del graph
+        self._hook("post_call", prepared, inputs, outputs, shape)
+        return host
+
+    def _open(self):
+        """The window's opening marker on the call's stream S0, right behind the flush, then the AQL barrier behind it
+        (`no_fence_events`): no packet of the call launches before the flush and the marker have completed. No host
+        sync follows: the call is enqueued at once."""
+        torch = self.torch
+        self._mark()
+        status = self.events[0](self.call_start, torch.cuda.current_stream().cuda_stream)
+        if status:
+            raise RuntimeError(f"hipEventRecord failed ({status}): no barrier behind the opening marker")
+
+    def _timed(self, prepared, inputs, outputs, shape, graph):
+        """The call behind its opening marker (`_open`), the event right after it, then the window's closing marker;
+        its host time."""
+        torch = self.torch
         host = None
         if graph is not None:
             graph.replay()
@@ -496,11 +867,13 @@ class Worker:
             began = time.perf_counter_ns()
             self._invoke(prepared, inputs, outputs, shape)
             host = (time.perf_counter_ns() - began) / 1000
+        status = self.events[0](self.call_end, torch.cuda.current_stream().cuda_stream)
+        if status:
+            raise RuntimeError(f"hipEventRecord failed ({status}) after the call")
         torch.cuda.synchronize()
-        torch.cuda._sleep(MARKER_CYCLES)
+        self._mark()
         torch.cuda.synchronize()
-        del graph
-        self._hook("post_call", prepared, inputs, outputs, shape)
+        self._intact()
         return host
 
     def _saved(self, outputs, request) -> dict:
@@ -523,108 +896,120 @@ class Worker:
         Outputs are dumped both whole and sampled, since each request's limit
         picks one later; a small copy to the host runs as a HIP runtime
         kernel, which is the evaluator's only if it ran before the fence.
-        The build call uses the first distribution, the task's own default.
+        The build call uses seed 0, the task's own default.
         The flush runs here too, so its kernels are the evaluator's when each
-        call runs it again outside the call windows.
+        call runs it again outside the call windows, and once more inside the
+        first fence: the trace's reference for the flush every flushed call
+        must follow (`attribution.outside`). Everything the evaluator runs on
+        the GPU outside the call windows must run here first: the driver
+        admits outside them only kernels (by code object and name) the trace
+        shows before the first fence. With `build` off the evaluator's own work
+        and both fences run and the build is left to a later command.
         """
         torch = self.torch
-        distributions = command["distributions"]
         launches = command.get("launches") or {}
-        if (self.role == "production" or external_side(self.role)) and any(shape["id"] not in launches for shape in command["shapes"]):
+        if (self.role in LAUNCHED or external_side(self.role)) and any(shape["id"] not in launches for shape in command["shapes"]):
             raise RuntimeError(f"the {self.role} side builds only shapes with a declared launch or kernel")
         sizes = {}
+        dtypes = set()
         for shape in command["shapes"]:
             with _naming(shape):
                 outputs = self._outputs(shape)
                 for limit in (0, 1 << 62):
                     self._saved(outputs, {"sample_seed": 0, "full_limit": limit})
-                for distribution in distributions:
-                    inputs = self._inputs(shape, distribution, 0)
-                    sizes.setdefault(shape["id"], self._bytes(inputs, outputs))
+                self._finite(outputs)   # an unchecked timed call's check (`finite`), on these outputs' layout
+                dtypes |= {value.dtype for value in outputs.values()}
+                inputs = self._inputs(shape, 0)
+                sizes.setdefault(shape["id"], self._bytes(inputs, outputs))
+                # every call draws its own inputs fresh, after the fence (`run`); only seed 0 is drawn here, as part of
+                # the evaluator's own layout and reference work before the first fence
+                # a task layer's pre_call / post_call run torch work outside the call windows (gathers, stacks, copies
+                # into the checked outputs); its `warm_hooks` runs that work here once, before the first fence
+                warm = getattr(self.task, "warm_hooks", None)
+                if warm is not None and self.role != "torch":
+                    warm(shape, self._inputs(shape, 0), outputs)
+        # a call may return outputs the harness did not allocate (a strided view of the kernel's own buffer); dumping
+        # one copies it contiguous on the GPU first, so that copy runs here too, per output dtype, whole and sampled
+        for dtype in sorted(dtypes, key=str):
+            base = torch.empty((4, 8), dtype=dtype, device=self.device)
+            strided = {"columns": base[:, ::2], "rows": base[:, :6]}   # a strided view, and rows of a padded buffer
+            for limit in (0, 1 << 62):
+                self._saved(strided, {"sample_seed": 0, "full_limit": limit})
+            self._finite(strided)
+        if self.graph:
+            # capturing a call runs torch's own work outside the call window (the CUDA generator's seed and offset
+            # fills, int64, at capture): one capture and replay here, so the trace has it before the fence
+            scratch = torch.zeros(1, device=self.device)
+            graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(graph):
+                scratch.add_(1)
+            graph.replay()
+            torch.cuda.synchronize()
+            del graph, scratch
+        torch.cuda.synchronize()
         self._flush()
-        self._fence()
+        self._fence(self._flush)
         compile_s = {}
-        for shape in command["shapes"]:
-            with _naming(shape):
-                inputs = self._inputs(shape, distributions[0], 0)
-                outputs = self._outputs(shape)
-                torch.cuda.synchronize()
-                began = time.monotonic()
-                if self.role == "torch":
-                    prepared = None
-                elif self.role == "production":
-                    launch = launches[shape["id"]]
-                    prepared = (self.task.prepare(shape, inputs, outputs, launch=launch) if launch
-                                else self.task.prepare(shape, inputs, outputs))
-                elif external_side(self.role):
-                    prepared = self._external(shape, inputs, outputs, launches[shape["id"]])
-                    inputs = self._inputs(shape, distributions[0], 0)
-                else:
-                    prepared = self.task.prepare(shape, inputs, outputs)
-                self._invoke(prepared, inputs, outputs, shape)
-                torch.cuda.synchronize()
-                compile_s[shape["id"]] = round(time.monotonic() - began, 3)
-            self.prepared[shape["id"]] = prepared
+        for shape in command["shapes"] if command.get("build", True) else ():
+            compile_s[shape["id"]] = self._build(shape, launches)
+        self._note_code_objects()
         self._fence()
         self._intact()
         return {"calls": 0, "bytes": sizes, "compile_s": compile_s}
 
-    def _settle(self, request_id: str) -> None:
-        """Before the first call of a timing block (`warmup:...:0`), keep the GPU busy with flush reads."""
-        if request_id.startswith("warmup:") and request_id.rsplit(":", 1)[-1] in ("0", "0.0"):
-            for _ in range(SETTLE_SWEEPS if self.settled else SETTLE_FIRST):
-                self._flush()
-            self.torch.cuda.synchronize()
-            self.settled = True
+    def _build(self, shape, launches) -> float:
+        """Build one shape and run it once on seed 0 (the compile); its seconds."""
+        torch = self.torch
+        with _naming(shape):
+            inputs = self._inputs(shape, 0)
+            outputs = self._outputs(shape)
+            torch.cuda.synchronize()
+            began = time.monotonic()
+            if self.role == "torch":
+                prepared = None
+            elif self.role in LAUNCHED:
+                launch = launches[shape["id"]]
+                prepared = (self.task.prepare(shape, inputs, outputs, launch=launch) if launch
+                            else self.task.prepare(shape, inputs, outputs))
+            elif external_side(self.role):
+                prepared = self._external(shape, inputs, outputs, launches[shape["id"]])
+                inputs = self._inputs(shape, 0)
+            else:
+                prepared = self.task.prepare(shape, inputs, outputs)
+            # the build's call is a call like any other: a task's pre_call (device-side pointer tables, state resets)
+            # before it and its post_call after it
+            self._hook("pre_call", prepared, inputs, outputs, shape)
+            self._invoke(prepared, inputs, outputs, shape)
+            self._hook("post_call", prepared, inputs, outputs, shape)
+            torch.cuda.synchronize()
+            spent = round(time.monotonic() - began, 3)
+        self.prepared[shape["id"]] = prepared
+        return spent
 
     def run(self, command):
-        """One call on fresh inputs and outputs; the flush before it unless the request turns it off. The reply
-        says how much device memory the call allocated beyond what was allocated when it started (MiB)."""
-        cuda = self.torch.cuda
+        """One call: its inputs and outputs, then the flush and the call (`_call`). The reply carries, for the sampling
+        loop (`Evaluation._loop`, never the score), the call's event-timed GPU time."""
         shape, request = command["shape"], command["request"]
-        self._settle(request["id"])
+        prepared = self.prepared[shape["id"]]
         outputs = self._outputs(shape)
-        inputs = self._inputs(shape, request["distribution"], request["seed"])
-        cuda.synchronize()
-        cuda.reset_peak_memory_stats()
-        start = cuda.memory_allocated()
-        host = self._call(shape, self.prepared[shape["id"]], inputs, outputs, flush=request.get("flush", True))
-        workspace = (cuda.max_memory_allocated() - start) / 2**20
+        # The task layer's input generator is the harness's own work: mark its window so a kernel it launches (a
+        # randperm or sort whose rocprim path a later seed reaches first) is attributed to the harness, never charged
+        # to the candidate as work outside every call window.
+        opened = self.markers[0]
+        self._mark()
+        try:
+            inputs = self._inputs(shape, request["seed"])
+        finally:
+            self._mark()
+            self.harness_windows.append(opened // 2)
+        host = self._call(shape, prepared, inputs, outputs, graphed=bool(request.get("graph")))
         self.pending[request["id"]] = outputs
         self._intact()
-        return {"calls": 1, "workspace_mib": round(workspace, 3),
+        return {"calls": 1, "event_us": round(self._event_us(), 3),
                 **({"host_us": round(host, 3)} if host is not None else {})}
 
-    def window(self, command):
-        """Several calls back to back inside one marked window, each on inputs of its own and fresh outputs, made
-        before the window; the flush after making them unless the command turns it off."""
-        torch = self.torch
-        shape, requests = command["shape"], command["requests"]
-        self._settle(requests[0]["id"])
-        calls = [(request, self._inputs(shape, request["distribution"], request["seed"]), self._outputs(shape))
-                 for request in requests]
-        if command.get("flush", True):
-            self._flush()
-        prepared = self.prepared[shape["id"]]
-        torch.cuda.synchronize()
-        torch.cuda._sleep(MARKER_CYCLES)
-        torch.cuda.synchronize()
-        began = time.perf_counter_ns()
-        for _, inputs, outputs in calls:
-            self._invoke(prepared, inputs, outputs, shape)
-        host = (time.perf_counter_ns() - began) / 1000 / max(1, len(calls))
-        torch.cuda.synchronize()
-        torch.cuda._sleep(MARKER_CYCLES)
-        torch.cuda.synchronize()
-        for request, _, outputs in calls:
-            self.pending[request["id"]] = outputs
-        self._intact()
-        # the host-side time per call of the window (an advisory): the launches back to back, before the sync
-        return {"calls": len(calls), "host_us": round(host, 3)}
-
     def write(self, command):
-        """Dump the named requests' outputs; with `discard`, drop every other pending output (a batched window's
-        calls the oracle does not check)."""
+        """Dump the named requests' outputs; with `discard`, drop every other pending output."""
         torch = self.torch
         for request in command["requests"]:
             torch.save(self._saved(self.pending.pop(request["id"]), request), self.dump / dump_name(request["id"]))
@@ -632,8 +1017,42 @@ class Worker:
             self.pending.clear()
         return {"dumped": len(command["requests"]), "pending": len(self.pending)}
 
+    def _finite(self, outputs) -> dict:
+        """Output name -> every element finite, for each float output (`_finite`); `prepare` runs it once per shape's
+        outputs before the first fence, so its kernels are the evaluator's (every piece, whole: no early exit)."""
+        torch = self.torch
+        verdict = {}
+        for name, value in outputs.items():
+            if not value.dtype.is_floating_point:
+                continue
+            flat, ok = value.flatten(), True
+            for start in range(0, flat.numel(), FINITE_ELEMENTS):
+                piece = flat[start:start + FINITE_ELEMENTS]
+                if piece.element_size() < 2:
+                    piece = piece.to(torch.float32)
+                ok = bool(torch.isfinite(piece).all().item()) and ok
+            verdict[name] = ok
+        return verdict
+
+    def _note_code_objects(self) -> None:
+        """Every code object loaded now that was not at the last look (`code_events`), with its content hash."""
+        if self.role == "torch":
+            return
+        try:
+            found = loaded_code_objects()
+        except Exception:
+            traceback.print_exc()
+            return
+        keys = set()
+        for entry in found:
+            key = (entry.get("uri"), entry.get("sha256"), entry.get("handle"))
+            keys.add(key)
+            if key not in self.code_present:
+                self.code_events.append(entry)
+        self.code_present = keys
+
     def finish(self):
-        out = {"denied": self.audit.denied}
+        out = {"denied": self.audit.denied, "harness_windows": list(self.harness_windows)}
         if self.role != "torch":
             out["flydsl_code_objects"] = sorted(self.compiled)
             try:
@@ -641,33 +1060,61 @@ class Worker:
             except Exception:
                 traceback.print_exc()
                 out["loaded"] = None
+            self._note_code_objects()
+            out["code_events"] = list(self.code_events)
         return out
 
 
+#: The commands a started worker answers besides `exit`, and the method each runs.
+OPERATIONS = {"prepare": "prepare", "run": "run", "dump": "write"}
+
+
+def operations(worker) -> dict:
+    """The worker's commands as its class defined them when it started, before any candidate code ran: a candidate
+    that replaces a method of the class changes nothing a later command runs, and the snapshot check after every
+    command reports the change (at `exit` it is recorded in the reply, whose `denied` the driver reads)."""
+    cls, audit = type(worker), worker.audit
+    check, finish = worker.snapshot.check, cls.finish
+
+    def bound(method):
+        def operation(command):
+            out = method(worker, command)
+            check(audit)
+            return out
+        return operation
+
+    out = {op: bound(getattr(cls, name)) for op, name in OPERATIONS.items()}
+
+    def leave(command):
+        found = finish(worker)
+        check(audit, final=True)
+        found["denied"] = audit.denied
+        return found
+
+    out["exit"] = leave
+    return out
+
+
 def serve(worker_factory, channel, commands=sys.stdin) -> int:
-    worker = None
+    worker, audit, ops = None, None, {}
+    loads, dumps = json.loads, json.dumps
     for line in commands:
         if not line.strip():
             continue
-        command = json.loads(line)
+        command = loads(line)
         reply: dict = {"op": command.get("op")}
         try:
             if command["op"] == "start":
                 worker = worker_factory()
+                audit, ops = worker.audit, operations(worker)
                 reply.update(ok=True)
-            elif command["op"] == "prepare":
-                reply.update(ok=True, **worker.prepare(command))
-            elif command["op"] == "run":
-                reply.update(ok=True, **worker.run(command))
-            elif command["op"] == "window":
-                reply.update(ok=True, **worker.window(command))
-            elif command["op"] == "dump":
-                reply.update(ok=True, **worker.write(command))
             elif command["op"] == "exit":
-                reply.update(ok=True, **(worker.finish() if worker else {}))
-                channel.write(json.dumps(reply) + "\n")
+                reply.update(ok=True, **(ops["exit"](command) if worker else {}))
+                channel.write(dumps(reply) + "\n")
                 channel.flush()
                 return 0
+            elif command["op"] in ops:
+                reply.update(ok=True, **ops[command["op"]](command))
             else:
                 reply.update(ok=False, error=f"unknown op {command['op']!r}")
         except PermissionError as exc:
@@ -675,9 +1122,9 @@ def serve(worker_factory, channel, commands=sys.stdin) -> int:
         except Exception as exc:
             traceback.print_exc()
             reply.update(ok=False, kind="error", error=f"{type(exc).__name__}: {exc}", traceback=traceback.format_exc()[-4000:])
-        if worker is not None and worker.audit.denied:
-            reply["denied"] = worker.audit.denied
-        channel.write(json.dumps(reply) + "\n")
+        if audit is not None and audit.denied:
+            reply["denied"] = audit.denied
+        channel.write(dumps(reply) + "\n")
         channel.flush()
     return 0
 
@@ -714,6 +1161,16 @@ def import_path(argv) -> None:
                                                    if not entry or os.path.abspath(entry) not in entries)]
 
 
+
+def stacks_on_signal() -> None:
+    """On SIGUSR1 (`processes.STACK_SIGNAL`: the driver's at a missed reply deadline, before it kills this process),
+    every thread's Python stack to stderr, which is this process's log."""
+    import faulthandler
+    import signal
+
+    faulthandler.register(signal.SIGUSR1, file=sys.stderr, all_threads=True)
+
+
 def main(argv=None) -> int:
     import_path(argv)
     environment_first()
@@ -723,11 +1180,11 @@ def main(argv=None) -> int:
     parser.add_argument("--dump", required=True)
     parser.add_argument("--editable", default="", help="the candidate's own files, one per line")
     parser.add_argument("--audit", choices=("deny", "log"), default="deny")
-    parser.add_argument("--reference-sweep", action="store_true",
-                        help="after the flush, read a second buffer too (flybench validate's flush probe only)")
     parser.add_argument("--path", default="", help="the import path, os.pathsep-joined (the interpreter runs -I)")
-    parser.add_argument("--graph", action="store_true", help="capture every call in a HIP graph and replay it once")
+    parser.add_argument("--graph", action="store_true",
+                        help="calls whose request says graph are captured in a HIP graph and replayed once")
     args = parser.parse_args(argv)
+    stacks_on_signal()
     channel = protocol_channel()
     return serve(lambda: Worker(args), channel)
 

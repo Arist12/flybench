@@ -1,0 +1,592 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m320": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "torch.matmul (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_matmul",
+    "library": "hipblaslt",
+    "production": {
+     "call": "SGLang LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+     "deployments": [
+      "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4"
+     ],
+     "engine": "SGLang",
+     "evidence": "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4: LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+     "read_at": "sglang 2815eed49c94dbc3266fb5dc4b01c61fc8eb73ca (lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021); vLLM routes from the captures",
+     "site": "lm_head"
+    }
+   },
+   "launch": null,
+   "production": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "key": [
+     96,
+     248320,
+     2560
+    ],
+    "level": "stated",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "call": "SGLang LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "entry": "torch.matmul",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "torch"
+   },
+   "launch_from": null
+  },
+  "c1-m4": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_torch_matmul",
+    "library": "hipblaslt",
+    "production": {
+     "call": "SGLang LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+     "deployments": [
+      "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4"
+     ],
+     "engine": "SGLang",
+     "evidence": "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4: LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+     "read_at": "sglang 2815eed49c94dbc3266fb5dc4b01c61fc8eb73ca (lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021); vLLM routes from the captures",
+     "site": "lm_head"
+    }
+   },
+   "launch": {},
+   "production": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "key": [
+     48,
+     248320,
+     2560
+    ],
+    "level": "stated",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "call": "SGLang LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "entry": "torch.matmul",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "torch"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hipblaslt",
+     "kernel": "torch.matmul (hipBLASLt)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 243.2801,
+    "flydsl_us": 223.2047
+   }
+  },
+  "c1-m48": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "torch.matmul (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_matmul",
+    "library": "hipblaslt",
+    "production": {
+     "call": "SGLang LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+     "deployments": [
+      "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4"
+     ],
+     "engine": "SGLang",
+     "evidence": "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4: LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+     "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+     "read_at": "sglang 2815eed49c94dbc3266fb5dc4b01c61fc8eb73ca (lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021); vLLM routes from the captures",
+     "site": "lm_head"
+    }
+   },
+   "launch": null,
+   "production": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "key": [
+     48,
+     248320,
+     2560
+    ],
+    "level": "stated",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "call": "SGLang LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "entry": "torch.matmul",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "torch"
+   },
+   "launch_from": null
+  },
+  "c2-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950"
+   },
+   "external": {
+    "callable": "external_aiter_gemm_a16w16",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "kwargs": {
+     "launch": "{\"block_m\":256,\"block_n\":256,\"block_k\":64,\"stages\":2,\"split_k\":1,\"m_waves\":2,\"n_waves\":4,\"k_waves\":1,\"group_m\":4,\"use_half_tile_interleaved\":true}"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "gemm_a16w16(a, b.t(), c, user_kwargs={\"block_m\":256,\"block_n\":256,\"block_k\":64,\"stages\":2,\"split_k\":1,\"m_waves\":2,\"n_waves\":4,\"k_waves\":1,\"group_m\":4,\"use_half_tile_interleaved\":true}, layout='nt')",
+     "read_at": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "site": "aiter tuned_gemm -> flydsl_hgemm (aiter's copy of gemm_a16w16) at production's pick"
+    }
+   },
+   "launch": {},
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950",
+    "key": [
+     16384,
+     2560,
+     2560
+    ],
+    "level": "exact",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c2-m320": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950"
+   },
+   "external": {
+    "callable": "external_aiter_gemm_a16w16",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "kwargs": {
+     "launch": "{\"block_m\":256,\"block_n\":256,\"block_k\":64,\"stages\":2,\"split_k\":1,\"m_waves\":2,\"n_waves\":4,\"k_waves\":1,\"group_m\":4,\"use_half_tile_interleaved\":true}"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "gemm_a16w16(a, b.t(), c, user_kwargs={\"block_m\":256,\"block_n\":256,\"block_k\":64,\"stages\":2,\"split_k\":1,\"m_waves\":2,\"n_waves\":4,\"k_waves\":1,\"group_m\":4,\"use_half_tile_interleaved\":true}, layout='nt')",
+     "read_at": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "site": "aiter tuned_gemm -> flydsl_hgemm (aiter's copy of gemm_a16w16) at production's pick"
+    }
+   },
+   "launch": {},
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950",
+    "key": [
+     16384,
+     2560,
+     2560
+    ],
+    "level": "exact",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c2-m4": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gemm_a16w16",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "kwargs": {
+     "launch": "{\"block_m\":256,\"block_n\":256,\"block_k\":64,\"stages\":2,\"split_k\":1,\"m_waves\":2,\"n_waves\":4,\"k_waves\":1,\"group_m\":4,\"use_half_tile_interleaved\":true}"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "gemm_a16w16(a, b.t(), c, user_kwargs={\"block_m\":256,\"block_n\":256,\"block_k\":64,\"stages\":2,\"split_k\":1,\"m_waves\":2,\"n_waves\":4,\"k_waves\":1,\"group_m\":4,\"use_half_tile_interleaved\":true}, layout='nt')",
+     "read_at": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "site": "aiter tuned_gemm -> flydsl_hgemm (aiter's copy of gemm_a16w16) at production's pick"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 46.1521,
+    "flydsl_us": 19.4282
+   },
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950",
+    "key": [
+     16384,
+     2560,
+     2560
+    ],
+    "level": "exact",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c2-m48": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gemm_a16w16",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "kwargs": {
+     "launch": "{\"block_m\":256,\"block_n\":256,\"block_k\":64,\"stages\":2,\"split_k\":1,\"m_waves\":2,\"n_waves\":4,\"k_waves\":1,\"group_m\":4,\"use_half_tile_interleaved\":true}"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "gemm_a16w16(a, b.t(), c, user_kwargs={\"block_m\":256,\"block_n\":256,\"block_k\":64,\"stages\":2,\"split_k\":1,\"m_waves\":2,\"n_waves\":4,\"k_waves\":1,\"group_m\":4,\"use_half_tile_interleaved\":true}, layout='nt')",
+     "read_at": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "site": "aiter tuned_gemm -> flydsl_hgemm (aiter's copy of gemm_a16w16) at production's pick"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 46.9963,
+    "flydsl_us": 22.966
+   },
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950",
+    "key": [
+     16384,
+     2560,
+     2560
+    ],
+    "level": "exact",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t256x256x64x2_ks1_w2x4x1_bias0_ktail0_gm4_pht_gfx950"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c3-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 2623.1181,
+    "flydsl_us": 617.3756,
+    "run": "release calibration"
+   },
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "deployments": [
+     "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4"
+    ],
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     40,
+     10240,
+     2560
+    ],
+    "level": "dispatched",
+    "repository": "aiter",
+    "table": "tgemm.mm -> aiter 285579b6 tuned row model_configs/qwen38_flash_next_bf16_tuned_gemm.csv (M 64, padded-coarse)"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950"
+    },
+    "launch": {
+     "block_m": 32,
+     "block_n": 64,
+     "block_k": 64,
+     "stages": 5,
+     "split_k": 1,
+     "m_waves": 1,
+     "n_waves": 2,
+     "k_waves": 1,
+     "group_m": 0,
+     "use_half_tile_interleaved": false
+    },
+    "launch_from": "production"
+   }
+  },
+  "c3-m320": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 69.745,
+    "flydsl_us": 62.4465,
+    "run": "release calibration"
+   },
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "deployments": [
+     "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4"
+    ],
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     40,
+     10240,
+     2560
+    ],
+    "level": "dispatched",
+    "repository": "aiter",
+    "table": "tgemm.mm -> aiter 285579b6 tuned row model_configs/qwen38_flash_next_bf16_tuned_gemm.csv (M 64, padded-coarse)"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950"
+    },
+    "launch": {
+     "block_m": 32,
+     "block_n": 64,
+     "block_k": 64,
+     "stages": 5,
+     "split_k": 1,
+     "m_waves": 1,
+     "n_waves": 2,
+     "k_waves": 1,
+     "group_m": 0,
+     "use_half_tile_interleaved": false
+    },
+    "launch_from": "production"
+   }
+  },
+  "c3-m4": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "deployments": [
+     "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4"
+    ],
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     40,
+     10240,
+     2560
+    ],
+    "level": "dispatched",
+    "repository": "aiter",
+    "table": "tgemm.mm -> aiter 285579b6 tuned row model_configs/qwen38_flash_next_bf16_tuned_gemm.csv (M 64, padded-coarse)"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "flydsl_hgemm",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "block_k": 64,
+     "block_m": 32,
+     "block_n": 64,
+     "group_m": 0,
+     "k_waves": 1,
+     "m_waves": 1,
+     "n_waves": 2,
+     "split_k": 1,
+     "stages": 5,
+     "use_half_tile_interleaved": false
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 22.3283,
+    "flydsl_us": 21.523
+   }
+  },
+  "c3-m48": {
+   "bar": {
+    "kernel": "flydsl_hgemm",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {
+    "block_k": 64,
+    "block_m": 32,
+    "block_n": 64,
+    "group_m": 0,
+    "k_waves": 1,
+    "m_waves": 1,
+    "n_waves": 2,
+    "split_k": 1,
+    "stages": 5,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "deployments": [
+     "Qwen3.8-Flash-Next@sglang-tp1-mxfp4-mtp-w4"
+    ],
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     40,
+     10240,
+     2560
+    ],
+    "level": "dispatched",
+    "repository": "aiter",
+    "table": "tgemm.mm -> aiter 285579b6 tuned row model_configs/qwen38_flash_next_bf16_tuned_gemm.csv (M 64, padded-coarse)"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "production's launch table for the task",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261110@sha256:fc800d4329d49631b0e7228d79cd02274a831eab12eb9ec00e5cbdafc8edfd0a",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x64x64x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "gemm.bf16.qwen3.8-flash-next"
+}

@@ -6,9 +6,7 @@ timed shape (`bar.side`):
 
 - `launch`: the task's FlyDSL code runs as the bar (the evaluator's `production` side; `launch` holds the launch
   arguments, `{}` for the tree's own dispatch). `launch_from` says whose dispatch it is: `production` (production
-  runs this FlyDSL kernel, at the pinned images' launch), `upstream` (the upstream FlyDSL code at its default launch,
-  or the upstream target's main dispatch, beats production's dispatched kernel; `upstream_commit` names the commit) or
-  `starter` (the task's FlyDSL starting code at its default launch beats production's dispatched kernel, on an
+  runs this FlyDSL kernel, at the pinned images' launch), `starter` (the task's FlyDSL starting code at its default launch beats production's dispatched kernel, on an
   upstream or an adoption task; `bar.set_by` is then `starting code`). A change that only re-picks a launch is a
   tuned-row pull request and counts.
 - `external`: production's own kernel (CK, asm, HIP, Triton, hipBLASLt or FlyDSL at production's version), called
@@ -16,8 +14,7 @@ timed shape (`bar.side`):
   at its pin with its compiled modules, proven by the manifest's sha256 before it runs. A launch bar's entry may keep
   production's kernel for provenance; only an `external` side runs it.
 
-Every held-out row (`flybench/hidden.py`) carries an entry of the same form, frozen the same way. Only the bar sides
-run beside the candidate, and a bar's time is never scaled. The `bar` object's times are informational (the agent's
+Only the bar sides run beside the candidate, and a bar's time is never scaled. The `bar` object's times are informational (the agent's
 table); the evaluator never reads a stored time as a score.
 """
 
@@ -30,33 +27,33 @@ from pathlib import Path
 from typing import Any, Mapping
 
 SCHEMA = "flybench.bars/1"
-LIBRARIES = ("hipblaslt", "triton", "gluon", "ck", "asm", "hip", "flydsl", "opus")
+LIBRARIES = ("hipblaslt", "triton", "gluon", "ck", "asm", "hip", "flydsl", "opus", "tilelang")
 EXTERNAL = re.compile(r"^external_[a-z0-9_]+$")
-SET_BY = ("production launch", "upstream dispatch", "starting code", "production kernel")
+SET_BY = ("production launch", "starting code", "production kernel")
 SIDES = ("launch", "external")
-LAUNCH_FROM = ("production", "upstream", "starter")
+LAUNCH_FROM = ("production", "starter")
 
 
 class BarsError(ValueError):
     """A bars file is malformed or does not match its task."""
 
 
-#: A bar side's fresh-process twin in a bar-vs-bar validation run (`external_twin`, `production_twin`): the same role.
-TWIN = "_twin"
+#: A bar side's fresh-process replica in a bar-vs-bar validation run (`external_replica`, `production_replica`): the same role.
+REPLICA = "_replica"
 
 
 def role(side: str) -> str:
-    """The side whose code `side` runs: a twin runs its bar side's."""
-    return side[:-len(TWIN)] if side.endswith(TWIN) else side
+    """The side whose code `side` runs: a replica runs its bar side's."""
+    return side[:-len(REPLICA)] if side.endswith(REPLICA) else side
 
 
-def is_twin(side: str) -> bool:
-    return side.endswith(TWIN)
+def is_replica(side: str) -> bool:
+    return side.endswith(REPLICA)
 
 
 def is_external(side: str) -> bool:
     """Whether an evaluation side runs production's own kernel (`external`, `external2`, ...: one per environment;
-    their twins too)."""
+    their replicas too)."""
     side = role(side)
     return side == "external" or bool(re.fullmatch(r"external[2-9][0-9]*|external1[0-9]+", side))
 
@@ -71,6 +68,17 @@ def external_sides(externals: Mapping[str, Mapping[str, Any]]) -> dict[str, tupl
     names = sorted(groups, key=lambda name: (name is not None, name or ""))
     return {("external" if index == 0 else f"external{index + 1}"): (name, frozenset(groups[name]))
             for index, name in enumerate(names)}
+
+
+def same_code(entry: Mapping[str, Any] | None) -> bool:
+    """Whether a shape's bar runs the starting code itself: the starting code at its default launch
+    (`launch_from: starter`), or production's launch where it is the tree's own dispatch (`launch_from: production`,
+    `launch: {}`). The unchanged starting code as the candidate is the same code as such a bar."""
+    entry = entry or {}
+    if (entry.get("bar") or {}).get("side") != "launch":
+        return False
+    return entry.get("launch_from") == "starter" or (entry.get("launch_from") == "production"
+                                                     and entry.get("launch") == {})
 
 
 @dataclass(frozen=True)
@@ -92,12 +100,6 @@ class Bars:
         bars.environments()
         return bars
 
-    def with_hidden(self, rows: Mapping[str, Mapping[str, Any]]) -> "Bars":
-        """These bars plus an entry for each held-out shape (its frozen bar, from the held-out file)."""
-        if not rows:
-            return self
-        return Bars.build(self.task_id, {**self.entries, **rows}, self.sha256)
-
     def environments(self) -> dict[str, str]:
         """Per external environment the entries name, the sha256 of its manifest."""
         out: dict[str, str] = {}
@@ -115,9 +117,13 @@ class Bars:
         out = {}
         for shape, entry in self.entries.items():
             bar = entry.get("bar") or {}
+            external = entry.get("external") if bar.get("side") == "external" else None
             out[shape] = {"side": bar.get("side"), "set_by": bar.get("set_by"),
-                          **({"external": entry["external"]["callable"]}
-                             if bar.get("side") == "external" and entry.get("external") else {}),
+                          # which side ran, also where two share a callable (tools/freeze_sides.py matches all three)
+                          **({"external": external["callable"],
+                              "environment": (external.get("environment") or {}).get("name"),
+                              **({"kwargs": external["kwargs"]} if external.get("kwargs") else {})}
+                             if external else {}),
                           **({"launch_from": entry["launch_from"]}
                              if bar.get("side") == "launch" and entry.get("launch_from") else {})}
         return {"sha256": self.sha256, "shapes": out}
@@ -161,8 +167,6 @@ def _entry(raw: Any, what: str) -> dict[str, Any]:
     if not isinstance(r, int) or isinstance(r, bool) or r < 1:
         raise BarsError(f"{what}.R must be an integer >= 1")
     _external(raw.get("external"), f"{what}.external")
-    if raw.get("bar_check") is not None:
-        raise BarsError(f"{what}.bar_check: one bound, the task's, holds for every side")
     if raw.get("unjudged") is not None and not (isinstance(raw["unjudged"], str) and raw["unjudged"].strip()):
         raise BarsError(f"{what}.unjudged must say why the shape cannot be judged")
     bar = raw.get("bar") or {}
@@ -177,8 +181,6 @@ def _entry(raw: Any, what: str) -> dict[str, Any]:
         if side == "launch" and (launch is None or raw.get("launch_from") not in LAUNCH_FROM):
             raise BarsError(f"{what}: a launch bar needs its `launch` ({{}} for the tree's own dispatch) and "
                             f"`launch_from` in {LAUNCH_FROM}")
-        if side == "launch" and raw.get("launch_from") == "upstream" and not raw.get("upstream_commit"):
-            raise BarsError(f"{what}: an upstream-dispatch bar names the upstream commit (`upstream_commit`)")
         if side == "external" and not raw.get("external"):
             raise BarsError(f"{what}: the external side needs its `external` entry")
     return json.loads(json.dumps({**raw, "launch": launch, "R": r}))

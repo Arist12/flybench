@@ -1,0 +1,186 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m120": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sglang_topk_v2",
+    "environment": {
+     "manifest": "cc383741ffcd9f58fbba0c15c526829b81b23fe1d67880a8e106387d3627e9c7",
+     "name": "topk-33efb7dc-bb337091-a61996b4"
+    },
+    "library": "hip",
+    "production": {
+     "call": "production top-k selection at the shape; the task layer calls it without the page-table tail",
+     "engine": "SGLang / vLLM DSA indexer",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+     "key": [
+      120,
+      1048704,
+      2048
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "sglang",
+     "table": "SGLang DSA top-k dispatch"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 52.3558,
+    "production_us": 58.3533,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+    "key": [
+     120,
+     1048704,
+     2048
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "sglang",
+    "table": "SGLang DSA top-k dispatch"
+   },
+   "production_kernel": {
+    "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+    "library": "hip",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+     "library": "hip",
+     "set_by": "production kernel",
+     "side": "external"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+    "library": "hip",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sglang_topk_v2",
+    "environment": {
+     "manifest": "cc383741ffcd9f58fbba0c15c526829b81b23fe1d67880a8e106387d3627e9c7",
+     "name": "topk-33efb7dc-bb337091-a61996b4"
+    },
+    "library": "hip",
+    "production": {
+     "call": "production top-k selection at the shape; the task layer calls it without the page-table tail",
+     "engine": "SGLang / vLLM DSA indexer",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+     "key": [
+      24,
+      1048704,
+      2048
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "sglang",
+     "table": "SGLang DSA top-k dispatch"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+    "key": [
+     24,
+     1048704,
+     2048
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "sglang",
+    "table": "SGLang DSA top-k dispatch"
+   },
+   "production_kernel": {
+    "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+    "library": "hip",
+    "repository": "sglang"
+   }
+  },
+  "c1-m72": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_sglang_topk_v2",
+    "environment": {
+     "manifest": "cc383741ffcd9f58fbba0c15c526829b81b23fe1d67880a8e106387d3627e9c7",
+     "name": "topk-33efb7dc-bb337091-a61996b4"
+    },
+    "library": "hip",
+    "production": {
+     "call": "production top-k selection at the shape; the task layer calls it without the page-table tail",
+     "engine": "SGLang / vLLM DSA indexer",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+     "key": [
+      72,
+      1048704,
+      2048
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "sglang",
+     "table": "SGLang DSA top-k dispatch"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 47.4087,
+    "production_us": 48.4275,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+    "key": [
+     72,
+     1048704,
+     2048
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "sglang",
+    "table": "SGLang DSA top-k dispatch"
+   },
+   "production_kernel": {
+    "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+    "library": "hip",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "SGLang top-k v2 JIT (topk_transform_paged)",
+     "library": "hip",
+     "set_by": "production kernel",
+     "side": "external"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  }
+ },
+ "task": "topk.f32.decode.glm-5.3"
+}

@@ -1,0 +1,142 @@
+{
+ "schema": "flybench.task/1",
+ "id": "gqa-sparse.bf16-fp8.prefill.qwen3.8-flash-next",
+ "title": "Sparse GQA prefill (Qwen sparse attention) over an fp8 (e4m3, unit-scale) K/V cache: each query row over its own selected positions (up to 2,051), bf16 q and out",
+ "family": "attention",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.aiter.qsa_sparse_decode",
+  "symbols": [
+   "compile_qsa_sparse_decode",
+   "flydsl_qsa_sparse_decode"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/qsa_sparse_decode.py",
+  "kernels/aiter/kernels/qsa/sparse_decode_attn.py",
+  "kernels/aiter/kernels/qsa/sparse_decode_reduce.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/qsa_sparse_decode.py",
+  "kernels/aiter/kernels/qsa/sparse_decode_attn.py",
+  "kernels/aiter/kernels/qsa/sparse_decode_reduce.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "aiter-flydsl-qsa-decode-7a8a0a37.patch",
+   "sha256": "28b2aee72fb8cb201e8866453d7d3eddab2989f9c9f15f53bad324589227b36c"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_attention_gqa_sparse_fp8_prefill.py"
+  ],
+  "expect": {
+   "passed": 3,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "fp8": {
+    "atol": 0.1,
+    "rtol": 0.1
+   }
+  },
+  "family": "attn_fp8_fp4",
+  "base": 0.1,
+  "level": 0.1,
+  "ladder": [
+   0.1
+  ],
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-chunk16384-pf0",
+    "M": 16384,
+    "n": 16384,
+    "L": [
+     16384
+    ],
+    "H": 24,
+    "G": 2,
+    "K": 2051,
+    "S": 5858432,
+    "P": 64,
+    "C": 3,
+    "D": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-chunk16384-pf1",
+    "M": 16384,
+    "n": 16384,
+    "L": [
+     88768
+    ],
+    "H": 24,
+    "G": 2,
+    "K": 2051,
+    "S": 5858432,
+    "P": 64,
+    "C": 3,
+    "D": 2,
+    "dtype": "fp8"
+   }
+  ],
+  "timed": [
+   "c1-chunk16384-pf0",
+   "c1-chunk16384-pf1"
+  ],
+  "phase": {
+   "c1-chunk16384-pf0": "prefill",
+   "c1-chunk16384-pf1": "prefill"
+  },
+  "provenance": {
+   "c1-chunk16384-pf0": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; config derived from the model config and SGLang model code"
+    }
+   ],
+   "c1-chunk16384-pf1": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; config derived from the model config and SGLang model code"
+    }
+   ]
+  }
+ }
+}

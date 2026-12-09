@@ -5,8 +5,8 @@ bytecode written) with its import path passed as an argument, so a `sitecustomiz
 `PYTHONSTARTUP` in the candidate's tree never runs before the worker's audit hook; the tree is on no `PYTHONPATH`.
 Where the evaluator runs as root, the candidate's processes also run under a uid and gid of their own
 (`FLYBENCH_SANDBOX_UID`, default 59999), with only the groups that open the GPU: they can write only the directories
-handed to them (their scratch, cache, trace and dump directories), not the baselines' trees, caches or the held-out
-pool, which stay the evaluator's. The receipt says which isolation applied (`checks.isolation`).
+handed to them (their scratch, cache, trace and dump directories), not the baselines' trees or caches, which stay
+the evaluator's. The receipt says which isolation applied (`checks.isolation`).
 """
 
 from __future__ import annotations
@@ -75,6 +75,52 @@ def reachable(paths: Iterable[Path]) -> str | None:
             need = 0o005 if parent.is_dir() else 0o004
             if mode & need != need:
                 return str(parent)
+    return None
+
+
+def gpu_access_problem(kfd: str = "/dev/kfd", renders: str = "/dev/dri/renderD*") -> str | None:
+    """Why this process cannot open a GPU, or None. HIP needs read-write access to /dev/kfd and to a render node; a
+    container started without them (or as a uid outside the groups that own them) sees no GPU, and every call would
+    fail as if the code were wrong."""
+    if not os.path.exists(kfd):
+        return (f"{kfd} is not in this container: start it with --device /dev/kfd --device /dev/dri/renderD<N> "
+                f"(docker/README.md)")
+    nodes = sorted(glob.glob(renders))
+    if not nodes:
+        return "no GPU render node in this container: start it with --device /dev/dri/renderD<N> (docker/README.md)"
+    usable = [node for node in nodes if os.access(node, os.R_OK | os.W_OK)]
+    blocked = [path for path in [kfd, *nodes] if not os.access(path, os.R_OK | os.W_OK)]
+    if os.access(kfd, os.R_OK | os.W_OK) and usable:
+        return None
+    groups = sorted({os.stat(path).st_gid for path in blocked})
+    return (f"uid {os.getuid()} cannot open {', '.join(blocked)}: start the container with the groups that own them "
+            f"({' '.join(f'--group-add {gid}' for gid in groups)}; docker/README.md)")
+
+
+#: Free space an evaluation needs where it writes (scratch trees, compile caches, logs, dumps), in GiB;
+#: `FLYBENCH_MIN_FREE_GIB` overrides it.
+MIN_FREE_GIB = 4.0
+
+
+def space_problem(paths: Iterable[Path], need_gib: float | None = None) -> str | None:
+    """Why an evaluation cannot write where it needs to, or None: the space an unprivileged process may use (the
+    filesystem's root reserve excluded, f_bavail) on the filesystem of each path (its nearest existing parent). A root
+    evaluator's own sides can still write into the reserve while the sandboxed candidate's uid cannot, so a full disk
+    would otherwise surface as a candidate worker dying with an empty log."""
+    need = float(os.environ.get("FLYBENCH_MIN_FREE_GIB") or (MIN_FREE_GIB if need_gib is None else need_gib))
+    seen = set()
+    for path in paths:
+        here = Path(path)
+        while not here.exists() and here != here.parent:
+            here = here.parent
+        stats = os.statvfs(here)
+        if stats.f_fsid in seen:
+            continue
+        seen.add(stats.f_fsid)
+        free = stats.f_bavail * stats.f_frsize / 2**30
+        if free < need:
+            return (f"no space left for the evaluation: {free:.1f} GiB free to a non-root user on the filesystem of "
+                    f"{path} (ENOSPC below {need:g} GiB; FLYBENCH_MIN_FREE_GIB sets the threshold)")
     return None
 
 

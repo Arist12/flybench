@@ -1,0 +1,143 @@
+{
+ "schema": "flybench.task/1",
+ "id": "mono.mxfp4.qwen3.8-flash-next",
+ "title": "Qwen3.8-Flash-Next decode layers (3 Gated DeltaNet + 1 QSA, MoE) in one persistent launch under SGLang",
+ "family": "monokernel",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.monokernel.kimi_k3_sgl.qwen38_flash_next.gfx950.kernel",
+  "symbols": [
+   "build_qwen38_flash_next_kernel"
+  ]
+ },
+ "editable": [
+  "kernels/monokernel/kimi_k3_sgl/__init__.py",
+  "kernels/monokernel/kimi_k3_sgl/common/__init__.py",
+  "kernels/monokernel/kimi_k3_sgl/common/arch.py",
+  "kernels/monokernel/kimi_k3_sgl/common/epoch.py",
+  "kernels/monokernel/kimi_k3_sgl/common/guard.py",
+  "kernels/monokernel/kimi_k3_sgl/common/ops.py",
+  "kernels/monokernel/kimi_k3_sgl/common/plan.py",
+  "kernels/monokernel/kimi_k3_sgl/common/sync.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/__init__.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/__init__.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/config.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/device.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/kernel.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/layout.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/packing.py"
+ ],
+ "subtree": [
+  "kernels/monokernel/"
+ ],
+ "source_files": [
+  "kernels/monokernel/kimi_k3_sgl/__init__.py",
+  "kernels/monokernel/kimi_k3_sgl/common/__init__.py",
+  "kernels/monokernel/kimi_k3_sgl/common/arch.py",
+  "kernels/monokernel/kimi_k3_sgl/common/epoch.py",
+  "kernels/monokernel/kimi_k3_sgl/common/guard.py",
+  "kernels/monokernel/kimi_k3_sgl/common/ops.py",
+  "kernels/monokernel/kimi_k3_sgl/common/plan.py",
+  "kernels/monokernel/kimi_k3_sgl/common/sync.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/__init__.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/__init__.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/config.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/device.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/kernel.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/layout.py",
+  "kernels/monokernel/kimi_k3_sgl/qwen38_flash_next/gfx950/packing.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "sgl-amd-mono-glm53-b444319c.patch",
+   "sha256": "b1d6c4392de200b3150758d91920391d15aefe0ba1b836dbe0d451bcca6401b8"
+  },
+  {
+   "file": "sgl-amd-mono-qwen38fn-b444319c.patch",
+   "sha256": "87ca8217f145eeba40d7c6d2a593bd196e406e651e256fa0449aa348e7710fb1"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_monokernel_qwen38fn_layer.py"
+  ],
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_qwen38fn.py"
+  }
+ },
+ "dtypes": [
+  "mxfp4"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "mxfp4": {
+    "atol": 0.1,
+    "rtol": 0.1
+   }
+  },
+  "family": "attn_fp8_fp4",
+  "base": 0.1,
+  "level": 0.1,
+  "ladder": [
+   0.1
+  ],
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; the task layer's bound is the family's element-wise |out - ref| <= atol + rtol |ref| (F10), and the index-key ring positions exactly"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m4",
+    "R": 4,
+    "N1": 254729,
+    "N2": 119330,
+    "N3": 190323,
+    "N4": 157402,
+    "N5": 224121,
+    "N6": 223728,
+    "dtype": "mxfp4",
+    "N7": 224009,
+    "N8": 223728
+   }
+  ],
+  "timed": [
+   "c1-m4"
+  ],
+  "phase": {
+   "c1-m4": "decode"
+  },
+  "provenance": {
+   "c1-m4": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | SGLang monokernel coverage task mono.qwen38fn-sgl-layer.decode (image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674, TP1); batches c1/c4/c8 x width 4 -> R=4"
+    }
+   ]
+  },
+  "excluded": {
+   "c1-m16": "R=16 requests exceeds the kernel launch limit (1..8 requests)",
+   "c1-m32": "R=32 requests exceeds the kernel launch limit (1..8 requests)"
+  }
+ }
+}

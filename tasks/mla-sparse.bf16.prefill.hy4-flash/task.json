@@ -1,0 +1,172 @@
+{
+ "schema": "flybench.task/1",
+ "id": "mla-sparse.bf16.prefill.hy4-flash",
+ "title": "Sparse (DSA top-k / sliding-window) MLA prefill over a bf16 latent cache, bf16 query and output, per-head attention sink",
+ "family": "attention",
+ "starter_origin": "adoption",
+ "models": [
+  "Hy4-flash"
+ ],
+ "entry": {
+  "module": "kernels.attention.mla_sparse_bf16_prefill",
+  "symbols": [
+   "compile_mla_sparse_bf16_prefill",
+   "mla_sparse_bf16_prefill"
+  ]
+ },
+ "editable": [
+  "kernels/attention/mla_sparse_bf16_prefill.py"
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "source_files": [
+  "kernels/attention/mla_sparse_bf16_prefill.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "mla-sparse-bf16-prefill.patch",
+   "sha256": "136ddca9db025d30dd9bc20d14a2aa7d24478c38d3230c68fdf633cffeb7506e"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_attention_mla_sparse_bf16_prefill.py"
+  ],
+  "expect": {
+   "passed": 2,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "bf16": {
+    "atol": 0.02,
+    "rtol": 0.02
+   }
+  },
+  "family": "attn_bf16",
+  "base": 0.02,
+  "level": 0.02,
+  "ladder": [
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "mla-decode 2025 (GPU MODE AMD): bf16-KV attention/MLA, rtol = atol = 2e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.02 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m8192-pf0",
+    "M": 8192,
+    "O": 0,
+    "H": 4,
+    "K": 2048,
+    "S": 8192,
+    "P": 64,
+    "C": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m3328-pf4864",
+    "M": 3328,
+    "O": 4864,
+    "H": 4,
+    "K": 2048,
+    "S": 8192,
+    "P": 64,
+    "C": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2-m8192-pf0",
+    "M": 8192,
+    "O": 0,
+    "H": 8,
+    "K": 512,
+    "S": 8192,
+    "P": 64,
+    "C": 2,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2-m3328-pf4864",
+    "M": 3328,
+    "O": 4864,
+    "H": 8,
+    "K": 512,
+    "S": 8192,
+    "P": 64,
+    "C": 2,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m8192-pf0",
+   "c1-m3328-pf4864",
+   "c2-m8192-pf0",
+   "c2-m3328-pf4864"
+  ],
+  "phase": {
+   "c1-m8192-pf0": "prefill",
+   "c1-m3328-pf4864": "prefill",
+   "c2-m8192-pf0": "prefill",
+   "c2-m3328-pf4864": "prefill"
+  },
+  "provenance": {
+   "c1-m8192-pf0": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "InferenceX snapshot 2026-12-07T20:08Z (latest data 2026-12-07, SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); scenario engine recipe (no AgentX sweep); recipe vLLM tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; mi355x verified); engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100; image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271; launch `vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5}`; capture: the deployment's vLLM TP8 trace; shape: prefill steps within the recipe's --max-model-len 8,192: prefix 0 with the full 8,192-row chunk (pf0), and a 4,864-token prefix with a 3,328-row chunk (pf1, the largest prefix that keeps prefix + chunk at the 8,192-token cap), on the deployment's two sparse-MLA configurations. The configuration constants (H 16, D 192, DV 128) are the compressed indexer's; the sparse MLA call itself runs 32 heads on the 12 DSA layers and 64 on the 30 sliding-window layers (4 / 8 a rank at TP8; capture q [tokens, 4, 576] and [tokens, 8, 576]), kv_lora_rank 512 + rope 64, index width 2,048 (DSA) / 512 (SWA). The pool S is O + M rounded up to the deployment's 64-row cache pages: the smallest pool that holds the request's chunk.; this shape: configuration c1 (DSA top-k), prefix 0 tokens"
+    }
+   ],
+   "c1-m3328-pf4864": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "InferenceX snapshot 2026-12-07T20:08Z (latest data 2026-12-07, SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); scenario engine recipe (no AgentX sweep); recipe vLLM tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; mi355x verified); engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100; image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271; launch `vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5}`; capture: the deployment's vLLM TP8 trace; shape: prefill steps within the recipe's --max-model-len 8,192: prefix 0 with the full 8,192-row chunk (pf0), and a 4,864-token prefix with a 3,328-row chunk (pf1, the largest prefix that keeps prefix + chunk at the 8,192-token cap), on the deployment's two sparse-MLA configurations. The configuration constants (H 16, D 192, DV 128) are the compressed indexer's; the sparse MLA call itself runs 32 heads on the 12 DSA layers and 64 on the 30 sliding-window layers (4 / 8 a rank at TP8; capture q [tokens, 4, 576] and [tokens, 8, 576]), kv_lora_rank 512 + rope 64, index width 2,048 (DSA) / 512 (SWA). The pool S is O + M rounded up to the deployment's 64-row cache pages: the smallest pool that holds the request's chunk.; this shape: configuration c1 (DSA top-k), prefix 4,864 tokens, chunk 3,328 rows"
+    }
+   ],
+   "c2-m8192-pf0": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "InferenceX snapshot 2026-12-07T20:08Z (latest data 2026-12-07, SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); scenario engine recipe (no AgentX sweep); recipe vLLM tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; mi355x verified); engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100; image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271; launch `vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5}`; capture: the deployment's vLLM TP8 trace; shape: prefill steps within the recipe's --max-model-len 8,192: prefix 0 with the full 8,192-row chunk (pf0), and a 4,864-token prefix with a 3,328-row chunk (pf1, the largest prefix that keeps prefix + chunk at the 8,192-token cap), on the deployment's two sparse-MLA configurations. The configuration constants (H 16, D 192, DV 128) are the compressed indexer's; the sparse MLA call itself runs 32 heads on the 12 DSA layers and 64 on the 30 sliding-window layers (4 / 8 a rank at TP8; capture q [tokens, 4, 576] and [tokens, 8, 576]), kv_lora_rank 512 + rope 64, index width 2,048 (DSA) / 512 (SWA). The pool S is O + M rounded up to the deployment's 64-row cache pages: the smallest pool that holds the request's chunk.; this shape: configuration c2 (sliding window), prefix 0 tokens"
+    }
+   ],
+   "c2-m3328-pf4864": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "InferenceX snapshot 2026-12-07T20:08Z (latest data 2026-12-07, SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); scenario engine recipe (no AgentX sweep); recipe vLLM tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; mi355x verified); engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100; image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271; launch `vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5}`; capture: the deployment's vLLM TP8 trace; shape: prefill steps within the recipe's --max-model-len 8,192: prefix 0 with the full 8,192-row chunk (pf0), and a 4,864-token prefix with a 3,328-row chunk (pf1, the largest prefix that keeps prefix + chunk at the 8,192-token cap), on the deployment's two sparse-MLA configurations. The configuration constants (H 16, D 192, DV 128) are the compressed indexer's; the sparse MLA call itself runs 32 heads on the 12 DSA layers and 64 on the 30 sliding-window layers (4 / 8 a rank at TP8; capture q [tokens, 4, 576] and [tokens, 8, 576]), kv_lora_rank 512 + rope 64, index width 2,048 (DSA) / 512 (SWA). The pool S is O + M rounded up to the deployment's 64-row cache pages: the smallest pool that holds the request's chunk.; this shape: configuration c2 (sliding window), prefix 4,864 tokens, chunk 3,328 rows"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "aa": {
+  "geomean": 1.00607,
+  "noise": 0.00607,
+  "pairs": 1
+ },
+ "measured": "validation run, FlyDSL 0.5.5",
+ "shapes": {
+  "c1-m1": {
+   "aa": 1.00368,
+   "bar_us": 3.354,
+   "starter_us": 4.3412
+  },
+  "c1-m16384": {
+   "aa": 1.00138,
+   "bar_us": 77.08,
+   "starter_us": 78.7292
+  },
+  "c1-m24": {
+   "aa": 1.00142,
+   "bar_us": 3.6081,
+   "starter_us": 3.7907
+  },
+  "c1-m512": {
+   "aa": 1.0179,
+   "bar_us": 5.2555,
+   "starter_us": 5.8677
+  }
+ }
+}

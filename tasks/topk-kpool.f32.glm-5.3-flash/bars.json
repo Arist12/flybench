@@ -1,0 +1,663 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "p1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 117.9225,
+    "flydsl_us": 75.7358,
+    "run": "release calibration"
+   }
+  },
+  "p2": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 245.6933,
+    "flydsl_us": 196.7281,
+    "run": "release calibration"
+   }
+  },
+  "p3": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 386.5807,
+    "flydsl_us": 288.5076,
+    "run": "release calibration"
+   }
+  },
+  "p4": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 702.205,
+    "flydsl_us": 410.4707,
+    "run": "release calibration"
+   }
+  },
+  "p5": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 1248.3954,
+    "flydsl_us": 598.1438,
+    "run": "release calibration"
+   }
+  },
+  "p6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 100.9209,
+    "flydsl_us": 68.5443,
+    "run": "release calibration"
+   }
+  },
+  "p7": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 50.2748,
+    "flydsl_us": 42.8015,
+    "run": "clean-release aa timing"
+   }
+  },
+  "t1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 36.7626,
+    "flydsl_us": 22.3435,
+    "run": "release calibration"
+   }
+  },
+  "t2": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 83.5233,
+    "flydsl_us": 37.2727,
+    "run": "release calibration"
+   }
+  },
+  "t3": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 83.4122,
+    "flydsl_us": 37.2578,
+    "run": "release calibration"
+   }
+  },
+  "t4": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 83.1321,
+    "flydsl_us": 40.6194,
+    "run": "release calibration"
+   }
+  },
+  "t5": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 95.5916,
+    "flydsl_us": 38.9549,
+    "run": "release calibration"
+   }
+  },
+  "t6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": {},
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+     "library": "hip"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 103.103,
+    "flydsl_us": 41.3641,
+    "run": "release calibration"
+   }
+  },
+  "t7": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   },
+   "external": {
+    "callable": "external_sglang_kpool_topk",
+    "environment": {
+     "manifest": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+     "name": "sglang-1438dd8b-kpool"
+    },
+    "library": "hip",
+    "production": {
+     "call": "fast_kpool_topk_transform_fused(score [R, W] f32, lengths [R] i32, kpool=4, topk=2048, page_table=None, topk_indices_offset=None, row_starts (extend: [R] i32) or None, seq_lens [R] i32, page_table_row_index=None) -> int32 [R, 2051]",
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, KPool 4)",
+     "read_at": "image lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b): sglang baa9befa (kernels/ops/attention/dsa/kpool_topk_transform.py, jit/csrc/dsa/kpool_topk_transform.cuh)",
+     "site": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DSA indexer (dsa_indexer_kpool) -> sglang.kernels.ops.attention.dsa.kpool_topk_transform.fast_kpool_topk_transform_fused",
+    "kernel": "SGLang JIT HIP kpool_topk_transform_kernel<512> (fast_kpool_topk_transform_fused)",
+    "library": "hip"
+   }
+  }
+ },
+ "task": "topk-kpool.f32.glm-5.3-flash"
+}

@@ -1,0 +1,106 @@
+{
+ "schema": "flybench.bars/1",
+ "task": "indexer.bf16.decode.hy4-flash",
+ "shapes": {
+  "c1-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel"
+   },
+   "launch": {},
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_triton_paged_mqa_logits",
+    "library": "triton",
+    "production": {
+     "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel",
+     "call": "rocm_fp8_paged_mqa_logits_triton(q [R,1,16,128] fp8, kv_cache [pages,64,1,132] uint8 NORMAL, weights [R,16] f32, context_lens [R,1] i32, block_tables [R,32] i32, width 2048)",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5 (Hy4-flash BF16 TP8 DFly 5)",
+     "read_at": "vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, vllm/v1/attention/ops/rocm_aiter_mla_sparse.py:623-769"
+    }
+   },
+   "production_kernel": {
+    "entry": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits(cache_layout='NORMAL') -> rocm_fp8_paged_mqa_logits_triton",
+    "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel",
+    "library": "triton"
+   }
+  },
+  "c1-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel"
+   },
+   "launch": {},
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_triton_paged_mqa_logits",
+    "library": "triton",
+    "production": {
+     "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel",
+     "call": "rocm_fp8_paged_mqa_logits_triton(q [R,1,16,128] fp8, kv_cache [pages,64,1,132] uint8 NORMAL, weights [R,16] f32, context_lens [R,1] i32, block_tables [R,32] i32, width 2048)",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5 (Hy4-flash BF16 TP8 DFly 5)",
+     "read_at": "vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, vllm/v1/attention/ops/rocm_aiter_mla_sparse.py:623-769"
+    }
+   },
+   "production_kernel": {
+    "entry": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits(cache_layout='NORMAL') -> rocm_fp8_paged_mqa_logits_triton",
+    "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel",
+    "library": "triton"
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel"
+   },
+   "launch": {},
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_triton_paged_mqa_logits",
+    "library": "triton",
+    "production": {
+     "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel",
+     "call": "rocm_fp8_paged_mqa_logits_triton(q [R,1,16,128] fp8, kv_cache [pages,64,1,132] uint8 NORMAL, weights [R,16] f32, context_lens [R,1] i32, block_tables [R,32] i32, width 2048)",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5 (Hy4-flash BF16 TP8 DFly 5)",
+     "read_at": "vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, vllm/v1/attention/ops/rocm_aiter_mla_sparse.py:623-769"
+    }
+   },
+   "production_kernel": {
+    "entry": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits(cache_layout='NORMAL') -> rocm_fp8_paged_mqa_logits_triton",
+    "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel",
+    "library": "triton"
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel"
+   },
+   "launch": {},
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_triton_paged_mqa_logits",
+    "library": "triton",
+    "production": {
+     "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel",
+     "call": "rocm_fp8_paged_mqa_logits_triton(q [R,1,16,128] fp8, kv_cache [pages,64,1,132] uint8 NORMAL, weights [R,16] f32, context_lens [R,1] i32, block_tables [R,32] i32, width 2048)",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5 (Hy4-flash BF16 TP8 DFly 5)",
+     "read_at": "vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, vllm/v1/attention/ops/rocm_aiter_mla_sparse.py:623-769"
+    }
+   },
+   "production_kernel": {
+    "entry": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits(cache_layout='NORMAL') -> rocm_fp8_paged_mqa_logits_triton",
+    "kernel": "vLLM c2cc003c5 _fp8_paged_mqa_logits_decode_kernel",
+    "library": "triton"
+   }
+  }
+ }
+}

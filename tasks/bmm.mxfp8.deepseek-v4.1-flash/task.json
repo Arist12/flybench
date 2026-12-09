@@ -1,0 +1,334 @@
+{
+ "schema": "flybench.task/1",
+ "id": "bmm.mxfp8.deepseek-v4.1-flash",
+ "title": "MXFP8 batched GEMM, 1x32 activation-group and 32x32 weight-block e8m0 scales (per-group output projection)",
+ "family": "gemm",
+ "starter_origin": "upstream",
+ "models": [
+  "DeepSeek-V4.1-Flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.batched_gemm_a8w8_gfx950",
+  "symbols": [
+   "run_bmm_a8w8_mxfp8_gfx950"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/batched_gemm_a8w8_gfx950.py",
+  "kernels/aiter/kernels/bmm_a8w8_mxscale_gfx950.py",
+  "kernels/aiter/_deps/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/batched_gemm_a8w8_gfx950.py",
+  "kernels/aiter/kernels/bmm_a8w8_mxscale_gfx950.py",
+  "kernels/aiter/_deps/configs/model_configs/dsv4_batched_gemm_a8w8_blockscale_mxscale_bpreshuffle_tuned.csv"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "aiter-flydsl-bmm-mxfp8-7a8a0a37.patch",
+   "sha256": "9c8a1d474969e225f64ccd65677c0ca72aee60d48d1381ffbd851d63acf19f68"
+  },
+  {
+   "file": "bmm-mxfp8-4wave-rowmajor-x-scale.patch",
+   "sha256": "4c81eb3f26214f843054c79620033a2f39e33f1413c23602e3252190c1b3a9bd"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_bmm_mxfp8_decode.py"
+  ],
+  "expect": {
+   "passed": 6,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_bmm_mxfp8.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   }
+  },
+  "family": "dense_gemm",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m1536",
+    "G": 2,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c1-m3072",
+    "G": 2,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 3072
+   },
+   {
+    "id": "c1-m6144",
+    "G": 2,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 6144
+   },
+   {
+    "id": "c1-m16384",
+    "G": 2,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c2-m1536",
+    "G": 4,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c2-m3072",
+    "G": 4,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 3072
+   },
+   {
+    "id": "c2-m6144",
+    "G": 4,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 6144
+   },
+   {
+    "id": "c2-m16384",
+    "G": 4,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c3-m1536",
+    "G": 8,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c3-m3072",
+    "G": 8,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 3072
+   },
+   {
+    "id": "c3-m6144",
+    "G": 8,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 6144
+   },
+   {
+    "id": "c3-m16384",
+    "G": 8,
+    "N": 1024,
+    "K": 4096,
+    "dtype": "bf16",
+    "M": 16384
+   }
+  ],
+  "timed": [
+   "c1-m1536",
+   "c1-m3072",
+   "c1-m6144",
+   "c1-m16384",
+   "c2-m1536",
+   "c2-m3072",
+   "c2-m6144",
+   "c2-m16384",
+   "c3-m1536",
+   "c3-m3072",
+   "c3-m6144",
+   "c3-m16384"
+  ],
+  "phase": {
+   "c1-m1536": "decode",
+   "c1-m3072": "decode",
+   "c1-m6144": "decode",
+   "c1-m16384": "prefill",
+   "c2-m1536": "decode",
+   "c2-m3072": "decode",
+   "c2-m6144": "decode",
+   "c2-m16384": "prefill",
+   "c3-m1536": "decode",
+   "c3-m3072": "decode",
+   "c3-m6144": "decode",
+   "c3-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m1536": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c1-m3072": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c1-m6144": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c2-m1536": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c2-m3072": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c2-m6144": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c2-m16384": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c3-m1536": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c3-m3072": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c3-m6144": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ],
+   "c3-m16384": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic"
+    }
+   ]
+  }
+ }
+}

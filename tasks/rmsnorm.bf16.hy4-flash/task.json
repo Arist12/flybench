@@ -1,0 +1,165 @@
+{
+ "schema": "flybench.task/1",
+ "id": "rmsnorm.bf16.hy4-flash",
+ "title": "RMSNorm",
+ "family": "norm",
+ "starter_origin": "upstream",
+ "models": [
+  "Hy4-flash"
+ ],
+ "entry": {
+  "module": "kernels.norm.rmsnorm_kernel",
+  "symbols": [
+   "build_rmsnorm_module"
+  ]
+ },
+ "editable": [
+  "kernels/norm/rmsnorm_kernel.py"
+ ],
+ "subtree": [
+  "kernels/norm/"
+ ],
+ "source_files": [
+  "kernels/norm/rmsnorm_kernel.py",
+  "kernels/norm/rmsnorm_common.py"
+ ],
+ "stock_patches": [],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_eps_honored",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_small_n_mixed_weight_tail_and_rstd",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_fwd_cache_reuses_compiled_launcher",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_vec8_contiguous_storage_offset",
+   "tests/kernels/test_rmsnorm_autotune.py"
+  ],
+  "expect": {
+   "passed": 12,
+   "skipped": 0
+  },
+  "markers": "not large_shape and not multi_gpu and not benchmark"
+ },
+ "dtypes": [
+  "bf16",
+  "f16",
+  "f32"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   },
+   "f16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   },
+   "f32": {
+    "atol": 0.01,
+    "rtol": 0.01
+   }
+  },
+  "family": "other",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m6",
+    "N": 3072,
+    "M": 6,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m12",
+    "N": 3072,
+    "M": 12,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m24",
+    "N": 3072,
+    "M": 24,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m8192",
+    "N": 3072,
+    "M": 8192,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m6",
+   "c1-m12",
+   "c1-m24",
+   "c1-m8192"
+  ],
+  "phase": {
+   "c1-m6": "decode",
+   "c1-m12": "decode",
+   "c1-m24": "decode",
+   "c1-m8192": "prefill"
+  },
+  "provenance": {
+   "c1-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vllm vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100 run None (2026-11-25) {'Hy4-flash': 'vllm-tp8-dfly5'}",
+     "source": "the recipe's configuration and its deployment token counts (derived)"
+    }
+   ],
+   "c1-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vllm vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100 run None (2026-11-25) {'Hy4-flash': 'vllm-tp8-dfly5'}",
+     "source": "the recipe's configuration and its deployment token counts (derived)"
+    }
+   ],
+   "c1-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vllm vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100 run None (2026-11-25) {'Hy4-flash': 'vllm-tp8-dfly5'}",
+     "source": "the recipe's configuration and its deployment token counts (derived)"
+    }
+   ],
+   "c1-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "vllm vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100 run None (2026-11-25) {'Hy4-flash': 'vllm-tp8-dfly5'}",
+     "source": "the recipe's configuration and its deployment token counts (derived)"
+    }
+   ]
+  }
+ }
+}

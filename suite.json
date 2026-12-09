@@ -1,7 +1,7 @@
 {
  "schema": "flybench.suite/1",
  "name": "flybench",
- "version": "0.0.1",
+ "version": "0.1.0",
  "flydsl": {
   "version": "0.5.5",
   "commit": "f9b9d2e9b5815496081c40c26cf87709c05f1018",
@@ -12,8 +12,12 @@
   "arch": "gfx950"
  },
  "image": {
-  "base": "ghcr.io/arist12/flybench-base@sha256:ac007fcf74a688b3d71c2c9f1b1b7a78eaebe655954235d435ac8ecc2d29f63e",
-  "evaluation": "ghcr.io/arist12/flybench-release:0.0.1"
+  "base": "ghcr.io/arist12/flybench-base@sha256:85a19edca80e9eeaeb9cc989b1465261f0519eb75dc1362ab1e6c42760b2ba83",
+  "evaluation": "ghcr.io/arist12/flybench-release:0.1.0"
  },
- "protocol": {}
+ "protocol": {
+  "timing": {
+   "pairs": 1
+  }
+ }
 }

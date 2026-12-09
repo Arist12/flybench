@@ -1,0 +1,551 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m120": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "torch.matmul (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_matmul",
+    "library": "hipblaslt",
+    "production": {
+     "call": "torch.matmul(hidden_states.to(lm_head.weight.dtype), lm_head.weight.T) (SGLang); F.linear(x, weight) (vLLM, aiter's untuned fallback): the same hipBLASLt GEMM",
+     "engine": "SGLang",
+     "read_at": "sglang 2815eed49c94dbc3266fb5dc4b01c61fc8eb73ca (lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021); vLLM routes from the captures",
+     "site": "SGLang python/sglang/srt/layers/logits_processor.py, LogitsProcessor._get_logits; vLLM vllm::rocm_unquantized_gemm -> aiter tuned_gemm._gemm_a16w16 -> F.linear"
+    }
+   },
+   "launch": null,
+   "production": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "key": [
+     12,
+     38720,
+     6144
+    ],
+    "level": "stated",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "entry": "torch.matmul",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "torch"
+   },
+   "launch_from": null
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_torch_matmul",
+    "library": "hipblaslt",
+    "production": {
+     "call": "torch.matmul(hidden_states.to(lm_head.weight.dtype), lm_head.weight.T) (SGLang); F.linear(x, weight) (vLLM, aiter's untuned fallback): the same hipBLASLt GEMM",
+     "engine": "SGLang",
+     "read_at": "sglang 2815eed49c94dbc3266fb5dc4b01c61fc8eb73ca (lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021); vLLM routes from the captures",
+     "site": "SGLang python/sglang/srt/layers/logits_processor.py, LogitsProcessor._get_logits; vLLM vllm::rocm_unquantized_gemm -> aiter tuned_gemm._gemm_a16w16 -> F.linear"
+    }
+   },
+   "launch": {},
+   "production": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "key": [
+     12,
+     38720,
+     6144
+    ],
+    "level": "stated",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "entry": "torch.matmul",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "torch"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hipblaslt",
+     "kernel": "torch.matmul (hipBLASLt)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 108.8259,
+    "flydsl_us": 108.29,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m32768": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "torch.matmul (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_matmul",
+    "library": "hipblaslt",
+    "production": {
+     "call": "torch.matmul(hidden_states.to(lm_head.weight.dtype), lm_head.weight.T) (SGLang); F.linear(x, weight) (vLLM, aiter's untuned fallback): the same hipBLASLt GEMM",
+     "engine": "SGLang",
+     "read_at": "sglang 2815eed49c94dbc3266fb5dc4b01c61fc8eb73ca (lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021); vLLM routes from the captures",
+     "site": "SGLang python/sglang/srt/layers/logits_processor.py, LogitsProcessor._get_logits; vLLM vllm::rocm_unquantized_gemm -> aiter tuned_gemm._gemm_a16w16 -> F.linear"
+    }
+   },
+   "launch": null,
+   "production": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "key": [
+     12,
+     38720,
+     6144
+    ],
+    "level": "stated",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "entry": "torch.matmul",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "torch"
+   },
+   "launch_from": null
+  },
+  "c1-m72": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "torch.matmul (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_matmul",
+    "library": "hipblaslt",
+    "production": {
+     "call": "torch.matmul(hidden_states.to(lm_head.weight.dtype), lm_head.weight.T) (SGLang); F.linear(x, weight) (vLLM, aiter's untuned fallback): the same hipBLASLt GEMM",
+     "engine": "SGLang",
+     "read_at": "sglang 2815eed49c94dbc3266fb5dc4b01c61fc8eb73ca (lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261021); vLLM routes from the captures",
+     "site": "SGLang python/sglang/srt/layers/logits_processor.py, LogitsProcessor._get_logits; vLLM vllm::rocm_unquantized_gemm -> aiter tuned_gemm._gemm_a16w16 -> F.linear"
+    }
+   },
+   "launch": null,
+   "production": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "key": [
+     12,
+     38720,
+     6144
+    ],
+    "level": "stated",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "call": "SGLang's LogitsProcessor._get_logits: torch.matmul(hidden, lm_head.weight.T)",
+    "entry": "torch.matmul",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "torch"
+   },
+   "launch_from": null
+  },
+  "c2-m120": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x32x64x7_ks6_w2x2x1_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 32,
+    "block_n": 32,
+    "block_k": 64,
+    "stages": 7,
+    "split_k": 6,
+    "m_waves": 2,
+    "n_waves": 2,
+    "k_waves": 1,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": "model_configs/glm5_bf16_tuned_gemm.csv",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x32x64x7_ks6_w2x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     128,
+     256,
+     6144
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "c2-m24": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x32x64x8_ks8_w2x1x1_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 32,
+    "block_n": 32,
+    "block_k": 64,
+    "stages": 8,
+    "split_k": 8,
+    "m_waves": 2,
+    "n_waves": 1,
+    "k_waves": 1,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": "model_configs/glm5_bf16_tuned_gemm.csv",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x32x64x8_ks8_w2x1x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     24,
+     256,
+     6144
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "c2-m32768": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_torch_matmul",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "file": "model_configs/glm5_bf16_tuned_gemm.csv",
+     "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+     "kernel": "torch.matmul (hipBLASLt)",
+     "key": [
+      32768,
+      256,
+      6144
+     ],
+     "level": "exact",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": "model_configs/glm5_bf16_tuned_gemm.csv",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "key": [
+     32768,
+     256,
+     6144
+    ],
+    "level": "exact",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "torch.matmul (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "torch.matmul (hipBLASLt)",
+     "library": "hipblaslt",
+     "set_by": "production kernel",
+     "side": "external"
+    },
+    "launch": null
+   },
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 146.0987,
+    "flydsl_us": 138.4241,
+    "run": "clean-release calibration"
+   }
+  },
+  "c2-m72": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x32x64x7_ks6_w2x2x1_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 32,
+    "block_n": 32,
+    "block_k": 64,
+    "stages": 7,
+    "split_k": 6,
+    "m_waves": 2,
+    "n_waves": 2,
+    "k_waves": 1,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": "model_configs/glm5_bf16_tuned_gemm.csv",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t32x32x64x7_ks6_w2x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     128,
+     256,
+     6144
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "opportunity": {
+    "production_us": 110.8807,
+    "run": "clean-release calibration",
+    "flydsl_us": 105.8186
+   }
+  },
+  "c3-m120": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x32x128x6_ks8_w1x2x1_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 16,
+    "block_n": 32,
+    "block_k": 128,
+    "stages": 6,
+    "split_k": 8,
+    "m_waves": 1,
+    "n_waves": 2,
+    "k_waves": 1,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": "model_configs/glm5_bf16_tuned_gemm.csv",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x32x128x6_ks8_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     128,
+     32,
+     6144
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "opportunity": {
+    "production_us": 100.9484,
+    "run": "clean-release calibration",
+    "flydsl_us": 100.6536
+   }
+  },
+  "c3-m24": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x16x128x7_ks8_w1x1x1_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 16,
+    "block_n": 16,
+    "block_k": 128,
+    "stages": 7,
+    "split_k": 8,
+    "m_waves": 1,
+    "n_waves": 1,
+    "k_waves": 1,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": "model_configs/glm5_bf16_tuned_gemm.csv",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x16x128x7_ks8_w1x1x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     32,
+     32,
+     6144
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "opportunity": {
+    "production_us": 29.747,
+    "run": "clean-release calibration",
+    "flydsl_us": 29.7073
+   }
+  },
+  "c3-m32768": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "file": null,
+     "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      32768,
+      32,
+      6144
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     32768,
+     32,
+     6144
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c3-m72": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x32x128x6_ks8_w1x2x1_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 16,
+    "block_n": 32,
+    "block_k": 128,
+    "stages": 6,
+    "split_k": 8,
+    "m_waves": 1,
+    "n_waves": 2,
+    "k_waves": 1,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": "model_configs/glm5_bf16_tuned_gemm.csv",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x32x128x6_ks8_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     128,
+     32,
+     6144
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "opportunity": {
+    "production_us": 100.7396,
+    "run": "clean-release calibration",
+    "flydsl_us": 100.3694
+   }
+  }
+ },
+ "task": "gemm.bf16.glm-5.3"
+}

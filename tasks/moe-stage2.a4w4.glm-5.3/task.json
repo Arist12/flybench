@@ -1,0 +1,173 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe-stage2.a4w4.glm-5.3",
+ "title": "MoE stage 2 (down GEMM + weighted top-k sum), MX fp4 rows and experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "GLM-5.3"
+ ],
+ "entry": {
+  "module": "kernels.aiter.moe_kernels",
+  "symbols": [
+   "flydsl_moe_stage2"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_moe_stage2_a4w4.py"
+  ],
+  "expect": {
+   "passed": 5,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_moe_stage2_a4w4.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.05
+  },
+  "family": "moe_fp8_fp4",
+  "base": 0.05,
+  "level": 0.05,
+  "ladder": [
+   0.05,
+   0.1
+  ],
+  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value, no SCALE_WEIGHT/gap constants (F9); clean-release level 0.05 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m24",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "bf16",
+    "ep": 4,
+    "topk": 9,
+    "M": 24
+   },
+   {
+    "id": "c1-m72",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "bf16",
+    "ep": 4,
+    "topk": 9,
+    "M": 72
+   },
+   {
+    "id": "c1-m120",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "bf16",
+    "ep": 4,
+    "topk": 9,
+    "M": 120
+   },
+   {
+    "id": "c1-m32768",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "bf16",
+    "ep": 4,
+    "topk": 9,
+    "M": 32768
+   }
+  ],
+  "timed": [
+   "c1-m24",
+   "c1-m72",
+   "c1-m120",
+   "c1-m32768"
+  ],
+  "phase": {
+   "c1-m24": "decode",
+   "c1-m72": "decode",
+   "c1-m120": "decode",
+   "c1-m32768": "prefill"
+  },
+  "provenance": {
+   "c1-m24": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "deployment configuration x deployment M"
+    }
+   ],
+   "c1-m72": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "deployment configuration x deployment M"
+    }
+   ],
+   "c1-m120": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "deployment configuration x deployment M"
+    }
+   ],
+   "c1-m32768": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "deployment configuration x deployment M"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,540 @@
+Stock patch: mla-sparse-swa
+Starting kernel (written for this benchmark): sparse MLA over a sliding window plus top-k compressed keys (DeepSeek-V4
+style 584-byte fp8 records, E8M0 per 64 dims), attention sink and inverse-rope epilogue, bf16 or MXFP8 output; FMA
+math (no MFMA), records decoded in registers, per-wave partials merged by log-sum-exp. Correct at every shape, not tuned.
+
+diff --git a/kernels/attention/mla_sparse_swa.py b/kernels/attention/mla_sparse_swa.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..34188950089fdff94a9e40f06ccb0b95615051d7
+--- /dev/null
++++ b/kernels/attention/mla_sparse_swa.py
+@@ -0,0 +1,529 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (c) 2025 FlyDSL Project Contributors
++
++"""Sparse MLA over a sliding window plus top-k compressed keys (DeepSeek-V4 style): bf16 query, 584-byte fp8 records
++with one E8M0 exponent per 64 dims, attention sink, inverse-RoPE epilogue; bf16 or MXFP8 output.
++
++* ``q``             [N, H, 512] bf16, contiguous
++* ``main_kv``       the window cache: uint8 ``[pages, rows, 584]`` view of pages of ``rows`` tokens (a power of two)
++                    whose ``stride(0)`` is the page's bytes. A page holds its ``rows`` 576-byte data rows (448 e4m3
++                    NoPE values, then 64 bf16 rope values) and then their 8-byte trailers (7 E8M0 exponent bytes, one
++                    per 64 NoPE dims, and a pad byte). Token slot s lives in page ``s // rows`` at ``s % rows``.
++* ``main_indices``  [N, W] int32: row t's window slots, -1 = unused entry
++* ``extra_kv``, ``extra_indices``: the compressed (top-k) cache and row t's slots there, same layout; or None
++* ``sink``          [H] f32: one more key per head with logit ``sink[h]`` and value 0
++* ``cos_sin``       [max_pos, 64] f32, cos of the 32 rope pairs then their sin; ``positions`` [N] int64
++* output: ``out`` [N, H, 512] bf16, or with ``out_scale`` MXFP8: ``out`` [N, H * 512] fp8 e4m3fn and ``out_scale``
++  [N, H * 16] uint8 E8M0 (one exponent per 32 values)
++
++A key's value is the key itself: ``o = sum_j p_j k_j``, ``p = softmax([scale q.k_j]_j ++ [sink])`` over both
++segments' listed keys; the row is rounded to bf16, then its last 64 dims get the inverse GPT-J rotation
++``(e, o) -> (e cos + o sin, o cos - e sin)`` at ``positions[t]``.
++
++The bench's starting kernel (written for this benchmark, correct at every shape, not tuned): each segment runs a
++split pass in which each wave owns a contiguous run of a row's keys, scores 64 keys at a time with one key per lane
++(q in LDS as f32, FMA, no MFMA; the record decoded in registers) and accumulates P.V with one 8-dim slice of the value
++per lane; a reduce pass merges both segments' partials with the sink by their log-sum-exp and applies the epilogue.
++"""
++
++import functools
++import math
++
++import torch
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++from flydsl.compiler.protocol import dsl_size_of
++from flydsl.expr import const_expr, gpu, range_constexpr, rocdl
++from flydsl.expr import math as fmath
++from flydsl.expr.typing import T
++from kernels.common import buffer_ops
++from kernels.common.mem_ops import global_load
++from kernels.common.tensor_shim import _run_compiled
++
++__all__ = ["mla_sparse_swa", "HEAD_DIM", "RECORD", "compile_mla_sparse_swa"]
++
++HEAD_DIM = 512
++NOPE = 448
++ROPE = 64
++DATA = 576  # bytes of a record's data row
++RECORD = 584  # data row + 8-byte trailer
++WAVE = 64
++NWAVE = 4
++THREADS = NWAVE * WAVE
++TILE = 64  # keys per wave per step: one per lane
++LOG2E = 1.4426950408889634
++NEG = -1.0e30
++#: Bytes of partial output the split passes may write (the split count shrinks to fit).
++PARTIAL_BUDGET = 64 << 20
++
++
++def _fp8x16_to_f32(words):
++    """Four i32 words (16 fp8 e4m3fn bytes, little-endian) -> 16 f32, in byte order."""
++    out = []
++    for wi in range_constexpr(4):
++        for hi in range_constexpr(2):
++            pair = fx.Vector(rocdl.cvt_pk_f32_fp8(T.f32x2, words[wi], bool(hi)))
++            out.append(pair[0])
++            out.append(pair[1])
++    return out
++
++
++def _fp8x8_to_f32(words):
++    out = []
++    for wi in range_constexpr(2):
++        for hi in range_constexpr(2):
++            pair = fx.Vector(rocdl.cvt_pk_f32_fp8(T.f32x2, words[wi], bool(hi)))
++            out.append(pair[0])
++            out.append(pair[1])
++    return out
++
++
++def _bf16x8_to_f32(raw):
++    """A vector of four i32 words (8 bf16, little-endian) -> 8 f32, in element order."""
++    vals = fx.Vector(raw).bitcast(fx.BFloat16).to(fx.Float32)
++    return [vals[e] for e in range_constexpr(8)]
++
++
++def _e8m0(word, shift):
++    """2^(b - 127) for the byte of `word` at bit `shift` (b 0 gives 0)."""
++    b = (word >> shift) & fx.Int32(0xFF)
++    return (b << 23).bitcast(fx.Float32)
++
++
++@functools.lru_cache(maxsize=None)
++def _build_split(heads: int, hb: int, nsplit: int):
++    """One segment's split pass for `heads` query heads, `hb` of them per block, `nsplit` blocks per (row, head
++    group); partial outputs go to slots `part_base + split * NWAVE + wave`."""
++    hg_count = heads // hb
++    q_units = hb * (HEAD_DIM // 8)  # 8-element (16-byte) query units a block loads
++    q_iters = -(-q_units // THREADS)
++    q_lds_floats = q_iters * THREADS * 8
++    p_floats = NWAVE * TILE * hb
++    slot_ints = NWAVE * TILE
++    total_words = q_lds_floats + p_floats + slot_ints
++    p_off = q_lds_floats * 4
++    slot_off = p_off + p_floats * 4
++    parts = nsplit * NWAVE
++
++    @fx.struct
++    class SharedStorage:
++        buf: fx.Array[fx.Int32, total_words, 16]
++
++    @flyc.kernel(known_block_size=(THREADS, 1, 1))
++    def mla_sparse_swa_split_kernel(
++        Q: fx.Tensor,
++        KV: fx.Tensor,
++        Indices: fx.Tensor,
++        PartO: fx.Tensor,
++        PartL: fx.Tensor,
++        rows: fx.Int32,
++        width: fx.Int32,
++        part_base: fx.Int32,
++        log2_rows: fx.Int32,
++        page_bytes: fx.Int32,
++        scale_log2: fx.Float32,
++    ):
++        tid = fx.Int32(gpu.thread_id("x"))
++        wave = tid // WAVE
++        lane = tid - wave * WAVE
++        row = fx.Int32(gpu.block_id("x"))
++        z = fx.Int32(gpu.block_id("z"))
++        split = z // hg_count
++        hg = z - split * hg_count
++
++        idx_rsrc = buffer_ops.create_buffer_resource(
++            Indices, max_size=False, num_records_bytes=fx.Index(rows) * fx.Index(width) * 4
++        )
++        q_rsrc = buffer_ops.create_buffer_resource(Q, max_size=True)
++        po_rsrc = buffer_ops.create_buffer_resource(PartO, max_size=True)
++        pl_rsrc = buffer_ops.create_buffer_resource(PartL, max_size=True)
++        kv_ptr = buffer_ops.create_llvm_ptr(buffer_ops.extract_base_index(KV), address_space=1)
++        kv0 = row * width
++        page_rows = fx.Int32(1) << log2_rows
++        trailer_off = fx.Int64(page_rows * DATA)
++
++        def _record(slot):
++            """(data byte offset, trailer byte offset) of token slot `slot`."""
++            page = slot >> log2_rows
++            sip = slot & (page_rows - 1)
++            base = fx.Int64(page) * fx.Int64(page_bytes)
++            return base + fx.Int64(sip * DATA), base + trailer_off + fx.Int64(sip * 8)
++
++        lds = fx.SharedAllocator().allocate(SharedStorage).peek()
++        lds_base = fx.recast_iter(fx.Uint8, lds.buf.ptr)
++
++        def _lds_ptr(byte_off, elem_ty):
++            p = fx.add_offset(lds_base, fx.make_int_tuple(byte_off))
++            ptr_ty = fx.PointerType.get(elem_ty.ir_type, fx.AddressSpace.Shared, dsl_size_of(elem_ty))
++            return fx.recast_iter(ptr_ty, p)
++
++        def _lds_load(byte_off, elem_ty, n):
++            return fx.ptr_load(_lds_ptr(byte_off, elem_ty), result_type=fx.Vector.make_type(n, elem_ty))
++
++        def _lds_store(byte_off, elem_ty, vec):
++            fx.ptr_store(vec, _lds_ptr(byte_off, elem_ty))
++
++        # ---- stage this block's heads of the query row as f32, pre-scaled by scale * log2(e) ----
++        q_row_base = (row * heads + hg * hb) * HEAD_DIM  # elements
++        for it in range_constexpr(q_iters):
++            unit = tid + it * THREADS
++            ok = unit < q_units
++            safe = ok.select(unit, fx.Int32(0))
++            h = safe // (HEAD_DIM // 8)
++            c = safe - h * (HEAD_DIM // 8)
++            vals = _bf16x8_to_f32(buffer_ops.buffer_load(q_rsrc, (q_row_base + h * HEAD_DIM + c * 8) // 2,
++                                                         vec_width=4, dtype=fx.Int32))
++            scaled = [ok.select(v * scale_log2, fx.Float32(0.0)) for v in vals]
++            _lds_store(unit * 32, fx.Float32, fx.Vector.from_elements(scaled[0:4], fx.Float32))
++            _lds_store(unit * 32 + 16, fx.Float32, fx.Vector.from_elements(scaled[4:8], fx.Float32))
++        gpu.barrier()
++
++        # ---- this wave's run of keys ----
++        part = split * NWAVE + wave
++        tiles = (width + (TILE - 1)) // TILE
++        per_part = (tiles + (parts - 1)) // parts
++        t_begin = part * per_part
++        t_end = t_begin + per_part
++        t_end = (t_end > tiles).select(tiles, t_end)
++        t_begin = (t_begin > t_end).select(t_end, t_begin)
++
++        my_p = p_off + (wave * TILE) * hb * 4
++        my_slot = slot_off + (wave * TILE) * 4
++
++        init = [fx.Float32(NEG) for _ in range(hb)] + [fx.Float32(0.0) for _ in range(hb)]
++        init += [fx.Float32(0.0) for _ in range(hb * 8)]
++        for tt, st in range(t_begin, t_end, 1, init=init):
++            tt = fx.Int32(tt)
++            m_run = [st[h] for h in range(hb)]
++            l_run = [st[hb + h] for h in range(hb)]
++            acc = [st[2 * hb + k] for k in range(hb * 8)]
++            pos = tt * TILE + lane
++            inside = pos < width
++            raw = fx.Int32(buffer_ops.buffer_load(idx_rsrc, kv0 + inside.select(pos, fx.Int32(0)), vec_width=1,
++                                                  dtype=fx.Int32))
++            valid = inside & (raw >= 0)
++            slot = valid.select(raw, fx.Int32(0))
++            data_off, scale_off = _record(slot)
++            tw = fx.Vector(global_load(kv_ptr, scale_off, T.i32x2, alignment=8))
++
++            # scores: one key per lane, all hb heads; NoPE by 64-dim group (one exponent each), then the rope dims
++            s_init = [fx.Float32(0.0) for _ in range(hb)]
++            for g, gst in range(0, NOPE // 64, 1, init=s_init):
++                g = fx.Int32(g)
++                part_s = [fx.Float32(0.0) for _ in range(hb)]
++                for u in range_constexpr(4):
++                    w4 = fx.Vector(global_load(kv_ptr, data_off + fx.Int64(g * 64 + u * 16), T.i32x4, alignment=16))
++                    kf = _fp8x16_to_f32([w4[0], w4[1], w4[2], w4[3]])
++                    for h in range_constexpr(hb):
++                        a = part_s[h]
++                        base = (h * HEAD_DIM + u * 16) * 4 + g * 256
++                        for q4 in range_constexpr(4):
++                            qv = fx.Vector(_lds_load(base + q4 * 16, fx.Float32, 4))
++                            for e in range_constexpr(4):
++                                a = a + qv[e] * kf[q4 * 4 + e]
++                        part_s[h] = a
++                word = (g < 4).select(tw[0], tw[1])
++                gscale = _e8m0(word, (g & 3) * 8)
++                gres = yield [gst[h] + part_s[h] * gscale for h in range(hb)]
++            for u, ust in range(0, ROPE // 8, 1, init=list(gres)):
++                u = fx.Int32(u)
++                kr = _bf16x8_to_f32(global_load(kv_ptr, data_off + fx.Int64(NOPE + u * 16), T.i32x4, alignment=16))
++                nxt = []
++                for h in range_constexpr(hb):
++                    a = ust[h]
++                    base = (h * HEAD_DIM + NOPE + u * 8) * 4
++                    for q4 in range_constexpr(2):
++                        qv = fx.Vector(_lds_load(base + q4 * 16, fx.Float32, 4))
++                        for e in range_constexpr(4):
++                            a = a + qv[e] * kr[q4 * 4 + e]
++                    nxt.append(a)
++                sres = yield nxt
++            scores = [valid.select(sres[h], fx.Float32(NEG)) for h in range(hb)]
++
++            # online softmax (log2 domain), per head; the row max is the wave's
++            new_m = []
++            corr = []
++            probs = []
++            for h in range_constexpr(hb):
++                mx = scores[h]
++                for sh in (32, 16, 8, 4, 2, 1):
++                    mx = fx.maxnumf(mx, mx.shuffle_xor(sh, WAVE))
++                mn = fx.maxnumf(m_run[h], mx)
++                new_m.append(mn)
++                corr.append(fx.Float32(rocdl.exp2(T.f32, fx.as_ir_value(m_run[h] - mn))))
++                probs.append(fx.Float32(rocdl.exp2(T.f32, fx.as_ir_value(scores[h] - mn))))
++            l_new = [l_run[h] * corr[h] + probs[h] for h in range(hb)]
++
++            # stage P (key-major, heads contiguous) and the keys' slots for the P.V pass
++            for g in range_constexpr(hb // 4):
++                _lds_store(my_p + (lane * hb + g * 4) * 4, fx.Float32,
++                           fx.Vector.from_elements([probs[g * 4 + e] for e in range(4)], fx.Float32))
++            _lds_store(my_slot + lane * 4, fx.Int32, fx.Vector.from_elements([valid.select(slot, fx.Int32(-1))],
++                                                                               fx.Int32))
++            rocdl.s_waitcnt(lgkmcnt=0)
++
++            # P.V: this lane owns value dims [8 * lane, 8 * lane + 8) of every head: NoPE (lanes 0-55, its group's
++            # exponent) or rope (lanes 56-63)
++            is_nope = lane < (NOPE // 8)
++            nope_lane = is_nope.select(lane, fx.Int32(0))
++            rope_lane = is_nope.select(fx.Int32(0), lane - NOPE // 8)
++            grp = nope_lane // 8
++            acc = [acc[h * 8 + e] * corr[h] for h in range(hb) for e in range(8)]
++            for j, ast in range(0, TILE, 1, init=acc):
++                j = fx.Int32(j)
++                sj = fx.Int32(fx.Vector(_lds_load(my_slot + j * 4, fx.Int32, 1))[0])
++                okj = sj >= 0
++                d_off, s_off = _record(okj.select(sj, fx.Int32(0)))
++                tj = fx.Vector(global_load(kv_ptr, s_off, T.i32x2, alignment=8))
++                vscale = _e8m0((grp < 4).select(tj[0], tj[1]), (grp & 3) * 8)
++                w2 = fx.Vector(global_load(kv_ptr, d_off + fx.Int64(nope_lane * 8), T.i32x2, alignment=8))
++                nf = _fp8x8_to_f32([w2[0], w2[1]])
++                rf = _bf16x8_to_f32(global_load(kv_ptr, d_off + fx.Int64(NOPE + rope_lane * 16), T.i32x4,
++                                                alignment=16))
++                # a masked key's row is never read into the sum (its bytes may be anything, NaN included)
++                vf = [okj.select(is_nope.select(nf[e] * vscale, rf[e]), fx.Float32(0.0)) for e in range(8)]
++                nacc = []
++                for g in range_constexpr(hb // 4):
++                    pv = fx.Vector(_lds_load(my_p + (j * hb + g * 4) * 4, fx.Float32, 4))
++                    for e4 in range_constexpr(4):
++                        h = g * 4 + e4
++                        for e in range_constexpr(8):
++                            nacc.append(ast[h * 8 + e] + pv[e4] * vf[e])
++                aout = yield nacc
++            results = yield new_m + l_new + list(aout)
++
++        m_fin = [results[h] for h in range(hb)]
++        l_fin = []
++        for h in range_constexpr(hb):
++            s = results[hb + h]
++            for sh in (32, 16, 8, 4, 2, 1):
++                s = s + s.shuffle_xor(sh, WAVE)
++            l_fin.append(s)
++
++        # ---- partial output of this wave: normalized O and its log2-sum-exp ----
++        if row < rows:
++            for h in range_constexpr(hb):
++                lh = l_fin[h]
++                has = lh > fx.Float32(0.0)
++                inv = has.select(fx.Float32(1.0) / has.select(lh, fx.Float32(1.0)), fx.Float32(0.0))
++                head = hg * hb + h
++                prow = ((part_base + part) * rows + row) * heads + head
++                vals = [results[2 * hb + h * 8 + e] * inv for e in range(8)]
++                obase = prow * HEAD_DIM + lane * 8
++                buffer_ops.buffer_store(fx.Vector.from_elements(vals[0:4], fx.Float32), po_rsrc, obase)
++                buffer_ops.buffer_store(fx.Vector.from_elements(vals[4:8], fx.Float32), po_rsrc, obase + 4)
++                lse = has.select(m_fin[h] + fx.Float32(fmath.log2(has.select(lh, fx.Float32(1.0)))),
++                                 fx.Float32(NEG))
++                if lane == 0:
++                    buffer_ops.buffer_store(lse, pl_rsrc, prow)
++
++    @flyc.jit
++    def launch_split(
++        Q: fx.Tensor,
++        KV: fx.Tensor,
++        Indices: fx.Tensor,
++        PartO: fx.Tensor,
++        PartL: fx.Tensor,
++        rows: fx.Int32,
++        width: fx.Int32,
++        part_base: fx.Int32,
++        log2_rows: fx.Int32,
++        page_bytes: fx.Int32,
++        scale_log2: fx.Float32,
++        stream: fx.Stream = fx.Stream(None),
++    ):
++        mla_sparse_swa_split_kernel(Q, KV, Indices, PartO, PartL, rows, width, part_base, log2_rows, page_bytes,
++                                    scale_log2).launch(
++            grid=(fx.Index(rows), 1, nsplit * hg_count), block=(THREADS, 1, 1), stream=stream
++        )
++
++    return launch_split
++
++
++@functools.lru_cache(maxsize=None)
++def _build_reduce(heads: int, parts: int, mxfp8: bool):
++    """Merge `parts` partial outputs and the sink per (row, head) by their log2-sum-exp, round the row to bf16, apply
++    the inverse rope to its last 64 dims and store it as bf16 or MXFP8; one wave per (row, head)."""
++
++    @flyc.kernel(known_block_size=(WAVE, 1, 1))
++    def mla_sparse_swa_reduce_kernel(
++        PartO: fx.Tensor,
++        PartL: fx.Tensor,
++        Sink: fx.Tensor,
++        CosSin: fx.Tensor,
++        Positions: fx.Tensor,
++        Out: fx.Tensor,
++        OutScale: fx.Tensor,
++        rows: fx.Int32,
++        first_row: fx.Int32,
++    ):
++        lane = fx.Int32(gpu.thread_id("x"))
++        row = fx.Int32(gpu.block_id("x"))
++        head = fx.Int32(gpu.block_id("y"))
++        po_rsrc = buffer_ops.create_buffer_resource(PartO, max_size=True)
++        pl_rsrc = buffer_ops.create_buffer_resource(PartL, max_size=True)
++        sink_rsrc = buffer_ops.create_buffer_resource(Sink, max_size=True)
++        cs_rsrc = buffer_ops.create_buffer_resource(CosSin, max_size=True)
++        pos_rsrc = buffer_ops.create_buffer_resource(Positions, max_size=True)
++        out_rsrc = buffer_ops.create_buffer_resource(Out, max_size=True)
++        sink = fx.Float32(buffer_ops.buffer_load(sink_rsrc, head, vec_width=1, dtype=fx.Float32)) * LOG2E
++        m = sink
++        for p in range_constexpr(parts):
++            lse = fx.Float32(buffer_ops.buffer_load(pl_rsrc, (p * rows + row) * heads + head, vec_width=1,
++                                                    dtype=fx.Float32))
++            m = fx.maxnumf(m, lse)
++        den = fx.Float32(rocdl.exp2(T.f32, fx.as_ir_value(sink - m)))
++        acc = [fx.Float32(0.0) for _ in range(8)]
++        for p in range_constexpr(parts):
++            prow = (p * rows + row) * heads + head
++            lse = fx.Float32(buffer_ops.buffer_load(pl_rsrc, prow, vec_width=1, dtype=fx.Float32))
++            w = fx.Float32(rocdl.exp2(T.f32, fx.as_ir_value(lse - m)))
++            w = (lse > fx.Float32(-1.0e29)).select(w, fx.Float32(0.0))
++            den = den + w
++            o0 = fx.Vector(buffer_ops.buffer_load(po_rsrc, prow * HEAD_DIM + lane * 8, vec_width=4,
++                                                  dtype=fx.Float32))
++            o1 = fx.Vector(buffer_ops.buffer_load(po_rsrc, prow * HEAD_DIM + lane * 8 + 4, vec_width=4,
++                                                  dtype=fx.Float32))
++            for e in range_constexpr(4):
++                acc[e] = acc[e] + w * o0[e]
++                acc[4 + e] = acc[4 + e] + w * o1[e]
++        inv = fx.Float32(1.0) / den
++        # the row as bf16, then the inverse GPT-J rotation of the rope pairs (lanes 56-63: 4 pairs each)
++        rounded = fx.Vector.from_elements([a * inv for a in acc], fx.Float32).to(fx.BFloat16).to(fx.Float32)
++        vals = [rounded[e] for e in range(8)]
++        is_rope = lane >= (NOPE // 8)
++        pair0 = is_rope.select(lane - NOPE // 8, fx.Int32(0)) * 4
++        position = fx.Int32(buffer_ops.buffer_load(pos_rsrc, (first_row + row) * 2, vec_width=1, dtype=fx.Int32))
++        cos = fx.Vector(buffer_ops.buffer_load(cs_rsrc, position * ROPE + pair0, vec_width=4, dtype=fx.Float32))
++        sin = fx.Vector(buffer_ops.buffer_load(cs_rsrc, position * ROPE + ROPE // 2 + pair0, vec_width=4,
++                                               dtype=fx.Float32))
++        rot = []
++        for k in range_constexpr(4):
++            ev, od = vals[2 * k], vals[2 * k + 1]
++            rot.append(ev * cos[k] + od * sin[k])
++            rot.append(od * cos[k] - ev * sin[k])
++        vals = [is_rope.select(rot[e], vals[e]) for e in range(8)]
++        out_row = (first_row + row) * heads + head
++        if const_expr(mxfp8):
++            # one E8M0 exponent per 32 values (4 lanes): b = clamp(ceil(log2(amax / 448)) + 127, 0, 254)
++            amax = fx.Float32(0.0)
++            for e in range_constexpr(8):
++                amax = fx.maxnumf(amax, fx.maxnumf(vals[e], fx.Float32(0.0) - vals[e]))
++            for sh in (1, 2):
++                amax = fx.maxnumf(amax, amax.shuffle_xor(sh, WAVE))
++            ratio = (amax / fx.Float32(448.0)).bitcast(fx.Int32)
++            ceil_exp = ((ratio >> 23) & fx.Int32(0xFF)) + ((ratio & fx.Int32(0x7FFFFF)) != fx.Int32(0)).select(
++                fx.Int32(1), fx.Int32(0))
++            bits = fx.min(fx.max(ceil_exp, fx.Int32(0)), fx.Int32(254))
++            qscale = ((fx.Int32(254) - bits) << 23).bitcast(fx.Float32)
++            q = [v * qscale for v in vals]
++            lo = rocdl.cvt_pk_fp8_f32(T.i32, q[0], q[1], fx.Int32(0), False)
++            w0 = rocdl.cvt_pk_fp8_f32(T.i32, q[2], q[3], lo, True)
++            lo = rocdl.cvt_pk_fp8_f32(T.i32, q[4], q[5], fx.Int32(0), False)
++            w1 = rocdl.cvt_pk_fp8_f32(T.i32, q[6], q[7], lo, True)
++            buffer_ops.buffer_store(fx.Vector.from_elements([fx.Int32(w0), fx.Int32(w1)], fx.Int32), out_rsrc,
++                                    (out_row * HEAD_DIM + lane * 8) // 4)
++            sc_rsrc = buffer_ops.create_buffer_resource(OutScale, max_size=True)
++            if (lane & 3) == 0:
++                buffer_ops.buffer_store(fx.Int8(bits), sc_rsrc, out_row * (HEAD_DIM // 32) + lane // 4)
++        else:
++            buffer_ops.buffer_store(fx.Vector.from_elements(vals, fx.Float32).to(fx.BFloat16), out_rsrc,
++                                    out_row * HEAD_DIM + lane * 8)
++
++    @flyc.jit
++    def launch_reduce(
++        PartO: fx.Tensor,
++        PartL: fx.Tensor,
++        Sink: fx.Tensor,
++        CosSin: fx.Tensor,
++        Positions: fx.Tensor,
++        Out: fx.Tensor,
++        OutScale: fx.Tensor,
++        rows: fx.Int32,
++        first_row: fx.Int32,
++        stream: fx.Stream = fx.Stream(None),
++    ):
++        mla_sparse_swa_reduce_kernel(PartO, PartL, Sink, CosSin, Positions, Out, OutScale, rows, first_row).launch(
++            grid=(fx.Index(rows), heads, 1), block=(WAVE, 1, 1), stream=stream
++        )
++
++    return launch_reduce
++
++
++def _pages(kv: torch.Tensor, what: str) -> tuple[torch.Tensor, int, int]:
++    """A [pages, rows, 584] uint8 page view -> (the pool from its first page as [pages, page bytes], log2(rows),
++    page bytes)."""
++    if kv.dtype != torch.uint8 or kv.dim() != 3 or kv.shape[2] != RECORD or kv.stride(2) != 1:
++        raise ValueError(f"mla_sparse_swa: {what} is a uint8 [pages, rows, 584] page view")
++    rows = kv.shape[1]
++    if rows & (rows - 1) or kv.stride(0) < rows * RECORD or kv.stride(0) % 16:
++        raise ValueError(f"mla_sparse_swa: {what} pages hold a power-of-two count of rows, 16-byte aligned")
++    stride = kv.stride(0)
++    return kv.as_strided((kv.shape[0], stride), (stride, 1), kv.storage_offset()), rows.bit_length() - 1, stride
++
++
++def _choose_splits(blocks: int, rows: int, heads: int, segments: int) -> int:
++    want = max(1, -(-512 // max(blocks, 1)))
++    fit = max(1, PARTIAL_BUDGET // max(1, segments * NWAVE * rows * heads * HEAD_DIM * 4))
++    return int(max(1, min(want, fit, 16)))
++
++
++def mla_sparse_swa(out, q, main_kv, main_indices, extra_kv, extra_indices, sink, softmax_scale, cos_sin, positions,
++                   out_scale=None, stream=None):
++    """Sparse MLA over the window cache (and the compressed cache) with an attention sink and the inverse-rope
++    epilogue; `out` [N, H, 512] bf16, or with `out_scale` MXFP8 (`out` [N, H * 512] fp8 e4m3fn, `out_scale`
++    [N, H * 16] uint8). See the module docstring for the layouts."""
++    N, H, D = q.shape
++    if D != HEAD_DIM or q.dtype != torch.bfloat16 or not q.is_contiguous():
++        raise ValueError("mla_sparse_swa: q is a contiguous bf16 [N, H, 512]")
++    mxfp8 = out_scale is not None
++    if mxfp8:
++        if out.dtype != torch.float8_e4m3fn or out.shape != (N, H * HEAD_DIM) or out_scale.dtype != torch.uint8 \
++                or out_scale.shape != (N, H * HEAD_DIM // 32):
++            raise ValueError("mla_sparse_swa: MXFP8 out [N, H * 512] fp8 e4m3fn and out_scale [N, H * 16] uint8")
++    elif out.dtype != torch.bfloat16 or out.shape != (N, H, HEAD_DIM):
++        raise ValueError("mla_sparse_swa: out [N, H, 512] bf16")
++    if sink is None or sink.dtype != torch.float32 or sink.numel() != H:
++        raise ValueError("mla_sparse_swa: sink [H] f32")
++    if cos_sin.dtype != torch.float32 or cos_sin.shape[-1] != ROPE or positions.dtype != torch.int64:
++        raise ValueError("mla_sparse_swa: cos_sin [max_pos, 64] f32, positions [N] int64")
++    segments = [(main_kv, main_indices, "main_kv")]
++    if extra_kv is not None:
++        segments.append((extra_kv, extra_indices, "extra_kv"))
++    for _, ind, what in segments:
++        if ind.dtype != torch.int32 or ind.dim() != 2 or ind.shape[0] != N or not ind.is_contiguous():
++            raise ValueError(f"mla_sparse_swa: {what}'s indices are a contiguous int32 [N, width]")
++    hb = H if H <= 16 else 16
++    if H % hb or hb % 4:
++        raise ValueError("mla_sparse_swa: heads must be 4, 8, 12, 16 or a multiple of 16")
++    if stream is None:
++        stream = torch.cuda.current_stream(q.device)
++    hg_count = H // hb
++    # Row chunks whose partial outputs fit PARTIAL_BUDGET (a long prefill runs as several launches of each pass).
++    chunk = max(1, min(N, PARTIAL_BUDGET // (len(segments) * NWAVE * H * HEAD_DIM * 4)))
++    nsplit = _choose_splits(chunk * hg_count, chunk, H, len(segments))
++    per_seg = nsplit * NWAVE
++    parts = per_seg * len(segments)
++    part_o = torch.empty((parts, chunk, H, HEAD_DIM), dtype=torch.float32, device=q.device)
++    part_l = torch.empty((parts, chunk, H), dtype=torch.float32, device=q.device)
++    split = _build_split(H, hb, nsplit)
++    reduce = _build_reduce(H, parts, mxfp8)
++    scale_log2 = float(softmax_scale) * LOG2E
++    pools = [(_pages(kv, what), ind) for kv, ind, what in segments]
++    scales = out_scale if mxfp8 else part_l
++    flat_q = q.view(N, -1)
++    for first in range(0, N, chunk):
++        rows = min(chunk, N - first)
++        for s, ((pool, log2_rows, page_bytes), ind) in enumerate(pools):
++            _run_compiled(split, flat_q[first:first + rows].view(-1), pool, ind[first:first + rows].view(-1),
++                          part_o.view(-1), part_l.view(-1), rows, ind.shape[1], s * per_seg, log2_rows, page_bytes,
++                          scale_log2, stream)
++        _run_compiled(reduce, part_o.view(-1), part_l.view(-1), sink.view(-1), cos_sin.view(-1),
++                      positions.view(-1), out.view(-1), scales.view(-1), rows, first, stream)
++    return out
++
++
++def compile_mla_sparse_swa():
++    """The bench's entry: the per-call launch, `mla_sparse_swa` itself (no state to build ahead of the calls)."""
++    return mla_sparse_swa

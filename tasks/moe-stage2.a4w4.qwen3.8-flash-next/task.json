@@ -1,0 +1,177 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe-stage2.a4w4.qwen3.8-flash-next",
+ "title": "MoE stage 2 (down GEMM + weighted top-k sum), MX fp4 rows and experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.aiter.moe_kernels",
+  "symbols": [
+   "flydsl_moe_stage2"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_moe_stage2_a4w4.py"
+  ],
+  "expect": {
+   "passed": 5,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_moe_stage2_a4w4.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.05
+  },
+  "family": "moe_fp8_fp4",
+  "base": 0.05,
+  "level": 0.05,
+  "ladder": [
+   0.05,
+   0.1
+  ],
+  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE stages, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value (F9); clean-release level 0.05 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m4",
+    "E": 513,
+    "K": 2560,
+    "M": 4,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "topk": 11,
+    "shared": 1
+   },
+   {
+    "id": "c1-m48",
+    "E": 513,
+    "K": 2560,
+    "M": 48,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "topk": 11,
+    "shared": 1
+   },
+   {
+    "id": "c1-m320",
+    "E": 513,
+    "K": 2560,
+    "M": 320,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "topk": 11,
+    "shared": 1
+   },
+   {
+    "id": "c1-m16384",
+    "E": 513,
+    "K": 2560,
+    "M": 16384,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "topk": 11,
+    "shared": 1
+   }
+  ],
+  "timed": [
+   "c1-m4",
+   "c1-m48",
+   "c1-m320",
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m4": "decode",
+   "c1-m48": "decode",
+   "c1-m320": "decode",
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m4": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 1.0.0-rocm10-mi35x-20261202 run 47581187386 (2026-12-06) {'Qwen3.8-Flash-Next': 'agentx-sglang-tp1-mxfp4-mtp-w4'}",
+     "source": "configuration x deployment M; production's dispatch replayed at the deployment's aiter 285579b6 (SGLang's image) is aiter's untuned default flydsl_moe2_afp4_wfp4_bf16_t32x128x256_atomic_bnt2: no tuned Silu fp4 row of E 513 K 2560 N 768 top 11 at M 4"
+    }
+   ],
+   "c1-m48": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 1.0.0-rocm10-mi35x-20261202 run 47581187386 (2026-12-06) {'Qwen3.8-Flash-Next': 'agentx-sglang-tp1-mxfp4-mtp-w4'}",
+     "source": "configuration x deployment M; production's dispatch replayed at the deployment's aiter 285579b6 (SGLang's image) is aiter's untuned default flydsl_moe2_afp4_wfp4_bf16_t32x128x256_atomic_bnt2: no tuned Silu fp4 row of E 513 K 2560 N 768 top 11 at M 48"
+    }
+   ],
+   "c1-m320": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 1.0.0-rocm10-mi35x-20261202 run 47581187386 (2026-12-06) {'Qwen3.8-Flash-Next': 'agentx-sglang-tp1-mxfp4-mtp-w4'}",
+     "source": "configuration x deployment M; production's dispatch replayed at the deployment's aiter 285579b6 (SGLang's image) is aiter's untuned default flydsl_moe2_afp4_wfp4_bf16_t32x128x256_atomic_bnt2: no tuned Silu fp4 row of E 513 K 2560 N 768 top 11 at M 320"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "sglang SGLang 1.0.0-rocm10-mi35x-20261202 run 47581187386 (2026-12-06) {'Qwen3.8-Flash-Next': 'agentx-sglang-tp1-mxfp4-mtp-w4'}",
+     "source": "configuration x deployment M; production's dispatch replayed at the deployment's aiter 285579b6 (SGLang's image) is aiter's untuned default flydsl_moe2_afp4_wfp4_bf16_t64x128x256_atomic: no tuned Silu fp4 row of E 513 K 2560 N 768 top 11 at M 16384"
+    }
+   ]
+  }
+ }
+}

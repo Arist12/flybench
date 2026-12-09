@@ -8,10 +8,15 @@ a result.
 
 from __future__ import annotations
 
+import faulthandler
 import json
+import os
 import queue
+import signal
 import subprocess
+import sys
 import threading
+import time
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -21,6 +26,50 @@ from .evaluate import Check, Request, WorkerFailed
 
 class ProcessError(RuntimeError):
     """The child failed the protocol."""
+
+
+#: A child past its reply deadline is sent this first: the worker and oracle dump every thread's Python stack to their
+#: log on it (`stacks_on_signal`), so a hang says where it hung before the child is killed.
+STACK_SIGNAL = signal.SIGUSR1
+
+
+def stacks_on_signal() -> None:
+    """In a worker or oracle process: on `STACK_SIGNAL`, every thread's Python stack to stderr (its log)."""
+    faulthandler.register(STACK_SIGNAL, file=sys.stderr, all_threads=True)
+
+
+def _descendants(pid: int) -> list[int]:
+    """`pid` and every process under it (the profiler may run the worker as its child)."""
+    found, todo = [], [pid]
+    while todo:
+        current = todo.pop()
+        found.append(current)
+        try:
+            for task in Path(f"/proc/{current}/task").iterdir():
+                todo.extend(int(child) for child in (task / "children").read_text().split())
+        except OSError:
+            continue
+    return found
+
+
+def dump_stacks(pid: int, wait_s: float = 2.0) -> bool:
+    """Ask the worker or oracle at or under `pid` for its stacks (best effort: only flybench's own processes, which
+    handle the signal; any other would die of it). Whether one was asked."""
+    asked = False
+    for process in _descendants(pid):
+        try:
+            command = Path(f"/proc/{process}/cmdline").read_bytes()
+        except OSError:
+            continue
+        if b"worker.py" in command or b"oracle.py" in command:
+            try:
+                os.kill(process, STACK_SIGNAL)
+                asked = True
+            except OSError:
+                pass
+    if asked:
+        time.sleep(wait_s)
+    return asked
 
 
 class _Child:
@@ -54,8 +103,10 @@ class _Child:
         try:
             line = self.replies.get(timeout=timeout_s)
         except queue.Empty:
+            dumped = dump_stacks(self.process.pid)
             self.kill()
-            raise ProcessError(f"{command['op']}: no reply within {timeout_s:.0f}s") from None
+            raise ProcessError(f"{command['op']}: no reply within {timeout_s:.0f}s"
+                               + (" (its stacks are in its log)" if dumped else "")) from None
         if line is None:
             raise ProcessError(f"{command['op']}: the child exited with {self.process.wait()}")
         try:
@@ -74,11 +125,31 @@ class _Child:
             raise ProcessError(f"the child did not exit within {timeout_s:.0f}s") from None
         finally:
             self.log.close()
+            # the pipes too, now that the child is gone: an evaluation keeps every lane to read its trace at the end,
+            # and with many external sides their open pipes ran past the process's file limit
+            for stream in (self.process.stdin, self.process.stdout):
+                try:
+                    if stream is not None:
+                        stream.close()
+                except (OSError, ValueError):
+                    pass
 
     def kill(self) -> None:
         if self.process.poll() is None:
             self.process.kill()
             self.process.wait()
+
+
+def answered(reply: dict, *, strict: bool = True) -> dict:
+    """A worker's reply, or the failure it reports: a failed command, or (`strict`, the worker under `--audit deny`)
+    anything its audit hook or snapshot refused, even where the code it runs caught the refusal and went on."""
+    if not reply.get("ok"):
+        raise WorkerFailed(reply.get("kind") or "error", reply.get("error") or "worker failed")
+    denied = reply.get("denied") or []
+    if strict and denied:
+        raise WorkerFailed("capability", f"flybench worker refused {denied[0]}"
+                                         + (f" (and {len(denied) - 1} more)" if len(denied) > 1 else ""))
+    return reply
 
 
 def _groups(requests: Sequence[Request]) -> list[tuple[str, list[Request]]]:
@@ -92,9 +163,9 @@ def _groups(requests: Sequence[Request]) -> list[tuple[str, list[Request]]]:
 
 
 def _wire(request: Request, *, sampling: bool = False) -> dict:
-    out = {"id": request.request_id, "distribution": request.distribution, "seed": request.seed}
-    if not request.flush:
-        out["flush"] = False
+    out = {"id": request.request_id, "seed": request.seed}
+    if request.graph:
+        out["graph"] = True
     if sampling:
         out.update(sample_seed=request.sample_seed, full_limit=request.full_limit)
     return out
@@ -118,8 +189,11 @@ class ProcessWorker:
         trace_loader: Callable[..., attribution.Trace] = rocprof.load,
         launches: dict[str, dict] | None = None,
         popen: dict | None = None,
+        strict: bool = True,
     ):
         self.side = side
+        #: Whether a refusal the worker reports (`denied`) fails the command (`answered`): under `--audit deny`.
+        self.strict = strict
         self.shapes = shapes
         #: The production side's declared launch, or the external side's kernel, per shape (`flybench/bars.py`);
         #: sent with the build.
@@ -138,37 +212,27 @@ class ProcessWorker:
             raise
 
     def _check(self, reply: dict) -> dict:
-        if not reply.get("ok"):
-            raise WorkerFailed(reply.get("kind") or "error", reply.get("error") or "worker failed")
-        return reply
+        return answered(reply, strict=self.strict)
 
-    def prepare(self, shapes: Sequence[str], distributions: Sequence[str]) -> dict:
-        """The build; the reply says each shape's bytes of inputs and outputs per call (`bytes`)."""
+    def prepare(self, shapes: Sequence[str], build: bool = True) -> dict:
+        """The build; the reply says each shape's bytes of inputs and outputs per call (`bytes`). With `build` off only
+        the evaluator's own work runs. Each call draws its own inputs fresh, after the fence."""
         command = {
             "op": "prepare",
             "shapes": [{"id": shape, **self.shapes[shape]} for shape in shapes],
-            "distributions": list(distributions),
+            **({} if build else {"build": False}),
             **({"launches": {shape: self.launches[shape] for shape in shapes if shape in self.launches}}
                if self.launches else {}),
         }
         return self._check(self.child.ask(command, self.compile_budget_s))
 
     def call(self, request: Request) -> dict:
-        """One marked call, then its dump: the sample seed reaches the worker only after the call."""
+        """One marked call, then its whole dump: the sample seed reaches the worker only after the call (D11's recheck;
+        every timed call is checked)."""
         command = {"op": "run", "shape": {"id": request.shape, **self.shapes[request.shape]}, "request": _wire(request)}
         reply = self._check(self.child.ask(command, self.call_timeout_s + 60))
-        self._check(self.child.ask({"op": "dump", "requests": [_wire(request, sampling=True)]}, self.call_timeout_s + 60))
-        return reply
-
-    def window(self, requests: Sequence[Request], *, flush: bool, checked: Sequence[Request]) -> dict:
-        """One marked window of `requests` back to back; then only `checked` are dumped, chosen after the window,
-        and the others' outputs are dropped. The reply says the host-side time per call (`host_us`)."""
-        shape = requests[0].shape
-        command = {"op": "window", "shape": {"id": shape, **self.shapes[shape]},
-                   "requests": [_wire(request) for request in requests], "flush": flush}
-        reply = self._check(self.child.ask(command, self.call_timeout_s * max(1, len(requests)) + 60))
-        self._check(self.child.ask({"op": "dump", "requests": [_wire(request, sampling=True) for request in checked],
-                                    "discard": True}, self.call_timeout_s + 60))
+        self._check(self.child.ask({"op": "dump", "requests": [_wire(request, sampling=True)]},
+                                   self.call_timeout_s + 60))
         return reply
 
     def stop(self) -> None:
@@ -181,14 +245,20 @@ class ProcessWorker:
         finally:
             self.child.wait(300)
 
+    @property
+    def harness_windows(self) -> list:
+        """Positions of the worker's own outside-call windows (input generation), from its exit reply."""
+        return list(self.finish.get("harness_windows") or ())
+
     def trace(self) -> attribution.Trace:
         return self.trace_loader(
-            self.trace_dir, flydsl_code_objects=self.finish.get("flydsl_code_objects"), loaded=self.finish.get("loaded")
+            self.trace_dir, flydsl_code_objects=self.finish.get("flydsl_code_objects"),
+            loaded=self.finish.get("code_events") or self.finish.get("loaded")
         )
 
 
-#: The requests whose check also returns a digest of the side's output bytes (`flybench/evaluate.py` `_determinism`).
-DIGESTED = ("determinism:",)
+#: The requests whose check also returns a digest of the side's output bytes (`flybench/evaluate.py` `_sensitivity`).
+DIGESTED = ("sensitivity:",)
 
 
 class ProcessOracle:
@@ -210,6 +280,8 @@ class ProcessOracle:
             raise
 
     def _tolerance(self, shape: dict):
+        if self.tolerance.get("metric") == "exact":
+            return {}
         values = self.tolerance["values"]
         dtype = shape.get("dtype")
         if dtype is None and len(values) == 1:
@@ -231,7 +303,7 @@ class ProcessOracle:
                 "tolerance": self._tolerance(shape),
             }
             if any(request.request_id.startswith(DIGESTED) for request in group):
-                command["digest"] = True  # a bitwise repeat compares the output bytes (`determinism`)
+                command["digest"] = True  # D17 input sensitivity compares the output bytes
             reply = self.child.ask(command, self.timeout_s * max(1, len(group)))
             if not reply.get("ok"):
                 raise ProcessError(f"oracle check failed: {reply.get('error')}")

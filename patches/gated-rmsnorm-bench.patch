@@ -1,0 +1,110 @@
+diff --git a/kernels/aiter/gated_rmsnorm.py b/kernels/aiter/gated_rmsnorm.py
+new file mode 100644
+index 0000000..7548ab9
+--- /dev/null
++++ b/kernels/aiter/gated_rmsnorm.py
+@@ -0,0 +1,104 @@
++# SPDX-License-Identifier: MIT
++"""Gated RMSNorm in FlyDSL (written for this benchmark; an adoption kernel, not from any upstream tree).
++
++Per row r (a token's head) of x [rows, D], with its gate z (row r = token t, head h, read at z[t, h, :] through z's
++strides) and weight w [D] (or none):
++
++    y = x / sqrt(mean(x^2) + eps) * w * act(z)        act = sigmoid or silu (z * sigmoid(z))
++
++f32 inside, bf16 out. D / 8 lanes per row, 128-bit accesses; one 64-lane wave per 64 / (D / 8) rows.
++"""
++
++import functools
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++import torch
++from flydsl.expr import const_expr, range_constexpr
++from flydsl.expr import math as fmath
++from flydsl.expr.typing import T
++
++from kernels.aiter.kernels.act import sigmoid_f32
++from kernels.aiter.kernels.tensor_shim import GTensor, _run_compiled
++
++WAVE = 64
++CHUNK = 8  # bf16 elements per 128-bit buffer access
++ACTS = ("sigmoid", "silu")
++
++
++@functools.lru_cache(maxsize=64)
++def _build(dim: int, heads: int, z_token_stride: int, eps: float, act: str, weighted: bool):
++    if dim % CHUNK or WAVE % (dim // CHUNK) or act not in ACTS:
++        raise ValueError(f"gated RMSNorm: D={dim} must split into 128-bit chunks over a wave, act one of {ACTS}")
++    lanes = dim // CHUNK  # lanes per row
++    rows_per_wave = WAVE // lanes
++    inv_d = 1.0 / dim
++
++    @flyc.kernel(name=f"gated_rmsnorm_d{dim}_h{heads}_zs{z_token_stride}_{act}_w{int(weighted)}",
++                 known_block_size=[WAVE, 1, 1])
++    def kernel(x: fx.Tensor, z: fx.Tensor, w: fx.Tensor, out: fx.Tensor, rows: fx.Int32):
++        lane = fx.thread_idx.x
++        row = fx.block_idx.x * rows_per_wave + lane // lanes
++        # rows past the end recompute the last row (same values, same addresses): no bounds branch
++        row = (row < rows).select(row, rows - 1)
++        sub = lane - (lane // lanes) * lanes
++        tok = row // heads
++        head = row - tok * heads
++        xg = GTensor(x, T.bf16, (1, dim))
++        zg = GTensor(z, T.bf16, (1, dim))
++        og = GTensor(out, T.bf16, (1, dim))
++        off = sub * CHUNK
++        xv = fx.Vector(xg.load(row * dim + off, vec_size=CHUNK)).to(fx.Float32)
++        zv = fx.Vector(zg.load(tok * z_token_stride + head * dim + off, vec_size=CHUNK)).to(fx.Float32)
++        sq = fx.Float32(0.0)
++        for i in range_constexpr(CHUNK):
++            sq = sq + xv[i] * xv[i]
++        for sh in range_constexpr(lanes.bit_length() - 1):
++            sq = sq + fx.gpu.shuffle_xor(sq, lanes // (2 << sh), WAVE)
++        rstd = fmath.rsqrt(sq * fx.Float32(inv_d) + fx.Float32(eps))
++        if const_expr(weighted):
++            wg = GTensor(w, T.bf16, (1, dim))
++            wv = fx.Vector(wg.load(off, vec_size=CHUNK)).to(fx.Float32)
++        vals = []
++        for i in range_constexpr(CHUNK):
++            y = xv[i] * rstd
++            if const_expr(weighted):
++                y = y * wv[i]
++            gate = sigmoid_f32(zv[i])
++            if const_expr(act == "silu"):
++                gate = zv[i] * gate
++            vals.append(y * gate)
++        og.store(row * dim + off, fx.Vector.from_elements(vals, dtype=fx.Float32).to(fx.BFloat16))
++
++    @flyc.jit
++    def launch(x: fx.Tensor, z: fx.Tensor, w: fx.Tensor, out: fx.Tensor,
++               stream: fx.Stream = fx.Stream(None)):  # noqa: B008
++        rows = fx.Int32(fx.get_scalar(x.shape[0]))
++        waves = (rows + (rows_per_wave - 1)) // rows_per_wave
++        kernel(x, z, w, out, rows).launch(grid=(fx.Int64(waves), 1, 1), block=(WAVE, 1, 1), stream=stream)
++
++    return launch
++
++
++def gated_rmsnorm_launcher(eps=1e-6, act="sigmoid"):
++    """The task's entry: a call `(x, z, w) -> y` (w None for a weightless norm)."""
++
++    def launch(x, z, w=None):
++        return gated_rmsnorm(x, z, w, eps=eps, act=act)
++
++    return launch
++
++
++def gated_rmsnorm(x, z, weight=None, *, eps=1e-6, act="sigmoid", out=None):
++    """`y [rows, D]` bf16 from x `[rows, D]` (row = token * heads + head, contiguous), its gate z `[tokens, heads, D]`
++    (any token stride; heads and D contiguous) and weight `[D]` or None."""
++    rows, dim = x.shape
++    tokens, heads, zd = z.shape
++    if zd != dim or tokens * heads != rows or z.stride(2) != 1 or z.stride(1) != dim:
++        raise ValueError("gated RMSNorm: z must be [tokens, heads, D] with heads and D contiguous")
++    out = torch.empty_like(x) if out is None else out
++    if rows == 0:
++        return out
++    launch = _build(dim, heads, z.stride(0), float(eps), act, weight is not None)
++    _run_compiled(launch, x, z, weight if weight is not None else x, out, fx.Stream(torch.cuda.current_stream()))
++    return out

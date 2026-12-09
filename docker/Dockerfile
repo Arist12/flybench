@@ -45,7 +45,9 @@ ENV FLYBENCH_ROOT=/opt/flybench/src \
     FLYBENCH_EXTERNALS=/opt/flybench/externals \
     FLYBENCH_PYTHON=/opt/venv/bin/python \
     PATH=/opt/venv/bin:/opt/rocm/bin:/opt/rocm/llvm/bin:$PATH \
-    HOME=/tmp/home
-# HOME: a uid without an entry in /etc/passwd (`docker run --user 1000:1000`, how the agent's container runs) would
-# get HOME=/, which it cannot write: FlyDSL's compile cache (~/.flydsl), Triton's and the agent's own files go there.
+    HOME=/tmp/home \
+    USER=flybench
+# A uid without an entry in /etc/passwd (`docker run --user 1000:1000`, how the agent's container runs) would get
+# HOME=/, which it cannot write (FlyDSL's compile cache ~/.flydsl, Triton's, the agent's own files), and no user name:
+# `import torch._dynamo` (and so `import aiter`) raises KeyError in getpass.getuser() unless USER is set.
 WORKDIR /job

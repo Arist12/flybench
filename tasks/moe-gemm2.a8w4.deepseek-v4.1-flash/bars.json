@@ -1,0 +1,130 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "production's FlyDSL launch at this shape"
+    },
+    "launch": {
+     "block_m": 64,
+     "tile_m": 64,
+     "BN": 256,
+     "BK": 128,
+     "use_nt": true
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 95.1798,
+    "flydsl_us": 94.7919,
+    "run": "release calibration"
+   }
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "production's FlyDSL launch at this shape"
+    },
+    "launch": {
+     "block_m": 128,
+     "tile_m": 128,
+     "BN": 256,
+     "BK": 128,
+     "use_nt": true
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 902.0984,
+    "flydsl_us": 901.5825,
+    "run": "release calibration"
+   }
+  },
+  "c1-m3072": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "production's FlyDSL launch at this shape"
+    },
+    "launch": {
+     "block_m": 128,
+     "tile_m": 128,
+     "BN": 256,
+     "BK": 128,
+     "use_nt": true
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 187.8554,
+    "flydsl_us": 186.8571,
+    "run": "release calibration"
+   }
+  },
+  "c1-m6144": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "production's FlyDSL launch at this shape"
+    },
+    "launch": {
+     "block_m": 128,
+     "tile_m": 128,
+     "BN": 256,
+     "BK": 128,
+     "use_nt": true
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 351.5769,
+    "flydsl_us": 351.5146,
+    "run": "release calibration"
+   }
+  }
+ },
+ "task": "moe-gemm2.a8w4.deepseek-v4.1-flash"
+}

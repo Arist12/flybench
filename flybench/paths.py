@@ -8,7 +8,6 @@ The defaults are the release image's layout (`docker/Dockerfile`):
 | `FLYBENCH_FLYDSL`        | `/opt/flybench/flydsl`      | the pristine FlyDSL checkout at the suite's pinned release    |
 | `FLYBENCH_REPOSITORIES`  | `/opt/flybench/repositories`| production checkouts at their pins (`aiter`, ...)             |
 | `FLYBENCH_EXTERNALS`     | `/opt/flybench/externals`   | external environments (production's kernels at their pins)   |
-| `FLYBENCH_HIDDEN`        | unset                       | the evaluator-only held-out pool directory (never in the repo)|
 | `FLYBENCH_PYTHON`        | the running interpreter     | the Python the worker and oracle processes run under          |
 | `FLYBENCH_PYTHONPATH`    | unset                       | import paths every worker gets after its tree (a FlyDSL build)|
 """
@@ -48,11 +47,6 @@ def repositories() -> Path:
 
 def externals() -> Path:
     return Path(os.environ.get("FLYBENCH_EXTERNALS") or "/opt/flybench/externals")
-
-
-def hidden() -> Path | None:
-    value = os.environ.get("FLYBENCH_HIDDEN")
-    return Path(value) if value else None
 
 
 def python() -> str:

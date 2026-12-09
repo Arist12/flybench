@@ -1,0 +1,501 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m288": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "x.contiguous(); rms_norm(x [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "SGLang's RMSNorm.forward_aiter (sglang 1305b183 python/sglang/srt/layers/layernorm.py:763-777)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 9.711,
+    "flydsl_us": 3.6499,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "x.contiguous(); rms_norm(x [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "SGLang's RMSNorm.forward_aiter (sglang 1305b183 python/sglang/srt/layers/layernorm.py:763-777)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 8.3873,
+    "flydsl_us": 3.487,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "x.contiguous(); rms_norm(x [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "SGLang's RMSNorm.forward_aiter (sglang 1305b183 python/sglang/srt/layers/layernorm.py:763-777)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 31.9473,
+    "flydsl_us": 13.696,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m96": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "x.contiguous(); rms_norm(x [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "SGLang's RMSNorm.forward_aiter (sglang 1305b183 python/sglang/srt/layers/layernorm.py:763-777)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 9.0185,
+    "flydsl_us": 3.5708,
+    "run": "clean-release calibration"
+   }
+  },
+  "c2-m288": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16 (the view, row stride S), weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vLLM's vllm_aiter::rms_norm (vllm/model_executor/layers/layernorm.py, the strided q_a / kv_a view as it is)"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.6258,
+    "flydsl_us": 3.6215,
+    "run": "clean-release calibration"
+   }
+  },
+  "c2-m6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "x.contiguous(); rms_norm(x [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "SGLang's RMSNorm.forward_aiter (sglang 1305b183 python/sglang/srt/layers/layernorm.py:763-777)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 8.552,
+    "flydsl_us": 3.5865,
+    "run": "clean-release calibration"
+   }
+  },
+  "c2-m8192": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "x.contiguous(); rms_norm(x [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "SGLang's RMSNorm.forward_aiter (sglang 1305b183 python/sglang/srt/layers/layernorm.py:763-777)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 18.735,
+    "flydsl_us": 8.0376,
+    "run": "clean-release calibration"
+   }
+  },
+  "c2-m96": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "x.contiguous(); rms_norm(x [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "SGLang's RMSNorm.forward_aiter (sglang 1305b183 python/sglang/srt/layers/layernorm.py:763-777)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 8.7338,
+    "flydsl_us": 3.5986,
+    "run": "clean-release calibration"
+   }
+  },
+  "c3-m288": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter cfd29639"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vLLM's vllm_aiter::rms_norm and SGLang's RMSNorm.forward_aiter on the contiguous input (model.norm)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter cfd29639",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c3-m6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vLLM's vllm_aiter::rms_norm and SGLang's RMSNorm.forward_aiter on the contiguous input (model.norm)"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter cfd29639",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter cfd29639"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.5808,
+    "flydsl_us": 3.5657,
+    "run": "clean-release calibration"
+   }
+  },
+  "c3-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter cfd29639"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vLLM's vllm_aiter::rms_norm and SGLang's RMSNorm.forward_aiter on the contiguous input (model.norm)"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter cfd29639",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  },
+  "c3-m96": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter cfd29639"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "aiter 285579b6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vLLM's vllm_aiter::rms_norm and SGLang's RMSNorm.forward_aiter on the contiguous input (model.norm)"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm._rms_norm_fwd_dispatch -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter cfd29639",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  }
+ },
+ "task": "rmsnorm.bf16.glm-5.3-flash"
+}

@@ -1,0 +1,3128 @@
+Stock patch: aiter-flydsl-kda-7a8a0a37
+Port: aiter's FlyDSL causal-conv1d update kernels (SGLang's and vLLM's decode / verify contracts), and this
+benchmark's KDA starter: aiter's FlyDSL GDN MTP kernel with KDA's per-channel gate (kda_mtp.py) and its entry with a
+FlyDSL gated RMSNorm (kda_attention.py), taken unchanged from aiter commit 7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd
+into FlyDSL's tree, with only their imports rewritten to it. This is production's own code as the starting point of
+the tasks that apply it.
+Written: kernels/aiter/kda_attention.py, kernels/aiter/kernels/kda_mtp.py are this benchmark's own, not aiter files.
+Files: 2 (aiter path, git blob at the commit, path in this tree)
+ aiter/ops/flydsl/causal_conv1d_update_kernels.py 2ee4c4a3a48020cfb6c32477b71e578b7347b533 kernels/aiter/causal_conv1d_update_kernels.py
+ aiter/ops/flydsl/kernels/causal_conv1d_update.py 3c8bafc9a658415580fd6a411111f28bec9fe669 kernels/aiter/kernels/causal_conv1d_update.py
+
+diff --git a/kernels/aiter/causal_conv1d_update_kernels.py b/kernels/aiter/causal_conv1d_update_kernels.py
+new file mode 100644
+index 0000000..ce1d8a8
+--- /dev/null
++++ b/kernels/aiter/causal_conv1d_update_kernels.py
+@@ -0,0 +1,929 @@
++# SPDX-License-Identifier: MIT
++# Copyright (C) 2024-2026, Advanced Micro Devices, Inc. All rights reserved.
++
++"""FlyDSL causal-conv1d update host wrappers (decode + speculative verify).
++
++One algorithm behind two upstream interfaces, both maintained:
++``causal_conv1d_update_flydsl`` is a drop-in for vLLM's (and aiter's Triton)
++``causal_conv1d_update``; ``causal_conv1d_update_sglang_flydsl`` is SGLang's,
++which adds per-step ``intermediate_conv_window`` snapshots and an EAGLE tree
++traversal. Both launch the same grid shape, so one tile/occupancy policy
++(``_pick_block_n`` / ``_pick_cpt``) serves both.
++
++Neither is selected by default; the in-tree seam in
++``aiter.ops.triton.conv.causal_conv1d`` opts in via
++``AITER_CONV1D_UPDATE_FLYDSL=1`` and keeps Triton for anything outside the
++port's scope. The ``_..._supported`` predicates are private so that a caller
++which gets the scope wrong hits a ``NotImplementedError`` instead of silently
++mis-executing.
++
++Warning: the two upstreams' skip sentinels differ in *value*, not just in name
++-- vLLM's ``null_block_id`` is ``0`` (a valid index, since block 0 is reserved)
++while SGLang's ``pad_slot_id`` is ``-1``. Mixing them up does not raise: under
++``null_block_id=0``, ``conv_state_indices`` must start at 1 or sequence 0 is
++silently skipped.
++"""
++
++from __future__ import annotations
++
++import os
++
++import torch
++
++from kernels.aiter._deps.ops.triton.utils.device_info import get_num_sms
++
++from .kernels.causal_conv1d_update import (
++    compile_causal_conv1d_update,
++    compile_causal_conv1d_update_sglang,
++)
++from .kernels.tensor_shim import _run_compiled
++
++#: Private, and absent from torch builds without a CUDA/ROCm backend, so the
++#: public spelling stays as the fallback.
++_RAW_STREAM = getattr(torch._C, "_cuda_getCurrentRawStream", None)
++
++
++def _raw_stream(device: torch.device) -> int:
++    """Current stream handle, without building a ``torch.cuda.Stream`` per launch.
++
++    Keyed off the tensors' own device rather than the ambient one, so a caller
++    that never entered a ``torch.cuda.device`` context still enqueues where its
++    pointers live.
++    """
++    index = device.index if device.index is not None else torch.cuda.current_device()
++    if _RAW_STREAM is None:
++        return torch.cuda.current_stream(index).cuda_stream
++    return _RAW_STREAM(index)
++
++
++#: SGLang's padded-slot sentinel (also aiter's Triton conv1d convention).
++PAD_SLOT_ID = -1
++
++#: vLLM's null cache block, a *valid* index unlike ``PAD_SLOT_ID``.
++NULL_BLOCK_ID = 0
++
++#: Anything outside these (notably fp32) is reinterpreted as fp16 downstream.
++_SUPPORTED_DTYPES = (torch.bfloat16, torch.float16)
++
++#: Implemented widths. The narrower SGLang range matches its own Triton kernel.
++_VLLM_WIDTHS = range(2, 7)
++_SGLANG_WIDTHS = range(2, 5)
++
++#: Targets the kernels are built for and the test suite runs on. An exact list
++#: rather than a ``gfx9`` prefix: the older gfx9 parts are never exercised, so
++#: admitting them would dispatch where nothing has been validated.
++_SUPPORTED_ARCHS = ("gfx942", "gfx950")
++
++#: Narrowest channel tile.
++_WAVEFRONT = 64
++
++#: Widest first; :func:`_pick_block_n` scans in order.
++_BLOCK_N_CANDIDATES = (256, 128, _WAVEFRONT)
++
++_CPT_MAX = 2
++
++#: Longest speculative window that still gains from ``_CPT_MAX``.
++_CPT_MAX_SEQLEN = 4
++
++#: ``batch * dim`` at or below which :func:`_pick_block_n` inverts and takes the
++#: widest tile.
++_MIN_CHANNELS_TO_SPLIT = 1024
++
++#: A ratio, not a count, so it carries across parts unchanged.
++_TARGET_WG_PER_CU = 2
++
++_CU_COUNT_CACHE: dict[tuple[str, int], int | None] = {}
++_ENV_OVERRIDE_CACHE: dict[str, int | None] = {}
++
++
++__all__ = [
++    "NULL_BLOCK_ID",
++    "PAD_SLOT_ID",
++    "causal_conv1d_update_flydsl",
++    "causal_conv1d_update_sglang_flydsl",
++]
++
++
++def _ceil_div(a: int, b: int) -> int:
++    return (a + b - 1) // b
++
++
++def _env_int(name: str | None) -> int | None:
++    """Read an integer launch override, or ``None`` to keep the heuristic.
++
++    Unset, empty, ``"auto"`` and anything at or below zero all mean "no
++    override", which is the reading the ``block_n`` and ``channels_per_thread``
++    arguments already give a zero; anything unparseable raises rather than being
++    ignored. Cached, so a mid-process change is ignored.
++    """
++    if name is None:
++        return None
++    if name not in _ENV_OVERRIDE_CACHE:
++        raw = os.environ.get(name, "")
++        value = None if raw in ("", "auto") else int(raw)
++        _ENV_OVERRIDE_CACHE[name] = None if value is None or value <= 0 else value
++    return _ENV_OVERRIDE_CACHE[name]
++
++
++def _n_cu(device: torch.device) -> int | None:
++    """Compute-unit count of ``device``, or ``None`` if it could not be queried.
++
++    Through ``get_num_sms()`` rather than the device properties directly, so the
++    ``CU_NUM`` override the tuning dispatch keys on reaches these heuristics too
++    and the two ports cannot end up sizing their launches for different
++    machines.
++    """
++    # Keyed on the type as well, or a device that cannot be queried at all takes
++    # the answer cached for ``cuda:0``: both spell their index ``None``.
++    key = (device.type, device.index if device.index is not None else 0)
++    if key not in _CU_COUNT_CACHE:
++        try:
++            with torch.cuda.device(device):
++                count = get_num_sms()
++        except Exception:  # noqa: BLE001 - no live device, or a meta/CPU tensor
++            count = None
++        _CU_COUNT_CACHE[key] = count
++    return _CU_COUNT_CACHE[key]
++
++
++def _target_wg(device: torch.device) -> int | None:
++    """Workgroup count the launch should reach, or ``None`` if unknown.
++
++    Callers treat ``None`` as "assume the largest machine" rather than guessing a
++    mid-range CU count, since over-decomposing only queues extra workgroups while
++    under-occupying exposes memory latency.
++    """
++    count = _n_cu(device)
++    return None if count is None else _TARGET_WG_PER_CU * count
++
++
++def _pick_cpt(
++    batch: int,
++    dim: int,
++    device: torch.device,
++    *,
++    seqlen: int = 1,
++    env: str | None = None,
++) -> int:
++    """Pick channels-per-thread, spending it only when the launch can spare it.
++
++    More channels per thread puts more loads in flight but halves the workgroup
++    count, so it only pays once the grid already reaches the occupancy target.
++    Long speculative windows are excluded outright: they hold more state per
++    thread, and past ``_CPT_MAX_SEQLEN`` the knob turns into a loss.
++
++    Occupancy is estimated at the widest span the tile search could pick, to stay
++    consistent with :func:`_pick_block_n`.
++    """
++    override = _env_int(env)
++    if override is not None:
++        return override
++    if seqlen > _CPT_MAX_SEQLEN:
++        return 1
++    target = _target_wg(device)
++    if target is None:
++        return 1
++    widest_span = _BLOCK_N_CANDIDATES[0] * _CPT_MAX
++    return _CPT_MAX if batch * _ceil_div(dim, widest_span) >= target else 1
++
++
++def _pick_block_n(
++    batch: int, dim: int, device: torch.device, cpt: int = 1, *, env: str | None = None
++) -> int:
++    """Pick the channel-tile width so the launch fills the GPU.
++
++    Grid size is ``batch * cdiv(dim, BLOCK_N * cpt)``, so a wide tile is cheapest
++    per workgroup but under-occupies at small batch. Returns the widest candidate
++    that still reaches the occupancy target, else the narrowest.
++
++    Below ``_MIN_CHANNELS_TO_SPLIT`` channels the rule inverts and takes the
++    widest tile: splitting the axis buys parallelism to hide latency behind, and
++    once no tile can fill the part there is no latency left to hide, only the
++    per-workgroup cost paid more times. The threshold is on ``batch * dim``
++    because the choice does not care how that product factorizes.
++    """
++    override = _env_int(env)
++    if override is not None:
++        return override
++    if batch * dim <= _MIN_CHANNELS_TO_SPLIT:
++        return _BLOCK_N_CANDIDATES[0]
++    target = _target_wg(device)
++    if target is not None:
++        for cand in _BLOCK_N_CANDIDATES:
++            if batch * _ceil_div(dim, cand * cpt) >= target:
++                return cand
++    return _BLOCK_N_CANDIDATES[-1]
++
++
++def _is_supported_arch(device: torch.device) -> bool:
++    try:
++        arch = str(torch.cuda.get_device_properties(device).gcnArchName)
++    except Exception:  # noqa: BLE001 - no live device, meta/CPU tensor
++        return False
++    return arch.split(":")[0] in _SUPPORTED_ARCHS
++
++
++def _dtype_out_of_scope(
++    x: torch.Tensor,
++    conv_state: torch.Tensor,
++    weight: torch.Tensor,
++    bias: torch.Tensor | None,
++) -> str | None:
++    """Why no kernel can be built for these dtypes, or ``None`` if one can.
++
++    One ``dtype_str`` specializes the whole kernel, so every tensor it touches
++    is interpreted as that one dtype. Were any of them allowed to differ, its
++    bytes would be reinterpreted rather than converted, which is a wrong answer
++    instead of a refusal; casting instead would cost the caller the update twice
++    over, since the kernel would write into the cast copy and leave the buffer
++    upstream overwrites in place untouched.
++
++    The single source for both refusals: :func:`_shapes_supported` turns it into
++    the ``False`` the dispatch seam falls through on, and the entry points raise
++    it.
++    """
++    if conv_state.dtype not in _SUPPORTED_DTYPES:
++        return (
++            f"`conv_state` dtype {conv_state.dtype} is outside the specialized "
++            f"{list(_SUPPORTED_DTYPES)}"
++        )
++    for name, t in (("x", x), ("weight", weight), ("bias", bias)):
++        if t is not None and t.dtype != conv_state.dtype:
++            return (
++                f"`{name}` dtype {t.dtype} must match `conv_state` dtype "
++                f"{conv_state.dtype}, which is what the kernel would read it as"
++            )
++    return None
++
++
++def _require_in_scope(
++    x: torch.Tensor,
++    conv_state: torch.Tensor,
++    weight: torch.Tensor,
++    bias: torch.Tensor | None,
++    fn: str,
++) -> None:
++    """Refuse at the entry point what the seam would have fallen through on.
++
++    The ``_..._supported`` predicates are private, so a caller holding only the
++    public entry point has no way to ask whether its problem is in scope. That
++    makes the entry point the one place left to say no, as it already does for
++    an out-of-range width.
++
++    The arch screen reads ``x`` alone, so an operand left on another device is
++    refused here rather than reaching the launch as a foreign pointer.
++    """
++    for name, t in (("conv_state", conv_state), ("weight", weight), ("bias", bias)):
++        if t is not None and t.device != x.device:
++            raise ValueError(
++                f"{fn}: every operand must sit on one device; `{name}` is on "
++                f"{t.device} and `x` on {x.device}."
++            )
++    reason = _dtype_out_of_scope(x, conv_state, weight, bias)
++    if reason is None and not _is_supported_arch(x.device):
++        reason = f"{x.device} is not one of the built {list(_SUPPORTED_ARCHS)}"
++    if reason is not None:
++        raise NotImplementedError(f"{fn}: {reason}")
++
++
++def _shapes_supported(
++    x: torch.Tensor,
++    conv_state: torch.Tensor,
++    weight: torch.Tensor,
++    widths: range,
++    is_spec: bool,
++    is_varlen: bool = False,
++    max_query_len: int = -1,
++    bias: torch.Tensor | None = None,
++) -> bool:
++    """Shape / dtype / placement checks shared by both interfaces."""
++    if x.dim() not in (2, 3) or conv_state.dim() != 3 or weight.dim() != 2:
++        return False
++    if is_varlen and (x.dim() != 2 or max_query_len <= 0):
++        return False
++    if _dtype_out_of_scope(x, conv_state, weight, bias) is not None:
++        return False
++    if not (x.is_cuda and conv_state.is_cuda and weight.is_cuda):
++        return False
++    if x.device != conv_state.device or x.device != weight.device:
++        return False
++
++    dim = x.size(1)
++    # Packed x has no sequence axis, so the token budget comes from the caller.
++    seqlen = max_query_len if is_varlen else (x.size(2) if x.dim() == 3 else 1)
++    width = weight.size(1)
++    if width not in widths:
++        return False
++    if weight.size(0) != dim or conv_state.size(1) != dim:
++        return False
++
++    state_len_eff = (width - 1 + (seqlen - 1)) if is_spec else (width - 1)
++    return conv_state.size(2) >= state_len_eff and _is_supported_arch(x.device)
++
++
++def _index_supported(t, x, dims, *, contiguous=False):
++    return t is None or (
++        t.dtype == torch.int32
++        and t.device == x.device
++        and t.dim() in dims
++        and (not contiguous or t.is_contiguous())
++    )
++
++
++def _require_index(name, t, x, dims, *, contiguous=False):
++    if not _index_supported(t, x, dims, contiguous=contiguous):
++        layout = " contiguous" if contiguous else ""
++        raise ValueError(
++            f"`{name}` must be{layout} int32 on {x.device} with rank in {dims}."
++        )
++
++
++def _causal_conv1d_update_flydsl_supported(
++    x: torch.Tensor,
++    conv_state: torch.Tensor,
++    weight: torch.Tensor,
++    *,
++    bias: torch.Tensor | None = None,
++    conv_state_indices: torch.Tensor | None = None,
++    num_accepted_tokens: torch.Tensor | None = None,
++    query_start_loc: torch.Tensor | None = None,
++    max_query_len: int = -1,
++    block_idx_last_scheduled_token: torch.Tensor | None = None,
++    initial_state_idx: torch.Tensor | None = None,
++) -> bool:
++    """Whether ``causal_conv1d_update_flydsl`` can serve this problem.
++
++    Every mode of vLLM's Triton kernel is covered, so only shapes and dtypes are
++    screened.
++    """
++    if not all(
++        (
++            _index_supported(conv_state_indices, x, (1, 2)),
++            _index_supported(num_accepted_tokens, x, (1,), contiguous=True),
++            _index_supported(query_start_loc, x, (1,), contiguous=True),
++            _index_supported(block_idx_last_scheduled_token, x, (1,), contiguous=True),
++            _index_supported(initial_state_idx, x, (1,), contiguous=True),
++        )
++    ):
++        return False
++    return _shapes_supported(
++        x,
++        conv_state,
++        weight,
++        _VLLM_WIDTHS,
++        num_accepted_tokens is not None,
++        is_varlen=query_start_loc is not None,
++        max_query_len=max_query_len,
++        bias=bias,
++    )
++
++
++def _causal_conv1d_update_sglang_flydsl_supported(
++    x: torch.Tensor,
++    conv_state: torch.Tensor,
++    weight: torch.Tensor,
++    *,
++    bias: torch.Tensor | None = None,
++    conv_state_indices: torch.Tensor | None = None,
++    num_accept_tokens: torch.Tensor | None = None,
++    cache_seqlens: torch.Tensor | None = None,
++    intermediate_conv_window: torch.Tensor | None = None,
++    intermediate_state_indices: torch.Tensor | None = None,
++    retrieve_next_token: torch.Tensor | None = None,
++    retrieve_next_sibling: torch.Tensor | None = None,
++    retrieve_parent_token: torch.Tensor | None = None,
++) -> bool:
++    """Whether ``causal_conv1d_update_sglang_flydsl`` can serve this problem.
++
++    ``cache_seqlens`` (circular conv_state buffer) is unimplemented here exactly
++    as it is in SGLang's own Triton kernel.
++    """
++    if cache_seqlens is not None:
++        return False
++    if intermediate_conv_window is not None and (
++        intermediate_conv_window.dtype != x.dtype
++        or intermediate_conv_window.device != x.device
++    ):
++        return False
++    if not all(
++        (
++            _index_supported(conv_state_indices, x, (1,)),
++            _index_supported(num_accept_tokens, x, (1,), contiguous=True),
++            _index_supported(intermediate_state_indices, x, (1,)),
++            _index_supported(retrieve_next_token, x, (2,)),
++            _index_supported(retrieve_next_sibling, x, (2,)),
++            _index_supported(retrieve_parent_token, x, (2,)),
++        )
++    ):
++        return False
++    return _shapes_supported(
++        x,
++        conv_state,
++        weight,
++        _SGLANG_WIDTHS,
++        num_accept_tokens is not None,
++        bias=bias,
++    )
++
++
++def _resolve_activation(activation: bool | str | None) -> bool:
++    if isinstance(activation, bool):
++        activation = "silu" if activation else None
++    elif activation is not None and activation not in ("silu", "swish"):
++        raise ValueError(
++            "`activation` must be 'silu', 'swish', a bool or None; got "
++            f"{activation!r}."
++        )
++    return activation in ("silu", "swish")
++
++
++def causal_conv1d_update_flydsl(
++    x: torch.Tensor,
++    conv_state: torch.Tensor,
++    weight: torch.Tensor,
++    bias: torch.Tensor | None = None,
++    activation: bool | str | None = None,
++    conv_state_indices: torch.Tensor | None = None,
++    num_accepted_tokens: torch.Tensor | None = None,
++    query_start_loc: torch.Tensor | None = None,
++    max_query_len: int = -1,
++    null_block_id: int = NULL_BLOCK_ID,
++    block_idx_last_scheduled_token: torch.Tensor | None = None,
++    initial_state_idx: torch.Tensor | None = None,
++    validate_data: bool = False,
++    out: torch.Tensor | None = None,
++    block_n: int = 0,
++    channels_per_thread: int = 0,
++):
++    """FlyDSL decode / chain-verify causal_conv1d update (vLLM-aligned).
++
++    Drop-in for vLLM's ``causal_conv1d_update`` (same parameter names and order),
++    covering all of its modes, plus trailing FlyDSL ``block_n`` /
++    ``channels_per_thread`` knobs where ``0`` means auto.
++
++    - ``x``:                ``(batch, dim)`` decode, ``(batch, dim, seqlen)``
++                            verify, or ``(cu_tokens, dim)`` varlen.
++    - ``conv_state``:       ``(num_cache_lines, dim, state_len)`` with
++                            ``state_len >= width - 1 + (seqlen - 1)`` for verify.
++                            Updated **in place**.
++    - ``weight``:           ``(dim, width)``.
++    - ``bias``:             ``(dim,)`` or ``None``.
++    - ``conv_state_indices``: ``(batch,)`` int32 cache line per sequence,
++                            ``(batch, num_blocks)`` under APC. Defaults to
++                            ``arange(batch)``.
++    - ``num_accepted_tokens``: ``(batch,)`` int32; enables the chain speculative
++                            rollback (``offset = num_accepted - 1``).
++    - ``null_block_id``:    sequences on this cache line are skipped (**0**
++                            upstream, not ``-1``); ``None`` disables the check.
++    - ``query_start_loc`` / ``max_query_len``: ``(batch + 1,)`` int32 cumulative
++                            token counts, turning on the packed layout.
++                            ``max_query_len`` is the compile-time budget; a
++                            sequence's real count is the successive difference
++                            and may be anything from ``0`` up to it.
++    - ``block_idx_last_scheduled_token`` / ``initial_state_idx``: ``(batch,)``
++                            int32 enabling prefix-cache copy-on-write, which
++                            reads the history from one block of
++                            ``conv_state_indices[i]`` and writes the rolled
++                            window to another, so a shared prefix is copied
++                            rather than clobbered.
++    - ``out``:              optional, shaped like ``x``; omitted overwrites the
++                            input as upstream does.
++
++    Returns an output tensor with the same shape as ``x``.
++    """
++    if weight.size(1) not in _VLLM_WIDTHS:
++        raise NotImplementedError(
++            f"causal_conv1d_update_flydsl: width={weight.size(1)} is outside "
++            f"vLLM's implemented {list(_VLLM_WIDTHS)}"
++        )
++    is_varlen = query_start_loc is not None
++    if is_varlen:
++        if conv_state_indices is None:
++            # The only source of batch here: x is packed and query_start_loc may
++            # be padded longer than the batch.
++            raise ValueError(
++                "`conv_state_indices` is required when `query_start_loc` is given."
++            )
++        if max_query_len <= 0:
++            raise ValueError(
++                "`max_query_len` must be positive when `query_start_loc` is given,"
++                f" got {max_query_len}."
++            )
++    is_apc = block_idx_last_scheduled_token is not None
++    if is_apc and initial_state_idx is None:
++        # APC mode dereferences it unconditionally, so a missing one is a null
++        # deref upstream rather than a fallback.
++        raise ValueError(
++            "`initial_state_idx` is required when `block_idx_last_scheduled_token`"
++            " is given."
++        )
++    silu = _resolve_activation(activation)
++
++    _require_in_scope(x, conv_state, weight, bias, "causal_conv1d_update_flydsl")
++    _require_index("conv_state_indices", conv_state_indices, x, (1, 2))
++    _require_index("num_accepted_tokens", num_accepted_tokens, x, (1,), contiguous=True)
++    _require_index("query_start_loc", query_start_loc, x, (1,), contiguous=True)
++    _require_index(
++        "block_idx_last_scheduled_token",
++        block_idx_last_scheduled_token,
++        x,
++        (1,),
++        contiguous=True,
++    )
++    _require_index("initial_state_idx", initial_state_idx, x, (1,), contiguous=True)
++
++    if out is None:
++        out = x  # upstream overwrites the input rather than allocating
++    else:
++        if out.shape != x.shape:
++            raise ValueError(
++                f"`out` shape {tuple(out.shape)} must match `x` shape {tuple(x.shape)}."
++            )
++        if out.dtype != x.dtype or out.device != x.device:
++            raise ValueError("`out` must have the same dtype and device as `x`.")
++
++    unsqueeze = not is_varlen and x.dim() == 2
++    if unsqueeze:
++        x = x.unsqueeze(-1)
++        out = out.unsqueeze(-1)
++    if is_varlen:
++        # x is (cu_tokens, dim): no sequence axis, hence no sequence stride.
++        batch = conv_state_indices.shape[0]
++        seqlen = int(max_query_len)
++        stride_x_tok, stride_x_dim = x.stride()
++        stride_o_tok, stride_o_dim = out.stride()
++        stride_x_seq = stride_o_seq = 0
++        dim = x.shape[1]
++    else:
++        batch, dim, seqlen = x.shape
++        stride_x_seq, stride_x_dim, stride_x_tok = x.stride()
++        stride_o_seq, stride_o_dim, stride_o_tok = out.stride()
++    _, width = weight.shape
++    num_cache_lines, cs_dim, state_len_phys = conv_state.shape
++
++    is_spec = num_accepted_tokens is not None
++    state_len_eff = (width - 1 + (seqlen - 1)) if is_spec else (width - 1)
++
++    if validate_data:
++        assert dim == weight.size(0)
++        assert cs_dim == dim
++        assert (
++            state_len_phys >= state_len_eff
++        ), f"conv_state state_len={state_len_phys} < required {state_len_eff}"
++        assert weight.stride(1) == 1
++
++    if conv_state_indices is None:
++        conv_state_indices = torch.arange(batch, dtype=torch.int32, device=x.device)
++
++    has_null_block = null_block_id is not None
++    null_block_arg = null_block_id if has_null_block else -1
++
++    if channels_per_thread <= 0:
++        # Held at 1 on this interface; only the SGLang entry point tunes it.
++        channels_per_thread = 1
++    if block_n <= 0:
++        block_n = _pick_block_n(batch, dim, x.device, channels_per_thread)
++
++    # Vectorize the per-channel stores when the token axis is contiguous; an even
++    # channel stride is not required.
++    cs_vec = bool(conv_state.stride(2) == 1)
++    # Never under varlen: the packed layout leaves a channel's tokens dim apart.
++    o_vec = bool(stride_o_tok == 1)
++
++    dtype_str = "bf16" if x.dtype == torch.bfloat16 else "fp16"
++    launcher = compile_causal_conv1d_update(
++        int(width),
++        int(seqlen),
++        bias is not None,
++        bool(silu),
++        bool(is_spec),
++        bool(has_null_block),
++        int(block_n),
++        dtype_str,
++        bool(weight.stride(1) == 1),
++        cs_vec,
++        o_vec,
++        int(channels_per_thread),
++        bool(is_apc),
++        bool(is_varlen),
++    )
++    span = launcher._bn * launcher._cpt
++    grid_y_dim = (dim + span - 1) // span
++
++    stride_w_dim, stride_w_width = weight.stride()
++    stride_cs_seq, stride_cs_dim, stride_cs_tok = conv_state.stride()
++    stride_csi = conv_state_indices.stride(0)
++
++    bias_arg = bias if bias is not None else x  # dummy ptr when HAS_BIAS=False
++    nacc_arg = num_accepted_tokens if is_spec else x  # dummy ptr when not spec
++    # dummy ptrs when the mode is off; the kernel builds no descriptor for them
++    qsl_arg = query_start_loc if is_varlen else x
++    blst_arg = block_idx_last_scheduled_token if is_apc else x
++    isi_arg = initial_state_idx if is_apc else x
++
++    _run_compiled(
++        launcher,
++        x.data_ptr(),
++        weight.data_ptr(),
++        bias_arg.data_ptr(),
++        conv_state.data_ptr(),
++        conv_state_indices.data_ptr(),
++        nacc_arg.data_ptr(),
++        qsl_arg.data_ptr(),
++        blst_arg.data_ptr(),
++        isi_arg.data_ptr(),
++        out.data_ptr(),
++        int(dim),
++        int(num_cache_lines),
++        int(null_block_arg),
++        int(stride_x_seq),
++        int(stride_x_dim),
++        int(stride_x_tok),
++        int(stride_w_dim),
++        int(stride_w_width),
++        int(stride_cs_seq),
++        int(stride_cs_dim),
++        int(stride_cs_tok),
++        int(stride_csi),
++        int(stride_o_seq),
++        int(stride_o_dim),
++        int(stride_o_tok),
++        int(batch),
++        int(grid_y_dim),
++        _raw_stream(x.device),
++    )
++
++    if unsqueeze:
++        out = out.squeeze(-1)
++    return out
++
++
++def _is_dedup_conv_window(window: torch.Tensor, width: int) -> bool:
++    """Whether ``window`` is SGLang's overlapping (deduplicated) snapshot view.
++
++    On the linear draft chain the snapshot is an ``as_strided`` view over a
++    compact ``(cache_lines, dim, seqlen+width-2)`` buffer whose step axis
++    advances by one tap, so consecutive windows alias and writing them one at a
++    time stores every element ``width-1`` times. A dense snapshot instead
++    advances a whole window, so the strides can only coincide under aliasing.
++
++    ``width > 2`` guards against a single-tap window, which has nothing to
++    deduplicate and whose size-1 trailing axis carries an arbitrary stride.
++    """
++    return width > 2 and window.stride(1) == window.stride(3)
++
++
++def causal_conv1d_update_sglang_flydsl(
++    x: torch.Tensor,
++    conv_state: torch.Tensor,
++    weight: torch.Tensor,
++    bias: torch.Tensor | None = None,
++    activation: bool | str | None = None,
++    cache_seqlens: torch.Tensor | None = None,
++    conv_state_indices: torch.Tensor | None = None,
++    num_accept_tokens: torch.Tensor | None = None,
++    intermediate_conv_window: torch.Tensor | None = None,
++    intermediate_state_indices: torch.Tensor | None = None,
++    retrieve_next_token: torch.Tensor | None = None,
++    retrieve_next_sibling: torch.Tensor | None = None,
++    retrieve_parent_token: torch.Tensor | None = None,
++    pad_slot_id: int = PAD_SLOT_ID,
++    metadata=None,
++    validate_data: bool = False,
++    block_n: int = 0,
++    channels_per_thread: int = 0,
++    out: torch.Tensor | None = None,
++):
++    """FlyDSL decode / verify causal_conv1d update (SGLang-aligned).
++
++    Drop-in for SGLang's ``causal_conv1d_update`` (same parameter names and
++    order), plus trailing FlyDSL ``block_n`` / ``channels_per_thread`` knobs
++    where ``0`` means auto, overridable via ``AITER_FLYDSL_CONV1D_BN`` /
++    ``AITER_FLYDSL_CONV1D_CPT``.
++
++    - ``x``:                ``(batch, dim)`` or ``(batch, dim, seqlen)``.
++    - ``conv_state``:       ``(num_cache_lines, dim, state_len)``, updated in
++                            place; ``state_len >= width-1 + (seqlen-1)`` when
++                            ``num_accept_tokens`` is given.
++    - ``num_accept_tokens``: ``(batch,)`` int32; enables the speculative
++                            rollback (``offset = num_accept_tokens - 1``).
++    - ``intermediate_conv_window``: ``(cache_lines, seqlen, dim, width-1)``;
++                            snapshots each step's window so an accepted prefix
++                            can be restored. An overlapping view is detected and
++                            written once per element -- see
++                            ``_is_dedup_conv_window``.
++    - ``retrieve_next_token`` / ``retrieve_next_sibling``: ``(batch, seqlen)``
++                            int32 EAGLE tree links; the convolution then walks
++                            each token's parent chain and
++                            ``retrieve_parent_token`` receives the parent map.
++
++    ``cache_seqlens`` (circular buffer) is not implemented, matching SGLang.
++
++    Returns ``out`` if given, else a fresh tensor shaped like ``x``. ``out`` is a
++    FlyDSL extension: SGLang always allocates, but aiter's Triton kernel writes
++    over ``x``, so the dispatch seam passes ``out=x`` to keep that contract.
++    """
++    if cache_seqlens is not None:
++        raise NotImplementedError(
++            "causal_conv1d_update_sglang_flydsl: cache_seqlens (circular "
++            "buffer) is not supported, matching SGLang's Triton kernel"
++        )
++    if weight.size(1) not in _SGLANG_WIDTHS:
++        raise NotImplementedError(
++            f"causal_conv1d_update_sglang_flydsl: width={weight.size(1)} is "
++            f"outside SGLang's implemented {list(_SGLANG_WIDTHS)}"
++        )
++    silu = _resolve_activation(activation)
++
++    _require_in_scope(x, conv_state, weight, bias, "causal_conv1d_update_sglang_flydsl")
++    _require_index("conv_state_indices", conv_state_indices, x, (1,))
++    _require_index("num_accept_tokens", num_accept_tokens, x, (1,), contiguous=True)
++    _require_index("intermediate_state_indices", intermediate_state_indices, x, (1,))
++    _require_index("retrieve_next_token", retrieve_next_token, x, (2,))
++    _require_index("retrieve_next_sibling", retrieve_next_sibling, x, (2,))
++    _require_index("retrieve_parent_token", retrieve_parent_token, x, (2,))
++    if intermediate_conv_window is not None:
++        if intermediate_conv_window.device != x.device:
++            raise ValueError(
++                "`intermediate_conv_window` must sit on the same device as `x`."
++            )
++        if intermediate_conv_window.dtype != x.dtype:
++            raise NotImplementedError(
++                "`intermediate_conv_window` dtype must match `x` dtype."
++            )
++
++    unsqueeze = x.dim() == 2
++    if unsqueeze:
++        x = x.unsqueeze(-1)
++    batch, dim, seqlen = x.shape
++    _, width = weight.shape
++    num_cache_lines, cs_dim, state_len_phys = conv_state.shape
++
++    is_spec = num_accept_tokens is not None
++    state_len_eff = (width - 1 + (seqlen - 1)) if is_spec else (width - 1)
++    save_inter = intermediate_conv_window is not None
++    has_tree = retrieve_next_token is not None
++    # Purely internal: same bytes at the same addresses, so the caller keeps
++    # passing (and reading back) intermediate_conv_window either way.
++    save_stream = save_inter and _is_dedup_conv_window(intermediate_conv_window, width)
++    save_window = save_inter and not save_stream
++
++    if validate_data:
++        assert dim == weight.size(0)
++        assert cs_dim == dim
++        assert (
++            state_len_phys >= state_len_eff
++        ), f"conv_state state_len={state_len_phys} < required {state_len_eff}"
++        assert weight.stride(1) == 1
++        if save_inter:
++            assert intermediate_state_indices is not None
++            assert intermediate_conv_window.shape[1:] == (seqlen, dim, width - 1), (
++                f"intermediate_conv_window {tuple(intermediate_conv_window.shape)} "
++                f"!= (cache_lines, {seqlen}, {dim}, {width - 1})"
++            )
++        if has_tree:
++            assert retrieve_next_sibling is not None
++            assert retrieve_parent_token is not None
++
++    if conv_state_indices is None:
++        conv_state_indices = torch.arange(batch, dtype=torch.int32, device=x.device)
++    if save_inter and intermediate_state_indices is None:
++        # aiter's Triton addresses both through conv_state_indices, so reuse it.
++        # An arange would silently write the snapshot to other rows whenever
++        # conv_state_indices is not itself an arange.
++        intermediate_state_indices = conv_state_indices
++
++    if out is None:
++        out = torch.empty_like(x)  # SGLang allocates rather than overwriting x
++    else:
++        # Held to the contract vLLM defines for its own `out`: same shape, dtype
++        # and device as the input. x is already unsqueezed by now, so compare
++        # against the caller's shape.
++        want_shape = x.shape[:-1] if unsqueeze else x.shape
++        if out.shape != want_shape:
++            raise ValueError(
++                f"`out` shape {tuple(out.shape)} must match `x` shape "
++                f"{tuple(want_shape)}."
++            )
++        if out.dtype != x.dtype or out.device != x.device:
++            raise ValueError("`out` must have the same dtype and device as `x`.")
++        if unsqueeze:
++            out = out.unsqueeze(-1)
++
++    has_null_block = pad_slot_id is not None
++    null_block_arg = pad_slot_id if has_null_block else -1
++
++    if channels_per_thread <= 0:
++        channels_per_thread = _pick_cpt(
++            batch, dim, x.device, seqlen=seqlen, env="AITER_FLYDSL_CONV1D_CPT"
++        )
++    if block_n <= 0:
++        block_n = _pick_block_n(
++            batch, dim, x.device, channels_per_thread, env="AITER_FLYDSL_CONV1D_BN"
++        )
++
++    # Vectorize where the token axis is contiguous; for the snapshot that is
++    # its W-1 tap slots.
++    cs_vec = bool(conv_state.stride(2) == 1)
++    o_vec = bool(out.stride(2) == 1)
++    i_vec = bool(save_inter and intermediate_conv_window.stride(3) == 1)
++
++    dtype_str = "bf16" if x.dtype == torch.bfloat16 else "fp16"
++    launcher = compile_causal_conv1d_update_sglang(
++        int(width),
++        int(seqlen),
++        bias is not None,
++        bool(silu),
++        bool(is_spec),
++        bool(has_null_block),
++        int(block_n),
++        dtype_str,
++        bool(weight.stride(1) == 1),
++        cs_vec,
++        o_vec,
++        i_vec,
++        bool(save_window),
++        bool(save_stream),
++        bool(has_tree),
++        int(channels_per_thread),
++    )
++    span = launcher._bn * launcher._cpt
++    grid_y_dim = (dim + span - 1) // span
++
++    stride_x_seq, stride_x_dim, stride_x_tok = x.stride()
++    stride_w_dim, stride_w_width = weight.stride()
++    stride_cs_seq, stride_cs_dim, stride_cs_tok = conv_state.stride()
++    stride_o_seq, stride_o_dim, stride_o_tok = out.stride()
++    stride_csi = conv_state_indices.stride(0)
++
++    if save_inter:
++        # si_step goes unused on the stream path, which walks the tap axis across
++        # the whole run instead of restarting it per step.
++        si_seq, si_step, si_dim, si_win = intermediate_conv_window.stride()
++        sisi = intermediate_state_indices.stride(0)
++    else:
++        si_seq = si_step = si_dim = si_win = sisi = 0
++
++    if has_tree:
++        srnt_seq, srnt_tok = retrieve_next_token.stride()
++        srns_seq, srns_tok = retrieve_next_sibling.stride()
++        srpt_seq, srpt_tok = retrieve_parent_token.stride()
++    else:
++        srnt_seq = srnt_tok = srns_seq = srns_tok = srpt_seq = srpt_tok = 0
++
++    bias_arg = bias if bias is not None else x  # dummy ptr when HAS_BIAS=False
++    nacc_arg = num_accept_tokens if is_spec else x
++    inter_arg = intermediate_conv_window if save_inter else x
++    isi_arg = intermediate_state_indices if save_inter else conv_state_indices
++    rnt_arg = retrieve_next_token if has_tree else conv_state_indices
++    rns_arg = retrieve_next_sibling if has_tree else conv_state_indices
++    rpt_arg = retrieve_parent_token if has_tree else conv_state_indices
++
++    _run_compiled(
++        launcher,
++        x.data_ptr(),
++        weight.data_ptr(),
++        bias_arg.data_ptr(),
++        conv_state.data_ptr(),
++        conv_state_indices.data_ptr(),
++        nacc_arg.data_ptr(),
++        out.data_ptr(),
++        inter_arg.data_ptr(),
++        isi_arg.data_ptr(),
++        rnt_arg.data_ptr(),
++        rns_arg.data_ptr(),
++        rpt_arg.data_ptr(),
++        int(dim),
++        int(num_cache_lines),
++        int(null_block_arg),
++        int(stride_x_seq),
++        int(stride_x_dim),
++        int(stride_x_tok),
++        int(stride_w_dim),
++        int(stride_w_width),
++        int(stride_cs_seq),
++        int(stride_cs_dim),
++        int(stride_cs_tok),
++        int(stride_csi),
++        int(stride_o_seq),
++        int(stride_o_dim),
++        int(stride_o_tok),
++        int(si_seq),
++        int(si_step),
++        int(si_dim),
++        int(si_win),
++        int(sisi),
++        int(srnt_seq),
++        int(srnt_tok),
++        int(srns_seq),
++        int(srns_tok),
++        int(srpt_seq),
++        int(srpt_tok),
++        int(batch),
++        int(grid_y_dim),
++        _raw_stream(x.device),
++    )
++
++    if unsqueeze:
++        out = out.squeeze(-1)
++    return out
+diff --git a/kernels/aiter/kda_attention.py b/kernels/aiter/kda_attention.py
+new file mode 100644
+index 0000000..fac9370
+--- /dev/null
++++ b/kernels/aiter/kda_attention.py
+@@ -0,0 +1,219 @@
++# SPDX-License-Identifier: MIT
++"""flybench: this benchmark's own KDA (Kimi delta attention) decode / speculative-verify entry, in FlyDSL.
++
++`kda_verify` is the op kda.bf16.decode times (SGLang's target verify): the short convolution (`conv_verify`, f32
++weights, saving each step's window), the per-channel gated delta rule over the draft
++window (`kernels/kda_mtp.py`, aiter's FlyDSL GDN MTP kernel with KDA's gate, snapshotting each step's state), and the
++per-head gated RMSNorm (`gated_rmsnorm` below). Three FlyDSL launches.
++"""
++
++from __future__ import annotations
++
++import functools
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++import torch
++from flydsl.compiler.kernel_function import CompilationContext
++from flydsl.expr import range_constexpr
++
++from .kernels.gdr_common import _gview, _load_vec, _store_vec
++from .kernels.kda_mtp import MTP_MODE_CHAIN, MTP_MODE_SNAPSHOT, create_vk_kda_mtp_kernel
++from .kernels.tensor_shim import _run_compiled, get_dtype_str
++from .linear_attention_kernels import _mtp_stream, _mtp_variant, get_mtp_default_kwargs
++
++
++def kda_mtp(query, key, value, a, b, dt_bias, A_log, state, out, *, mode, state_indices, num_accepted=None,
++            inter_buffer=None, inter_indices=None, disable_state_update=False, lower_bound=-5.0, use_qk_l2norm=True,
++            stream=None):
++    """The KDA recurrence over [B, T] draft tokens. q, k [B, T, H, 128] and v [B, T, HV, 128] bf16 (any token and
++    batch strides, unit-stride heads), a [B, T, HV, 128] bf16 (the gate's per-channel input), b [B, T, HV] bf16,
++    dt_bias [HV * 128] f32, A_log [HV] f32, the state pool [slots, HV, V, K] (f32 or bf16), out [B, T, HV, V] bf16.
++    `mode` "snapshot" (SGLang: read `state_indices[n]`, snapshots into `inter_buffer[inter_indices[n], t]`) or
++    "chain" (vLLM: per-token slots `state_indices[n, t]`, rollback at `num_accepted[n] - 1`)."""
++    stream = _mtp_stream(query, stream)
++    batch_size, seq_length, num_k_heads, head_k_dim = query.shape
++    num_v_heads, head_v_dim = value.shape[-2], value.shape[-1]
++    filler = state_indices
++    inter_strides = tuple(inter_buffer.stride()) if inter_buffer is not None else ()
++    with torch.cuda.device(query.device.index):
++        kwargs = get_mtp_default_kwargs(str(query.dtype), str(state.dtype), state.dtype, batch_size, seq_length,
++                                        num_k_heads, num_v_heads, head_k_dim, head_v_dim,
++                                        _mtp_variant(mode, False))
++        hints = {"fastmath": "fast"}
++        if kwargs.get("WAVES_PER_EU", 0):
++            hints["waves_per_eu"] = kwargs["WAVES_PER_EU"]
++        with CompilationContext.compile_hints(hints):
++            exe = create_vk_kda_mtp_kernel(
++                get_dtype_str(query.dtype), get_dtype_str(A_log.dtype), get_dtype_str(state.dtype),
++                get_dtype_str(inter_buffer.dtype) if inter_buffer is not None else "f32",
++                seq_length, num_k_heads, num_v_heads, head_k_dim, head_v_dim,
++                query.stride(), key.stride(), value.stride(), state.stride(), a.stride(), b.stride(),
++                tuple(state_indices.stride()) + ((1,) if state_indices.dim() == 1 else ()), inter_strides, (),
++                use_qk_l2norm, mode, False, disable_state_update, lower_bound=float(lower_bound),
++                min_live_slot=0, **kwargs)
++            _run_compiled(exe, query, key, value, a, b, dt_bias.contiguous(), A_log.contiguous(), state_indices,
++                          num_accepted if num_accepted is not None else filler,
++                          inter_indices if inter_indices is not None else filler, filler, state,
++                          inter_buffer if inter_buffer is not None else state, out, batch_size, stream)
++
++
++# ---- causal convolution (width 4, SiLU) over the draft window, SGLang's verify contract ---------------------------
++#
++# aiter's FlyDSL causal_conv1d update reads its weights in the state's dtype; the models keep f32 conv weights, so the
++# starter carries this kernel: f32 weights and accumulation, the SiLU output rounded to bf16, each step's window saved
++# (the conv state itself is only read).
++
++_CONV_VEC = 2
++_CONV_THREADS = 64
++_LOG2E = 1.4426950408889634
++
++
++@functools.lru_cache(maxsize=64)
++def _compile_conv_verify(steps: int, dim: int, x_row_stride: int):
++    vec = _CONV_VEC
++    chunks = dim // vec
++
++    def gview64(tensor, base, shape, stride):
++        it = fx.add_offset(fx.get_iter(tensor), base)
++        return fx.Tensor(fx.make_view(fx.rocdl.make_buffer_ptr(it), fx.make_layout(shape, stride)))
++
++    @flyc.kernel
++    def conv_verify_kernel(x: fx.Tensor, weight: fx.Tensor, conv_state: fx.Tensor, idx: fx.Tensor, window: fx.Tensor,
++                           rows_of: fx.Tensor, out: fx.Tensor, requests: fx.Int32):
++        lane = fx.thread_idx.x
++        n = fx.block_idx.x
++        chunk = fx.block_idx.y * _CONV_THREADS + lane
++        cp_i32 = fx.make_copy_atom(fx.rocdl.BufferCopy32b(), fx.Int32)
++        cp_act = fx.make_copy_atom(fx.rocdl.BufferCopy(16 * vec), fx.BFloat16)
++        cp_w = fx.make_copy_atom(fx.rocdl.BufferCopy128b(), fx.Float32)
++        slot = fx.Int32(_load_vec(cp_i32, fx.slice(_gview(idx, None, (requests, 1), (1, 1)), (n, None)), 1, fx.Int32))
++        row = fx.Int32(_load_vec(cp_i32, fx.slice(_gview(rows_of, None, (requests, 1), (1, 1)), (n, None)), 1,
++                                 fx.Int32))
++        hist = gview64(conv_state, fx.Int64(slot) * fx.Int64(3 * dim), (3, chunks, vec), (dim, vec, 1))
++        win = gview64(window, fx.Int64(row) * fx.Int64(steps * 3 * dim), (steps, 3, chunks, vec),
++                      (3 * dim, dim, vec, 1))
++        xs = _gview(x, None, (requests * steps, chunks, vec), (x_row_stride, vec, 1))
++        outs = _gview(out, None, (requests * steps, chunks, vec), (dim, vec, 1))
++        wv = _gview(weight, None, (dim, 4), (4, 1))
++        w = [_load_vec(cp_w, fx.slice(wv, (chunk * vec + e, None)), 4, fx.Float32) for e in range_constexpr(vec)]
++        taps = [_load_vec(cp_act, fx.slice(hist, (j, chunk, None)), vec, fx.BFloat16) for j in range_constexpr(3)]
++        for t in range_constexpr(steps):
++            xt = _load_vec(cp_act, fx.slice(xs, (n * steps + t, chunk, None)), vec, fx.BFloat16)
++            window_taps = [taps[0].to(fx.Float32), taps[1].to(fx.Float32), taps[2].to(fx.Float32), xt.to(fx.Float32)]
++            values = []
++            for e in range_constexpr(vec):
++                acc = fx.Float32(0.0)
++                for j in range_constexpr(4):
++                    acc = acc + window_taps[j][e] * w[e][j]
++                values.append(acc / (fx.Float32(1.0) + fx.exp2(-acc * fx.Float32(_LOG2E))))
++            _store_vec(cp_act, fx.slice(outs, (n * steps + t, chunk, None)),
++                       fx.Vector.from_elements(values, fx.Float32).to(fx.BFloat16), vec, fx.BFloat16)
++            taps = [taps[1], taps[2], xt]
++            for j in range_constexpr(3):
++                _store_vec(cp_act, fx.slice(win, (t, j, chunk, None)), taps[j], vec, fx.BFloat16)
++
++    @flyc.jit
++    def launch(x: fx.Tensor, weight: fx.Tensor, conv_state: fx.Tensor, idx: fx.Tensor, window: fx.Tensor,
++               rows_of: fx.Tensor, out: fx.Tensor, requests: fx.Int32, stream: fx.Stream):
++        conv_verify_kernel(x, weight, conv_state, idx, window, rows_of, out, requests).launch(
++            grid=(requests, chunks // _CONV_THREADS, 1), block=(_CONV_THREADS, 1, 1), stream=stream)
++
++    return launch
++
++
++def conv_verify(x, conv_weight, conv_state, idx, window, rows_of, out, stream=None):
++    """SiLU(causal conv1d, width 4) of N requests x T tokens: x `[N T, D]` bf16 (any row stride), conv_weight `[D, 4]`
++    f32, conv_state `[slots, 3, D]` bf16 read at idx[n] (oldest first), window `[lines, T, 3, D]` bf16 written at row
++    rows_of[n] (token t's last three inputs, oldest first), out `[N, T, D]` bf16."""
++    rows, dim = x.shape
++    n = idx.numel()
++    if dim % (_CONV_VEC * _CONV_THREADS) or x.stride(1) != 1:
++        raise ValueError(f"conv_verify takes unit-stride rows of a multiple of {_CONV_VEC * _CONV_THREADS} channels")
++    stream = torch.cuda.current_stream(x.device) if stream is None else stream
++    span = x.as_strided(((rows - 1) * x.stride(0) + dim,), (1,))
++    _run_compiled(_compile_conv_verify(rows // n, dim, x.stride(0)), span, conv_weight.contiguous(),
++                  conv_state.view(-1), idx, window.view(-1), rows_of, out.view(-1), n, stream)
++
++
++# ---- gated RMSNorm: out = x / sqrt(mean(x^2) + eps) * w * sigmoid(z), per (row, head) over 128 values ------------
++
++_NORM_D = 128
++_NORM_PER_LANE = 2  # 64 lanes x 2 values
++
++
++@functools.lru_cache(maxsize=64)
++def _compile_gated_rmsnorm(eps: float, weight_bf16: bool):
++    @flyc.kernel
++    def gated_rmsnorm_kernel(x: fx.Tensor, z: fx.Tensor, w: fx.Tensor, out: fx.Tensor, rows: fx.Int32):
++        lane = fx.thread_idx.x
++        row = fx.block_idx.x
++        cp_in = fx.make_copy_atom(fx.rocdl.BufferCopy(16 * _NORM_PER_LANE), fx.BFloat16)
++        w_num = fx.BFloat16 if weight_bf16 else fx.Float32
++        cp_w = fx.make_copy_atom(fx.rocdl.BufferCopy(w_num.width * _NORM_PER_LANE), w_num)
++        shape, stride = (rows, _NORM_D // _NORM_PER_LANE, _NORM_PER_LANE), (_NORM_D, _NORM_PER_LANE, 1)
++        xv = _load_vec(cp_in, fx.slice(_gview(x, None, shape, stride), (row, lane, None)), _NORM_PER_LANE,
++                       fx.BFloat16).to(fx.Float32)
++        zv = _load_vec(cp_in, fx.slice(_gview(z, None, shape, stride), (row, lane, None)), _NORM_PER_LANE,
++                       fx.BFloat16).to(fx.Float32)
++        wv = _load_vec(cp_w, fx.slice(_gview(w, None, (_NORM_D // _NORM_PER_LANE, _NORM_PER_LANE),
++                                             (_NORM_PER_LANE, 1)), (lane, None)), _NORM_PER_LANE, w_num).to(fx.Float32)
++        ss = (xv * xv).reduce(fx.ReductionOp.ADD)
++        for offset in (1, 2, 4, 8, 16, 32):
++            ss = ss + ss.shuffle_xor(offset, 64)
++        rstd = fx.math.rsqrt(ss * fx.Float32(1.0 / _NORM_D) + fx.Float32(eps))
++        gate = fx.Vector.from_elements(
++            [fx.Float32(1.0) / (fx.Float32(1.0) + fx.exp2(-fx.Float32(zv[e]) * fx.Float32(1.4426950408889634)))
++             for e in range_constexpr(_NORM_PER_LANE)], fx.Float32)
++        y = xv * fx.full(_NORM_PER_LANE, fx.Float32(rstd), fx.Float32) * wv * gate
++        _store_vec(cp_in, fx.slice(_gview(out, None, shape, stride), (row, lane, None)), y.to(fx.BFloat16),
++                   _NORM_PER_LANE, fx.BFloat16)
++
++    @flyc.jit
++    def launch(x: fx.Tensor, z: fx.Tensor, w: fx.Tensor, out: fx.Tensor, rows: fx.Int32, stream: fx.Stream):
++        gated_rmsnorm_kernel(x, z, w, out, rows).launch(grid=(rows, 1, 1), block=(64, 1, 1), stream=stream)
++
++    return launch
++
++
++def gated_rmsnorm(x, z, weight, out, eps=1e-5, stream=None):
++    """out = x / sqrt(mean(x^2) + eps) * weight * sigmoid(z) over each 128-value head; x, z, out bf16 with 128-value
++    rows (any leading shape, contiguous), weight bf16 or f32 [128]."""
++    if x.shape[-1] != _NORM_D or not (x.is_contiguous() and z.is_contiguous() and out.is_contiguous()):
++        raise ValueError("gated_rmsnorm takes contiguous [..., 128] rows")
++    rows = x.numel() // _NORM_D
++    stream = torch.cuda.current_stream(x.device) if stream is None else stream
++    _run_compiled(_compile_gated_rmsnorm(float(eps), weight.dtype == torch.bfloat16), x.view(-1), z.view(-1),
++                  weight.contiguous(), out.view(-1), rows, stream)
++
++
++def kda_verify(x, conv_weight, conv_state, a, b, A_log, dt_bias, pool, idx, window, snap, rows_of, gate, norm_weight,
++               out, *, lower_bound=-5.0, eps=1e-5):
++    """SGLang's KDA target verify of N requests x T draft tokens, rows request-major.
++
++    x `[N T, 3 H 128]` bf16 (the pre-convolution q | k | v, any row stride), conv_weight `[3 H 128, 4]` f32,
++    conv_state `[slots, 3, 3 H 128]` bf16 (each slot's last three inputs, oldest first; read), a `[N T, H 128]` bf16
++    (the gate's per-channel input), b `[N T, H]` bf16 (any row stride), A_log `[H]` f32, dt_bias `[H 128]` f32, pool
++    `[slots, H, 128, 128]` f32 (read), idx `[N]` int32 (each request's conv and state slot), window `[lines, T, 3,
++    3 H 128]` bf16 and snap `[lines, T, H, 128, 128]` f32 written at row `rows_of[n]` (token t's window, oldest first,
++    and the state after token t), gate `[N T, H 128]` bf16 and norm_weight `[128]` bf16 (the gated RMSNorm), out
++    `[N T, H, 128]` bf16."""
++    rows, dim = x.shape
++    heads = A_log.numel()
++    n = idx.numel()
++    t = rows // n
++    # convolution: SGLang's update over [N, dim, T] views, each step's window saved; its output rows are bf16
++    conv = torch.empty(n, t, dim, dtype=x.dtype, device=x.device)
++    conv_verify(x, conv_weight, conv_state, idx, window, rows_of, conv)
++    hk = heads * 128
++    q = conv[..., :hk].view(n, t, heads, 128)
++    k = conv[..., hk:2 * hk].view(n, t, heads, 128)
++    v = conv[..., 2 * hk:].view(n, t, heads, 128)
++    core = torch.empty(n, t, heads, 128, dtype=x.dtype, device=x.device)
++    kda_mtp(q, k, v, a.view(n, t, heads, 128), b.as_strided((n, t, heads), (t * b.stride(0), b.stride(0), 1)), dt_bias,
++            A_log, pool, core, mode=MTP_MODE_SNAPSHOT, state_indices=idx, inter_buffer=snap, inter_indices=rows_of,
++            disable_state_update=True, lower_bound=lower_bound)
++    gated_rmsnorm(core, gate.view(n, t, heads, 128), norm_weight, out.view(n, t, heads, 128), eps=eps)
++
++
++__all__ = ["conv_verify", "kda_mtp", "kda_verify", "gated_rmsnorm", "MTP_MODE_CHAIN", "MTP_MODE_SNAPSHOT"]
+diff --git a/kernels/aiter/kernels/causal_conv1d_update.py b/kernels/aiter/kernels/causal_conv1d_update.py
+new file mode 100644
+index 0000000..40a1045
+--- /dev/null
++++ b/kernels/aiter/kernels/causal_conv1d_update.py
+@@ -0,0 +1,1088 @@
++# SPDX-License-Identifier: MIT
++# Copyright (C) 2024-2026, Advanced Micro Devices, Inc. All rights reserved.
++"""FlyDSL decode + speculative-verify causal-conv1d update kernels.
++
++Two builders, one per upstream interface, sharing a module because they are the
++same convolution behind two shells:
++
++* ``build_causal_conv1d_update_module`` ports vLLM's Triton
++  ``_causal_conv1d_update_kernel``, i.e. the *chain* (linear) speculative path.
++* ``build_causal_conv1d_update_sglang_module`` ports SGLang's kernel of the same
++  name. The convolution core is bit-identical; only the shell differs -- the
++  accepted-token argument is spelled ``num_accept_tokens``, ``SAVE_INTERMEDIATE``
++  snapshots each step's window into ``intermediate_conv_window``, and an EAGLE
++  **tree** path convolves along each token's parent chain instead of its linear
++  predecessor, fusing the ``retrieve_parent_token`` mapping out.
++
++Each builder covers every mode of the kernel it ports: for vLLM varlen packing
++and prefix-caching copy-on-write, including both at once, which is how its
++speculative sites call it; for SGLang the snapshots and the EAGLE tree.
++``cache_seqlens`` (circular buffer) is unimplemented, matching SGLang.
++
++Torch-facing wrappers live in ``kernels.aiter.causal_conv1d_update_kernels``,
++keeping this module torch-free.
++"""
++
++from __future__ import annotations
++
++import functools
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++from flydsl.expr import rocdl
++
++from kernels.aiter.kernels import buffer_ops
++
++from .kernels_common import LOG2E as _LOG2E
++
++ELEM_BYTES = 2  # Both supported element types, bf16 and fp16, occupy two bytes.
++
++
++def _vec_chunks(total):
++    """Cover [0, total) with aligned vector widths (4, 2) + scalar."""
++    chunks, i = [], 0
++    for wd in (4, 2):
++        while total - i >= wd:
++            chunks.append((i, wd))
++            i += wd
++    while i < total:
++        chunks.append((i, 1))
++        i += 1
++    return chunks
++
++
++def _rsrc(ptr):
++    # Index loads that reach descriptor bases must remain uniform.
++    return buffer_ops.create_buffer_resource_from_addr(ptr)
++
++
++def _addr_at(ptr, index, stride):
++    # The base uses bytes; buffer offsets use elements. Widen both factors
++    # before multiplication, since batch/cache-sized products can exceed i32.
++    return ptr + index.to(fx.Int64) * stride.to(fx.Int64) * fx.Int64(ELEM_BYTES)
++
++
++def _make_buffer_io(elem_dtype):
++    """Bind the shared conv1d vector IO to its bf16/fp16 element type."""
++
++    def _view(addr, vec_width):
++        """Buffer tensor over a raw pointer, indexed in elements.
++
++        The fast axis holds the ``vec_width`` elements one copy moves and
++        the other carries a unit stride, so a flat element index reaches
++        any element of the allocation. Repeats off one address fold back
++        together, the descriptor being the same value.
++        """
++        align = max(1, elem_dtype.width * vec_width // 8)
++        ptr_ty = fx.PointerType.get(elem_dtype.ir_type, fx.AddressSpace.Global, align)
++        base = fx.inttoptr(ptr_ty, fx.Int64(addr))
++        return rocdl.make_buffer_tensor(
++            fx.Tensor(fx.make_view(base, fx.make_layout((vec_width, 1), (1, 1))))
++        )
++
++    def _atom(vec_width):
++        return fx.make_copy_atom(
++            rocdl.BufferCopy(elem_dtype.width * vec_width), elem_dtype
++        )
++
++    def _load(addr, off, vec_width=1):
++        frag = fx.make_rmem_tensor(vec_width, elem_dtype)
++        fx.copy(_atom(vec_width), fx.slice(_view(addr, vec_width), (None, off)), frag)
++        vec = fx.Vector(frag.load())
++        return vec[0] if fx.const_expr(vec_width == 1) else vec
++
++    def _store(addr, off, value, vec_width=1):
++        frag = fx.make_rmem_tensor(vec_width, elem_dtype)
++        frag.store(
++            fx.Vector.from_elements([value], elem_dtype)
++            if fx.const_expr(vec_width == 1)
++            else value
++        )
++        fx.copy(_atom(vec_width), frag, fx.slice(_view(addr, vec_width), (None, off)))
++
++    def _store_run(vals, addr, base, stride, total, vectorize):
++        # Callers only set ``vectorize`` when the axis stride is 1, so the
++        # slot offset is a constant here; spelling it as one keeps the byte
++        # address out of the runtime path.
++        if fx.const_expr(vectorize):
++            for start, wd in _vec_chunks(total):
++                off = base if fx.const_expr(start == 0) else base + fx.Int32(start)
++                if fx.const_expr(wd == 1):
++                    _store(addr, off, vals[start])
++                else:
++                    chunk = fx.Vector.from_elements(
++                        [vals[start + j] for j in range(wd)], elem_dtype
++                    )
++                    _store(addr, off, chunk, wd)
++        else:
++            for t in fx.range_constexpr(total):
++                _store(addr, base + fx.Int32(t) * stride, vals[t])
++
++    return _load, _store, _store_run
++
++
++def build_causal_conv1d_update_module(
++    width: int,
++    seqlen: int,
++    has_bias: bool,
++    silu: bool,
++    is_spec_decoding: bool,
++    has_null_block: bool,
++    block_n: int = 256,
++    dtype_str: str = "bf16",
++    weight_contig: bool = True,
++    cs_vec: bool = False,
++    o_vec: bool = False,
++    channels_per_thread: int = 1,
++    is_apc_enabled: bool = False,
++    is_varlen: bool = False,
++):
++    """Build a FlyDSL decode/verify conv1d-update kernel for a fixed config.
++
++    ``seqlen`` is the number of tokens processed per sequence (``1`` for plain
++    decode, ``1 + K`` for chain verify) and is baked in as a compile-time
++    constant, exactly like vLLM's ``seqlen: tl.constexpr``.
++
++    ``is_apc_enabled`` is vLLM's ``IS_APC_ENABLED``: it splits the cache line the
++    history is read from off the one the rolled window is written to, so a
++    prefix-cached block is copied rather than clobbered.
++
++    ``is_varlen`` is vLLM's ``IS_VARLEN``: ``x`` arrives packed as
++    ``(cu_tokens, dim)`` and each sequence's token count comes from
++    ``query_start_loc``, so ``seqlen`` becomes the *maximum* over the batch and
++    the per-sequence count is a runtime bound. ``state_len`` shrinks with it by
++    the same amount upstream does, which leaves ``VAL`` -- the number of window
++    slots still fed by ``conv_state`` -- a compile-time constant either way.
++
++    ``channels_per_thread`` (CPT) makes one thread own that many feature
++    channels.
++    """
++    assert 2 <= width <= 6
++    assert seqlen >= 1
++    assert channels_per_thread >= 1
++
++    W = width
++    S = seqlen
++    BN = block_n
++    CPT = int(channels_per_thread)
++    HAS_BIAS = bool(has_bias)
++    SILU = bool(silu)
++    IS_SPEC = bool(is_spec_decoding)
++    HAS_NULL_BLOCK = bool(has_null_block)
++    IS_APC = bool(is_apc_enabled)
++    IS_VARLEN = bool(is_varlen)
++
++    # Effective conv_state window length (matches vLLM wrapper):
++    #   spec  -> width - 1 + (seqlen - 1)   (history + K candidate slots)
++    #   decode-> width - 1
++    ST = (W - 1 + (S - 1)) if IS_SPEC else (W - 1)
++    VAL = ST - S  # tokens before the first x column enters the rolled window
++    SHIFT = 1 if IS_SPEC else S  # conv_state slide, per vLLM's STEP 2
++
++    # Only this combination slides by a runtime amount: upstream rewrites
++    # `seqlen` to the per-sequence count first, so without a rollback point the
++    # source column stops being a compile-time index into the history taps. With
++    # a rollback point the slide is 1, and at VAL <= 0 no slot comes from
++    # conv_state at all.
++    RUNTIME_SHIFT = IS_VARLEN and not IS_SPEC and VAL > 0
++
++    # One channel's W taps are contiguous, so fetch them in a single vector load.
++    # vec_width supports 2/4; other widths keep the scalar path.
++    WEIGHT_VEC = bool(weight_contig) and W in (2, 4)
++
++    # Only valid when the token axis is contiguous; the wrapper decides.
++    CS_VEC = bool(cs_vec)
++    O_VEC = bool(o_vec)
++
++    @flyc.kernel
++    def update_kernel(
++        x_ptr: fx.Int64,
++        w_ptr: fx.Int64,
++        bias_ptr: fx.Int64,
++        cs_ptr: fx.Int64,
++        csi_ptr: fx.Int64,
++        nacc_ptr: fx.Int64,
++        qsl_ptr: fx.Int64,
++        blst_ptr: fx.Int64,
++        isi_ptr: fx.Int64,
++        o_ptr: fx.Int64,
++        dim: fx.Int32,
++        num_cache_lines: fx.Int32,
++        null_block_id: fx.Int32,
++        sx_seq: fx.Int32,
++        sx_dim: fx.Int32,
++        sx_tok: fx.Int32,
++        sw_dim: fx.Int32,
++        sw_width: fx.Int32,
++        scs_seq: fx.Int32,
++        scs_dim: fx.Int32,
++        scs_tok: fx.Int32,
++        scsi: fx.Int32,
++        so_seq: fx.Int32,
++        so_dim: fx.Int32,
++        so_tok: fx.Int32,
++    ):
++        elem_dtype = fx.BFloat16 if dtype_str == "bf16" else fx.Float16
++        _load, _store, _store_run = _make_buffer_io(elem_dtype)
++
++        # Only the descriptors actually used: the rest are dummy (x) pointers, and
++        # skipping them keeps their kernargs out of the prologue.
++        csi_r = _rsrc(csi_ptr)
++        nacc_r = _rsrc(nacc_ptr) if fx.const_expr(IS_SPEC) else None
++        qsl_r = _rsrc(qsl_ptr) if fx.const_expr(IS_VARLEN) else None
++        blst_r = _rsrc(blst_ptr) if fx.const_expr(IS_APC) else None
++        isi_r = _rsrc(isi_ptr) if fx.const_expr(IS_APC) else None
++        # x / out / conv_state are the ones whose offsets scale with the batch and
++        # the cache size, so their descriptors are built further down, once the
++        # sequence-level part of their address is known.
++
++        tid = fx.Int32(fx.thread_idx.x)
++        idx_seq = fx.Int32(fx.block_idx.x)
++        pid_y = fx.Int32(fx.block_idx.y)
++
++        # ============ sequence-level work, shared by the CPT channels ========
++
++        # Cache line(s) for this sequence. Without APC one index serves both the
++        # history load and the write-back; with APC conv_state_indices is 2D and
++        # the ends differ, the history coming from the block the state was last
++        # computed into and the rolled window going to the block scheduled for
++        # this step, which is what makes a prefix-cached block copy-on-write.
++        # Loaded scalar: the result reaches a descriptor base, which must be
++        # uniform.
++        def _cache_line(block_offset):
++            return fx.Int32(
++                buffer_ops.buffer_load(
++                    csi_r, block_offset, vec_width=1, dtype=fx.Int32, is_scalar=True
++                )
++            )
++
++        # Spelled as a branch rather than adding an index that is zero when APC
++        # is off, so the offset expression stays byte-identical in that case.
++        if fx.const_expr(IS_APC):
++            init_i = fx.Int32(
++                buffer_ops.buffer_load(
++                    isi_r, idx_seq, vec_width=1, dtype=fx.Int32, is_scalar=True
++                )
++            )
++            last_i = fx.Int32(
++                buffer_ops.buffer_load(
++                    blst_r, idx_seq, vec_width=1, dtype=fx.Int32, is_scalar=True
++                )
++            )
++            in_coord = _cache_line(idx_seq * scsi + init_i)
++            out_coord = _cache_line(idx_seq * scsi + last_i)
++        else:
++            in_coord = _cache_line(idx_seq * scsi)
++            out_coord = in_coord
++
++        # Packed layout: this sequence owns x[qs:qe], a runtime count bounded by
++        # the compile-time S. Upstream shrinks state_len by the same slack, which
++        # is why VAL stays constant and only the window tail and output need
++        # runtime bounds.
++        if fx.const_expr(IS_VARLEN):
++            qs = fx.Int32(
++                buffer_ops.buffer_load(
++                    qsl_r, idx_seq, vec_width=1, dtype=fx.Int32, is_scalar=True
++                )
++            )
++            qe = fx.Int32(
++                buffer_ops.buffer_load(
++                    qsl_r,
++                    idx_seq + 1,
++                    vec_width=1,
++                    dtype=fx.Int32,
++                    is_scalar=True,
++                )
++            )
++            s_len = qe - qs
++            # An empty slot stores nothing but still issues its loads, so aim
++            # them at the start of the tensor: its own qs can sit one past the
++            # last token when it trails the batch.
++            nonempty = s_len > 0
++            qs_eff = nonempty.select(qs, fx.Int32(0))
++            tok_hi = nonempty.select(s_len - 1, fx.Int32(0))
++            x_seq_idx, x_seq_stride = qs_eff, sx_tok
++            o_seq_idx, o_seq_stride = qs_eff, so_tok
++        else:
++            s_len = fx.Int32(S)
++            x_seq_idx, x_seq_stride = idx_seq, sx_seq
++            o_seq_idx, o_seq_stride = idx_seq, so_seq
++
++        x_a = _addr_at(x_ptr, x_seq_idx, x_seq_stride)
++        o_a = _addr_at(o_ptr, o_seq_idx, o_seq_stride)
++        cs_a = _addr_at(cs_ptr, in_coord, scs_seq)
++        cs_out_a = _addr_at(cs_ptr, out_coord, scs_seq) if IS_APC else cs_a
++
++        # rollback point: spec -> num_accepted - 1, decode -> 0. Left per-lane
++        # rather than scalar, since it never reaches a descriptor base.
++        if fx.const_expr(IS_SPEC):
++            nacc = fx.Int32(
++                buffer_ops.buffer_load(nacc_r, idx_seq, vec_width=1, dtype=fx.Int32)
++            )
++            offset_dyn = nacc - 1
++            if fx.const_expr(IS_VARLEN):
++                # Nothing constrains an empty slot's accept count: upstream
++                # returns before reading it. Loads here are unconditional and
++                # only the stores are guarded, so pin the offset rather than
++                # address conv_state with whatever the padding holds.
++                offset_dyn = (s_len > 0).select(offset_dyn, fx.Int32(0))
++        else:
++            offset_dyn = fx.Int32(0)
++
++        # ================= per-channel work ==================================
++        def _channel(gfeat):
++            # active guard: valid feature, in-range cache line, non-null block.
++            feat_ok = gfeat < dim
++            active = feat_ok & (in_coord < num_cache_lines)
++            if fx.const_expr(HAS_NULL_BLOCK):
++                active = active & (in_coord != null_block_id)
++            if fx.const_expr(IS_VARLEN):
++                # An empty slot in the packed batch is skipped whole, as upstream
++                # returns before it writes anything.
++                active = active & (s_len > 0)
++
++            # Both cache coordinates already sit in their descriptor bases, so
++            # what is left is the per-channel term, shared by read and write.
++            cs_base = gfeat * scs_dim
++            x_base = gfeat * sx_dim
++            o_base = gfeat * so_dim
++
++            # ============ PHASE 1: issue ALL loads up front ==================
++
++            # The S new x tokens, loaded once and reused for both the rolled
++            # conv_state slots and the convolution.
++            x_raw = []
++            for tok in fx.range_constexpr(S):
++                if fx.const_expr(IS_VARLEN and tok > 0):
++                    # Past this sequence's tokens the value is unused (its
++                    # consumers are store-guarded) but the address must stay
++                    # inside the packed tensor, so clamp rather than mask. Token 0
++                    # needs no clamp, tok_hi being 0 when the slot is empty.
++                    tok_idx = (fx.Int32(tok) < s_len).select(fx.Int32(tok), tok_hi)
++                else:
++                    tok_idx = fx.Int32(tok)
++                off = x_base + tok_idx * sx_tok
++                x_raw.append(_load(x_a, off))
++
++            # STEP 4 weights (raw) + optional bias (raw)
++            w_base = gfeat * sw_dim
++            if fx.const_expr(WEIGHT_VEC):
++                wv = _load(w_ptr, w_base, W)
++                w_raw = [wv[j] for j in fx.range_constexpr(W)]
++            else:
++                w_raw = []
++                for j in fx.range_constexpr(W):
++                    off = w_base + fx.Int32(j) * sw_width
++                    w_raw.append(_load(w_ptr, off))
++            if fx.const_expr(HAS_BIAS):
++                bias_raw = _load(bias_ptr, gfeat)
++
++            # ---- loads needing cs_base and offset_dyn ------------------------
++            # STEP 1 history: W-1 taps starting at conv_state[offset + 0].
++            col_raw = []
++            for k in fx.range_constexpr(W - 1):
++                off = cs_base + (offset_dyn + fx.Int32(k)) * scs_tok
++                col_raw.append(_load(cs_a, off))
++
++            if fx.const_expr(RUNTIME_SHIFT):
++                roll_raw = []
++                for t in fx.range_constexpr(VAL):
++                    off = cs_base + (offset_dyn + s_len + fx.Int32(t)) * scs_tok
++                    roll_raw.append(_load(cs_a, off))
++
++            # STEP 2 needs no loads of its own. A rolled slot reads
++            # conv_state[offset + SHIFT + t], and the roll condition bounds that
++            # to offset + (W-2), which col_raw already holds -- so the store below
++            # reuses col_raw[SHIFT + t] instead of re-reading.
++
++            # ============ PHASE 2: convert + convolution =====================
++            cols = [c.to(fx.Float32) for c in col_raw]
++            w_col = [w.to(fx.Float32) for w in w_raw]
++            xt = [v.to(fx.Float32) for v in x_raw]
++            if fx.const_expr(HAS_BIAS):
++                bias_f = bias_raw.to(fx.Float32)
++            else:
++                bias_f = fx.Float32(0.0)
++
++            # ---- STEP 5: running causal convolution over the S tokens -------
++            window = list(cols)  # W-1 f32 history taps
++            o_vals = []
++            for idx_token in fx.range_constexpr(S):
++                win = window + [xt[idx_token]]  # W taps: [hist..., current]
++                acc = bias_f
++                for j in fx.range_constexpr(W):
++                    acc = acc + w_col[j] * win[j]
++                if fx.const_expr(SILU):
++                    # Explicit afn lowers to the native exp2 used by the Triton
++                    # oracles, keeping the parity suite bit-exact.
++                    f32_ty = fx.Float32.ir_type
++                    ex = fx.exp2(acc * fx.Float32(-_LOG2E), fastmath="afn")
++                    acc = acc * fx.Float32(rocdl.rcp(f32_ty, fx.Float32(1.0) + ex))
++                o_vals.append(acc.to(elem_dtype))
++                window = win[1:]  # slide the register window left by one
++
++            # ============ PHASE 3: guarded stores ============================
++            # Rolled window slot t: history below VAL (col_raw, or roll_raw when
++            # the slide is only known at runtime), new x token at or above it.
++            cs_vals = []
++            for t in fx.range_constexpr(ST):
++                if fx.const_expr((t + S) >= ST):
++                    cs_vals.append(x_raw[t - VAL])
++                elif fx.const_expr(RUNTIME_SHIFT):
++                    cs_vals.append(roll_raw[t])
++                else:
++                    cs_vals.append(col_raw[SHIFT + t])
++
++            if fx.const_expr(IS_VARLEN):
++                # Only VAL + s_len slots and s_len outputs belong to this
++                # sequence and the rest must keep what was there, so every store
++                # is predicated and the vectorized runs do not apply. The first
++                # VAL slots come from history and are always in range.
++                for t in fx.range_constexpr(ST):
++                    keep = (
++                        active
++                        if fx.const_expr(t < VAL)
++                        else active & (fx.Int32(t - VAL) < s_len)
++                    )
++                    if keep:
++                        _store(
++                            cs_out_a,
++                            cs_base + fx.Int32(t) * scs_tok,
++                            cs_vals[t],
++                        )
++                for t in fx.range_constexpr(S):
++                    keep = (
++                        active
++                        if fx.const_expr(t == 0)
++                        else active & (fx.Int32(t) < s_len)
++                    )
++                    if keep:
++                        _store(o_a, o_base + fx.Int32(t) * so_tok, o_vals[t])
++            elif active:
++                _store_run(cs_vals, cs_out_a, cs_base, scs_tok, ST, CS_VEC)
++                _store_run(o_vals, o_a, o_base, so_tok, S, O_VEC)
++
++        for c in fx.range_constexpr(CPT):
++            _channel(pid_y * fx.Int32(BN * CPT) + fx.Int32(c * BN) + tid)
++
++    @flyc.jit
++    def launch(
++        x_ptr: fx.Int64,
++        w_ptr: fx.Int64,
++        bias_ptr: fx.Int64,
++        cs_ptr: fx.Int64,
++        csi_ptr: fx.Int64,
++        nacc_ptr: fx.Int64,
++        qsl_ptr: fx.Int64,
++        blst_ptr: fx.Int64,
++        isi_ptr: fx.Int64,
++        o_ptr: fx.Int64,
++        dim: fx.Int32,
++        num_cache_lines: fx.Int32,
++        null_block_id: fx.Int32,
++        sx_seq: fx.Int32,
++        sx_dim: fx.Int32,
++        sx_tok: fx.Int32,
++        sw_dim: fx.Int32,
++        sw_width: fx.Int32,
++        scs_seq: fx.Int32,
++        scs_dim: fx.Int32,
++        scs_tok: fx.Int32,
++        scsi: fx.Int32,
++        so_seq: fx.Int32,
++        so_dim: fx.Int32,
++        so_tok: fx.Int32,
++        batch: fx.Int32,
++        grid_y_dim: fx.Int32,
++        stream: fx.Stream,
++    ):
++        update_kernel(
++            x_ptr,
++            w_ptr,
++            bias_ptr,
++            cs_ptr,
++            csi_ptr,
++            nacc_ptr,
++            qsl_ptr,
++            blst_ptr,
++            isi_ptr,
++            o_ptr,
++            dim,
++            num_cache_lines,
++            null_block_id,
++            sx_seq,
++            sx_dim,
++            sx_tok,
++            sw_dim,
++            sw_width,
++            scs_seq,
++            scs_dim,
++            scs_tok,
++            scsi,
++            so_seq,
++            so_dim,
++            so_tok,
++        ).launch(grid=(batch, grid_y_dim, 1), block=(BN, 1, 1), stream=stream)
++
++    launch._bn = BN
++    launch._cpt = CPT
++    launch._state_len = ST
++    launch._seqlen = S
++    return launch
++
++
++@functools.cache
++def compile_causal_conv1d_update(
++    width: int,
++    seqlen: int,
++    has_bias: bool,
++    silu: bool,
++    is_spec_decoding: bool,
++    has_null_block: bool,
++    block_n: int,
++    dtype_str: str,
++    weight_contig: bool,
++    cs_vec: bool,
++    o_vec: bool,
++    channels_per_thread: int,
++    is_apc_enabled: bool = False,
++    is_varlen: bool = False,
++):
++    """Memoized :func:`build_causal_conv1d_update_module`."""
++    return build_causal_conv1d_update_module(
++        width,
++        seqlen,
++        has_bias,
++        silu,
++        is_spec_decoding,
++        has_null_block,
++        block_n,
++        dtype_str,
++        weight_contig,
++        cs_vec,
++        o_vec,
++        channels_per_thread,
++        is_apc_enabled,
++        is_varlen,
++    )
++
++
++def build_causal_conv1d_update_sglang_module(
++    width: int,
++    seqlen: int,
++    has_bias: bool,
++    silu: bool,
++    is_spec_decoding: bool,
++    has_null_block: bool,
++    block_n: int = 256,
++    dtype_str: str = "bf16",
++    weight_contig: bool = True,
++    cs_vec: bool = False,
++    o_vec: bool = False,
++    i_vec: bool = False,
++    save_intermediate: bool = False,
++    save_stream: bool = False,
++    has_tree: bool = False,
++    channels_per_thread: int = 1,
++):
++    """Build a FlyDSL SGLang-flavoured conv1d-update kernel for a fixed config.
++
++    ``seqlen`` is the number of tokens processed per sequence (``1`` for plain
++    decode, ``1 + K`` for verify) and is baked in as a compile-time constant,
++    exactly like SGLang's ``seqlen: tl.constexpr``.
++    """
++    assert 2 <= width <= 4, "SGLang's kernel only implements width 2/3/4"
++    assert seqlen >= 1
++
++    W = width
++    S = seqlen
++    BN = block_n
++    CPT = int(channels_per_thread)
++    HAS_BIAS = bool(has_bias)
++    SILU = bool(silu)
++    IS_SPEC = bool(is_spec_decoding)
++    HAS_NULL_BLOCK = bool(has_null_block)
++    SAVE_INTER = bool(save_intermediate)
++    # Same snapshot without the aliasing: consecutive windows overlap in W-2 taps,
++    # so against SGLang's deduplicated layout the per-step stores would write
++    # every address W-1 times. This walks the run once for identical bytes. The
++    # wrapper picks the mode from the snapshot's strides.
++    SAVE_STREAM = bool(save_stream)
++    assert not (SAVE_INTER and SAVE_STREAM), "pick one snapshot representation"
++    SAVE_ANY = SAVE_INTER or SAVE_STREAM
++    TREE = bool(has_tree)
++
++    # Effective conv_state window length (matches the SGLang wrapper):
++    #   spec  -> width - 1 + (seqlen - 1)   (history + K candidate slots)
++    #   decode-> width - 1
++    ST = (W - 1 + (S - 1)) if IS_SPEC else (W - 1)
++    VAL = ST - S  # tokens before the first x column enters the rolled window
++    SHIFT = 1 if IS_SPEC else S  # conv_state slide, per SGLang's STEP 2
++
++    # History columns 1..W-2 followed by the S new tokens: the union of every
++    # per-step window, laid out so step t's window is positions t .. t+W-2.
++    STREAM_LEN = S + W - 2
++
++    # One vector load for a channel's W taps; width 3 keeps the scalar path.
++    WEIGHT_VEC = bool(weight_contig) and W in (2, 4)
++    CS_VEC = bool(cs_vec)
++    O_VEC = bool(o_vec)
++    I_VEC = bool(i_vec)
++
++    @flyc.kernel
++    def update_kernel(
++        x_ptr: fx.Int64,
++        w_ptr: fx.Int64,
++        bias_ptr: fx.Int64,
++        cs_ptr: fx.Int64,
++        csi_ptr: fx.Int64,
++        nacc_ptr: fx.Int64,
++        o_ptr: fx.Int64,
++        inter_ptr: fx.Int64,
++        isi_ptr: fx.Int64,
++        rnt_ptr: fx.Int64,
++        rns_ptr: fx.Int64,
++        rpt_ptr: fx.Int64,
++        dim: fx.Int32,
++        num_cache_lines: fx.Int32,
++        null_block_id: fx.Int32,
++        sx_seq: fx.Int32,
++        sx_dim: fx.Int32,
++        sx_tok: fx.Int32,
++        sw_dim: fx.Int32,
++        sw_width: fx.Int32,
++        scs_seq: fx.Int32,
++        scs_dim: fx.Int32,
++        scs_tok: fx.Int32,
++        scsi: fx.Int32,
++        so_seq: fx.Int32,
++        so_dim: fx.Int32,
++        so_tok: fx.Int32,
++        si_seq: fx.Int32,
++        si_step: fx.Int32,
++        si_dim: fx.Int32,
++        si_win: fx.Int32,
++        sisi: fx.Int32,
++        srnt_seq: fx.Int32,
++        srnt_tok: fx.Int32,
++        srns_seq: fx.Int32,
++        srns_tok: fx.Int32,
++        srpt_seq: fx.Int32,
++        srpt_tok: fx.Int32,
++    ):
++        elem_dtype = fx.BFloat16 if dtype_str == "bf16" else fx.Float16
++        _load, _store, _store_run = _make_buffer_io(elem_dtype)
++
++        def _load_i32(rsrc, off, is_scalar=False):
++            return fx.Int32(
++                buffer_ops.buffer_load(
++                    rsrc, off, vec_width=1, dtype=fx.Int32, is_scalar=is_scalar
++                )
++            )
++
++        # Only the descriptors actually used; the rest are dummy pointers. The
++        # index buffers come first: the data views below are based off the cache
++        # lines these carry.
++        csi_r = _rsrc(csi_ptr)
++        nacc_r = _rsrc(nacc_ptr) if fx.const_expr(IS_SPEC) else None
++        isi_r = _rsrc(isi_ptr) if fx.const_expr(SAVE_ANY) else None
++        rnt_r = _rsrc(rnt_ptr) if fx.const_expr(TREE) else None
++        rns_r = _rsrc(rns_ptr) if fx.const_expr(TREE) else None
++        rpt_r = _rsrc(rpt_ptr) if fx.const_expr(TREE) else None
++
++        tid = fx.Int32(fx.thread_idx.x)
++        idx_seq = fx.Int32(fx.block_idx.x)
++        pid_y = fx.Int32(fx.block_idx.y)
++
++        # ============ channel-independent prologue (shared by CPT lanes) =====
++        in_coord = _load_i32(csi_r, idx_seq * scsi, is_scalar=not IS_SPEC)
++
++        seq_ok = in_coord < num_cache_lines
++        if fx.const_expr(HAS_NULL_BLOCK):
++            seq_ok = seq_ok & (in_coord != null_block_id)
++
++        # A descriptor base must be uniform, and verify's per-lane copy above
++        # cannot feed one, so the base takes a scalar copy while the predicate
++        # keeps reading the per-lane value.
++        cs_line = (
++            _load_i32(csi_r, idx_seq * scsi, is_scalar=True)
++            if fx.const_expr(IS_SPEC)
++            else in_coord
++        )
++        x_a = _addr_at(x_ptr, idx_seq, sx_seq)
++        o_a = _addr_at(o_ptr, idx_seq, so_seq)
++        cs_a = _addr_at(cs_ptr, cs_line, scs_seq)
++
++        # rollback point: spec -> num_accept_tokens - 1, decode -> 0.
++        if fx.const_expr(IS_SPEC):
++            offset_dyn = _load_i32(nacc_r, idx_seq) - fx.Int32(1)
++        else:
++            offset_dyn = fx.Int32(0)
++
++        if fx.const_expr(SAVE_ANY):
++            # Scalar because its only use is a descriptor base.
++            inter_coord = _load_i32(isi_r, idx_seq * sisi, is_scalar=True)
++            inter_a = _addr_at(inter_ptr, inter_coord, si_seq)
++
++        # ---- EAGLE tree: parent map + per-token tap chain -------------------
++        # Channel-independent, so built once here; the per-channel loop below only
++        # turns the tap indices into loads.
++        if fx.const_expr(TREE):
++            rnt_base = idx_seq * srnt_seq
++            rns_base = idx_seq * srns_seq
++            rnt_v = [
++                _load_i32(rnt_r, rnt_base + fx.Int32(t) * srnt_tok)
++                for t in fx.range_constexpr(S)
++            ]
++            rns_v = [
++                _load_i32(rns_r, rns_base + fx.Int32(t) * srns_tok)
++                for t in fx.range_constexpr(S)
++            ]
++
++            par = [fx.Int32(0) for _ in fx.range_constexpr(S)]
++
++            def _par_gather(idx):
++                """parent[idx] for a runtime idx, as a select chain."""
++                got = par[0]
++                for k in fx.range_constexpr(S):
++                    if fx.const_expr(k > 0):
++                        got = (idx == fx.Int32(k)).select(par[k], got)
++                return got
++
++            # chain[t] entry j says how tap j+1 is reached from tap j: the parent
++            # x token, or a history column once the walk leaves this chunk.
++            chain = []
++            for t in fx.range_constexpr(S):
++                # A child's parent is the current token, a sibling inherits it.
++                # -1 never matches a slot index, so the guard folds into the test.
++                for k in fx.range_constexpr(S):
++                    par[k] = (rnt_v[t] == fx.Int32(k)).select(fx.Int32(t), par[k])
++                p_cur = par[t]
++                for k in fx.range_constexpr(S):
++                    par[k] = (rns_v[t] == fx.Int32(k)).select(p_cur, par[k])
++
++                steps = []
++                cur = fx.Int32(t)
++                cur_const = t  # None once the walk depends on runtime parents
++                for _j in fx.range_constexpr(W - 1):
++                    if fx.const_expr(cur_const is not None):
++                        if fx.const_expr(cur_const > 0):
++                            pidx = par[cur_const]
++                            steps.append((True, pidx, None))
++                            cur, cur_const = pidx, None
++                        else:
++                            # Token 0 and below only ever read history columns.
++                            steps.append((False, None, cur_const))
++                            cur_const = cur_const - 1
++                            cur = fx.Int32(cur_const)
++                    else:
++                        cond = cur > fx.Int32(0)
++                        pidx = _par_gather(cur)
++                        steps.append((cond, pidx, cur))
++                        cur = cond.select(pidx, cur - fx.Int32(1))
++                chain.append(steps)
++
++        # ================= per-channel work ==================================
++        def _channel(gfeat):
++            active = (gfeat < dim) & seq_ok
++
++            cs_base = gfeat * scs_dim
++            x_base = gfeat * sx_dim
++            o_base = gfeat * so_dim
++
++            # ============ PHASE 1: issue ALL loads up front ==================
++            x_raw = [
++                _load(x_a, x_base + fx.Int32(tok) * sx_tok)
++                for tok in fx.range_constexpr(S)
++            ]
++
++            w_base = gfeat * sw_dim
++            if fx.const_expr(WEIGHT_VEC):
++                wv = fx.Vector(_load(w_ptr, w_base, W))
++                w_raw = [wv[j] for j in fx.range_constexpr(W)]
++            else:
++                w_raw = [
++                    _load(w_ptr, w_base + fx.Int32(j) * sw_width)
++                    for j in fx.range_constexpr(W)
++                ]
++
++            if fx.const_expr(HAS_BIAS):
++                bias_raw = _load(bias_ptr, gfeat)
++
++            # STEP 1 history columns, starting at conv_state[offset + 0].
++            col_raw = [
++                _load(cs_a, cs_base + (offset_dyn + fx.Int32(k)) * scs_tok)
++                for k in fx.range_constexpr(W - 1)
++            ]
++
++            # Tree taps live at runtime indices, so they cannot join the static
++            # batch above; issue them right after so they still overlap.
++            if fx.const_expr(TREE):
++                tree_x = []
++                for t in fx.range_constexpr(S):
++                    per_tok = []
++                    for j in fx.range_constexpr(W - 1):
++                        _cond, pidx, _hist = chain[t][j]
++                        if fx.const_expr(pidx is None):
++                            per_tok.append(None)
++                        else:
++                            per_tok.append(_load(x_a, x_base + pidx * sx_tok))
++                    tree_x.append(per_tok)
++
++            # ================= PHASE 2: convert + convolution ================
++            cols = [c.to(fx.Float32) for c in col_raw]
++            w_col = [w.to(fx.Float32) for w in w_raw]
++            xt = [v.to(fx.Float32) for v in x_raw]
++            bias_f = (
++                bias_raw.to(fx.Float32) if fx.const_expr(HAS_BIAS) else fx.Float32(0.0)
++            )
++
++            def _mac(acc, w, v):
++                # SGLang keeps only the accumulator in fp32, so each product is
++                # rounded to the input dtype before it is added.
++                return acc + (w * v).to(elem_dtype).to(fx.Float32)
++
++            def _silu(acc):
++                # The afn exp2 takes the same native path as above.
++                f32_ty = fx.Float32.ir_type
++                ex = fx.exp2(acc * fx.Float32(-_LOG2E), fastmath="afn")
++                return acc * fx.Float32(rocdl.rcp(f32_ty, fx.Float32(1.0) + ex))
++
++            def _hist(cur, cur_const):
++                """History column feeding a tap that left the current chunk.
++
++                ``cur == 0`` picks the newest history column, ``-1`` the one
++                before it, and anything older saturates at the oldest column.
++                """
++                if fx.const_expr(cur_const is not None):
++                    return cols[max(W - 2 + cur_const, 0)]
++                got = cols[0]
++                for cval in fx.range_constexpr(-(W - 3), 1):
++                    got = (cur == fx.Int32(cval)).select(cols[W - 2 + cval], got)
++                return got
++
++            inter_vals = []  # per token: the W-1 window slots to snapshot
++            o_vals = []
++
++            if fx.const_expr(TREE):
++                # Convolve along the parent chain: itself * w[W-1],
++                # parent * w[W-2], grand-parent * w[W-3], ...
++                for t in fx.range_constexpr(S):
++                    acc = bias_f
++                    tap = xt[t]
++                    slots = [None] * (W - 1)
++                    for j in fx.range_constexpr(W):
++                        acc = _mac(acc, w_col[W - 1 - j], tap)
++                        if fx.const_expr(SAVE_INTER and (W - j - 2) >= 0):
++                            slots[W - j - 2] = tap
++                        if fx.const_expr(j < W - 1):
++                            cond, _pidx, hist_cur = chain[t][j]
++                            if fx.const_expr(cond is True):
++                                tap = tree_x[t][j].to(fx.Float32)
++                            elif fx.const_expr(cond is False):
++                                tap = _hist(None, hist_cur)
++                            else:
++                                tap = cond.select(
++                                    tree_x[t][j].to(fx.Float32),
++                                    _hist(hist_cur, None),
++                                )
++                    if fx.const_expr(SILU):
++                        acc = _silu(acc)
++                    o_vals.append(acc.to(elem_dtype))
++                    inter_vals.append(slots)
++            else:
++                # Chain: a register window that slides left by one per token.
++                window = list(cols)
++                for idx_token in fx.range_constexpr(S):
++                    win = window + [xt[idx_token]]  # W taps: [hist..., current]
++                    acc = bias_f
++                    for j in fx.range_constexpr(W):
++                        acc = _mac(acc, w_col[j], win[j])
++                    if fx.const_expr(SILU):
++                        acc = _silu(acc)
++                    o_vals.append(acc.to(elem_dtype))
++                    window = win[1:]
++                    inter_vals.append(list(window))
++
++            # ================= PHASE 3: guarded stores =======================
++            # Rolled window slot t: history while t + S < ST, else the new x
++            # token. The roll condition bounds the history index to W-2, which
++            # col_raw already holds, so no slot needs a re-read.
++            cs_vals = [
++                col_raw[SHIFT + t] if fx.const_expr((t + S) < ST) else x_raw[t - VAL]
++                for t in fx.range_constexpr(ST)
++            ]
++
++            if active:
++                _store_run(cs_vals, cs_a, cs_base, scs_tok, ST, CS_VEC)
++                _store_run(o_vals, o_a, o_base, so_tok, S, O_VEC)
++
++                if fx.const_expr(SAVE_STREAM):
++                    # Every tap any token's window can reach, in one run. History
++                    # slot 0 is the only column no window reaches, so dropping it
++                    # lines the stream up with conv_state's rolled layout.
++                    _store_run(
++                        [col_raw[k] for k in fx.range_constexpr(1, W - 1)] + x_raw,
++                        inter_a,
++                        gfeat * si_dim,
++                        si_win,
++                        STREAM_LEN,
++                        I_VEC,
++                    )
++
++                if fx.const_expr(SAVE_INTER):
++                    i_base = gfeat * si_dim
++                    for t in fx.range_constexpr(S):
++                        row = i_base + fx.Int32(t) * si_step
++                        _store_run(
++                            [v.to(elem_dtype) for v in inter_vals[t]],
++                            inter_a,
++                            row,
++                            si_win,
++                            W - 1,
++                            I_VEC,
++                        )
++
++        for c in fx.range_constexpr(CPT):
++            _channel(pid_y * fx.Int32(BN * CPT) + fx.Int32(c * BN) + tid)
++
++        # The fused parent map is channel-independent; one lane writes it.
++        if fx.const_expr(TREE):
++            lane0 = (tid == 0) & (pid_y == 0)
++            if lane0 & seq_ok:
++                rpt_base = idx_seq * srpt_seq
++                for k in fx.range_constexpr(S):
++                    buffer_ops.buffer_store(
++                        par[k], rpt_r, rpt_base + fx.Int32(k) * srpt_tok
++                    )
++
++    @flyc.jit
++    def launch(
++        x_ptr: fx.Int64,
++        w_ptr: fx.Int64,
++        bias_ptr: fx.Int64,
++        cs_ptr: fx.Int64,
++        csi_ptr: fx.Int64,
++        nacc_ptr: fx.Int64,
++        o_ptr: fx.Int64,
++        inter_ptr: fx.Int64,
++        isi_ptr: fx.Int64,
++        rnt_ptr: fx.Int64,
++        rns_ptr: fx.Int64,
++        rpt_ptr: fx.Int64,
++        dim: fx.Int32,
++        num_cache_lines: fx.Int32,
++        null_block_id: fx.Int32,
++        sx_seq: fx.Int32,
++        sx_dim: fx.Int32,
++        sx_tok: fx.Int32,
++        sw_dim: fx.Int32,
++        sw_width: fx.Int32,
++        scs_seq: fx.Int32,
++        scs_dim: fx.Int32,
++        scs_tok: fx.Int32,
++        scsi: fx.Int32,
++        so_seq: fx.Int32,
++        so_dim: fx.Int32,
++        so_tok: fx.Int32,
++        si_seq: fx.Int32,
++        si_step: fx.Int32,
++        si_dim: fx.Int32,
++        si_win: fx.Int32,
++        sisi: fx.Int32,
++        srnt_seq: fx.Int32,
++        srnt_tok: fx.Int32,
++        srns_seq: fx.Int32,
++        srns_tok: fx.Int32,
++        srpt_seq: fx.Int32,
++        srpt_tok: fx.Int32,
++        batch: fx.Int32,
++        grid_y_dim: fx.Int32,
++        stream: fx.Stream,
++    ):
++        update_kernel(
++            x_ptr,
++            w_ptr,
++            bias_ptr,
++            cs_ptr,
++            csi_ptr,
++            nacc_ptr,
++            o_ptr,
++            inter_ptr,
++            isi_ptr,
++            rnt_ptr,
++            rns_ptr,
++            rpt_ptr,
++            dim,
++            num_cache_lines,
++            null_block_id,
++            sx_seq,
++            sx_dim,
++            sx_tok,
++            sw_dim,
++            sw_width,
++            scs_seq,
++            scs_dim,
++            scs_tok,
++            scsi,
++            so_seq,
++            so_dim,
++            so_tok,
++            si_seq,
++            si_step,
++            si_dim,
++            si_win,
++            sisi,
++            srnt_seq,
++            srnt_tok,
++            srns_seq,
++            srns_tok,
++            srpt_seq,
++            srpt_tok,
++        ).launch(grid=(batch, grid_y_dim, 1), block=(BN, 1, 1), stream=stream)
++
++    launch._bn = BN
++    launch._cpt = CPT
++    launch._state_len = ST
++    launch._seqlen = S
++    return launch
++
++
++@functools.cache
++def compile_causal_conv1d_update_sglang(
++    width: int,
++    seqlen: int,
++    has_bias: bool,
++    silu: bool,
++    is_spec_decoding: bool,
++    has_null_block: bool,
++    block_n: int,
++    dtype_str: str,
++    weight_contig: bool,
++    cs_vec: bool,
++    o_vec: bool,
++    i_vec: bool,
++    save_intermediate: bool,
++    save_stream: bool,
++    has_tree: bool,
++    channels_per_thread: int,
++):
++    """Memoized :func:`build_causal_conv1d_update_sglang_module`."""
++    return build_causal_conv1d_update_sglang_module(
++        width,
++        seqlen,
++        has_bias,
++        silu,
++        is_spec_decoding,
++        has_null_block,
++        block_n,
++        dtype_str,
++        weight_contig,
++        cs_vec,
++        o_vec,
++        i_vec,
++        save_intermediate,
++        save_stream,
++        has_tree,
++        channels_per_thread,
++    )
+diff --git a/kernels/aiter/kernels/kda_mtp.py b/kernels/aiter/kernels/kda_mtp.py
+new file mode 100644
+index 0000000..8dbb727
+--- /dev/null
++++ b/kernels/aiter/kernels/kda_mtp.py
+@@ -0,0 +1,857 @@
++# SPDX-License-Identifier: MIT
++# flybench: this benchmark's own KDA (Kimi delta attention) speculative-verify recurrence: aiter's FlyDSL GDN MTP
++# kernel (kernels/gdr_decode.py create_vk_gdr_mtp_kernel at aiter 7a8a0a37) with KDA's per-channel lower-bounded gate
++# in place of GDN's per-head softplus gate. Everything else (both MTP contracts, snapshots, l2norm, tiling) is aiter's.
++# SPDX-License-Identifier: MIT
++# Copyright (C) 2024-2026, Advanced Micro Devices, Inc. All rights reserved.
++
++import functools
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++from flydsl.expr import const_expr, range_constexpr, rocdl
++from flydsl.expr.typing import T
++
++from .gdr_common import _gview, _load_vec, _store_vec
++from .kernels_common import LOG2E as _LOG2E
++from .tensor_shim import _to_raw
++
++
++def _gview64(tensor, base, shape, stride):
++    """Like :func:`_gview`, but ``base`` holds past a 32-bit offset.
++
++    Shifting the descriptor pointer instead can land the term in the
++    descriptor's own 32-bit offset and wrap silently; building the descriptor
++    off an already-shifted global pointer keeps it 64-bit.
++    """
++    it = fx.add_offset(fx.get_iter(tensor), base)
++    return fx.Tensor(
++        fx.make_view(fx.rocdl.make_buffer_ptr(it), fx.make_layout(shape, stride))
++    )
++
++
++def _fast_exp(x):
++    return fx.exp2(fx.Float32(x) * _LOG2E, fastmath="afn")
++
++
++NT_STORE = 2
++
++MTP_MODE_CHAIN = "chain"
++MTP_MODE_SNAPSHOT = "snapshot"
++
++
++@functools.lru_cache(maxsize=1024)
++def create_vk_kda_mtp_kernel(
++    dtype: str,
++    A_log_dtype: str,
++    state_dtype: str,
++    inter_dtype: str,
++    seq_length: int,
++    num_k_heads: int,
++    num_v_heads: int,
++    head_k_dim: int,
++    head_v_dim: int,
++    q_strides: tuple,
++    k_strides: tuple,
++    v_strides: tuple,
++    state_strides: tuple,
++    a_strides: tuple,
++    b_strides: tuple,
++    si_strides: tuple,
++    inter_strides: tuple,
++    parent_strides: tuple,
++    use_qk_l2norm: bool,
++    mode: str,
++    has_tree: bool = False,
++    disable_state_update: bool = False,
++    softplus_beta: float = 1.0,
++    softplus_threshold: float = 20.0,
++    lower_bound: float = -5.0,
++    NUM_BLOCKS_PER_V_DIM: int = 1,
++    NUM_WARPS: int = 4,
++    WARP_THREADS_K: int = 8,
++    # Unused here; a parameter so it joins the cache key.
++    WAVES_PER_EU: int = 0,
++    min_live_slot: int = 0,
++):
++    """Gated delta rule over a speculative draft window.
++
++    Undoing a rejected token needs a rollback point and a per-token record;
++    ``mode`` picks whose contract to follow.
++
++    ``MTP_MODE_CHAIN`` is vLLM's: rollback at
++    ``state_indices[n, num_accepted - 1]``, and every token checkpoints into
++    ``state_indices[n, t]``, the last of which is the final store.
++
++    ``MTP_MODE_SNAPSHOT`` is SGLang's: rollback at ``state_indices[n]``, record
++    in ``intermediate_states_buffer``. ``has_tree`` makes the draft an EAGLE
++    tree, each token restarting from its parent's snapshot;
++    ``disable_state_update`` suppresses the write-back.
++    """
++    assert mode in (MTP_MODE_CHAIN, MTP_MODE_SNAPSHOT), f"unknown MTP mode {mode!r}"
++    assert min_live_slot in (0, 1)
++    CHAIN = mode == MTP_MODE_CHAIN
++    SNAPSHOT = not CHAIN
++    TREE = bool(has_tree)
++    NO_STATE_WRITE = bool(disable_state_update)
++    assert not TREE or SNAPSHOT, "the EAGLE tree is the snapshot mode's"
++    assert not TREE or len(inter_strides) == 5, "tree needs a snapshot buffer"
++    SAVE_INTER = SNAPSHOT and len(inter_strides) == 5
++
++    # Only an f32 snapshot reloads exactly; a narrower one rounds.
++    LOSSLESS_SNAPSHOT = TREE and "f32" in inter_dtype
++
++    SCALE_VALUE = float(1.0 / (float(head_k_dim) ** 0.5))
++    WARP_THREADS_V = 64 // WARP_THREADS_K
++
++    if "f32" in state_dtype:
++        VALUES_PER_THREAD_K = 4  # 16B
++    else:
++        VALUES_PER_THREAD_K = 8  # 16B
++
++    _NUM_BY_DTYPE = {"f32": fx.Float32, "f16": fx.Float16, "bf16": fx.BFloat16}
++    data_num = _NUM_BY_DTYPE[dtype]
++    A_log_num = _NUM_BY_DTYPE[A_log_dtype]
++    state_num = _NUM_BY_DTYPE[state_dtype]
++    inter_num = _NUM_BY_DTYPE[inter_dtype]
++
++    WARP_SIZE = WARP_THREADS_V * WARP_THREADS_K
++    BLOCK_THREADS = NUM_WARPS * WARP_SIZE
++    assert WARP_SIZE == 64
++
++    WARP_TILE_K = WARP_THREADS_K * VALUES_PER_THREAD_K
++    WARP_TILE_K_ITERS = head_k_dim // WARP_TILE_K
++    assert WARP_TILE_K_ITERS >= 1
++    assert head_k_dim % WARP_TILE_K == 0
++
++    WARP_TILE_V = WARP_THREADS_V
++    WARP_GROUP_TILE_V = NUM_WARPS * WARP_TILE_V
++    TILE_V = head_v_dim // NUM_BLOCKS_PER_V_DIM
++    WARP_TILE_V_ITERS = TILE_V // WARP_GROUP_TILE_V
++    assert TILE_V >= 1 and head_v_dim % NUM_BLOCKS_PER_V_DIM == 0
++    assert WARP_TILE_V_ITERS >= 1 and TILE_V % WARP_GROUP_TILE_V == 0
++
++    STATE_REGS = WARP_TILE_V_ITERS * WARP_TILE_K_ITERS * VALUES_PER_THREAD_K
++    VGPR_PER_WAVE_AT_4 = 512 // 4
++
++    WARP_THREADS_K_SHFL_OFFSETS = []
++    offsets_ = WARP_THREADS_K // 2
++    while offsets_ >= 1:
++        WARP_THREADS_K_SHFL_OFFSETS.append(int(offsets_))
++        offsets_ /= 2
++    WARP_THREADS_K_SHFL_OFFSETS = WARP_THREADS_K_SHFL_OFFSETS[::-1]
++
++    INTER_BYTES = inter_num.width // 8 if SAVE_INTER else 0
++
++    assert not SAVE_INTER or VALUES_PER_THREAD_K * INTER_BYTES <= 16, (
++        f"a {state_dtype} state splits K {VALUES_PER_THREAD_K} ways, so a "
++        f"{inter_dtype} snapshot needs a "
++        f"{VALUES_PER_THREAD_K * INTER_BYTES}-byte store; the snapshot dtype "
++        f"cannot be wider than the state's"
++    )
++
++    KERNEL_NAME = f"kda_mtp_{mode}_{dtype}_kh{num_k_heads}x{head_k_dim}_vh{num_v_heads}x{head_v_dim}_q{seq_length}"
++    if TREE:
++        KERNEL_NAME += "_tree"
++    if SAVE_INTER:
++        KERNEL_NAME += "_snap"
++    if NO_STATE_WRITE:
++        KERNEL_NAME += "_nowrite"
++    KERNEL_NAME += f"_{NUM_WARPS}w{WARP_THREADS_V}x{WARP_THREADS_K}"
++    KERNEL_NAME += f"_vs{NUM_BLOCKS_PER_V_DIM}"
++
++    @flyc.kernel
++    def gdr_mtp_kernel(
++        query: fx.Tensor,
++        key: fx.Tensor,
++        value: fx.Tensor,
++        a: fx.Tensor,
++        b: fx.Tensor,
++        dt_bias: fx.Tensor,
++        A_log: fx.Tensor,
++        state_indices: fx.Tensor,
++        num_accepted: fx.Tensor,
++        inter_indices: fx.Tensor,
++        parent_tokens: fx.Tensor,
++        state: fx.Tensor,
++        inter_buffer: fx.Tensor,
++        out: fx.Tensor,
++        batch_size: fx.Int32,
++    ):
++        scale = fx.Float32(SCALE_VALUE)
++        softplus_beta_ = fx.Float32(softplus_beta)
++        inv_softplus_beta_ = fx.Float32(1.0 / softplus_beta)
++        softplus_threshold_ = fx.Float32(softplus_threshold)
++
++        f32_0 = fx.Float32(0.0)
++        f32_1 = fx.Float32(1.0)
++        state_vec_t = T.vec(VALUES_PER_THREAD_K, state_num.ir_type)
++        acc_vec_t = T.vec(VALUES_PER_THREAD_K, T.f32)
++
++        tidx = fx.thread_idx.x
++        bidx = fx.block_idx.x
++        w_tid = tidx % WARP_SIZE
++        wid = tidx // WARP_SIZE
++
++        b_hv_i = bidx // NUM_BLOCKS_PER_V_DIM
++        tile_v_start = bidx % NUM_BLOCKS_PER_V_DIM * TILE_V
++
++        b_i = b_hv_i // num_v_heads
++        hv_i = b_hv_i % num_v_heads
++        hk_i = hv_i // (num_v_heads // num_k_heads)
++
++        warp_k_vec_start = w_tid % WARP_THREADS_K * VALUES_PER_THREAD_K
++        global_v_start = tile_v_start + wid * WARP_TILE_V + w_tid // WARP_THREADS_K
++
++        cp_i32 = fx.make_copy_atom(fx.rocdl.BufferCopy32b(), fx.Int32)
++        cp_data = fx.make_copy_atom(fx.rocdl.BufferCopy16b(), data_num)
++        cp_data_vec = fx.make_copy_atom(
++            fx.rocdl.BufferCopy(data_num.width * VALUES_PER_THREAD_K), data_num
++        )
++        cp_A_log = fx.make_copy_atom(fx.rocdl.BufferCopy(A_log_num.width), A_log_num)
++        cp_state_vec = fx.make_copy_atom(fx.rocdl.BufferCopy128b(), state_num)
++        cp_f32_vec = fx.make_copy_atom(
++            fx.rocdl.BufferCopy(32 * VALUES_PER_THREAD_K), fx.Float32
++        )
++        lower_bound_ = fx.Float32(lower_bound)
++        cp_inter_vec = fx.make_copy_atom(
++            fx.rocdl.BufferCopy(inter_num.width * VALUES_PER_THREAD_K), inter_num
++        )
++        # A snapshot slot nothing descends from is written past the cache.
++        cp_inter_vec_nt = fx.make_copy_atom(
++            fx.rocdl.BufferCopy(
++                inter_num.width * VALUES_PER_THREAD_K, cache_modifier=NT_STORE
++            ),
++            inter_num,
++        )
++
++        # Addressed with the caller's strides, so 1-D [B] and 2-D [B, T] both map.
++        si_view = _gview(
++            state_indices, None, (batch_size, seq_length, 1), (*si_strides, 1)
++        )
++
++        def _slot_at(token):
++            return fx.Int32(
++                _load_vec(cp_i32, fx.slice(si_view, (b_i, token, None)), 1, fx.Int32)
++            )
++
++        if const_expr(CHAIN):
++            token_slots = [_slot_at(t) for t in range_constexpr(seq_length)]
++
++        if const_expr(CHAIN):
++            nacc_view = _gview(num_accepted, None, (batch_size, 1), (1, 1))
++            read_token = (
++                fx.Int32(
++                    _load_vec(cp_i32, fx.slice(nacc_view, (b_i, None)), 1, fx.Int32)
++                )
++                - 1
++            )
++            read_slot = _slot_at(read_token)
++        else:
++            read_slot = _slot_at(0)
++
++        if const_expr(SAVE_INTER):
++            isi_view = _gview(inter_indices, None, (batch_size, 1), (1, 1))
++            cache_idx = fx.Int32(
++                _load_vec(cp_i32, fx.slice(isi_view, (b_i, None)), 1, fx.Int32)
++            )
++        if const_expr(TREE):
++            parent_idx_view = _gview(
++                parent_tokens, None, (batch_size, seq_length, 1), (*parent_strides, 1)
++            )
++
++        q_view = _gview(
++            query,
++            None,
++            (
++                batch_size,
++                seq_length,
++                num_k_heads,
++                head_k_dim // VALUES_PER_THREAD_K,
++                VALUES_PER_THREAD_K,
++            ),
++            (*q_strides[:-1], VALUES_PER_THREAD_K, 1),
++        )
++        k_view = _gview(
++            key,
++            None,
++            (
++                batch_size,
++                seq_length,
++                num_k_heads,
++                head_k_dim // VALUES_PER_THREAD_K,
++                VALUES_PER_THREAD_K,
++            ),
++            (*k_strides[:-1], VALUES_PER_THREAD_K, 1),
++        )
++        v_view = _gview(
++            value,
++            None,
++            (batch_size, seq_length, num_v_heads, head_v_dim, 1),
++            (*v_strides, 1),
++        )
++        a_view = _gview(
++            a,
++            None,
++            (
++                batch_size,
++                seq_length,
++                num_v_heads,
++                head_k_dim // VALUES_PER_THREAD_K,
++                VALUES_PER_THREAD_K,
++            ),
++            (*a_strides[:-1], VALUES_PER_THREAD_K, 1),
++        )
++        b_view = _gview(
++            b, None, (batch_size, seq_length, num_v_heads, 1), (*b_strides, 1)
++        )
++        dt_bias_view = _gview(
++            dt_bias,
++            None,
++            (num_v_heads, head_k_dim // VALUES_PER_THREAD_K, VALUES_PER_THREAD_K),
++            (head_k_dim, VALUES_PER_THREAD_K, 1),
++        )
++        A_log_view = _gview(A_log, None, (num_v_heads, 1), (1, 1))
++        out_view = _gview(
++            out,
++            None,
++            (batch_size, seq_length, num_v_heads, head_v_dim, 1),
++            (
++                seq_length * num_v_heads * head_v_dim,
++                num_v_heads * head_v_dim,
++                head_v_dim,
++                1,
++                1,
++            ),
++        )
++
++        # Only the term scaling with the pool or the snapshot buffer needs the
++        # 64-bit base; the buffer offset is 32 bits.
++        vec_shape = (
++            num_v_heads,
++            head_v_dim,
++            head_k_dim // VALUES_PER_THREAD_K,
++            VALUES_PER_THREAD_K,
++        )
++
++        def _state_at(slot):
++            return _gview64(
++                state,
++                fx.Int64(slot) * fx.Int64(state_strides[0]),
++                vec_shape,
++                (state_strides[1], state_strides[2], VALUES_PER_THREAD_K, 1),
++            )
++
++        # One descriptor for the sequence's whole record: a step is a layout
++        # dimension, since the window's own span stays well inside 32 bits.
++        if const_expr(SAVE_INTER):
++            inter_view = _gview64(
++                inter_buffer,
++                fx.Int64(cache_idx) * fx.Int64(inter_strides[0]),
++                (seq_length, *vec_shape),
++                (
++                    inter_strides[1],
++                    inter_strides[2],
++                    inter_strides[3],
++                    VALUES_PER_THREAD_K,
++                    1,
++                ),
++            )
++
++        # The tree emits the body once per arm, so a hoisted value is live across both.
++        HOIST_ENTRY = not TREE
++
++        def _taps(sq):
++            """The gate and value scalars one token reads."""
++            return (
++                [
++                    _load_vec(
++                        cp_data_vec,
++                        fx.slice(
++                            a_view,
++                            (
++                                b_i,
++                                sq,
++                                hv_i,
++                                (warp_k_vec_start + ki * WARP_TILE_K)
++                                // VALUES_PER_THREAD_K,
++                                None,
++                            ),
++                        ),
++                        VALUES_PER_THREAD_K,
++                        data_num,
++                    ).extf(acc_vec_t)
++                    for ki in range_constexpr(WARP_TILE_K_ITERS)
++                ],
++                _load_vec(
++                    cp_data, fx.slice(b_view, (b_i, sq, hv_i, None)), 1, data_num
++                ).to(fx.Float32),
++                [
++                    _load_vec(
++                        cp_data,
++                        fx.slice(
++                            v_view,
++                            (
++                                b_i,
++                                sq,
++                                hv_i,
++                                global_v_start + vi * WARP_GROUP_TILE_V,
++                                None,
++                            ),
++                        ),
++                        1,
++                        data_num,
++                    ).to(fx.Float32)
++                    for vi in range_constexpr(WARP_TILE_V_ITERS)
++                ],
++            )
++
++        def _A_log_tap():
++            r = _load_vec(cp_A_log, fx.slice(A_log_view, (hv_i, None)), 1, A_log_num)
++            if const_expr("f32" not in A_log_dtype):
++                r = r.to(fx.Float32)
++            return r
++
++        def _dt_bias_tap():
++            return [
++                _load_vec(
++                    cp_f32_vec,
++                    fx.slice(
++                        dt_bias_view,
++                        (
++                            hv_i,
++                            (warp_k_vec_start + ki * WARP_TILE_K) // VALUES_PER_THREAD_K,
++                            None,
++                        ),
++                    ),
++                    VALUES_PER_THREAD_K,
++                    fx.Float32,
++                )
++                for ki in range_constexpr(WARP_TILE_K_ITERS)
++            ]
++
++        if const_expr(HOIST_ENTRY):
++            entry_A_log = _A_log_tap()
++            entry_dt_bias = _dt_bias_tap()
++            entry_taps = _taps(0)
++
++        # reload_parents and snapshot are traced flags, not runtime ones: a value
++        # defined inside an scf.if does not dominate its use after it.
++        def _do_mtp(reload_parents=False, snapshot="no"):
++            if const_expr(not HOIST_ENTRY):
++                r_A_log = _A_log_tap()
++                r_dt_bias = _dt_bias_tap()
++            else:
++                r_A_log = entry_A_log
++                r_dt_bias = entry_dt_bias
++
++            read_state_view = _state_at(read_slot)
++            state_vecs = [0] * (WARP_TILE_V_ITERS * WARP_TILE_K_ITERS)
++            for vi in range_constexpr(WARP_TILE_V_ITERS):
++                global_v_i = global_v_start + vi * WARP_GROUP_TILE_V
++                for ki in range_constexpr(WARP_TILE_K_ITERS):
++                    warp_k_vec_i = warp_k_vec_start + ki * WARP_TILE_K
++                    state_vecs[vi * WARP_TILE_K_ITERS + ki] = _load_vec(
++                        cp_state_vec,
++                        fx.slice(
++                            read_state_view,
++                            (
++                                hv_i,
++                                global_v_i,
++                                warp_k_vec_i // VALUES_PER_THREAD_K,
++                                None,
++                            ),
++                        ),
++                        VALUES_PER_THREAD_K,
++                        state_num,
++                    )
++                    if const_expr("f32" in state_dtype):
++                        pass
++                    else:
++                        state_vecs[vi * WARP_TILE_K_ITERS + ki] = state_vecs[
++                            vi * WARP_TILE_K_ITERS + ki
++                        ].extf(acc_vec_t)
++
++            taps = entry_taps if const_expr(HOIST_ENTRY) else _taps(0)
++
++            for sq_i in range_constexpr(seq_length):
++                # Token 1's parent is token 0, still in registers; any later
++                # token's parent is only known at runtime.
++                held = reload_parents and sq_i == 1
++                if const_expr(held and not LOSSLESS_SNAPSHOT):
++                    snap_vec_t = T.vec(VALUES_PER_THREAD_K, inter_num.ir_type)
++                    for si in range_constexpr(WARP_TILE_V_ITERS * WARP_TILE_K_ITERS):
++                        state_vecs[si] = (
++                            state_vecs[si].truncf(snap_vec_t).extf(acc_vec_t)
++                        )
++                if const_expr(reload_parents and sq_i != 0 and not held):
++                    parent_step = fx.Int32(
++                        _load_vec(
++                            cp_i32,
++                            fx.slice(parent_idx_view, (b_i, sq_i, None)),
++                            1,
++                            fx.Int32,
++                        )
++                    )
++                    for vi in range_constexpr(WARP_TILE_V_ITERS):
++                        gv = global_v_start + vi * WARP_GROUP_TILE_V
++                        for ki in range_constexpr(WARP_TILE_K_ITERS):
++                            kv = warp_k_vec_start + ki * WARP_TILE_K
++                            loaded = _load_vec(
++                                cp_inter_vec,
++                                fx.slice(
++                                    inter_view,
++                                    (
++                                        parent_step,
++                                        hv_i,
++                                        gv,
++                                        kv // VALUES_PER_THREAD_K,
++                                        None,
++                                    ),
++                                ),
++                                VALUES_PER_THREAD_K,
++                                inter_num,
++                            )
++                            if const_expr("f32" in inter_dtype):
++                                state_vecs[vi * WARP_TILE_K_ITERS + ki] = loaded
++                            else:
++                                state_vecs[vi * WARP_TILE_K_ITERS + ki] = loaded.extf(
++                                    acc_vec_t
++                                )
++
++                r_a, r_b, r_v_taps = taps
++                if const_expr(sq_i + 1 < seq_length):
++                    taps = _taps(sq_i + 1)
++
++                # KDA: a per-channel gate, g_k = lower_bound * sigmoid(exp(A_log) * (a_k + dt_bias_k)),
++                # each of the state's K columns decayed by exp(g_k).
++                r_beta = f32_1 / (f32_1 + _fast_exp(-r_b))
++                a_exp = _fast_exp(r_A_log)
++                decay_vecs = [0] * WARP_TILE_K_ITERS
++                for ki in range_constexpr(WARP_TILE_K_ITERS):
++                    xs = r_a[ki] + r_dt_bias[ki]
++                    decay_vecs[ki] = fx.Vector.from_elements(
++                        [
++                            _fast_exp(
++                                lower_bound_
++                                / (f32_1 + _fast_exp(-(a_exp * fx.Float32(xs[e]))))
++                            )
++                            for e in range_constexpr(VALUES_PER_THREAD_K)
++                        ],
++                        fx.Float32,
++                    )
++
++                sq_vecs = [0] * WARP_TILE_K_ITERS
++                sk_vecs = [0] * WARP_TILE_K_ITERS
++
++                scale_vec = fx.full(VALUES_PER_THREAD_K, scale, fx.Float32)
++
++                if const_expr(STATE_REGS >= VGPR_PER_WAVE_AT_4):
++                    # Only the arithmetic is held; the mask exempts every
++                    # memory class.
++                    rocdl.sched_barrier(
++                        "all_vmem|vmem_read|vmem_write|all_ds|ds_read|ds_write"
++                    )
++
++                for ki in range_constexpr(WARP_TILE_K_ITERS):
++                    warp_k_vec_i = warp_k_vec_start + ki * WARP_TILE_K
++                    q_vec = _load_vec(
++                        cp_data_vec,
++                        fx.slice(
++                            q_view,
++                            (
++                                b_i,
++                                sq_i,
++                                hk_i,
++                                warp_k_vec_i // VALUES_PER_THREAD_K,
++                                None,
++                            ),
++                        ),
++                        VALUES_PER_THREAD_K,
++                        data_num,
++                    )
++                    k_vec = _load_vec(
++                        cp_data_vec,
++                        fx.slice(
++                            k_view,
++                            (
++                                b_i,
++                                sq_i,
++                                hk_i,
++                                warp_k_vec_i // VALUES_PER_THREAD_K,
++                                None,
++                            ),
++                        ),
++                        VALUES_PER_THREAD_K,
++                        data_num,
++                    )
++                    sq_vecs[ki] = q_vec.extf(acc_vec_t)
++                    sk_vecs[ki] = k_vec.extf(acc_vec_t)
++
++                if const_expr(use_qk_l2norm):
++                    sum_q_partial_vec = fx.Vector.from_elements(
++                        [f32_0 for i in range_constexpr(VALUES_PER_THREAD_K)],
++                        fx.Float32,
++                    )
++                    sum_k_partial_vec = fx.Vector.from_elements(
++                        [f32_0 for i in range_constexpr(VALUES_PER_THREAD_K)],
++                        fx.Float32,
++                    )
++                    for ki in range_constexpr(WARP_TILE_K_ITERS):
++                        sum_q_partial_vec = (
++                            sum_q_partial_vec + sq_vecs[ki] * sq_vecs[ki]
++                        )
++                        sum_k_partial_vec = (
++                            sum_k_partial_vec + sk_vecs[ki] * sk_vecs[ki]
++                        )
++                    sum_q_partial = fx.Vector(sum_q_partial_vec).reduce(
++                        fx.ReductionOp.ADD
++                    )
++                    sum_k_partial = fx.Vector(sum_k_partial_vec).reduce(
++                        fx.ReductionOp.ADD
++                    )
++                    for offset in WARP_THREADS_K_SHFL_OFFSETS:
++                        sum_q_partial = sum_q_partial + sum_q_partial.shuffle_xor(
++                            offset, WARP_SIZE
++                        )
++                        sum_k_partial = sum_k_partial + sum_k_partial.shuffle_xor(
++                            offset, WARP_SIZE
++                        )
++                    lane0 = w_tid // WARP_THREADS_K * WARP_THREADS_K
++                    local_sum_q = fx.shuffle_idx(sum_q_partial, lane0, WARP_SIZE)
++                    local_sum_k = fx.shuffle_idx(sum_k_partial, lane0, WARP_SIZE)
++                    inv_norm_q = fx.math.rsqrt(local_sum_q + 1e-6)
++                    inv_norm_k = fx.math.rsqrt(local_sum_k + 1e-6)
++                    inv_norm_q_vec = fx.full(
++                        VALUES_PER_THREAD_K, fx.Float32(inv_norm_q), fx.Float32
++                    )
++                    inv_norm_k_vec = fx.full(
++                        VALUES_PER_THREAD_K, fx.Float32(inv_norm_k), fx.Float32
++                    )
++                    for ki in range_constexpr(WARP_TILE_K_ITERS):
++                        sq_vecs[ki] = sq_vecs[ki] * inv_norm_q_vec * scale_vec
++                        sk_vecs[ki] = sk_vecs[ki] * inv_norm_k_vec
++                else:
++                    for ki in range_constexpr(WARP_TILE_K_ITERS):
++                        sq_vecs[ki] = sq_vecs[ki] * scale_vec
++
++                dot_kq_vec = fx.Vector.from_elements(
++                    [f32_0 for i in range_constexpr(VALUES_PER_THREAD_K)], fx.Float32
++                )
++                for ki in range_constexpr(WARP_TILE_K_ITERS):
++                    dot_kq_vec = fx.math.fma(sk_vecs[ki], sq_vecs[ki], dot_kq_vec)
++                dot_kq = dot_kq_vec.reduce(fx.ReductionOp.ADD)
++                for offset in WARP_THREADS_K_SHFL_OFFSETS:
++                    dot_kq = dot_kq + dot_kq.shuffle_xor(offset, WARP_SIZE)
++
++                for vi in range_constexpr(WARP_TILE_V_ITERS):
++                    global_v_i = global_v_start + vi * WARP_GROUP_TILE_V
++                    r_v = r_v_taps[vi]
++
++                    sum_hk = fx.Vector.from_elements(
++                        [f32_0 for i in range_constexpr(VALUES_PER_THREAD_K)],
++                        fx.Float32,
++                    )
++                    sum_hq_old = fx.Vector.from_elements(
++                        [f32_0 for i in range_constexpr(VALUES_PER_THREAD_K)],
++                        fx.Float32,
++                    )
++
++                    for ki in range_constexpr(WARP_TILE_K_ITERS):
++                        state_vecs[vi * WARP_TILE_K_ITERS + ki] *= decay_vecs[ki]
++                        h_cur = state_vecs[vi * WARP_TILE_K_ITERS + ki]
++                        sum_hk = fx.math.fma(h_cur, sk_vecs[ki], sum_hk)
++                        sum_hq_old = fx.math.fma(h_cur, sq_vecs[ki], sum_hq_old)
++
++                    sum_hk = sum_hk.reduce(fx.ReductionOp.ADD)
++                    sum_hq_old = sum_hq_old.reduce(fx.ReductionOp.ADD)
++
++                    for offset in WARP_THREADS_K_SHFL_OFFSETS:
++                        sum_hk = sum_hk + sum_hk.shuffle_xor(offset, WARP_SIZE)
++                        sum_hq_old = sum_hq_old + sum_hq_old.shuffle_xor(
++                            offset, WARP_SIZE
++                        )
++
++                    v_new = (r_v - sum_hk) * r_beta
++                    v_new = fx.shuffle_idx(
++                        v_new, w_tid // WARP_THREADS_K * WARP_THREADS_K, WARP_SIZE
++                    )
++                    sum_hq = sum_hq_old + v_new * dot_kq
++                    v_new_bcast = fx.full(
++                        VALUES_PER_THREAD_K, fx.Float32(v_new), fx.Float32
++                    )
++
++                    for ki in range_constexpr(WARP_TILE_K_ITERS):
++                        h_new = fx.math.fma(
++                            sk_vecs[ki],
++                            v_new_bcast,
++                            state_vecs[vi * WARP_TILE_K_ITERS + ki],
++                        )
++                        state_vecs[vi * WARP_TILE_K_ITERS + ki] = h_new
++
++                    sum_hq = sum_hq.to(data_num)
++
++                    # Closure keeps the store opaque to the runtime-if state analysis.
++                    def _write_q(_sum_hq=sum_hq, _gv=global_v_i, _sq=sq_i):
++                        _store_vec(
++                            cp_data,
++                            fx.slice(out_view, (b_i, _sq, hv_i, _gv, None)),
++                            _sum_hq,
++                            1,
++                            data_num,
++                        )
++
++                    if warp_k_vec_start == 0:
++                        _write_q()
++
++                if const_expr(CHAIN):
++                    write_slot = token_slots[sq_i]
++                    write_view = _state_at(write_slot)
++
++                    def _checkpoint(_view=write_view):
++                        for vi in range_constexpr(WARP_TILE_V_ITERS):
++                            gv = global_v_start + vi * WARP_GROUP_TILE_V
++                            for ki in range_constexpr(WARP_TILE_K_ITERS):
++                                kv = warp_k_vec_start + ki * WARP_TILE_K
++                                acc = state_vecs[vi * WARP_TILE_K_ITERS + ki]
++                                if const_expr("f32" in state_dtype):
++                                    out_vec = acc
++                                else:
++                                    out_vec = acc.truncf(state_vec_t)
++                                _store_vec(
++                                    cp_state_vec,
++                                    fx.slice(
++                                        _view,
++                                        (hv_i, gv, kv // VALUES_PER_THREAD_K, None),
++                                    ),
++                                    out_vec,
++                                    VALUES_PER_THREAD_K,
++                                    state_num,
++                                )
++
++                    if write_slot >= min_live_slot:
++                        _checkpoint()
++
++                if const_expr(snapshot != "no"):
++                    # The tree rereads a step when it walks to a child; nothing
++                    # descends from the last.
++                    keeps_reading = reload_parents and sq_i != seq_length - 1
++                    snap_atom = cp_inter_vec if keeps_reading else cp_inter_vec_nt
++                    inter_vec_t = T.vec(VALUES_PER_THREAD_K, inter_num.ir_type)
++
++                    def _snapshot(_step=sq_i, _vec_t=inter_vec_t, _atom=snap_atom):
++                        for vi in range_constexpr(WARP_TILE_V_ITERS):
++                            gv = global_v_start + vi * WARP_GROUP_TILE_V
++                            for ki in range_constexpr(WARP_TILE_K_ITERS):
++                                kv = warp_k_vec_start + ki * WARP_TILE_K
++                                acc = state_vecs[vi * WARP_TILE_K_ITERS + ki]
++                                if const_expr("f32" in inter_dtype):
++                                    out_vec = acc
++                                else:
++                                    out_vec = acc.truncf(_vec_t)
++                                _store_vec(
++                                    _atom,
++                                    fx.slice(
++                                        inter_view,
++                                        (
++                                            _step,
++                                            hv_i,
++                                            gv,
++                                            kv // VALUES_PER_THREAD_K,
++                                            None,
++                                        ),
++                                    ),
++                                    out_vec,
++                                    VALUES_PER_THREAD_K,
++                                    inter_num,
++                                )
++
++                    if const_expr(snapshot == "always"):
++                        _snapshot()
++                    else:
++                        if cache_idx >= 0:
++                            _snapshot()
++
++            # The chain's last token already checkpointed into its own slot.
++            # Snapshot mode writes back into the slot it read, so the read's
++            # descriptor already addresses it.
++            if const_expr(SNAPSHOT and not NO_STATE_WRITE):
++                write_view = read_state_view
++                for vi in range_constexpr(WARP_TILE_V_ITERS):
++                    global_v_i = global_v_start + vi * WARP_GROUP_TILE_V
++                    for ki in range_constexpr(WARP_TILE_K_ITERS):
++                        warp_k_vec_i = warp_k_vec_start + ki * WARP_TILE_K
++                        acc = state_vecs[vi * WARP_TILE_K_ITERS + ki]
++                        if const_expr("f32" in state_dtype):
++                            out_vec = acc
++                        else:
++                            out_vec = acc.truncf(state_vec_t)
++                        _store_vec(
++                            cp_state_vec,
++                            fx.slice(
++                                write_view,
++                                (
++                                    hv_i,
++                                    global_v_i,
++                                    warp_k_vec_i // VALUES_PER_THREAD_K,
++                                    None,
++                                ),
++                            ),
++                            out_vec,
++                            VALUES_PER_THREAD_K,
++                            state_num,
++                        )
++
++        # Flat rather than nested, so no scf.if carries a value out of itself.
++        if const_expr(TREE):
++            if (read_slot >= min_live_slot) & (cache_idx >= 0):
++                _do_mtp(reload_parents=True, snapshot="always")
++            if (read_slot >= min_live_slot) & (cache_idx < 0):
++                _do_mtp(reload_parents=False, snapshot="no")
++        else:
++            if read_slot >= min_live_slot:
++                _do_mtp(
++                    reload_parents=False,
++                    snapshot="guarded" if SAVE_INTER else "no",
++                )
++
++    @flyc.jit
++    def launch_gdr_mtp_kernel(
++        query: fx.Tensor,
++        key: fx.Tensor,
++        value: fx.Tensor,
++        a: fx.Tensor,
++        b: fx.Tensor,
++        dt_bias: fx.Tensor,
++        A_log: fx.Tensor,
++        state_indices: fx.Tensor,
++        num_accepted: fx.Tensor,
++        inter_indices: fx.Tensor,
++        parent_tokens: fx.Tensor,
++        state: fx.Tensor,
++        inter_buffer: fx.Tensor,
++        out: fx.Tensor,
++        batch_size: fx.Int32,
++        stream: fx.Stream,
++    ):
++        gx = batch_size * num_v_heads * NUM_BLOCKS_PER_V_DIM
++        gdr_mtp_kernel._func.__name__ = KERNEL_NAME
++        gdr_mtp_kernel(
++            query,
++            key,
++            value,
++            a,
++            b,
++            dt_bias,
++            A_log,
++            state_indices,
++            num_accepted,
++            inter_indices,
++            parent_tokens,
++            state,
++            inter_buffer,
++            out,
++            batch_size,
++        ).launch(grid=(gx, 1, 1), block=(BLOCK_THREADS, 1, 1), stream=stream)
++
++    return launch_gdr_mtp_kernel

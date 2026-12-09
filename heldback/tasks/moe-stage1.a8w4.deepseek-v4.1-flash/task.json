@@ -1,0 +1,271 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe-stage1.a8w4.deepseek-v4.1-flash",
+ "title": "MoE stage 1 (gate/up GEMM + activation), fp8 tokens and MX fp4 experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "DeepSeek-V4.1-Flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.moe_kernels",
+  "symbols": [
+   "flydsl_moe_stage1"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_moe_stage1_fp8xfp4.py"
+  ],
+  "expect": {
+   "passed": 3,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_moe_stage1.py"
+  }
+ },
+ "dtypes": [
+  "bf16",
+  "fp8",
+  "fp8-sorted"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.05,
+   "fp8": 0.05,
+   "fp8-sorted": 0.05
+  },
+  "family": "moe_fp8_fp4",
+  "base": 0.05,
+  "level": 0.05,
+  "ladder": [
+   0.05,
+   0.1
+  ],
+  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE stages, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value (F9)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m1536",
+    "E": 48,
+    "K": 5120,
+    "N": 288,
+    "dtype": "fp8-sorted",
+    "topk": 6,
+    "act": 1,
+    "M": 1536
+   },
+   {
+    "id": "c1-m3072",
+    "E": 48,
+    "K": 5120,
+    "N": 288,
+    "dtype": "fp8-sorted",
+    "topk": 6,
+    "act": 1,
+    "M": 3072
+   },
+   {
+    "id": "c1-m6144",
+    "E": 48,
+    "K": 5120,
+    "N": 288,
+    "dtype": "fp8-sorted",
+    "topk": 6,
+    "act": 1,
+    "M": 6144
+   },
+   {
+    "id": "c1-m16384",
+    "E": 48,
+    "K": 5120,
+    "N": 288,
+    "dtype": "fp8-sorted",
+    "topk": 6,
+    "act": 1,
+    "M": 16384
+   },
+   {
+    "id": "c2-m1536",
+    "E": 48,
+    "K": 5120,
+    "N": 288,
+    "dtype": "bf16",
+    "topk": 6,
+    "act": 1,
+    "M": 1536
+   },
+   {
+    "id": "c2-m3072",
+    "E": 48,
+    "K": 5120,
+    "N": 288,
+    "dtype": "bf16",
+    "topk": 6,
+    "act": 1,
+    "M": 3072
+   },
+   {
+    "id": "c2-m6144",
+    "E": 48,
+    "K": 5120,
+    "N": 288,
+    "dtype": "bf16",
+    "topk": 6,
+    "act": 1,
+    "M": 6144
+   },
+   {
+    "id": "c2-m16384",
+    "E": 48,
+    "K": 5120,
+    "N": 288,
+    "dtype": "bf16",
+    "topk": 6,
+    "act": 1,
+    "M": 16384
+   }
+  ],
+  "timed": [
+   "c1-m1536",
+   "c1-m3072",
+   "c1-m6144",
+   "c1-m16384",
+   "c2-m1536",
+   "c2-m3072",
+   "c2-m6144",
+   "c2-m16384"
+  ],
+  "phase": {
+   "c1-m1536": "decode",
+   "c1-m3072": "decode",
+   "c1-m6144": "decode",
+   "c1-m16384": "prefill",
+   "c2-m1536": "decode",
+   "c2-m3072": "decode",
+   "c2-m6144": "decode",
+   "c2-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m1536": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m3072": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m6144": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c2-m1536": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c2-m3072": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c2-m6144": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c2-m16384": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ]
+  },
+  "excluded": {
+   "c1-m1536": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c1-m16384": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c1-m3072": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c1-m6144": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c2-m1536": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c2-m16384": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c2-m3072": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c2-m6144": "production's dispatch at this configuration is not replayed; the starting code is the bar"
+  }
+ }
+}

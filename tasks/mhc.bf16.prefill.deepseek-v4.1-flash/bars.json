@@ -1,0 +1,163 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_hip_mega_mhc",
+    "environment": {
+     "manifest": "4745e6e6b8e825619321a223fb55c0def19e3ba648810396902d4780eeba9a39",
+     "name": "atom-160a4ec4"
+    },
+    "library": "hip",
+    "production": {
+     "engine": "ATOM (DeepSeek-V4.1-Flash, InferenceX dsv41flash-fp4-mi355x-atom-agentic-dspark TP2/TP4)",
+     "image": "rocm/atom-dev@sha256:160a4ec49379e7f1980a4e783254366b1d5c643b012abca57a21c0bcbbfe83a7 (nightly_202611101510), InferenceX's DeepSeek-V4.1-Flash ATOM recipe",
+     "read_at": "aiter 541185a7 (the ATOM image's)",
+     "site": "atom/model_ops/deepseek_v41/mhc_pre_delayed.py (backend auto) -> aiter.ops.mega_mhc.mega_mhc on fn packed by mega_mhc_shuffle_fn, w_preshuffle_bf16=True"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "kernel": "aiter HIP Mega-mHC (aiter.ops.mega_mhc.mega_mhc, module_mega_mhc_stream_h5120)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "aiter HIP Mega-mHC (aiter.ops.mega_mhc.mega_mhc, module_mega_mhc_stream_h5120)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 51.5057,
+    "flydsl_us": 50.1229,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_hip_mega_mhc",
+    "environment": {
+     "manifest": "4745e6e6b8e825619321a223fb55c0def19e3ba648810396902d4780eeba9a39",
+     "name": "atom-160a4ec4"
+    },
+    "library": "hip",
+    "production": {
+     "engine": "ATOM (DeepSeek-V4.1-Flash, InferenceX dsv41flash-fp4-mi355x-atom-agentic-dspark TP2/TP4)",
+     "image": "rocm/atom-dev@sha256:160a4ec49379e7f1980a4e783254366b1d5c643b012abca57a21c0bcbbfe83a7 (nightly_202611101510), InferenceX's DeepSeek-V4.1-Flash ATOM recipe",
+     "read_at": "aiter 541185a7 (the ATOM image's)",
+     "site": "atom/model_ops/deepseek_v41/mhc_pre_delayed.py (backend auto) -> aiter.ops.mega_mhc.mega_mhc on fn packed by mega_mhc_shuffle_fn, w_preshuffle_bf16=True"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "kernel": "aiter HIP Mega-mHC (aiter.ops.mega_mhc.mega_mhc, module_mega_mhc_stream_h5120)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "aiter HIP Mega-mHC (aiter.ops.mega_mhc.mega_mhc, module_mega_mhc_stream_h5120)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 423.9308,
+    "flydsl_us": 404.8319,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m3072": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter HIP Mega-mHC (aiter.ops.mega_mhc.mega_mhc, module_mega_mhc_stream_h5120)"
+   },
+   "external": {
+    "callable": "external_aiter_hip_mega_mhc",
+    "environment": {
+     "manifest": "4745e6e6b8e825619321a223fb55c0def19e3ba648810396902d4780eeba9a39",
+     "name": "atom-160a4ec4"
+    },
+    "library": "hip",
+    "production": {
+     "engine": "ATOM (DeepSeek-V4.1-Flash, InferenceX dsv41flash-fp4-mi355x-atom-agentic-dspark TP2/TP4)",
+     "image": "rocm/atom-dev@sha256:160a4ec49379e7f1980a4e783254366b1d5c643b012abca57a21c0bcbbfe83a7 (nightly_202611101510), InferenceX's DeepSeek-V4.1-Flash ATOM recipe",
+     "read_at": "aiter 541185a7 (the ATOM image's)",
+     "site": "atom/model_ops/deepseek_v41/mhc_pre_delayed.py (backend auto) -> aiter.ops.mega_mhc.mega_mhc on fn packed by mega_mhc_shuffle_fn, w_preshuffle_bf16=True"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "kernel": "aiter HIP Mega-mHC (aiter.ops.mega_mhc.mega_mhc, module_mega_mhc_stream_h5120)",
+    "library": "hip"
+   }
+  },
+  "c1-m6144": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_hip_mega_mhc",
+    "environment": {
+     "manifest": "4745e6e6b8e825619321a223fb55c0def19e3ba648810396902d4780eeba9a39",
+     "name": "atom-160a4ec4"
+    },
+    "library": "hip",
+    "production": {
+     "engine": "ATOM (DeepSeek-V4.1-Flash, InferenceX dsv41flash-fp4-mi355x-atom-agentic-dspark TP2/TP4)",
+     "image": "rocm/atom-dev@sha256:160a4ec49379e7f1980a4e783254366b1d5c643b012abca57a21c0bcbbfe83a7 (nightly_202611101510), InferenceX's DeepSeek-V4.1-Flash ATOM recipe",
+     "read_at": "aiter 541185a7 (the ATOM image's)",
+     "site": "atom/model_ops/deepseek_v41/mhc_pre_delayed.py (backend auto) -> aiter.ops.mega_mhc.mega_mhc on fn packed by mega_mhc_shuffle_fn, w_preshuffle_bf16=True"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "kernel": "aiter HIP Mega-mHC (aiter.ops.mega_mhc.mega_mhc, module_mega_mhc_stream_h5120)",
+    "library": "hip"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "aiter HIP Mega-mHC (aiter.ops.mega_mhc.mega_mhc, module_mega_mhc_stream_h5120)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 192.4186,
+    "flydsl_us": 185.3188,
+    "run": "clean-release calibration"
+   }
+  }
+ },
+ "task": "mhc.bf16.prefill.deepseek-v4.1-flash"
+}

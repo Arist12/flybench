@@ -1,0 +1,564 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 6.8548,
+    "flydsl_us": 6.6472,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 37.8215,
+    "flydsl_us": 37.4013,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": null,
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.8939,
+    "flydsl_us": 3.6968,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.6719,
+    "flydsl_us": 3.611,
+    "run": "clean-release calibration"
+   }
+  },
+  "c2-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 11.9252,
+    "flydsl_us": 4.5635,
+    "run": "clean-release calibration"
+   }
+  },
+  "c2-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c2-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": null,
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.648,
+    "flydsl_us": 3.559,
+    "run": "clean-release calibration"
+   }
+  },
+  "c2-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": null,
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.6115,
+    "flydsl_us": 3.5681,
+    "run": "clean-release calibration"
+   }
+  },
+  "c3-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": null,
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.7856,
+    "flydsl_us": 3.711,
+    "run": "clean-release calibration"
+   }
+  },
+  "c3-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c3-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.6668,
+    "flydsl_us": 3.5763,
+    "run": "clean-release calibration"
+   }
+  },
+  "c3-m64": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm_contiguous",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input [M, N] bf16, weight [N], eps) -> out",
+     "read_at": "vLLM RMSNorm.forward_native -> ir.ops.rms_norm -> aiter.rms_norm (VLLM_ROCM_USE_AITER=1); aiter 90ee93a6 aiter/ops/rmsnorm.py (bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "vllm/model_executor/layers/layernorm.py RMSNorm.forward_native -> vllm/ir/ops/layernorm.py rms_norm -> aiter.rms_norm on the contiguous input (mlp.routed_expert_norm)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.rms_norm -> aiter.ops.rmsnorm.rmsnorm -> aiter.jit.module_rmsnorm_quant.rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant) at aiter 90ee93a6"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 8.3426,
+    "flydsl_us": 3.6072,
+    "run": "clean-release calibration"
+   }
+  }
+ },
+ "task": "rmsnorm.bf16.kimi-k3.1-pro"
+}

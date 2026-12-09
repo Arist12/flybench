@@ -1,0 +1,184 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m12": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input view, weight, eps) -> out",
+     "engine": "vLLM / SGLang aiter RMSNorm (aiter 285579b6 environment)",
+     "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+     "key": [
+      12,
+      3072
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "read_at": "aiter/ops/rmsnorm.py _rms_norm_fwd_dispatch",
+     "repository": "aiter",
+     "table": "aiter.ops.rmsnorm._rms_norm_fwd_dispatch"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.637,
+    "flydsl_us": 3.4901,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input view, weight, eps) -> out",
+     "engine": "vLLM / SGLang aiter RMSNorm (aiter 285579b6 environment)",
+     "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+     "key": [
+      24,
+      3072
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "read_at": "aiter/ops/rmsnorm.py _rms_norm_fwd_dispatch",
+     "repository": "aiter",
+     "table": "aiter.ops.rmsnorm._rms_norm_fwd_dispatch"
+    }
+   },
+   "launch": {},
+   "production_kernel": {
+    "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.6387,
+    "flydsl_us": 3.5836,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input view, weight, eps) -> out",
+     "engine": "vLLM / SGLang aiter RMSNorm (aiter 285579b6 environment)",
+     "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+     "key": [
+      6,
+      3072
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "read_at": "aiter/ops/rmsnorm.py _rms_norm_fwd_dispatch",
+     "repository": "aiter",
+     "table": "aiter.ops.rmsnorm._rms_norm_fwd_dispatch"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_rms_norm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rms_norm(input view, weight, eps) -> out",
+     "engine": "vLLM / SGLang aiter RMSNorm (aiter 285579b6 environment)",
+     "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+     "key": [
+      8192,
+      3072
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "read_at": "aiter/ops/rmsnorm.py _rms_norm_fwd_dispatch",
+     "repository": "aiter",
+     "table": "aiter.ops.rmsnorm._rms_norm_fwd_dispatch"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "kernel": "rmsnorm / add_rmsnorm_quant_kernel (aiter HIP rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "rmsnorm.bf16.hy4-flash"
+}

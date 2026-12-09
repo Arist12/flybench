@@ -1,0 +1,121 @@
+diff --git a/kernels/norm/rmsnorm_fp8_group_quant.py b/kernels/norm/rmsnorm_fp8_group_quant.py
+new file mode 100644
+index 000000000..d3349018f
+--- /dev/null
++++ b/kernels/norm/rmsnorm_fp8_group_quant.py
+@@ -0,0 +1,115 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (c) 2025 FlyDSL Project Contributors
++
++"""RMSNorm followed by per-group FP8 (e4m3) quantization, on gfx950.
++
++For each row ``x`` of ``[M, N]`` and each group of ``GROUP`` consecutive
++columns::
++
++    y      = x / sqrt(mean(x^2) + eps) * weight          (fp32)
++    amax   = max(|y|) over the group, at least 1e-10
++    scale  = amax / 448                                  (fp32)
++    out    = clamp(y / scale, -448, 448)                 (fp8 e4m3fn)
++    scales = scale                                       (fp32, one per group)
++
++This is the same math as aiter's Triton ``_fused_rms_fp8_group_quant_kernel``
++(``fused_rms_fp8_group_quant``) that vLLM's
++``rocm_aiter_rmsnorm_fp8_group_quant`` calls on MiMo-V2.6-Flash.
++
++The kernel is deliberately plain: one wave (32 threads) per row, four
++consecutive columns per thread per group, wave-wide reductions. It is a
++correct starting point, not a tuned one.
++"""
++
++import torch
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++from flydsl.expr import range_constexpr, rocdl
++from flydsl.expr import math as fmath
++from flydsl.expr.typing import ReductionOp, T
++from kernels.common import buffer_ops
++from kernels.common.kernels_common import dtype_to_elem_type
++from kernels.common.tensor_shim import buf_base_i64
++from kernels.norm.rmsnorm_common import EPS, validate_norm_operand_dtypes as _validate_norm_operand_dtypes
++
++BLOCK_THREADS = 32
++PER_THREAD = 4
++FP8_MAX = 448.0
++
++
++def build_rmsnorm_fp8_group_quant_module(N: int, group: int = 128, dtype_str: str = "bf16",
++                                         eps: float = EPS):
++    """Return a launcher ``launch(Input, Weight, Output, YScale, m_in, stream)``.
++
++    ``Input`` is ``[M, N]`` ``dtype_str``, ``Weight`` is ``[N]`` ``dtype_str``,
++    ``Output`` is ``[M, N]`` fp8 e4m3fn (its bytes), ``YScale`` is
++    ``[M, N // group]`` fp32. ``seed_n`` is the row count.
++    """
++    if N % group != 0:
++        raise ValueError(f"N={N} must be a multiple of group={group}")
++    if group != BLOCK_THREADS * PER_THREAD:
++        raise ValueError(f"this kernel handles group={BLOCK_THREADS * PER_THREAD}, got {group}")
++    num_groups = N // group
++    elem_dtype = dtype_to_elem_type(dtype_str)
++
++    @flyc.kernel
++    def rmsnorm_fp8_group_quant_kernel(Input: fx.Tensor, Weight: fx.Tensor, Output: fx.Tensor,
++                                       YScale: fx.Tensor):
++        row = fx.block_idx.x
++        tid = fx.thread_idx.x
++
++        c_zero = fx.Float32(0.0)
++        c_one = fx.Float32(1.0)
++        c_fp8_max = fx.Float32(FP8_MAX)
++        c_tiny = fx.Float32(1e-10)
++        n_float = float(N)
++
++        Input_buf = fx.rocdl.make_buffer_tensor(Input)
++        Weight_buf = fx.rocdl.make_buffer_tensor(Weight)
++        YScale_buf = fx.rocdl.make_buffer_tensor(YScale)
++        Output_rsrc = buffer_ops.create_buffer_resource_from_addr(buf_base_i64(Output))
++
++        row_in = fx.slice(Input_buf, (row, None))
++        base = tid * PER_THREAD
++
++        # Pass 1: the row's sum of squares (four columns per thread per group).
++        thread_sumsq = c_zero
++        for g in range_constexpr(num_groups):
++            for k in range_constexpr(PER_THREAD):
++                x = row_in[g * group + base + k].to(fx.Float32)
++                thread_sumsq = thread_sumsq + x * x
++        sum_sq = fx.coop.warp_reduce(thread_sumsq, ReductionOp.ADD, width=BLOCK_THREADS)
++        rrms = fmath.rsqrt(sum_sq / n_float + eps)
++
++        # Pass 2: normalize, group max, scale, quantize.
++        for g in range_constexpr(num_groups):
++            y = []
++            amax = c_zero
++            for k in range_constexpr(PER_THREAD):
++                col = g * group + base + k
++                x = row_in[col].to(fx.Float32)
++                w = Weight_buf[col].to(fx.Float32)
++                v = (x * rrms) * w
++                y.append(v)
++                amax = fx.max(amax, fx.absf(v))
++            amax = fx.coop.warp_reduce(amax, ReductionOp.MAX, width=BLOCK_THREADS)
++            scale = fx.max(amax, c_tiny) / c_fp8_max
++            if tid == 0:
++                fx.slice(YScale_buf, (row, None))[g] = scale
++            inv_scale = c_one / scale
++            q = [fx.min(fx.max(v * inv_scale, c_fp8_max * -1.0), c_fp8_max) for v in y]
++            # cvt_pk_fp8_f32 packs two f32 into two fp8 bytes; two calls fill one dword.
++            packed = rocdl.cvt_pk_fp8_f32(T.i32, q[0], q[1], fx.Int32(0), False)
++            packed = rocdl.cvt_pk_fp8_f32(T.i32, q[2], q[3], packed, True)
++            offset = row * N + g * group + base
++            buffer_ops.buffer_store(packed, Output_rsrc, offset, offset_is_bytes=True)
++
++    @flyc.jit
++    def launch(Input: fx.Tensor, Weight: fx.Tensor, Output: fx.Tensor, YScale: fx.Tensor,
++               m_in: fx.Int32, stream: fx.Stream = fx.Stream(None)):
++        _validate_norm_operand_dtypes(Input, dtype_str, Weight=Weight)
++        launcher = rmsnorm_fp8_group_quant_kernel(Input, Weight, Output, YScale)
++        launcher.launch(grid=(m_in, 1, 1), block=(BLOCK_THREADS, 1, 1), stream=stream)
++
++    return launch

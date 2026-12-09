@@ -1,0 +1,175 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m288": {
+   "bar": {
+    "kernel": "fmoe_fp8_blockscale_g1u1",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_b128",
+    "environment": {
+     "manifest": "c79332262528db758a84fc5955727e6daca85bdc0282dd319086c0b543cb3913",
+     "name": "sglang-e7d2453f-fmoe"
+    },
+    "kwargs": {
+     "path": "asm 1-stage"
+    },
+    "library": "asm",
+    "production": {
+     "call": "fused_moe(hidden bf16 [M, K], w1 fp8 [E, 2N, K], w2 fp8 [E, K, N], topk_weights, topk_ids, quant_type=QuantType.per_1x128, w1_scale [E, 2N/128, K/128], w2_scale [E, K/128, N/128], activation Silu, expert_mask on EP ranks): moe_sorting, then fused_moe_1stage (the tokens' per_1x128 quantization with transposed scales, fmoe_fp8_blockscale_g1u1) or fused_moe_2stages (quantization, ck_moe_stage1, the intermediate's quantization, ck_moe_stage2) by get_2stage_cfgs",
+     "engine": "SGLang and vLLM (aiter MoE path) on gfx950",
+     "image": "aiter e7d2453f in lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b), the GLM-5.3-Flash FP8 InferenceX AgentX capture's image",
+     "read_at": "aiter e7d2453f25e5aaeea72a3a40b284ba453e026624 (aiter/fused_moe.py)",
+     "site": "SGLang python/sglang/srt/layers/quantization/fp8.py Fp8MoEMethod -> MoeRunner -> aiter.fused_moe.fused_moe; vLLM rocm_aiter_fused_experts -> aiter.fused_moe.fused_moe (VLLM_ROCM_USE_AITER=1)"
+    }
+   },
+   "launch": null,
+   "production": {
+    "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+    "model": "GLM-5.3-Flash",
+    "phase": "decode"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter.fused_moe.fused_moe_1stage",
+    "kernel": "fmoe_fp8_blockscale_g1u1",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_b128",
+    "environment": {
+     "manifest": "c79332262528db758a84fc5955727e6daca85bdc0282dd319086c0b543cb3913",
+     "name": "sglang-e7d2453f-fmoe"
+    },
+    "kwargs": {
+     "path": "CK 2-stage"
+    },
+    "library": "ck",
+    "production": {
+     "call": "fused_moe(hidden bf16 [M, K], w1 fp8 [E, 2N, K], w2 fp8 [E, K, N], topk_weights, topk_ids, quant_type=QuantType.per_1x128, w1_scale [E, 2N/128, K/128], w2_scale [E, K/128, N/128], activation Silu, expert_mask on EP ranks): moe_sorting, then fused_moe_1stage (the tokens' per_1x128 quantization with transposed scales, fmoe_fp8_blockscale_g1u1) or fused_moe_2stages (quantization, ck_moe_stage1, the intermediate's quantization, ck_moe_stage2) by get_2stage_cfgs",
+     "engine": "SGLang and vLLM (aiter MoE path) on gfx950",
+     "image": "aiter e7d2453f in lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b), the GLM-5.3-Flash FP8 InferenceX AgentX capture's image",
+     "read_at": "aiter e7d2453f25e5aaeea72a3a40b284ba453e026624 (aiter/fused_moe.py)",
+     "site": "SGLang python/sglang/srt/layers/quantization/fp8.py Fp8MoEMethod -> MoeRunner -> aiter.fused_moe.fused_moe; vLLM rocm_aiter_fused_experts -> aiter.fused_moe.fused_moe (VLLM_ROCM_USE_AITER=1)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 69.031,
+    "production_us": 68.451
+   },
+   "production": {
+    "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+    "model": "GLM-5.3-Flash",
+    "phase": "decode"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter.fused_moe.fused_moe_2stages",
+    "kernel": "ck_moe_stage1 + ck_moe_stage2",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "ck_moe_stage1 + ck_moe_stage2",
+     "library": "ck",
+     "set_by": "production kernel",
+     "side": "external"
+    }
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "kernel": "fmoe_fp8_blockscale_g1u1",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_b128",
+    "environment": {
+     "manifest": "c79332262528db758a84fc5955727e6daca85bdc0282dd319086c0b543cb3913",
+     "name": "sglang-e7d2453f-fmoe"
+    },
+    "kwargs": {
+     "path": "asm 1-stage"
+    },
+    "library": "asm",
+    "production": {
+     "call": "fused_moe(hidden bf16 [M, K], w1 fp8 [E, 2N, K], w2 fp8 [E, K, N], topk_weights, topk_ids, quant_type=QuantType.per_1x128, w1_scale [E, 2N/128, K/128], w2_scale [E, K/128, N/128], activation Silu, expert_mask on EP ranks): moe_sorting, then fused_moe_1stage (the tokens' per_1x128 quantization with transposed scales, fmoe_fp8_blockscale_g1u1) or fused_moe_2stages (quantization, ck_moe_stage1, the intermediate's quantization, ck_moe_stage2) by get_2stage_cfgs",
+     "engine": "SGLang and vLLM (aiter MoE path) on gfx950",
+     "image": "aiter e7d2453f in lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b), the GLM-5.3-Flash FP8 InferenceX AgentX capture's image",
+     "read_at": "aiter e7d2453f25e5aaeea72a3a40b284ba453e026624 (aiter/fused_moe.py)",
+     "site": "SGLang python/sglang/srt/layers/quantization/fp8.py Fp8MoEMethod -> MoeRunner -> aiter.fused_moe.fused_moe; vLLM rocm_aiter_fused_experts -> aiter.fused_moe.fused_moe (VLLM_ROCM_USE_AITER=1)"
+    }
+   },
+   "launch": null,
+   "production": {
+    "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+    "model": "GLM-5.3-Flash",
+    "phase": "prefill"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter.fused_moe.fused_moe_1stage",
+    "kernel": "fmoe_fp8_blockscale_g1u1",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  },
+  "c1-m96": {
+   "bar": {
+    "kernel": "fmoe_fp8_blockscale_g1u1",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_b128",
+    "environment": {
+     "manifest": "c79332262528db758a84fc5955727e6daca85bdc0282dd319086c0b543cb3913",
+     "name": "sglang-e7d2453f-fmoe"
+    },
+    "kwargs": {
+     "path": "asm 1-stage"
+    },
+    "library": "asm",
+    "production": {
+     "call": "fused_moe(hidden bf16 [M, K], w1 fp8 [E, 2N, K], w2 fp8 [E, K, N], topk_weights, topk_ids, quant_type=QuantType.per_1x128, w1_scale [E, 2N/128, K/128], w2_scale [E, K/128, N/128], activation Silu, expert_mask on EP ranks): moe_sorting, then fused_moe_1stage (the tokens' per_1x128 quantization with transposed scales, fmoe_fp8_blockscale_g1u1) or fused_moe_2stages (quantization, ck_moe_stage1, the intermediate's quantization, ck_moe_stage2) by get_2stage_cfgs",
+     "engine": "SGLang and vLLM (aiter MoE path) on gfx950",
+     "image": "aiter e7d2453f in lmsysorg/sglang:v0.5.22-rocm10-mi35x (1438dd8b), the GLM-5.3-Flash FP8 InferenceX AgentX capture's image",
+     "read_at": "aiter e7d2453f25e5aaeea72a3a40b284ba453e026624 (aiter/fused_moe.py)",
+     "site": "SGLang python/sglang/srt/layers/quantization/fp8.py Fp8MoEMethod -> MoeRunner -> aiter.fused_moe.fused_moe; vLLM rocm_aiter_fused_experts -> aiter.fused_moe.fused_moe (VLLM_ROCM_USE_AITER=1)"
+    }
+   },
+   "launch": null,
+   "production": {
+    "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+    "model": "GLM-5.3-Flash",
+    "phase": "decode"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter.fused_moe.fused_moe_1stage",
+    "kernel": "fmoe_fp8_blockscale_g1u1",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "moe.fp8-b128.glm-5.3-flash"
+}

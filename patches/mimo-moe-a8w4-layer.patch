@@ -1,0 +1,119 @@
+diff --git a/kernels/aiter/mimo_moe_a8w4_layer.py b/kernels/aiter/mimo_moe_a8w4_layer.py
+new file mode 100644
+index 0000000..69fcfbb
+--- /dev/null
++++ b/kernels/aiter/mimo_moe_a8w4_layer.py
+@@ -0,0 +1,71 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (C) 2025-2026 FlyDSL Project Contributors
++
++"""The MXFP8 x MXFP4 MoE layer (a8w4) for MiMo-V2.6-Flash, built from aiter's FlyDSL stages.
++
++``compile_moe_a8w4`` runs aiter's mixed-MoE stage 1 (gate + up GEMM with SiLU, MXFP8 tokens x MXFP4 experts) and
++stage 2 (down GEMM with the routed weights and bf16 atomics) one after the other. Stage 1 fuses the MXFP8
++quantization of its intermediate into its epilogue, so the call is two FlyDSL kernels and no HIP or Triton kernel
++runs between them. Correct, not tuned: by default the tiles are the routing block (``block_m``) by 128 x 256, with
++production's B cache mode; a caller may pass each stage's launch (the tiles, waves per EU, B cache mode and XCD
++swizzle), as aiter's fused MoE passes its tuned rows to the same stages.
++
++Inputs are production's: ``a`` is ``[M, K]`` MXFP8 (e4m3) codes, ``a1_scale`` their e8m0 scales in the routed-row
++tile layout (row ``r`` carries the token ``sorted_token_ids[r]`` names); ``w1`` is ``[E, 2N, K / 2]`` MXFP4 bytes
++(gate rows, then up rows) preshuffled as ``shuffle_weight_a16w4(w1, 16, gate_up=True)`` and ``w1_scale`` its e8m0
++bytes in ``shuffle_scale_a16w4``'s layout; ``w2`` is ``[E, K, N / 2]`` preshuffled as
++``shuffle_weight_a16w4(w2, 16, gate_up=False)``; routes are sorted as aiter's ``moe_sorting`` writes them in blocks
++of ``block_m`` rows. The output is every token's bf16 row, written whole: zero where a token has no route on this
++rank.
++"""
++
++import functools
++
++import torch
++
++from kernels.aiter.moe_kernels import flydsl_moe_stage1, flydsl_moe_stage2
++
++
++@functools.cache
++def compile_moe_a8w4(*, model_dim, inter_dim, experts, topk, block_m, tile_m=None, tile_n=128,
++                     tile_k=256, waves_per_eu=None, b_nt=2, xcd_swizzle=0, tile_n2=128, tile_k2=256,
++                     b_nt2=2, xcd_swizzle2=0):
++    """The layer's launcher for one shape class: ``launch(out, a, a1_scale, w1, w1_scale, w2, w2_scale,
++    sorted_token_ids, sorted_weights, sorted_expert_ids, num_valid_ids, tokens, stream=None)`` overwrites ``out``.
++
++    - ``a`` MXFP8 ``[tokens, model_dim]`` codes; ``a1_scale`` their e8m0 scales, one per 32 values, by sorted row;
++    - ``w1`` MXFP4 ``[experts, 2 * inter_dim, model_dim / 2]`` bytes (gate rows, then up rows) and ``w2``
++      ``[experts, model_dim, inter_dim / 2]`` bytes, preshuffled as aiter's ``shuffle_weight_a16w4``;
++    - routes sorted in blocks of ``block_m`` rows (``slot << 24 | token``, padding ``topk << 24 | tokens``);
++    - ``out`` bf16 ``[tokens, model_dim]``, zeroed here before stage 2's atomics.
++    """
++    model_dim, inter_dim, experts, topk, block_m = (int(model_dim), int(inter_dim), int(experts), int(topk),
++                                                    int(block_m))
++    if model_dim % 512 or inter_dim % 128:
++        raise ValueError(f"model_dim {model_dim} must be a multiple of 512 and inter_dim {inter_dim} of 128")
++    if block_m not in (16, 32, 64, 128):
++        raise ValueError(f"block_m {block_m} must be 16, 32, 64 or 128")
++    tile_m = int(block_m if tile_m is None else tile_m)
++    if tile_m != block_m:
++        raise ValueError(f"tile_m {tile_m} must equal the routing block {block_m}")
++    tile_n, tile_k, tile_n2, tile_k2 = int(tile_n), int(tile_k), int(tile_n2), int(tile_k2)
++
++    def launch(out, a, a1_scale, w1, w1_scale, w2, w2_scale, sorted_token_ids, sorted_weights,
++               sorted_expert_ids, num_valid_ids, tokens, stream=None):
++        tokens = int(tokens)
++        # Stage 1 fuses the MXFP8 quantization of the intermediate into its epilogue and writes the sorted rows.
++        inter, inter_scale = flydsl_moe_stage1(
++            a, w1, sorted_token_ids, sorted_expert_ids, num_valid_ids, out=None, topk=topk,
++            tile_m=tile_m, tile_n=tile_n, tile_k=tile_k, a_dtype="fp8", b_dtype="fp4", out_dtype="fp8",
++            act="silu", w1_scale=w1_scale, a1_scale=a1_scale, use_async_copy=True, k_batch=1,
++            waves_per_eu=waves_per_eu, b_nt=b_nt, gate_mode="separated", xcd_swizzle=xcd_swizzle, k_wave=1,
++            v2_output_layout=False)
++        out.zero_()
++        flydsl_moe_stage2(
++            inter, w2, sorted_token_ids, sorted_expert_ids, num_valid_ids, out=out, topk=topk,
++            tile_m=tile_m, tile_n=tile_n2, tile_k=tile_k2, a_dtype="fp8", b_dtype="fp4", out_dtype="bf16",
++            mode="atomic", w2_scale=w2_scale, a2_scale=inter_scale, sorted_weights=sorted_weights,
++            b_nt=b_nt2, xcd_swizzle=xcd_swizzle2)
++        return out
++
++    return launch
+diff --git a/tests/flybench/test_mimo_moe_a8w4.py b/tests/flybench/test_mimo_moe_a8w4.py
+new file mode 100644
+index 0000000..3d3184a
+--- /dev/null
++++ b/tests/flybench/test_mimo_moe_a8w4.py
+@@ -0,0 +1,36 @@
++"""Visible semantics test for the FlyDSL bench MiMo-V2.6-Flash MXFP8 x MXFP4 MoE task.
++
++Checks only what the interface promises, on a few small shapes, against an fp32 reference on the exact codes and
++scales. Builds its inputs with the task's own layout helpers (installed beside this test as
++``flybench_task_mimo_moe_a8w4.py``), so it imports nothing from aiter but the entry point.
++"""
++
++import pytest
++import torch
++
++import flybench_task_mimo_moe_a8w4 as task
++
++TOLERANCE = 0.1
++SHAPES = [
++    {"M": 1, "E": 3, "topk": 2, "K": 512, "N": 128},
++    {"M": 5, "E": 4, "topk": 3, "K": 512, "N": 256},
++    {"M": 24, "E": 8, "topk": 4, "K": 1024, "N": 128},
++    {"M": 37, "E": 5, "topk": 2, "K": 1536, "N": 384},
++    {"M": 70, "E": 9, "topk": 3, "K": 2048, "N": 512},
++]
++
++
++@pytest.mark.parametrize("shape", SHAPES, ids=lambda s: f"M{s['M']}-E{s['E']}-k{s['topk']}-K{s['K']}-N{s['N']}")
++def test_moe_a8w4_matches_the_reference(shape):
++    device = torch.device("cuda")
++    inputs = task.make_inputs(shape, shape["M"] * 7919 + shape["N"], device)
++    (dims, dtype), = task.output_specs(shape).values()
++    out = torch.full(dims, float("nan"), dtype=dtype, device=device)
++    prepared = task.prepare(shape, inputs, {"out": out})
++    task.run(prepared, inputs, {"out": out}, shape)
++    torch.cuda.synchronize()
++    want = task.reference(inputs, shape)["out"]
++    limit = task.bound("out", want, TOLERANCE, inputs, shape)
++    got = out.double()
++    assert torch.isfinite(got).all()
++    assert ((got - want).abs() <= limit).all()

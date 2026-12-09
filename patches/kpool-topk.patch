@@ -1,0 +1,149 @@
+Stock patch: kpool-topk
+Starting code (written for this benchmark over the tree's FlyDSL top-k): GLM-5.3-Flash's k-pool top-k, aiter's one-block
+radix top-k selecting 512 pools into a scratch list, then a small FlyDSL kernel expanding them into token ids and the
+tail. Correct at every shape, not tuned.
+
+diff --git a/kernels/attention/kpool_topk.py b/kernels/attention/kpool_topk.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a12cd96a368e8edf97a3c8a40099dfffda429cf2
+--- /dev/null
++++ b/kernels/attention/kpool_topk.py
+@@ -0,0 +1,138 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (c) 2025 FlyDSL Project Contributors
++
++"""GLM-5.3-Flash's k-pool top-k: per row, the `topk / kpool` best pooled index keys of its window, each expanded to the
++`kpool` token ids it pools, then the row's open-pool tail tokens.
++
++* ``score``      [R, S] f32, row pitch ``stride(0)``: pooled index scores; row r's keys are columns
++                 ``row_starts[r] .. row_starts[r] + lengths[r]`` (0 .. lengths[r] without ``row_starts``)
++* ``lengths``    [R] int32: closed pools (keys) of row r; ``seq_lens`` [R] int32: its tokens (the tail is
++                 ``seq_lens % kpool`` tokens after the last closed pool)
++* ``out``        [R, topk + kpool - 1] int32: token ids ``g * kpool + s`` (s < kpool) of the selected pools g (every
++                 pool of the row while it has at most ``topk / kpool``), the tail tokens ``lengths * kpool + i``, -1
++                 elsewhere; any order
++
++The bench's starting code (written for this benchmark from the tree's FlyDSL top-k): aiter's one-block radix top-k
++(`kernels/aiter/topk`) selects the pools into a scratch list, and a small FlyDSL kernel expands them into token ids
++(one workgroup per row). The second pass and the scratch round trip are the obvious first things to fuse away.
++"""
++
++import functools
++
++import torch
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++from flydsl.expr import const_expr, gpu, range_constexpr
++from kernels.common import buffer_ops
++from kernels.common.tensor_shim import _run_compiled
++
++__all__ = ["kpool_topk", "compile_kpool_topk"]
++
++THREADS = 256
++
++
++@functools.lru_cache(maxsize=None)
++def _build_ends():
++    """ends[r] = starts[r] + lengths[r] (the radix kernel's row windows)."""
++
++    @flyc.kernel(known_block_size=(THREADS, 1, 1))
++    def kpool_row_ends_kernel(Starts: fx.Tensor, Lengths: fx.Tensor, Ends: fx.Tensor, rows: fx.Int32):
++        r = fx.Int32(gpu.block_id("x")) * THREADS + fx.Int32(gpu.thread_id("x"))
++        s_rsrc = buffer_ops.create_buffer_resource(Starts, max_size=True)
++        l_rsrc = buffer_ops.create_buffer_resource(Lengths, max_size=True)
++        e_rsrc = buffer_ops.create_buffer_resource(Ends, max_size=True)
++        if r < rows:
++            s = fx.Int32(buffer_ops.buffer_load(s_rsrc, r, vec_width=1, dtype=fx.Int32))
++            n = fx.Int32(buffer_ops.buffer_load(l_rsrc, r, vec_width=1, dtype=fx.Int32))
++            buffer_ops.buffer_store(s + n, e_rsrc, r)
++
++    @flyc.jit
++    def launch_ends(Starts: fx.Tensor, Lengths: fx.Tensor, Ends: fx.Tensor, rows: fx.Int32,
++                    stream: fx.Stream = fx.Stream(None)):
++        kpool_row_ends_kernel(Starts, Lengths, Ends, rows).launch(
++            grid=((rows + THREADS - 1) // THREADS, 1, 1), block=(THREADS, 1, 1), stream=stream)
++
++    return launch_ends
++
++
++@functools.lru_cache(maxsize=None)
++def _build_expand(kpool: int, groups: int, out_cols: int, has_starts: bool, has_tail: bool):
++    """One workgroup per row: column c < kpool * picks holds pool `picked[c // kpool]` (relative to the row start;
++    pool c // kpool itself where the row has at most `groups` pools) times kpool plus c % kpool; then the tail; -1
++    elsewhere."""
++
++    @flyc.kernel(known_block_size=(THREADS, 1, 1))
++    def kpool_expand_kernel(Picked: fx.Tensor, Lengths: fx.Tensor, SeqLens: fx.Tensor, Starts: fx.Tensor,
++                            Out: fx.Tensor):
++        row = fx.Int32(gpu.block_id("x"))
++        tid = fx.Int32(gpu.thread_id("x"))
++        p_rsrc = buffer_ops.create_buffer_resource(Picked, max_size=True)
++        l_rsrc = buffer_ops.create_buffer_resource(Lengths, max_size=True)
++        o_rsrc = buffer_ops.create_buffer_resource(Out, max_size=True)
++        length = fx.Int32(buffer_ops.buffer_load(l_rsrc, row, vec_width=1, dtype=fx.Int32))
++        start = fx.Int32(0)
++        if const_expr(has_starts):
++            st_rsrc = buffer_ops.create_buffer_resource(Starts, max_size=True)
++            start = fx.Int32(buffer_ops.buffer_load(st_rsrc, row, vec_width=1, dtype=fx.Int32))
++        tail = fx.Int32(0)
++        if const_expr(has_tail):
++            s_rsrc = buffer_ops.create_buffer_resource(SeqLens, max_size=True)
++            tail = fx.Int32(buffer_ops.buffer_load(s_rsrc, row, vec_width=1, dtype=fx.Int32)) % kpool
++        picks = (length < groups).select(length, fx.Int32(groups))
++        history = picks * kpool
++        for c0 in range_constexpr(0, out_cols, THREADS):
++            col = tid + c0
++            in_hist = col < history
++            g = in_hist.select(col // kpool, fx.Int32(0))
++            pool = fx.Int32(buffer_ops.buffer_load(p_rsrc, row * groups + g, vec_width=1, dtype=fx.Int32)) - start
++            pool = (length < groups).select(g, pool)  # a row with at most `groups` pools keeps every one of them
++            token = in_hist.select(pool * kpool + (col - g * kpool), length * kpool + (col - history))
++            live = in_hist | (col < history + tail)
++            if col < out_cols:
++                buffer_ops.buffer_store(live.select(token, fx.Int32(-1)), o_rsrc, row * out_cols + col)
++
++    @flyc.jit
++    def launch_expand(Picked: fx.Tensor, Lengths: fx.Tensor, SeqLens: fx.Tensor, Starts: fx.Tensor, Out: fx.Tensor,
++                      rows: fx.Int32, stream: fx.Stream = fx.Stream(None)):
++        kpool_expand_kernel(Picked, Lengths, SeqLens, Starts, Out).launch(
++            grid=(rows, 1, 1), block=(THREADS, 1, 1), stream=stream)
++
++    return launch_expand
++
++
++def kpool_topk(out, score, lengths, seq_lens=None, row_starts=None, kpool=4, topk=2048, stream=None):
++    """out [R, topk + kpool - 1] int32 (seq_lens given) or [R, topk] <- the k-pool top-k of `score` [R, S] f32."""
++    from kernels.aiter.topk.topk_per_row import flydsl_radix_topk_one_block
++
++    R = score.shape[0]
++    if topk % kpool:
++        raise ValueError("kpool_topk: topk must be a multiple of kpool")
++    groups = topk // kpool
++    out_cols = topk + (kpool - 1 if seq_lens is not None else 0)
++    if out.dtype != torch.int32 or tuple(out.shape) != (R, out_cols) or not out.is_contiguous():
++        raise ValueError(f"kpool_topk: out is a contiguous int32 [{R}, {out_cols}]")
++    if score.dtype != torch.float32 or score.stride(1) != 1:
++        raise ValueError("kpool_topk: score is fp32 [R, S] with unit inner stride")
++    if stream is None:
++        stream = torch.cuda.current_stream(score.device)
++    picked = torch.empty((R, groups), dtype=torch.int32, device=score.device)
++    if score.shape[1] < groups:
++        pass  # no row has more pools than `groups` (a row's pools are columns of `score`): the expand keeps them all
++    elif row_starts is None:
++        flydsl_radix_topk_one_block(score, None, lengths, picked, None, R, score.stride(0), 1, groups, False,
++                                    is_decode=True, next_n=1)
++    else:
++        ends = torch.empty_like(lengths)
++        _run_compiled(_build_ends(), row_starts, lengths, ends, R, stream)
++        flydsl_radix_topk_one_block(score, row_starts, ends, picked, None, R, score.stride(0), 1, groups, False,
++                                    is_decode=False)
++    expand = _build_expand(kpool, groups, out_cols, row_starts is not None, seq_lens is not None)
++    _run_compiled(expand, picked.view(-1), lengths, seq_lens if seq_lens is not None else lengths,
++                  row_starts if row_starts is not None else lengths, out.view(-1), R, stream)
++    return out
++
++
++def compile_kpool_topk():
++    """The bench's entry: the per-call launch, `kpool_topk` itself (no state to build ahead of the calls)."""
++    return kpool_topk

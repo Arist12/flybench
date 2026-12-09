@@ -1,0 +1,240 @@
+{
+ "schema": "flybench.task/1",
+ "id": "mla-sparse.fp8.decode.glm-5.3-flash",
+ "title": "Sparse (DSA top-k) MLA decode over an fp8 latent cache, per-row index lists",
+ "family": "attention",
+ "starter_origin": "adoption",
+ "models": [
+  "GLM-5.3-Flash"
+ ],
+ "entry": {
+  "module": "kernels.attention.mla_sparse_decode",
+  "symbols": [
+   "compile_mla_sparse_decode",
+   "mla_sparse_decode"
+  ]
+ },
+ "editable": [
+  "kernels/attention/mla_sparse_decode.py"
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "source_files": [
+  "kernels/attention/mla_sparse_decode.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "mla-sparse-decode.patch",
+   "sha256": "e6b483cec503126ca3816ee8309c2f2a4b7b5598bb18f913e1951a02355d3fad"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_attention_mla_sparse_decode.py"
+  ],
+  "expect": {
+   "passed": 5,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "fp8": {
+    "atol": 0.1,
+    "rtol": 0.1
+   }
+  },
+  "family": "attn_fp8_fp4",
+  "base": 0.1,
+  "level": 0.1,
+  "ladder": [
+   0.1
+  ],
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-b1-kv0",
+    "M": 6,
+    "K": 2112,
+    "N": 2051,
+    "G": 2,
+    "R": 6,
+    "S": 142016,
+    "P": 256,
+    "C": 4,
+    "A": 4,
+    "D": 2,
+    "Q": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b1-kv1",
+    "M": 6,
+    "K": 2112,
+    "N": 2051,
+    "G": 2,
+    "R": 6,
+    "S": 549504,
+    "P": 256,
+    "C": 4,
+    "A": 4,
+    "D": 2,
+    "Q": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b16-kv0",
+    "M": 96,
+    "K": 2112,
+    "N": 2051,
+    "G": 2,
+    "R": 6,
+    "S": 142016,
+    "P": 256,
+    "C": 4,
+    "A": 4,
+    "D": 2,
+    "Q": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b16-kv1",
+    "M": 96,
+    "K": 2112,
+    "N": 2051,
+    "G": 2,
+    "R": 6,
+    "S": 549504,
+    "P": 256,
+    "C": 4,
+    "A": 4,
+    "D": 2,
+    "Q": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b48-kv0",
+    "M": 288,
+    "K": 2112,
+    "N": 2051,
+    "G": 2,
+    "R": 6,
+    "S": 142016,
+    "P": 256,
+    "C": 4,
+    "A": 4,
+    "D": 2,
+    "Q": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b48-kv1",
+    "M": 288,
+    "K": 2112,
+    "N": 2051,
+    "G": 2,
+    "R": 6,
+    "S": 549504,
+    "P": 256,
+    "C": 4,
+    "A": 4,
+    "D": 2,
+    "Q": 2,
+    "dtype": "fp8"
+   }
+  ],
+  "timed": [
+   "c1-b1-kv0",
+   "c1-b1-kv1",
+   "c1-b16-kv0",
+   "c1-b16-kv1",
+   "c1-b48-kv0",
+   "c1-b48-kv1"
+  ],
+  "phase": {
+   "c1-b1-kv0": "decode",
+   "c1-b1-kv1": "decode",
+   "c1-b16-kv0": "decode",
+   "c1-b16-kv1": "decode",
+   "c1-b48-kv0": "decode",
+   "c1-b48-kv1": "decode"
+  },
+  "provenance": {
+   "c1-b1-kv0": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX glm5.3flash-fp8-mi355x-sglang-agentic; image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c1-b1-kv1": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX glm5.3flash-fp8-mi355x-sglang-agentic; image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c1-b16-kv0": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX glm5.3flash-fp8-mi355x-sglang-agentic; image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c1-b16-kv1": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX glm5.3flash-fp8-mi355x-sglang-agentic; image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c1-b48-kv0": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX glm5.3flash-fp8-mi355x-sglang-agentic; image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c1-b48-kv1": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX glm5.3flash-fp8-mi355x-sglang-agentic; image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ]
+  }
+ }
+}

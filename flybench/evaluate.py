@@ -1,56 +1,44 @@
 """The evaluator driver: trusted, CPU-only, and the only place a verdict is formed.
 
 Process model. The candidate runs only inside a candidate worker process; GPU times come only from that worker's
-rocprofv3 kernel trace; the fp64 reference runs only in the oracle process, and only for inputs whose outputs every
+rocprofv3 kernel trace; the fp32 reference runs only in the oracle process, and only for inputs whose outputs every
 worker has already produced. The driver never imports torch, FlyDSL, `kernels.*` or candidate code.
 
 Calls. A worker gets one call at a time: the seed of a call reaches it only after the oracle has checked the previous
-call's outputs, warmup calls included. Only the candidate and the bars run: on each shape the faster of
+call's outputs, warmup calls included. Only the candidate and the bars run: on each timed shape the faster of
 production's kernel (its launch on the task's FlyDSL code, or its own kernel in its environment) and the task's
-starting code at its default launch, as frozen in the bars file. On every input a bar runs, the bar is judged before
-the candidate: an input the bar fails never makes the candidate incorrect. A held-out shape whose bar fails is set
-aside; a public timed shape whose bar fails makes the task `baseline_broken` (out of N), and one whose bar cannot run
-here (its environment missing or unproven) makes the evaluation unscorable: never scored over fewer timed shapes.
-Candidate code runs only in isolated processes (`flybench/sandbox.py`).
+starting code at its default launch, as frozen in the bars file (RULES D4). On every input a bar runs, the bar is judged
+before the candidate: an input the bar fails never makes the candidate incorrect. Correctness runs on the timed
+(deployment) shapes only (D14, D15); a timed shape whose bar fails makes the task `baseline_broken`, and one whose
+bar cannot run here (its environment missing or unproven) makes the evaluation unscorable: never scored over fewer
+shapes. Candidate code runs only in isolated processes (`flybench/sandbox.py`).
 
-Timing. After the correctness pass, every timed shape inside the declared dispatch range D runs in paired ABBA blocks
-(`timing.pairs`), each half of a pair in fresh worker processes; a timed shape outside D routes to production and is
-not timed. The task's execution mode decides each call: `cold-graph` (decode kernels that read weights or a KV cache)
-reads a 512 MiB flush buffer, then captures the call in a HIP graph and replays it once; `cold-eager` (prefill kernels
-that read weights) reads the flush buffer before an eager call; `fresh-eager` (activation-only kernels: norms,
-reductions) writes the call's inputs right before it and does not flush. A shape whose bar runs in
-less than `timing.batch_target_us` (outside graph replay) is timed as windows of calls back to back, each call on its
-own inputs. A call's time is its span in the trace (first kernel start to last kernel end); a window's is the mean
-of its calls' spans. Every
-timed call outside a window is checked against the reference, and `timing.batch_checked` calls of each window drawn
-from the secret (the same ones for every side); every call of a batched window must dispatch the same FlyDSL kernels
-as the block's first call, so no call can reuse another's work. Before timing, the node-health gate compares the bars'
-times in the correctness pass with the release's reference times; the candidate's extra device memory over the bar's
-call is capped on every timed shape and every held-out shape in D. Advisories beside the score (never gates): each
-timed shape's compile time, the FlyDSL kernels the candidate dispatched, its extra device memory and, under eager
-timing, the host-side time of its timed calls (`host_us`).
+Timing (RULES D5-D8). After the correctness pass every timed shape runs in `timing.pairs` alternating pairs of fresh
+processes (AB, BA, ...): the bar's process and the candidate's are never one. Every call is cold: a 768 MiB read
+flush, then the call enqueued right behind it on the same stream, as GPU MODE's eval does (only the window's opening
+marker and an AQL barrier between them); a decode call is captured in a HIP graph and replayed once, a prefill call
+runs eagerly. A call's time is its span in the trace, from its first GPU op's raw start to its last end, gaps the call
+makes included; early work is timed, never hidden, and work that ran before the call's window opened fails closed
+(`attribution.escapes`). In each process each shape runs GPU MODE 2026's loop (`_loop`): warmup calls, then at least
+`min_calls` and at most `max_calls` timed calls on fresh inputs, stopping once the standard error of their mean is
+under `rel_err` of it, their GPU time reaches `kernel_s` or the shape's calls took `wall_s`. Every warmup call and every
+timed call are checked whole against the reference (GPU MODE's recheck mode, D11).
 
-Attribution. Only code objects the candidate's FlyDSL compile produced may run in a candidate call; a host sync, a
-second stream or any other process's kernel is caught in the trace. What the baselines load is hashed before any
-candidate code runs and after every timing pair.
+Scoring (RULES D3). Per timed shape a side's time is the mean over its processes of each process's mean kept span; the
+shape's speedup is the bar's time over the candidate's, and the task's score is the geometric mean over every timed
+shape. A wrong output on any checked call fails the submission. Each task publishes its A/A reading, the bar timed
+against itself in a validation run (`replicas`), as its noise; nothing is gated on statistics. The visible tests are
+the agent's self-test (D1): their result is recorded in the receipt, never a gate (F13).
 
-Scoring rules (`Evaluation._score`, `_gate`):
+Attribution. Only code objects the candidate's FlyDSL compile in the same worker process produced may run in a
+candidate call; a host sync, a second stream or any other process's kernel is caught in the trace. What the baselines
+load is hashed before any candidate code runs and after every timing pair.
 
-1. Each shape's bar is frozen offline in the task's bars file: the faster of production's dispatch at its pin (its
-   launch on the task's FlyDSL code, or its own kernel) and the starting code at its default launch, under the same
-   execution mode and the same bound as the candidate. A
-   public timed shape whose bar cannot run is never scored against a softer bar nor dropped from K: the evaluation is
-   unscorable (`baseline_broken` where the bar failed a check).
-2. A submission is a patch and the dispatch range D it declares (`flybench/dispatch.py`; the whole task by default).
-   Per pair p and judged timed shape i, r = log(t_bar / t_candidate) inside D and 0 outside; y_p is the mean of r
-   over the K judged timed shapes, and the speedup is exp(mean y) with a 95% t-interval over the pairs.
-3. A counted win requires: the interval's lower bound clears 1 + `scoring.margin` (0.02); the held-out shapes inside
-   D (at least one; interpolated where fewer than two real ones lie there) clear the same bound, their y_p the mean
-   over them; and no shape inside D, timed or held out, has an upper bound below 1 - margin. The task score is the
-   speedup if counted, else 1. Without a held-out pool the run is unofficial: the timed shapes are scored, the gate
-   is not run, and the submission never counts.
-4. Determinism: on every timed shape the candidate runs twice more on one input set and every repeat is checked;
-   where the task states `bitwise` and the bar writes the same bytes each time, the candidate must too.
+Harness. The candidate's code shares its worker process with the harness, so what that worker ran outside its call
+windows is read from its trace (`_outside`): a full flush before every call, and before every call the bar's worker of
+the same task layer also ran after the same call, the same work (staging, dumps). The worker guards itself too
+(`flybench/worker.py`); a refusal there, caught by the candidate's code or not, is a capability violation.
+
 """
 
 from __future__ import annotations
@@ -60,7 +48,6 @@ import hashlib
 import hmac
 import math
 import os
-import random
 import re
 import statistics
 import time
@@ -69,22 +56,20 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from . import attribution, paths, sandbox, stats
-from .bars import Bars, external_sides, is_external, is_twin, role
-from .dispatch import Dispatch
+from .bars import Bars, external_sides, is_external, is_replica, role, same_code
 from .catalog import Task
-from .score import UNOFFICIAL, Receipt
+from .score import UNISOLATED, Receipt
 
 MARKER = "spin_kernel"
 #: The dump limit: every output of every checked call is dumped and checked whole.
 WHOLE_ELEMENTS = 1 << 62
-#: Same-seed repeats of every timed shape's first trial (the determinism check).
-REPEATS = 3
+#: Failed checks a receipt lists by side, shape and call (`checks.failed_checks`; the count is always whole).
+FAILED_LISTED = 400
 _ASIDE = re.compile(r"^the (\S+) baseline fails ")
 
 
 def aside_why(side: str, what: str, reason: str) -> str:
-    """A `checks.set_aside` entry: which baseline failed which call, and how (in a calibration run, the starting code
-    as the candidate may set a held-out shape aside too)."""
+    """A `checks.set_aside` entry: which baseline failed which call, and how."""
     if side == "candidate":
         return f"the starting code fails {what}: {reason}"
     return f"the {side} baseline fails {what}: {reason}"
@@ -99,9 +84,8 @@ def aside_side(why: str) -> str | None:
 def baseline_failure(side: str, shape: str, call: str, what: str, reason: str, *, public: bool) -> dict:
     """A `checks.baseline_failure` entry: which baseline failed which call on which shape, and how.
 
-    `public` is whether the shape is one of the task's public timed shapes: the shapes its score is made of. A
-    held-out shape a baseline fails is set aside and costs nothing; a public one that a baseline fails is the task's
-    own defect (`baseline_broken`: out of N, never the candidate's failure).
+    `public` is whether the shape is one of the task's public timed shapes: the shapes its score is made of. A public
+    one that a baseline fails is the task's own defect (`baseline_broken`: out of N, never the candidate's failure).
     """
     return {"side": side, "shape": shape, "call": call, "what": what, "reason": reason, "public": bool(public)}
 
@@ -117,9 +101,14 @@ def broken_baseline(receipt, task: Task) -> dict | None:
     return {**found, "public": True}
 
 
+def candidate_code(side: str) -> bool:
+    """A side that runs candidate code: the candidate."""
+    return side == "candidate"
+
+
 def is_own(side: str) -> bool:
     """A bar side: a launch bar (the task's FlyDSL code at its frozen launch), or production's own kernel (or their
-    twins)."""
+    replicas)."""
     return role(side) == "production" or is_external(side)
 
 
@@ -180,7 +169,6 @@ def worker_env(
     card: int = 0,
     scratch: Path,
     path: str,
-    threads: int = 8,
     devices: dict[str, str] | None = None,
     runtime: dict[str, str] | None = None,
     persistent_cache: bool = False,
@@ -194,7 +182,9 @@ def worker_env(
     turns on FlyDSL's on-disk compile cache, FlyDSL's default, in the
     worker's own empty cache directory, or in `shared_cache` (FlyDSL's JIT and
     autotune caches, and an aiter tree's JIT builds) when that names another
-    worker's of the same side.
+    worker's of the same side: only a bar side's (`runner.shared_cache`). A
+    candidate timing worker's own cache starts as a copy of the evaluator's sealed
+    snapshot of the candidate's correctness worker's (`runner.seeded_cache`).
     """
     cache = scratch / "cache"
     flydsl = shared_cache or cache
@@ -209,7 +199,6 @@ def worker_env(
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONHASHSEED": "0",
         **(selection or {"HIP_VISIBLE_DEVICES": str(card)}),
-        "OMP_NUM_THREADS": str(threads),
         "XDG_CACHE_HOME": str(cache),
         # aiter merges its tuned tables into $TMPDIR/aiter_configs: each worker its own, so no side reads the tables
         # another merged (an external environment's aiter at another pin, a candidate's edited rows).
@@ -217,9 +206,10 @@ def worker_env(
         "TRITON_CACHE_DIR": str(cache / "triton"),
         "TORCHINDUCTOR_CACHE_DIR": str(cache / "inductor"),
         "FLYDSL_RUNTIME_CACHE_DIR": str(flydsl / "flydsl"),
-        # An aiter tree's JIT outputs stay in the side's own cache, so no side reuses another's; a side's timing
+        # An aiter tree's JIT outputs stay in the side's own cache, so no side reuses another's; a bar side's timing
         # workers load its correctness worker's, as FlyDSL's launchers (each would otherwise rebuild aiter's core
-        # module, some 20 s a worker).
+        # module, some 20 s a worker). Each candidate worker builds its own: what one candidate process wrote, no
+        # other loads.
         "AITER_JIT_DIR": str(flydsl / "aiter-jit"),
         "FLYDSL_AUTOTUNE_CACHE_DIR": str(flydsl / "autotune"),
         "FLYDSL_RUNTIME_ENABLE_CACHE": "1" if persistent_cache else "0",
@@ -227,6 +217,10 @@ def worker_env(
         "FLYDSL_COMPILE_OPT_LEVEL": "2",
         "PYTORCH_TUNABLEOP_ENABLED": "0",
     }
+
+
+#: rocprofv3 at error level: no tool banner on any child process's stderr (see `worker_command`).
+PROFILER_QUIET = ("--log-level", "error")
 
 
 def worker_command(
@@ -241,15 +235,20 @@ def worker_command(
     editable: Sequence[Path] = (),
     audit: str = "deny",
     rocprof: str = "rocprofv3",
-    reference_sweep: bool = False,
     graph: bool = False,
 ) -> list[str]:
     """A worker's command line: the isolated interpreter (`flybench/sandbox.py`) under the profiler, its import path
     `path` an argument rather than a `PYTHONPATH`."""
     return [
         rocprof,
+        # the tool is inherited by every child process: at its default level each one prints glog warnings on
+        # stderr, which a child's own merged-output parse (TileLang's `which hipcc`, an arch probe) misreads
+        *PROFILER_QUIET,
         "--kernel-trace",
         "--memory-copy-trace",
+        # (`rocprof.normalise` reads the HIP runtime's memory API calls, kind host, from a trace that has them; the
+        # worker's own runs no `--hip-runtime-trace`: rocprofv3 7.2.4 crashed serializing the API records' arguments at
+        # exit, SIGSEGV in rocprofiler_iterate_buffer_tracing_record_args, truncating the trace, fhp2)
         "--output-format",
         "json",
         "--output-directory",
@@ -268,28 +267,25 @@ def worker_command(
         "\n".join(str(item) for item in editable),
         "--audit",
         audit,
-        *(["--reference-sweep"] if reference_sweep else []),
         *(["--graph"] if graph else []),
     ]
 
 
 @dataclass(frozen=True)
 class Request:
-    """One call a worker makes: which shape, which distribution, which secret seed.
+    """One call a worker makes: which shape, which secret seed.
 
     `sample_seed` picks the checked elements of an output too large to dump
-    whole; the worker learns it only after the call. A call without `flush`
-    (an activation-only task's) reads inputs written right before it, as a
-    kernel reads the activation the kernel before it wrote.
+    whole; the worker learns it only after the call.
     """
 
     request_id: str
     shape: str
-    distribution: str
     seed: int
     sample_seed: int = 0
     full_limit: int = 1 << 26
-    flush: bool = True
+    #: The call is captured in a HIP graph and replayed once (a decode shape, `Task.is_graph`); else it runs eagerly.
+    graph: bool = False
 
 
 @dataclass(frozen=True)
@@ -303,7 +299,7 @@ class Check:
     tolerance: float = 0.0
     reason: str = ""
     worst: float = 0.0
-    #: sha256 of the side's output bytes, for a request whose check asks for it (`_determinism`); "" otherwise.
+    #: sha256 of the side's output bytes, for a request whose check asks for it (`_sensitivity`); "" otherwise.
     digest: str = ""
 
 
@@ -312,7 +308,7 @@ class Worker(Protocol):
 
     side: str
 
-    def prepare(self, shapes: Sequence[str], distributions: Sequence[str]) -> None: ...
+    def prepare(self, shapes: Sequence[str], build: bool = True) -> None: ...
 
     def call(self, request: Request) -> None: ...
 
@@ -348,12 +344,22 @@ class Gates:
 @dataclass
 class Lane:
     """One worker process and, in order, the windows it was asked to run as (purpose, shape, block, calls), so trace
-    windows map back to purposes; a window holds one call unless it is batched."""
+    windows map back to purposes: one call each. `requests` holds each window's request id and whether a flush
+    preceded it (always)."""
 
     side: str
     index: int
     worker: Worker
     calls: list[tuple[str, str, int, int]] = field(default_factory=list)
+    requests: list[tuple[str, bool]] = field(default_factory=list)
+    #: Absolute positions, among the lane's marked windows, of the windows that hold the evaluator's own work outside
+    #: the calls (input generation, single-shape builds): their dispatches are neither a call's nor outside-work
+    #: findings. The worker reports them at exit (`Worker.finish`).
+    harness: list[int] = field(default_factory=list)
+    #: Per call window, what the worker reported for the sampling loop (`event_us`): never scored.
+    online: list = field(default_factory=list)
+    #: Per timed call window (its position among the call windows): whether the loop kept its sample (`_loop`).
+    kept: dict[int, bool] = field(default_factory=dict)
 
 
 class _Verdict(Exception):
@@ -362,14 +368,6 @@ class _Verdict(Exception):
     def __init__(self, receipt: Receipt):
         super().__init__(receipt.reason)
         self.receipt = receipt
-
-
-class _SetAside(Exception):
-    """Unwinds one shape's timing blocks: a baseline failed a call on a hidden shape, which is set aside."""
-
-    def __init__(self, shape: str, why: str):
-        super().__init__(why)
-        self.shape, self.why = shape, why
 
 
 class _Dropped(Exception):
@@ -389,38 +387,48 @@ class Evaluation:
         workers: Callable[[str, int], Worker],
         oracle: Callable[[], Oracle],
         secrets: Secrets,
-        drawn_shapes: Sequence[str],
         patch_sha256: str,
         rules: attribution.Rules,
         clock: Callable[[], float] = time.monotonic,
         bars: Bars | None = None,
         unavailable: Mapping[str, str] | None = None,
-        hidden_in: Mapping[str, dict] | None = None,
-        hidden_info: Mapping[str, Any] | None = None,
         locality: dict | None = None,
         provenance: Mapping[str, Any] | None = None,
-        dispatch: Dispatch | None = None,
-        reference_us: Mapping[str, float] | None = None,
-        interpolated: Sequence[str] = (),
         isolation: Mapping[str, Any] | None = None,
-        twins: bool = False,
+        replicas: bool = False,
         calibrate: bool = False,
+        sensitivity: bool = False,
+        gpu_monitor: Callable[[], Any] | None = None,
+        max_workers: int | None = None,
+        worker_limit: Mapping[str, Any] | None = None,
     ):
         self.task = task
-        #: Validation only (`bar_aa`): every production and external bar side also runs as a fresh-process twin in
-        #: each timing pair, so the bar can be held to itself. Twins never set a bar.
-        self.twins = twins
-        #: Validation only (`flybench validate --scenario calibrate`): the starting code is the candidate and every
-        #: held-out shape is timed against its bar; a held-out shape the starting code fails is set aside like one a
-        #: bar fails, and the receipt holds times, not a score (`_calibration`).
+        #: At most this many workers hold the GPU at once in the correctness pass (lane 0), the oracle aside: its
+        #: sides run in groups of this size, the bars' first and the candidate's last (`_correctness_pass`); None
+        #: runs every side at once. `worker_limit` says how it was set (`gpustate.worker_limit`), for the receipt.
+        self.max_workers = max_workers
+        self.worker_limit = dict(worker_limit) if worker_limit else None
+        #: A read-only sampler of the GPU's clocks, power and temperatures (`flybench/gpustate.py`), run while the
+        #: timing pairs run; its summary is `checks.gpu_state`. Clocks are never locked (RULES D9).
+        self.gpu_monitor = gpu_monitor
+        #: Validation only (`flybench validate --scenario aa`): every bar side also runs as a fresh-process replica in each
+        #: timing pair, so the bar is timed against itself (the task's A/A reading). Replicas never set a bar.
+        self.replicas = replicas
+        #: Validation only (`--scenario calibrate`): the starting code is the candidate against the bars; a bar that
+        #: fails a shape leaves it unjudged and the run goes on, and the receipt holds times, never a score.
         self.calibrate = calibrate
+        #: Per-task validation (`--scenario aa` / `correct`): two input seeds per checked shape must give different
+        #: outputs (D17).
+        self.sensitivity = sensitivity
+        #: Whether the candidate's windows were judged by attribution (trace, code objects, outside-work checks): a
+        #: receipt whose attribution was not checked is unofficial, whatever the isolation.
+        self.attributed = False
 
         #: The task's bars (`flybench/bars.py`): launch bars (the task's FlyDSL code at production's, upstream's or the
         #: starting code's launch) run as the `production` side on the shapes whose bar is one, production's own
-        #: kernels as external sides on the shapes whose bar is one, until one of its calls
-        #: there fails a check (`dropped`). A shape whose environment is `unavailable` starts out dropped.
+        #: kernels as external sides on the shapes whose bar is one. A shape whose environment is `unavailable` starts
+        #: out dropped.
         self.bars = bars if bars and bars.entries else None
-        self.production = self.bars
         self.production_shapes = frozenset(self.bars.launches) if self.bars else frozenset()
         entries = self.bars.entries if self.bars else {}
         self.unjudged: dict[str, str] = {shape: str(entry["unjudged"]) for shape, entry in entries.items()
@@ -429,9 +437,8 @@ class Evaluation:
                                         if self.bars and shape in self.bars.externals}
         #: Shapes whose production kernel's environment is missing or unproven here: unjudged, and said so.
         self.degraded: dict[str, str] = dict(self.dropped)
-        #: Held-out shapes whose external bar a call dropped during this evaluation: unjudged, never scored against
-        #: another (on a public timed shape the evaluation is unscorable instead, `drop`).
-        self.bar_dropped: dict[str, str] = {}
+        #: Validation runs only (`calibrate`): timed shapes the starting code failed, left out of everything after.
+        self.starter_failed: dict[str, str] = {}
         self.external_groups: dict[str, frozenset[str]] = {
             side: shapes - set(self.dropped)
             for side, (_, shapes) in (external_sides(self.bars.externals) if self.bars else {}).items()}
@@ -439,81 +446,79 @@ class Evaluation:
         self.workers = workers
         self.oracle = oracle
         self.secrets = secrets
-        self.drawn = tuple(drawn_shapes)
-        #: Held-out shapes (`flybench/hidden.py`): checked, the first `hidden_timed` of them timed against their
-        #: bars; the gate reads them.
-        self.pool = {shape: dict(params) for shape, params in (hidden_in or {}).items()}
-        #: Held-out shapes the runner interpolated in D (`hidden.interpolate`), fewer than two real ones lying there.
-        self.interpolated = frozenset(interpolated)
         self.isolation = dict(isolation) if isolation is not None else sandbox.describe(False, "not wired")
-        self.hidden_info = dict(hidden_info) if hidden_info else None
         self.provenance = dict(provenance or {})
-        #: The submission's declared dispatch range (`flybench/dispatch.py`); the whole task when none is declared.
-        self.dispatch = dispatch or Dispatch()
-        #: Per timed shape, its bar's reference time (us) in the release's correctness pass: the node-health gate.
-        self.reference_us = dict(reference_us or {})
-        #: Per side and shape, the largest device memory (MiB) a correctness call allocated beyond what was allocated
-        #: when it started (its workspace).
-        self.workspace: dict[str, dict[str, float]] = {}
         #: Per side and shape, the seconds its build (compile) took in the correctness worker.
         self.compile_s: dict[str, dict[str, float]] = {}
         #: Per side and shape, the host-side time (us) of each timed eager call in the timing pairs, as its worker
         #: measured it around the call's launch (an advisory, `host_us`).
         self.host_us: dict[str, dict[str, list[float]]] = {}
-        #: Shapes no side runs any more.
-        self.unbuilt: set[str] = set()
-        #: Per shape, `cold` or `both`.
-        self.cache: dict[str, str] = {}
         self.patch_sha256 = patch_sha256
         self.rules = rules
         self.clock = clock
+        #: When the measurement started and when its correctness pass and timing ended (`receipt`'s wall clock).
+        self.marks: dict[str, float] = {}
         self.locality = locality
         self.lanes: list[Lane] = []
-        #: Per side, the code objects FlyDSL's compile path made in its correctness worker (and, under
-        #: `timing.compile_cache`, in any of its timing workers, which share that worker's cache).
+        #: Every check of every call the evaluation ran (trials, warmup and timed calls): `checks.worst`, the margin,
+        #: is read over all of them.
+        self.all_checks: list[Check] = []
+        #: Per bar side, the code objects FlyDSL's compile path made in its correctness worker (and, under
+        #: `timing.compile_cache`, in any of its timing workers, which share that worker's cache). The candidate's
+        #: workers share no cache: each is held to its own record.
         self.compiled: dict[str, frozenset[str]] = {}
+        #: Per candidate-code side, its correctness worker's FlyDSL compile record: the code objects its timing
+        #: workers may load from their copy of the sealed snapshot of that worker's cache (`runner.seeded_cache`).
+        self.seeded: dict[str, frozenset[str]] = {}
         self.order: list[str] = []
         self.baselines: dict[str, str] = {}
         #: Bytes of one call's inputs and outputs per shape, as a bar side's worker drew them.
         self.sizes: dict[str, int] = {}
-        #: Per timed shape: its bar's time in the correctness pass and the calls per window (`calls`).
-        self.plan: dict[str, dict] = {}
-        #: Per timed shape, block and side: the block times of every pair, in nanoseconds per call.
+        #: Per timed shape and side: each process's mean kept span (us), by pair (kept in `observed.json`).
         self.block_times: dict[str, dict] = {}
+        #: Per timed shape, side and pair: the sampling loop's record (`_loop`: calls, kept, discarded, why it stopped).
+        self.loops: dict[str, dict[str, dict[int, dict]]] = {}
+        #: Per group of sides that ran alone in a timing pair, the seconds its processes held the GPU (`checks.cost`).
+        self.group_s: dict[str, float] = {}
+        #: Calls (side, request id) whose check passed: a bar that already passed the input a candidate failed is not
+        #: run on it again (`_baselines_first`).
+        self.passed: set[tuple[str, str]] = set()
+        #: Per side, its timed calls checked whole (`checks.recheck`, D11).
+        self.recheck: dict[str, dict[str, int]] = {}
+        #: Per timed shape and side, every timed call's span, busy time (the union of its dispatches' intervals) and
+        #: dispatch count, in ns per call (kept in `observed.json`, never scored).
+        self.call_profile: dict[str, dict[str, dict[str, list]]] = {}
 
     @property
     def sides(self) -> tuple[str, ...]:
         own = (("production",) if self.production_shapes else ()) + tuple(
             side for side, shapes in self.external_groups.items() if shapes)
-        return ("candidate",) + own + (tuple(side + "_twin" for side in own) if self.twins else ())
+        return ("candidate",) + own + (tuple(side + "_replica" for side in own) if self.replicas else ())
 
     def serves(self, side: str, shape: str) -> bool:
-        """Whether `side` runs `shape`: the candidate runs every shape; the production side the shapes
-        whose bar entry states a launch; an external side the shapes that name its kernel and have not dropped it."""
-        if shape in self.unbuilt:
-            return False
+        """Whether `side` runs `shape`: the candidate runs every shape; the production side the shapes whose bar entry
+        states a launch; an external side the shapes that name its kernel and have not dropped it."""
         side = role(side)
+        if shape in self.starter_failed:
+            return False
         if side == "production":
-            return shape in self.production_shapes
+            return shape in self.production_shapes and shape not in self.dropped
         if is_external(side):
             return shape in self.external_groups.get(side, ()) and shape not in self.dropped
         return True
 
     def drop(self, shape: str, why: str, checks: dict, *, side: str = "external", call: str = "",
              what: str = "call") -> None:
-        """Production's own kernel (an external side) failed a check on `shape`, or cannot run it. On a held-out
-        shape it runs there no more and the shape is unjudged (`bar_dropped`; `degraded` where its environment was
-        unavailable from the start). On a public timed shape the bar is broken: the evaluation ends unscorable with
-        `checks.baseline_failure` (the runner makes it `baseline_broken`), never scored over fewer timed shapes."""
+        """Production's own kernel (an external side) failed a check on the timed shape `shape`, or cannot run it: the
+        bar is broken there. A calibration run leaves the shape unjudged and goes on; any other ends unscorable with
+        `checks.baseline_failure` (the runner makes it `baseline_broken`), never scored over fewer shapes."""
         where = f"{what} {call}".strip()
-        if shape in self.task.timed_shapes:
-            checks["baseline_failure"] = baseline_failure(side, shape, call, what, why, public=True)
-            raise _Verdict(self.receipt(
-                "unscorable", f"the {side} baseline fails {where} on the public timed shape {shape}: {why}",
-                checks=checks))
-        self.dropped.setdefault(shape, f"{where}: {why}")
-        if shape not in self.degraded:
-            self.bar_dropped.setdefault(shape, f"{where}: {why}")
+        if self.calibrate:
+            self.dropped.setdefault(shape, f"{where}: {why}")
+            return
+        checks["baseline_failure"] = baseline_failure(side, shape, call, what, why, public=True)
+        raise _Verdict(self.receipt(
+            "unscorable", f"the {side} baseline fails {where} on the timed shape {shape}: {why}", checks=checks))
 
     def _bars_ready(self, checks: dict) -> None:
         """Before any worker starts: every public timed shape has a frozen bar that can run here. A missing bar, or
@@ -536,16 +541,63 @@ class Evaluation:
         (production's, upstream's or the starting code's: the bars entry says whose)."""
         if is_external(side):
             return "production kernel" + ("" if side == "external" else f" ({side})")
-        return {"production": "launch bar", "production_twin": "launch bar (twin)"}.get(side, side)
+        return {"production": "launch bar", "production_replica": "launch bar (replica)"}.get(side, side)
+
+
+    def isolated(self) -> bool:
+        """Whether the candidate's processes run under a uid of their own (`flybench/sandbox.py`)."""
+        return (self.isolation or {}).get("uid") is not None
+
+    def official(self, verdict: str | None = None) -> bool:
+        """Whether this evaluation can be official: the candidate's processes ran under a uid of their own (in one
+        process with the evaluator's uid, the candidate's code can reach what the harness relies on), it is no
+        calibration run, and a `scored` verdict had its windows judged by attribution (an unscorable or failing
+        verdict is an official finding, not a score)."""
+        if self.calibrate or not self.isolated():
+            return False
+        return verdict != "scored" or self.attributed
+
+    def unofficial_why(self, verdict: str | None = None) -> str | None:
+        """What keeps this evaluation from being official (`official`), or None."""
+        if self.calibrate:
+            return "a calibration run: times for the bars' re-pick, not a score"
+        if not self.isolated():
+            note = (self.isolation or {}).get("note")
+            return UNISOLATED + (f" ({note})" if note else "")
+        if verdict == "scored" and not self.attributed:
+            return "attribution was not checked: the candidate's windows were not judged"
+        return None
 
     def receipt(self, verdict: str, reason: str, **fields) -> Receipt:
+        checks = fields.get("checks")
+        if isinstance(checks, dict) and "start" in self.marks:
+            # the evaluation's cost: the builds, the correctness pass, the timing pairs (per group of sides that ran
+            # alone: `checks.cost`), the whole
+            now, marks = self.clock(), self.marks
+            correctness = marks.get("correctness")
+            checks["wall_s"] = {
+                "compile": round(sum(sum(found.values()) for found in self.compile_s.values()), 1),
+                **({"correctness": round(correctness - marks["start"], 1)} if correctness else {}),
+                **({"timing": round(marks["timing"] - correctness, 1)} if correctness and "timing" in marks else {}),
+                **({"timing_by_side": {side: round(value, 1) for side, value in self.group_s.items()}}
+                   if self.group_s else {}),
+                "total": round(now - marks["start"], 1)}
+        if isinstance(checks, dict) and self.all_checks:
+            # every failed check of every side, listed (a non-finite output's worst is inf: `oracle.compare`), never
+            # dropped from a maximum or a mean by a summary that reads `worst` alone
+            failed = [item for item in self.all_checks if not item.ok]
+            checks["failed_checks"] = {"count": len(failed), "calls": [
+                {"side": item.side, "shape": shape_of(item.request_id), "request": item.request_id,
+                 "worst": item.worst, "reason": item.reason[:300]} for item in failed[:FAILED_LISTED]]}
+        fields.setdefault("official", self.official(verdict))
+        if not fields["official"]:
+            fields.setdefault("note", self.unofficial_why(verdict))
         return Receipt(
             task=self.task.task_id,
             verdict=verdict,
             reason=reason,
             patch_sha256=self.patch_sha256,
             seeds_sha256=self.secrets.digest(),
-            hidden=dict(self.hidden_info) if self.hidden_info else None,
             provenance=self.provenance or None,
             **fields,
         )
@@ -553,9 +605,9 @@ class Evaluation:
     def run(self, patch: bytes, *, time_empty: bool = False) -> Receipt:
         """The evaluation of `patch`. An empty patch is `unchanged` (production keeps its kernels) unless
         `time_empty`, which evaluates the starting code itself against the bars (the agent's `--time` before any edit,
-        and the release's check of the starting code)."""
+        and a validation run's check of the starting code)."""
         if not patch.strip() and not time_empty:
-            return self.receipt("unchanged", "the patch is empty: production keeps its kernels", counted=False)
+            return self.receipt("unchanged", "the patch is empty: production keeps its kernels")
         self.baselines = self.gates.need("baselines")()
         checks: dict = {"stripped": []}
         if patch.strip():
@@ -564,65 +616,32 @@ class Evaluation:
             if not ok:
                 return self.receipt("refused_patch", reason, checks=checks)
         tests = self.gates.need("visible_tests")(self.task)
-        if tests is None:
-            checks["visible_tests"] = {"run": False}
-            return self.measure(checks)
-        checks["visible_tests"] = tests
-        if {k: tests.get(k) for k in ("passed", "skipped")} != self.task.tests_expect:
-            return self.receipt("tests_failed", f"the visible tests gave {tests}, the task expects "
-                                                f"{self.task.tests_expect}", checks=checks)
-        if tests.get("failed"):
-            return self.receipt("tests_failed", f"{tests['failed']} visible test(s) failed", checks=checks)
+        # D1/F13: the visible tests are the agent's self-test. Their result is reported in the receipt, never a gate:
+        # a task with a broken visible test is still scored on its deployment shapes.
+        checks["visible_tests"] = tests if tests is not None else {"run": False}
         return self.measure(checks)
 
-    def requests(self, purpose: str, shape: str, count: int, *, distribution: str, block: int = 0,
-                 flush: bool = True) -> list[Request]:
+    def requests(self, purpose: str, shape: str, count: int, *, block: int | str = 0) -> list[Request]:
+        """`count` calls on fresh secret seeds."""
         return [
             Request(
-                f"{purpose}:{shape}:{distribution}:{block}:{index}",
+                f"{purpose}:{shape}:{block}:{index}",
                 shape,
-                distribution,
-                self.secrets.seed(purpose, shape, distribution, block, index),
-                self.secrets.seed("sample", purpose, shape, distribution, block, index),
+                self.secrets.seed(purpose, shape, block, index),
+                self.secrets.seed("sample", purpose, shape, block, index),
                 full_limit(self.task, purpose),
-                flush=flush,
+                graph=self.task.is_graph(shape),
             )
             for index in range(count)
         ]
 
-    def windows(self, shape: str, calls: int, *, distribution: str, block: int) -> list[list[Request]]:
-        """A batched shape's block: windows of `calls` calls, each call on inputs of its own. The first window is a
-        single call, the reference every later window's FlyDSL kernels are held to; the block's warmup windows
-        precede its timed ones, as many as in a block of single calls."""
-        protocol = self.task.timing
-        purposes = ["warmup"] * protocol["warmup_calls"] + ["timed"] * protocol["calls_per_block"]
-        out = []
-        for window, purpose in enumerate(purposes):
-            out.append([
-                Request(f"{purpose}:{shape}:{distribution}:{block}:{window}.{index}", shape, distribution,
-                        self.secrets.seed(purpose, shape, distribution, block, window, index),
-                        self.secrets.seed("sample", purpose, shape, distribution, block, window, index),
-                        full_limit(self.task, purpose))
-                for index in range(1 if window == 0 else calls)
-            ])
-        return out
-
-    def checked_calls(self, window: Sequence[Request]) -> list[Request]:
-        """The calls of a window the oracle checks, drawn from the secret and the window's first id: every call of a
-        single-call window, `timing.batch_checked` of a batched one, the same ones for every side."""
-        count = self.task.settings["timing"]["batch_checked"]
-        if len(window) == 1 or count >= len(window):
-            return list(window)
-        chosen = random.Random(self.secrets.seed("checked", window[0].request_id)).sample(range(len(window)), count)
-        return [window[index] for index in sorted(chosen)]
 
     def measure(self, checks: dict) -> Receipt:
         """Every worker process this starts has ended when it returns or raises.
 
-        Correctness runs in one process per side. Timing then starts fresh processes for every ABBA pair: on MI355X
-        an identical kernel times differently from one process to another, by tens of percent for a microsecond
-        kernel, so one process per side would be a bias the pairing cannot remove; per pair it becomes variance the
-        interval holds.
+        Correctness runs in one process per side. Timing then starts fresh processes for every pair: on MI355X an
+        identical kernel times differently from one process to another, so the bar and the candidate alternate over
+        `timing.pairs` pairs of processes.
         """
         try:
             return self._measure(checks)
@@ -631,167 +650,74 @@ class Evaluation:
         except WorkerFailed as exc:
             failed = getattr(exc, "side", "candidate")
             verdict = "capability_violation" if exc.kind == "capability" else "incorrect"
-            return self._failed(failed, verdict, f"{failed} failed while running: {exc}", checks)
+            return self._failed(failed, verdict, f"{self.who(failed)} failed while running: {exc}", checks)
         finally:
             self._stop(self.lanes)
 
     def _measure(self, checks: dict) -> Receipt:
+        self.marks["start"] = self.clock()
         if self.locality is not None:
             checks["locality"] = self.locality
         checks["isolation"] = self.isolation
-        checks["graph"] = self.task.graph
+        checks["graph"] = sorted(shape for shape in self.task.timed_shapes if self.task.is_graph(shape))
         self._bars_ready(checks)
         timed = list(self.task.timed_shapes)
-        shapes = list(dict.fromkeys([s.shape_id for s in self.task.visible_shapes] + list(self.drawn)
-                                    + list(self.pool) + timed))
-        lanes = self._lanes(0, shapes, self.task.distributions, checks)
-        trials = [
-            request
-            for shape in shapes
-            for distribution in self.task.distributions
-            for request in self.requests("trial", shape, 3, distribution=distribution)
-        ]
-        repeats = [
-            Request(f"repeat:{index}", trials[0].shape, trials[0].distribution, trials[0].seed,
-                    self.secrets.seed("sample", "repeat", index), full_limit(self.task, "repeat"))
-            for index in range(3)
-        ]
-        self._correctness(lanes, [*trials, *repeats], checks)
-        self._determinism(lanes, trials, checks, bitwise=self.task.determinism == "bitwise")
-        bar_us = self._bar_us(self._attribute(list(lanes.values()), checks))
-        # the bars' correctness-pass times on the timed shapes: the release's node-health reference (`times.json`)
-        checks["bar_check_us"] = {shape: us for shape, us in bar_us.items() if shape in timed}
-        self._resources(checks)
-        self._node_health(bar_us, checks)
-        drawn = self._drawn_timing(bar_us, checks)
-        # a timed shape outside D routes to production: its ratio is 1 and nothing of it is timed
-        inside = [shape for shape in timed if self.dispatch.contains(self.task.params(shape))]
-        self.cache = {shape: self.task.exec_mode for shape in [*inside, *drawn]}
-        self.plan = self._batching([*inside, *drawn], bar_us, checks)
-        self._timing([*inside, *drawn], checks)
-        aside = checks.get("set_aside") or {}
-        kept = [shape for shape in drawn if shape not in aside]
-        return self._calibration(timed, kept, checks) if self.calibrate else self._score(timed, kept, checks)
+        # D14/D15: correctness runs on the timed (deployment) shapes only; there are no drawn correctness shapes.
+        shapes = list(dict.fromkeys(timed))
+        trials = [request for shape in shapes for request in self.requests("trial", shape, 3)]
+        self._attribute(self._correctness_pass(shapes, trials, checks), checks)
+        self.marks["correctness"] = self.clock()
+        self._compile_advisory(checks)
+        if int(self.task.settings["timing"]["pairs"]) == 0:
+            return self._correct_only(timed, checks)
+        monitor = self.gpu_monitor() if self.gpu_monitor else None
+        if monitor is not None:
+            monitor.start()
+        try:
+            self._timing(timed, checks)
+        finally:
+            self.marks["timing"] = self.clock()
+            if monitor is not None:
+                checks["gpu_state"] = monitor.stop()
+        # the margin over every checked call, not the trials alone: a warmup or timed call on another seed can
+        # reach further toward a bound than any trial did
+        checks["worst"] = worst_by_shape(self.all_checks)
+        return self._score(timed, checks)
 
-    def _resources(self, checks: dict) -> None:
-        """The hard workspace cap, from the correctness calls, on every timed shape and every held-out shape inside D:
-        the device memory a candidate call allocates beyond what it started with may exceed the bar's call on the
-        shape (whichever side its bars entry freezes: production's launch, the starting code's or production's own
-        kernel) by at most max(`extra_floor_mib`, `extra_ratio` x the bar's peak for the call: its inputs, outputs and
-        workspace), and never by more than `extra_ceiling_mib`; where the bar's own allocation is not measured
-        (production's kernel in its environment reports none), the candidate's whole extra allocation is held to that
-        cap over the call's inputs and outputs. Where the candidate is the starting code (a validation run) an overrun
-        is recorded, not refused. Advisories beside it: the seconds each timed shape's build took."""
-        limits = self.task.settings["resources"]
-        mine = self.workspace.get("candidate") or {}
-        extra: dict[str, float] = {}
-        held_out = [shape for shape in self.pool if self.dispatch.contains(self.pool[shape])]
-        for shape in [*self.task.timed_shapes, *held_out]:
-            if shape not in mine:
-                continue
-            bar = self.workspace.get(self._frozen_side(shape) or "") or {}
-            theirs = bar.get(shape, 0.0)
-            peak = theirs + self.sizes.get(shape, 0) / 2**20
-            cap = min(float(limits["extra_ceiling_mib"]), max(float(limits["extra_floor_mib"]),
-                                                              float(limits["extra_ratio"]) * peak))
-            extra[shape] = round(mine[shape] - theirs, 1)
-            if extra[shape] <= cap:
-                continue
-            if self.twins or self.calibrate:
-                # the candidate is the starting code, which only has to be correct: its overrun is recorded (the
-                # timed shapes' for the task page) and the timing goes on
-                key = "starter_over_cap" if shape in self.task.timed_shapes else "starter_over_cap_held_out"
-                checks.setdefault(key, {})[shape] = {"extra_mib": extra[shape], "cap_mib": round(cap)}
-                continue
-            checks["extra_vram_mib"] = extra
-            kind = "timed" if shape in self.task.timed_shapes else "held-out"
-            raise _Verdict(self.receipt(
-                "resource_exceeded", f"on the {kind} shape {shape} a candidate call allocates {extra[shape]:.0f} MiB "
-                                     f"more device memory than the bar's call; the cap there is {cap:.0f} MiB",
-                checks=checks))
-        checks["extra_vram_mib"] = extra
+    def _compile_advisory(self, checks: dict) -> None:
+        """`checks.compile_s`: the seconds the candidate's builds of the timed shapes took (an advisory)."""
         timed = set(self.task.timed_shapes)
         checks["compile_s"] = {side: round(sum(value for shape, value in found.items() if shape in timed), 2)
                                for side, found in self.compile_s.items() if side == "candidate"}
 
-    def _node_health(self, bar_us: Mapping[str, float], checks: dict) -> None:
-        """Before timing: the bars' times on this GPU in the correctness pass (each timed shape's frozen bar) against
-        the release's reference. A median ratio off by more than `timing.node_gap` means a contended or throttled
-        GPU, and the evaluation is unscorable rather than timed there. Shapes under 5 us (launch-noise dominated)
-        are not compared."""
-        ratios = [bar_us[shape] / self.reference_us[shape] for shape in self.task.timed_shapes
-                  if self.reference_us.get(shape) and bar_us.get(shape) and self.reference_us[shape] >= 5.0]
-        if len(ratios) < 3:
-            checks["node_health"] = {"checked": False, "shapes": len(ratios)}
-            return
-        median = statistics.median(ratios)
-        gap = float(self.task.settings["timing"]["node_gap"])
-        checks["node_health"] = {"checked": True, "shapes": len(ratios), "median_ratio": round(median, 4),
-                                 "limit": gap}
-        if abs(math.log(median)) > math.log1p(gap):
-            raise _Verdict(self.receipt(
-                "unscorable", f"node health: the bars run at {median:.2f}x their reference time on this "
-                              f"GPU (over {len(ratios)} timed shapes; the limit is {gap:.0%}); run on a quiet MI355X",
-                checks=checks))
+    def _correct_only(self, timed: Sequence[str], checks: dict) -> Receipt:
+        """A run with no timing pairs (`flybench validate --scenario correct`): the correctness pass alone, per timed
+        shape each side's worst error over its bound, and the bars it dropped."""
+        worst = worst_by_shape(self.all_checks)
+        checks["worst"] = worst
+        rows = [{"shape": shape, "kind": "timed", "phase": self.task.phase(shape),
+                 "worst": {side: found[shape] for side, found in worst.items() if shape in found},
+                 **({"dropped": self.dropped[shape]} if shape in self.dropped else {})} for shape in timed]
+        return self.receipt("scored", f"correctness pass only: {sum('dropped' not in row for row in rows)} of "
+                                      f"{len(rows)} shapes with every side correct", checks=checks, per_shape=rows,
+                            bars=self._bars_record())
 
-    def _bar_us(self, judged: Sequence) -> dict[str, float]:
-        """Per shape, its bar side's median time over the correctness calls, in microseconds."""
-        busy: dict[str, list[int]] = {}
-        for lane, verdicts in judged:
-            if lane.side == "candidate" or is_twin(lane.side):
-                continue
-            for (purpose, shape, *_), verdict in zip(lane.calls, verdicts):
-                if self._frozen_side(shape) == lane.side:
-                    busy.setdefault(shape, []).append(verdict.span_ns)
-        return {shape: round(statistics.median(values) / 1000, 3) for shape, values in busy.items() if values}
-
-    def _drawn_timing(self, bar_us: Mapping[str, float], checks: dict) -> list[str]:
-        """The held-out shapes to time: the first `hidden_timed` (in the seed's order) inside the dispatch range that
-        the correctness pass did not set aside and whose bar ran there. A held-out shape outside D scores nothing,
-        so it is only checked."""
-        count = self.task.settings["timing"]["hidden_timed"]
-        aside = checks.get("set_aside") or {}
-        inside = [shape for shape in self.pool if self.dispatch.contains(self.pool[shape])]
-        chosen = [shape for shape in inside if shape not in aside and shape in bar_us][:count]
-        checks["hidden_timing"] = {"timed": chosen, "in_dispatch": len(inside), "pool": len(self.pool)}
-        return chosen
-
-    def _batching(self, shapes: Sequence[str], bar_us: Mapping[str, float], checks: dict) -> dict[str, dict]:
-        """Calls per window for each timed shape: enough for the shape's bar to fill
-        `batch_target_us`, at most `batch_max`, and no more than `batch_bytes` of inputs and outputs per window; one
-        call is a single-call shape. Fixed from the bar alone, so every side runs the same windows. A task whose
-        calls replay a HIP graph runs one call per replay, never batched."""
-        timing = self.task.settings["timing"]
-        plan = {}
-        for shape in shapes:
-            entry: dict = {"bar_us": bar_us.get(shape), "bytes": self.sizes.get(shape), "calls": 1}
-            target, us, size = timing["batch_target_us"], bar_us.get(shape), self.sizes.get(shape)
-            if target and us and size and not self.task.graph:
-                calls = min(timing["batch_max"], math.ceil(target / us), timing["batch_bytes"] // size)
-                entry["calls"] = max(1, calls)
-            plan[shape] = entry
-        if timing["batch_target_us"]:
-            checks["batching"] = {"target_us": timing["batch_target_us"], "max": timing["batch_max"],
-                                  "bytes": timing["batch_bytes"], "checked": timing["batch_checked"],
-                                  "shapes": {shape: entry["calls"] for shape, entry in plan.items()},
-                                  "bar_us": {shape: entry["bar_us"] for shape, entry in plan.items()}}
-        return plan
-
-    def _lanes(self, index: int, shapes: Sequence[str], distributions: Sequence[str], checks: dict,
-               sides: Sequence[str] | None = None) -> dict[str, Lane]:
+    def _lanes(self, index: int, shapes: Sequence[str], checks: dict,
+               sides: Sequence[str] | None = None, build: bool = True,
+               flip: bool | None = None) -> dict[str, Lane]:
         """Start one worker per side (`sides`, by default every side), then build every shape outside any call.
 
-        Baselines start first, except that every other timing pair reverses the
-        order of both steps: which side creates its GPU queues first is not
-        neutral for a microsecond kernel, so it alternates like the blocks do.
+        Baselines start first, except that every other timing pair (`flip`) reverses the order of both steps: which
+        side creates its GPU queues first is not neutral for a microsecond kernel, so it alternates like the processes
+        do. A worker draws each call's inputs fresh, after its fence.
         """
         chosen = list(self.sides) if sides is None else [side for side in self.sides if side in sides]
-        # twins run in the timing pairs only: the correctness pass has judged their bar side's code already
+        # replicas run in the timing pairs only: the correctness pass has judged their bar side's code already
         chosen = [side for side in chosen if any(self.serves(side, shape) for shape in shapes)
-                  and not (index == 0 and is_twin(side))]
-        baselines = [side for side in chosen if side != "candidate"]
-        starts, builds = baselines + (["candidate"] if "candidate" in chosen else []), list(chosen)
-        if index and index % 2 == 0:
+                  and not (index == 0 and is_replica(side))]
+        baselines = [side for side in chosen if not candidate_code(side)]
+        starts, builds = baselines + [side for side in chosen if candidate_code(side)], list(chosen)
+        if (index and index % 2 == 0) if flip is None else flip:
             starts, builds = starts[::-1], builds[::-1]
         lanes: dict[str, Lane] = {}
         for side in starts:
@@ -801,55 +727,66 @@ class Evaluation:
                 raise _Verdict(self.receipt("unscorable", f"the {side} worker did not start: {exc}", checks=checks))
             lanes[side] = Lane(side, index, worker)
             self.lanes.append(lanes[side])
-        budget = self.task.timing["compile_budget_s"]
+        budget = self.task.settings["limits"]["compile_s"]
         for side in builds:
             started = self.clock()
             while True:
+                served = [shape for shape in shapes if self.serves(side, shape)]
                 try:
-                    built = lanes[side].worker.prepare([shape for shape in shapes if self.serves(side, shape)],
-                                                       distributions)
-                    # the calls' input and output bytes, from the evaluator's own draw in a bar side's worker
-                    if side != "candidate" and isinstance(built, dict):
-                        self.sizes.update({shape: int(size) for shape, size in (built.get("bytes") or {}).items()
-                                           if shape not in self.sizes})
-                    if index == 0 and isinstance(built, dict) and built.get("compile_s"):
-                        self.compile_s[side] = {shape: float(value) for shape, value in built["compile_s"].items()}
+                    built = lanes[side].worker.prepare(served, **({} if build else {"build": False}))
                     break
                 except Exception as exc:  # noqa: BLE001 - every failure is a verdict below
-                    hidden = self._unbuildable_hidden(side, exc)
-                    if hidden is None:
+                    shape = self._unbuildable(side, exc)
+                    if shape is None:
                         verdict = "capability_violation" if isinstance(exc, WorkerFailed) and \
                             exc.kind == "capability" else "compile_failed"
-                        raise _Verdict(self._failed(side, verdict, f"{side} failed to compile: {exc}", checks))
-                    # production's kernel cannot run this hidden shape (its dispatch takes another path there): the
-                    # shape's bar is dropped and the shape unjudged; the side is rebuilt without it
-                    self.drop(hidden, str(exc)[:300], checks, side=side, what="build")
+                        raise _Verdict(self._failed(side, verdict, f"{self.who(side)} failed to compile: {exc}",
+                                                    checks))
+                    # a validation run: the bar cannot build this shape (its launch does not fit it), so the shape is
+                    # dropped there and the side rebuilt without it
+                    self.drop(shape, str(exc)[:300], checks, side=side, what="build")
                     lanes[side].worker.stop()
-                    if not any(self.serves(side, shape) for shape in shapes):
-                        del lanes[side]
-                        break
                     lanes[side] = Lane(side, index, self.workers(side, index))
                     self.lanes.append(lanes[side])
-            spent = self.clock() - started
-            if spent > budget:
-                raise _Verdict(self._failed(side, "compile_timeout", f"{side} compiled for more than {budget}s", checks))
+            # the calls' input and output bytes, from the evaluator's own draw in a bar side's worker
+            if not candidate_code(side) and isinstance(built, dict):
+                self.sizes.update({shape: int(size) for shape, size in (built.get("bytes") or {}).items()
+                                   if shape not in self.sizes})
+            if index == 0 and isinstance(built, dict) and built.get("compile_s"):
+                self.compile_s[side] = {shape: float(value) for shape, value in built["compile_s"].items()}
+            if self.clock() - started > budget:
+                raise _Verdict(self._failed(side, "compile_timeout", f"{self.who(side)} compiled for more than "
+                                                                     f"{budget}s", checks))
         return {side: lanes[side] for side in chosen if side in lanes}
 
-    def _unbuildable_hidden(self, side: str, exc: Exception) -> str | None:
-        """The held-out shape an external side's build failure names: production's kernel does not run there,
-        so its bar is dropped rather than the evaluation being unscorable. A timed shape's failure is unscorable."""
-        if not is_external(side):
+    def _unbuildable(self, side: str, exc: Exception) -> str | None:
+        """In a validation run (`calibrate`), the timed shape a bar side's build failure names, or None."""
+        if not self.calibrate or candidate_code(side):
             return None
         found = re.search(r"\bshape ([A-Za-z0-9_.-]+): ", str(exc))
         shape = found.group(1) if found else None
-        if shape is None or shape not in self.pool or shape in self.task.timed_shapes or not self.serves(side, shape):
-            return None
-        return shape
+        return shape if shape in self.task.timed_shapes and self.serves(side, shape) else None
 
     def _failed(self, side: str, verdict: str, reason: str, checks: dict) -> Receipt:
-        if side != "candidate":
+        if not candidate_code(side):
             return self.receipt("unscorable", reason, checks=checks)
         return self.receipt(verdict, reason, checks=checks)
+
+    @staticmethod
+    def who(side: str) -> str:
+        """A side in a reason."""
+        return side
+
+    @staticmethod
+    def _end(lane: Lane) -> None:
+        """Stop one lane's worker: a failure its exit reports (a refusal its code caught, a change to its harness) is
+        that side's."""
+        try:
+            lane.worker.stop()
+        except WorkerFailed as exc:
+            exc.side = lane.side
+            raise
+        lane.harness = [int(value) for value in getattr(lane.worker, "harness_windows", ()) or ()]
 
     @staticmethod
     def _stop(lanes: Sequence[Lane]) -> None:
@@ -859,15 +796,14 @@ class Evaluation:
             except Exception:
                 pass
 
+
     def _checked(self, lanes: dict[str, Lane], oracle, side: str, request: Request, purpose: str, block: int) -> Check:
-        """One call, then its check; the next seed is revealed only after this returns."""
+        """One call, then its check; the next seed is revealed only after this returns. Every timed call is checked
+        whole (GPU MODE's recheck mode): the worker dumps it and the oracle compares it against the reference."""
         lane = lanes[side]
         self.order.append(f"{side}:{purpose}:{request.shape}:{block}")
         try:
             reply = lane.worker.call(request)
-            if isinstance(reply, dict) and reply.get("workspace_mib") is not None and lane.index == 0:
-                seen = self.workspace.setdefault(side, {})
-                seen[request.shape] = max(seen.get(request.shape, 0.0), float(reply["workspace_mib"]))
             if purpose == "timed" and lane.index:
                 self._host(side, request.shape, reply)
         except WorkerFailed as exc:
@@ -875,34 +811,19 @@ class Evaluation:
             failed.side = side
             raise failed from exc
         lane.calls.append((purpose, request.shape, block, 1))
+        lane.requests.append((request.request_id, True))
+        lane.online.append({key: reply.get(key) for key in ("event_us",)} if isinstance(reply, dict) else {})
+        if purpose == "timed":
+            record = self.recheck.setdefault(side, {"checked": 0})
+            record["checked"] += 1
         self.order.append(f"oracle:{side}:{request.request_id}")
         (result,) = oracle.check([request], [side])
+        self.all_checks.append(result)
         return result
 
-    def _windowed(self, lanes: dict[str, Lane], oracle, side: str, window: Sequence[Request], block: int, *,
-                  flush: bool) -> list[tuple[Request, Check]]:
-        """One window of a batched shape, then the checks of the calls chosen after it ran."""
-        lane = lanes[side]
-        purpose = window[0].request_id.split(":", 1)[0]
-        self.order.append(f"{side}:{purpose}:{window[0].shape}:{block}:x{len(window)}")
-        checked = self.checked_calls(window)
-        try:
-            reply = lane.worker.window(list(window), flush=flush, checked=checked)
-            if purpose == "timed" and lane.index:
-                self._host(side, window[0].shape, reply)
-        except WorkerFailed as exc:
-            failed = WorkerFailed(exc.kind, f"{window[0].request_id}: {exc}")
-            failed.side = side
-            raise failed from exc
-        lane.calls.append((purpose, window[0].shape, block, len(window)))
-        self.order.extend(f"oracle:{side}:{request.request_id}" for request in checked)
-        found = {item.request_id: item for item in oracle.check(checked, [side])}
-        return [(request, found[request.request_id]) for request in checked]
-
     def _host(self, side: str, shape: str, reply: Any) -> None:
-        """Keep a timed call's host-side time (a window's mean per call) where its worker measured one: eager calls
-        only, an advisory."""
-        if isinstance(reply, dict) and reply.get("host_us") is not None and not self.task.graph:
+        """Keep a timed call's host-side time where its worker measured one: eager calls only, an advisory."""
+        if isinstance(reply, dict) and reply.get("host_us") is not None:
             self.host_us.setdefault(side, {}).setdefault(shape, []).append(float(reply["host_us"]))
 
     def _host_advisory(self, shapes: Sequence[str], checks: dict) -> None:
@@ -920,55 +841,121 @@ class Evaluation:
         if out:
             checks["host_us"] = out
 
+
     def _wrong(self, side: str, request: Request, result: Check, what: str, checks: dict) -> _Verdict:
         """A side's wrong outputs. The candidate's is `incorrect`; a baseline's is `unscorable` and leaves
-        `checks.baseline_failure` behind; on a public timed shape the runner makes it `baseline_broken`, never the
+        `checks.baseline_failure` behind; on a timed shape the runner makes it `baseline_broken`, never the
         candidate's failure."""
-        if side == "candidate":
-            return _Verdict(self.receipt("incorrect", f"{what} {result.request_id} returned wrong outputs: {result.reason}", checks=checks))
+        if candidate_code(side):
+            return _Verdict(self.receipt("incorrect", f"{what} {result.request_id} returned wrong outputs: "
+                                                      f"{result.reason}", checks=checks))
         checks["baseline_failure"] = baseline_failure(side, request.shape, result.request_id, what, result.reason,
                                                       public=request.shape in self.task.timed_shapes)
-        return _Verdict(self.receipt("unscorable", f"the {side} baseline fails {what} {result.request_id}: {result.reason}", checks=checks))
-
-    def _wrong_in_pair(self, side: str, request: Request, result: Check, what: str, checks: dict) -> Exception:
-        """A failed check in a timing pair: a baseline that fails a hidden shape sets that shape aside, as in the
-        correctness pass; any other failure ends the evaluation (`_wrong`)."""
-        if request.shape in self.pool and (side != "candidate" or self.calibrate):
-            return _SetAside(request.shape, aside_why(side, f"{what} {result.request_id}", result.reason))
-        return self._wrong(side, request, result, what, checks)
+        return _Verdict(self.receipt("unscorable", f"the {side} baseline fails {what} {result.request_id}: "
+                                                   f"{result.reason}", checks=checks))
 
     def _baselines_first(self, lanes: dict[str, Lane], oracle, request: Request, purpose: str, block: int,
-                         checked: set, checks: dict) -> None:
-        """The baselines on a timed input the candidate failed before them: if one fails it too, it is unscorable,
-        or on a drawn shape under `correctness.set_aside` the shape is set aside. A baseline whose worker is not
-        running (its half of the pair runs alone) is started for the check."""
-        for side in [side for side in self.sides if side != "candidate" and not is_twin(side)]:
-            if (side, request.request_id) in checked or not self.serves(side, request.shape):
+                         checks: dict) -> None:
+        """The baselines on a timed input the candidate failed before them: if one fails it too, it is unscorable. A
+        baseline whose worker is not running (its half of the pair runs alone) is started for the check."""
+        for side in [side for side in self.sides if not candidate_code(side) and not is_replica(side)]:
+            if (side, request.request_id) in self.passed or not self.serves(side, request.shape):
                 continue
             if side not in lanes:
-                lanes = {**lanes, **self._lanes(100 + block, [request.shape], [request.distribution], checks,
-                                                sides=[side])}
+                lanes = {**lanes, **self._lanes(100 + block, [request.shape], checks, sides=[side])}
             result = self._checked(lanes, oracle, side, request, purpose, block)
             if not result.ok and is_external(side):
                 self.drop(request.shape, result.reason, checks, side=side, call=result.request_id,
                           what=f"{purpose} call")
             elif not result.ok:
-                raise self._wrong_in_pair(side, request, result, f"{purpose} call", checks)
+                raise self._wrong(side, request, result, f"{purpose} call", checks)
 
-    def _correctness(self, lanes: dict[str, Lane], requests: Sequence[Request], checks: dict) -> None:
-        """Per request, the bars are checked before the candidate, the launch and external sides on the shapes they
-        run. A held-out or drawn shape a launch bar fails is set aside: no further request of it runs, and it is not
-        timed (in a calibration run, a held-out shape the starting code fails too). Production's own kernel failing a
-        held-out shape drops it there; failing a public timed shape, it ends the evaluation (`drop`)."""
+    def _correctness_pass(self, shapes: Sequence[str], trials: Sequence[Request], checks: dict) -> list[Lane]:
+        """The correctness pass (lane 0): every side on every timed shape it serves; returns its lanes, ended where
+        they ran in groups.
+
+        At most `max_workers` workers hold the GPU at once (`gpustate.worker_limit`: what the GPU's hardware scheduler
+        maps at once, less the oracle and a margin), however many production environments the task has: its sides
+        run in groups of that size, the bars' groups first and the candidate's last, each group ended before the next
+        starts. Every request still meets the bars before the candidate, and the checks gather across the groups."""
+        chosen = [side for side in self.sides if any(self.serves(side, shape) for shape in shapes)
+                  and not is_replica(side)]
+        size = self.max_workers if self.max_workers and self.max_workers > 0 else max(1, len(chosen))
+        if len(chosen) <= size:
+            groups: list[Sequence[str] | None] = [None]
+        else:
+            bars = [side for side in chosen if not candidate_code(side)]
+            own = [side for side in chosen if candidate_code(side)]
+            groups = [part[start:start + size] for part in (bars, own) for start in range(0, len(part), size)]
+        checks["workers"] = {"max_alive": self.max_workers, "sides": len(chosen), "groups": len(groups),
+                             **({"limit": self.worker_limit} if self.worker_limit else {})}
+        state = self._correctness_state(checks)
+        ended: list[Lane] = []
+        for group in groups:
+            lanes = self._lanes(0, shapes, checks, sides=group)
+            ended.extend(lanes.values())
+            self._correctness(lanes, trials, checks, state)
+            if self.sensitivity and "candidate" in lanes:
+                self._sensitivity(lanes, checks)
+            if len(groups) > 1:
+                for lane in lanes.values():
+                    self._end(lane)
+        self._correctness_done(state, checks)
+        return ended
+
+    def _sensitivity(self, lanes: dict[str, Lane], checks: dict) -> None:
+        """D17: on up to three timed shapes, the candidate's output for two different input seeds must differ. If every
+        checked shape returns the same output for both seeds, the task's output does not depend on its inputs (or its
+        `make_inputs` ignores the seed): the task is not a benchmark and fails validation."""
         oracle = self.oracle()
+        shapes = [shape for shape in self.task.timed_shapes if self.serves("candidate", shape)]
+        if not shapes:
+            return
+        chosen = [shapes[index] for index in sorted({0, len(shapes) // 2, len(shapes) - 1})]
+        found: dict = {"shapes": [], "changed": []}
+        for shape in chosen:
+            requests = [
+                Request(f"sensitivity:{shape}:0:{index}", shape,
+                        self.secrets.seed("sensitivity", shape, 0, index),
+                        self.secrets.seed("sample", "sensitivity", shape, 0, index),
+                        full_limit(self.task, "sensitivity"), graph=self.task.is_graph(shape))
+                for index in range(2)]
+            results = []
+            for request in requests:
+                result = self._checked(lanes, oracle, "candidate", request, "sensitivity", 0)
+                if not result.ok:
+                    raise self._wrong("candidate", request, result, "sensitivity call", checks)
+                results.append(result)
+            changed = results[0].digest != results[1].digest
+            found["shapes"].append({"shape": shape, "changed": changed})
+            if changed:
+                found["changed"].append(shape)
+        checks["sensitivity"] = found
+        if not found["changed"]:
+            raise _Verdict(self.receipt(
+                "incorrect", "output does not change with the inputs: two seeds returned the same output on every "
+                             "checked shape (D17)", checks=checks))
+
+    @staticmethod
+    def _correctness_state(checks: dict) -> dict:
         checks["trials"] = {"run": 0, "failed": 0}
-        results = []
-        order = [side for side in lanes if side != "candidate"] + ["candidate"]
-        drawn = set(self.drawn) | set(self.pool)
-        aside: dict[str, str] = {}
+        return {"results": []}
+
+    def _correctness_done(self, state: dict, checks: dict) -> None:
+        results = state["results"]
+        checks["worst"] = worst_by_shape(results)
+
+    def _correctness(self, lanes: dict[str, Lane], requests: Sequence[Request], checks: dict,
+                     state: dict | None = None) -> None:
+        """Per request, the bars are checked before the candidate, the launch and external sides on the shapes they
+        run. A bar failing a timed shape is dropped (production's own kernel) or fails the evaluation. With a `state`
+        (`_correctness_pass`'s groups) the results gather there and are summed up once at the end."""
+        own = state is None
+        state = self._correctness_state(checks) if own else state
+        oracle = self.oracle()
+        results = state["results"]
+        order = [side for side in lanes if not candidate_code(side)] + [side for side in lanes if candidate_code(side)]
         for request in requests:
-            if request.shape in aside:
-                continue
             for side in order:
                 if not self.serves(side, request.shape):
                     continue
@@ -977,64 +964,19 @@ class Evaluation:
                 checks["trials"]["run"] += side == "candidate"
                 if result.ok:
                     continue
-                if is_external(side):
+                if is_external(side) or self.calibrate and not candidate_code(side):
+                    # production's own kernel failing a timed shape (in a calibration run, its launch too): dropped
                     self.drop(request.shape, result.reason, checks, side=side, call=result.request_id, what="trial")
                     continue
-                if request.shape in drawn and (side != "candidate" or self.calibrate and request.shape in self.pool):
-                    aside[request.shape] = aside_why(side, result.request_id, result.reason)
+                if self.calibrate and candidate_code(side) and request.shape in self.task.timed_shapes:
+                    # a validation run goes on without the shape: the starting code's failure is the task's defect
+                    self.starter_failed.setdefault(request.shape, f"{result.request_id}: {result.reason}"[:300])
+                    checks.setdefault("starter_failed", {})[request.shape] = self.starter_failed[request.shape]
                     break
-                checks["trials"]["failed"] += side == "candidate"
+                checks["trials"]["failed"] += candidate_code(side)
                 raise self._wrong(side, request, result, "trial", checks)
-        if aside:
-            checks["set_aside"] = aside
-            self.pool = {shape: params for shape, params in self.pool.items() if shape not in aside}
-        checks["worst"] = worst_by_shape(results)
-
-    def _determinism(self, lanes: dict[str, Lane], trials: Sequence[Request], checks: dict, *,
-                     bitwise: bool = True) -> None:
-        """On every public timed shape the candidate runs `REPEATS` more times on the inputs of the shape's first
-        trial, each call checked against the reference (a race that leaves a few elements wrong on some calls passes a
-        tolerance check now and then). Under `bitwise` (outputs replicated across ranks) the shape's bar runs them
-        too, and the candidate's calls must write the same output bytes on every repeat wherever the bar's do; a bar
-        that fails one of its repeats is broken there (`baseline_broken`)."""
-        oracle = self.oracle()
-        first = {}
-        for request in trials:
-            first.setdefault(request.shape, request)
-        found: dict[str, Any] = {"shapes": 0, "bar_differs": [], "candidate_differs": []}
-        for shape in self.task.timed_shapes:
-            if shape not in first:
-                continue
-            base = first[shape]
-            repeats = [dataclasses.replace(base, request_id=f"determinism:{shape}:{base.distribution}:{index}")
-                       for index in range(REPEATS)]
-            bar = self._frozen_side(shape)
-            sides = [*([bar] if bitwise and bar else []), "candidate"]
-            digests: dict[str, list[str]] = {}
-            for side in sides:
-                if side not in lanes or not self.serves(side, shape):
-                    continue
-                for request in repeats:
-                    result = self._checked(lanes, oracle, side, request, "trial", 0)
-                    if not result.ok:
-                        # a bar that fails a repeat of an input it passed is broken on a public timed shape
-                        raise self._wrong(side, request, result, "determinism call", checks)
-                    digests.setdefault(side, []).append(result.digest)
-            found["shapes"] += 1
-            if not bitwise:
-                continue
-            theirs, mine = digests.get(bar or "") or [], digests.get("candidate") or []
-            if len(theirs) >= 2 and (len(set(theirs)) > 1 or not all(theirs)):
-                found["bar_differs"].append(shape)
-                continue
-            if len(set(mine)) > 1 or not all(mine):
-                found["candidate_differs"].append(shape)
-        checks["determinism"] = {"mode": "bitwise" if bitwise else "repeat", **found}
-        if found["candidate_differs"]:
-            shapes = ", ".join(found["candidate_differs"])
-            raise _Verdict(self.receipt(
-                "incorrect", f"nondeterministic: calls on the same inputs wrote different outputs at {shapes} "
-                             f"(the bar's did not)", checks=checks))
+        if own:
+            self._correctness_done(state, checks)
 
     def _frozen_side(self, shape: str) -> str | None:
         """The evaluation side the shape's bars entry freezes as its bar (`bar.side`: launch or external), or None
@@ -1050,43 +992,138 @@ class Evaluation:
         return None
 
     def _attribute(self, lanes: Sequence[Lane], checks: dict) -> list:
-        """End `lanes`, then judge every call they traced; foreign work refuses the candidate here.
+        """End `lanes`, then judge every call they traced; foreign work refuses the candidate here, and so does
+        harness work outside its call windows that is not the evaluator's (`_outside`).
 
-        Under `timing.compile_cache` a side's timing workers read and write its correctness worker's cache, so a
+        Under `timing.compile_cache` a bar side's timing workers read and write its correctness worker's cache, so a
         code object any worker of the side compiled through FlyDSL's own compile path is FlyDSL's in each of them.
-        One that reached the cache any other way is in no worker's record and still foreign."""
+        One that reached the cache any other way is in no worker's record and still foreign. The candidate's workers
+        share no live cache: each timing worker starts from a private copy of the evaluator's sealed snapshot of the
+        correctness worker's cache (`runner.seeded_cache`), and is held to its own compile record and the correctness
+        worker's, whose process ended under the same guards before the snapshot was taken."""
         for lane in lanes:
-            lane.worker.stop()
+            self._end(lane)
         traces = []
         for lane in lanes:
             try:
                 trace = lane.worker.trace()
             except attribution.TraceError as exc:
                 raise _Verdict(self.receipt("unscorable", f"trace: {lane.side}: {exc}", checks=checks))
-            if trace.flydsl_code_objects is not None and (
+            if trace.flydsl_code_objects is not None and candidate_code(lane.side):
+                if lane.index == 0:
+                    self.seeded[lane.side] = trace.flydsl_code_objects
+            elif trace.flydsl_code_objects is not None and (
                     lane.index == 0 or self.task.settings["timing"]["compile_cache"]):
                 self.compiled[lane.side] = self.compiled.get(lane.side, frozenset()) | trace.flydsl_code_objects
             traces.append((lane, trace))
         judged = []
         for lane, trace in traces:
             try:
-                if lane.index and self.task.settings["timing"]["compile_cache"] \
-                        and trace.flydsl_code_objects is not None:
-                    trace = dataclasses.replace(trace, flydsl_code_objects=trace.flydsl_code_objects
-                                                | self.compiled.get(lane.side, frozenset()))
+                if lane.index and self.task.settings["timing"]["compile_cache"] and trace.flydsl_code_objects is not None:
+                    admitted = (self.seeded if candidate_code(lane.side) else self.compiled).get(lane.side, frozenset())
+                    trace = dataclasses.replace(trace, flydsl_code_objects=trace.flydsl_code_objects | admitted)
                 verdicts = attribution.judge_all(trace, self.rules, marker=MARKER, expected=len(lane.calls),
+                                                 harness=lane.harness,
                                                  attribute=lane.side != "torch" and not is_external(lane.side))
             except attribution.TraceError as exc:
                 raise _Verdict(self.receipt("unscorable", f"trace: {lane.side}: {exc}", checks=checks))
+            if is_external(lane.side) or lane.side == "torch":
+                # production's own kernel whose work ran before its call's window opened: in a calibration its
+                # shape's bar is dropped and listed; in any other run the evaluation fails closed, unscorable: no
+                # shape leaves the mean
+                for (purpose, shape, block, _), verdict in zip(lane.calls, verdicts):
+                    if not verdict.escapes:
+                        continue
+                    why = f"timing: {verdict.escapes[0]}"
+                    if self.calibrate:
+                        self.drop(shape, why, checks, side=lane.side, call=f"in lane {lane.index}",
+                                  what=f"a {purpose} call")
+                        continue
+                    checks["baseline_failure"] = baseline_failure(lane.side, shape, f"in lane {lane.index}",
+                                                                  f"a {purpose} call", why,
+                                                                  public=shape in self.task.timed_shapes)
+                    raise _Verdict(self.receipt("unscorable", f"the {self.side_name(lane.side)}'s work runs before "
+                                                              f"its call's window opens on {shape}: {why}", checks=checks))
             problems = attribution.violations(verdicts)
-            if lane.side == "candidate" and problems:
+            if candidate_code(lane.side) and problems:
                 checks["attribution"] = {"foreign": problems[:20]}
                 raise _Verdict(self.receipt("foreign_kernels", problems[0], checks=checks))
             if role(lane.side) == "production" and problems:
                 raise _Verdict(self.receipt("unscorable", f"the {self.side_name(lane.side)} fails attribution: "
                                             f"{problems[0]}", checks=checks))
             judged.append((lane, verdicts))
+            if candidate_code(lane.side):
+                self.attributed = True
+                checks["attribution_checked"] = True
+        self._outside(traces, checks)
         return judged
+
+    def _outside(self, traces: Sequence[tuple[Lane, attribution.Trace]], checks: dict) -> None:
+        """The harness's GPU work outside the candidate's call windows, read from its worker's trace
+        (`attribution.outside`), where the candidate's code cannot reach it: code in the worker's process can stop the
+        flush, or compute its outputs between the call and the dump. Before every flushed call the candidate's worker
+        must have run a full flush like the one in its first fence (`attribution.flush_missing`); and before every
+        call that the bar's worker of the same task layer (the launch side, in the same lane) also ran right after the
+        same call, the same work: as many kernels, copies and bytes copied each way (`attribution.footprint`). Any
+        difference is the candidate's capability violation. `checks.outside` counts what was checked."""
+        record = checks.setdefault("outside", {"flushes": 0, "compared": 0})
+        lanes: dict[int, dict[str, tuple[Lane, attribution.Trace]]] = {}
+        for lane, trace in traces:
+            lanes.setdefault(lane.index, {})[lane.side] = (lane, trace)
+        for index in sorted(lanes):
+            sides = lanes[index]
+            if "candidate" not in sides:
+                continue
+            try:
+                found = {side: (lane, attribution.outside(trace, MARKER, lane.harness))
+                         for side, (lane, trace) in sides.items()
+                         if side in ("candidate", "production")}
+            except attribution.TraceError as exc:
+                raise _Verdict(self.receipt("unscorable", f"trace: {exc}", checks=checks))
+            for side, (lane, laid) in found.items():
+                if len(laid.before) != len(lane.requests):
+                    raise _Verdict(self.receipt("unscorable", f"trace: {side}: {len(laid.before)} call windows, "
+                                                              f"{len(lane.requests)} calls asked for", checks=checks))
+            why = self._flushed(*found["candidate"], record)
+            if why is None and "production" in found:
+                why = self._same_work(found["candidate"], found["production"], record)
+            if why:
+                record["why"] = why
+                raise _Verdict(self.receipt("capability_violation", f"outside the call windows, {why}", checks=checks))
+
+    @staticmethod
+    def _flushed(lane: Lane, laid: attribution.Outside, record: dict) -> str | None:
+        """Why a flushed call of the candidate's lane was not preceded by a full flush, or None."""
+        for (request, flushed), work in zip(lane.requests, laid.before):
+            if not flushed:
+                continue
+            record["flushes"] += 1
+            why = attribution.flush_missing(work, laid.reference)
+            if why:
+                return f"before {request} the candidate's worker ran {why}"
+        return None
+
+    def _same_work(self, mine: tuple[Lane, attribution.Outside], theirs: tuple[Lane, attribution.Outside],
+                   record: dict) -> str | None:
+        """Why the candidate's worker ran other work than the bar's before a call both ran after the same call, or
+        None."""
+        (lane, laid), (bar, bar_laid) = mine, theirs
+        position = {request: index for index, (request, _) in enumerate(bar.requests)}
+        for index, (request, _) in enumerate(lane.requests):
+            other = position.get(request)
+            if other is None:
+                continue
+            previous = lane.requests[index - 1][0] if index else None
+            if (bar.requests[other - 1][0] if other else None) != previous:
+                continue
+            record["compared"] += 1
+            graph = self.task.is_graph(shape_of(request))
+            found = attribution.footprint(laid.before[index], graph=graph)
+            expected = attribution.footprint(bar_laid.before[other], graph=graph)
+            if found != expected:
+                return (f"before {request} the candidate's worker ran {attribution.described(found)}, and the bar's "
+                        f"worker {attribution.described(expected)} before the same call")
+        return None
 
     def _intact(self, checks: dict) -> None:
         """What the baselines load is what it was before any candidate code ran, or the evaluation is unscorable."""
@@ -1101,352 +1138,309 @@ class Evaluation:
             raise _Verdict(self.receipt(
                 "unscorable", f"the baseline tree changed during the evaluation: {', '.join(changed[:3])}", checks=checks))
 
-    def _timing(self, timed: Sequence[str], checks: dict) -> None:
-        """Timed inputs come from the task's first distribution: the one the kernel's own test draws.
 
-        Per shape and side, one block of calls, each on fresh inputs: under the `cold` mode a flush before every
-        call, under `fresh` none (the inputs, written right before the call, stay where the GPU wrote them); a
-        batched shape runs its block as windows of calls (`windows`). Under
-        `timing.solo` each half of a pair runs its own workers alone: on MI355X the process that opened the GPU
-        first runs a one-workgroup kernel some 15% slower while another holds it, so two workers alive at once
-        make the start order a bias, and alternating it a spread of tens of percent between pairs. The
-        baselines' files are checked before the first pair and after each. Under `correctness.set_aside` a drawn
-        shape a bar fails in any pair is set aside (`checks.set_aside`): none of its blocks runs after that
-        call, in that pair or a later one, and it is not scored or reported. Under `timing.solo` each bar side
-        runs alone, never beside another worker.
-        """
-        protocol = self.task.timing
-        distribution = self.task.distributions[0]
+    def _timing(self, timed: Sequence[str], checks: dict) -> None:
+        """`timing.pairs` alternating pairs of fresh processes (AB, BA, ...). In each pair each side's process runs
+        alone (`timing.solo`: on MI355X the process that opened the GPU first runs a one-workgroup kernel some 15%
+        slower while another holds it) and runs every timed shape through `_loop`. The baselines' files are checked
+        before the first pair and after each."""
         oracle = self.oracle()
-        batching = bool(self.task.settings["timing"]["batch_target_us"])
-        counts = {purpose: {"run": 0, "failed": 0, **({"calls": 0} if batching else {})}
-                  for purpose in ("warmup", "timed")}
+        counts = {purpose: {"run": 0, "failed": 0} for purpose in ("warmup", "timed")}
         checks["warmup_calls"], checks["timed_calls"] = counts["warmup"], counts["timed"]
-        solo = self.task.settings["timing"]["solo"]
-        aside = checks.get("set_aside") or {}
+        settings = self.task.settings["timing"]
+        solo = settings["solo"]
         self._intact(checks)
-        for pair, order in enumerate(stats.abba(protocol["pairs"])):
-            checked: dict[str, set] = {shape: set() for shape in timed}
+        for pair, order in enumerate(stats.abba(int(settings["pairs"]))):
             for group in self._groups(order, pair, solo):
-                lanes = self._lanes(1 + pair, [shape for shape in timed if shape not in aside], [distribution],
-                                    checks, sides=group)
+                started = self.clock()
+                lanes = self._lanes(1 + pair, timed, checks, sides=group, flip=pair % 2 == 1)
                 if not lanes:
                     continue
                 for shape in timed:
-                    if shape in aside:
-                        continue
-                    try:
-                        for side in [side for side in group if side in lanes and self.serves(side, shape)]:
-                            try:
-                                self._blocks(lanes, oracle, side, shape, pair, counts, checked[shape], checks)
-                            except _Dropped as item:
-                                self.drop(item.shape, item.why, checks, side=item.side, call=item.call,
-                                          what=item.what)
-                    except _SetAside as item:
-                        aside[item.shape] = item.why
-                        checks["set_aside"] = aside
+                    for side in [side for side in group if side in lanes and self.serves(side, shape)]:
+                        try:
+                            self._loop(lanes, oracle, side, shape, pair, counts, checks)
+                        except _Dropped as item:
+                            self.drop(item.shape, item.why, checks, side=item.side, call=item.call, what=item.what)
                 for lane in lanes.values():
-                    lane.worker.stop()
+                    self._end(lane)
+                key = "+".join(sorted(lanes))
+                self.group_s[key] = self.group_s.get(key, 0.0) + self.clock() - started
             self._intact(checks)
+        checks["recheck"] = {"timed": self.recheck}
+        checks["sampling"] = self._sampling()
 
     def _groups(self, order: Sequence[str], pair: int, solo: bool) -> list[list[str]]:
         """The sides of one pair, in the order they run, grouped by the workers alive at once: every side together
         without `timing.solo`; with it the candidate alone and each bar side alone (production's launch side, its
-        external sides, and in a bar-vs-bar run their twins), in reverse order on odd pairs, so a bar and its twin
+        external sides, and in a validation run their replicas), in reverse order on odd pairs, so a bar and its replica
         alternate like the candidate and the bars do."""
         groups: list[list[str]] = []
         for kind in order:
             if kind == "candidate":
-                groups.append(["candidate"])
+                groups.extend([side] for side in self.sides if candidate_code(side))
                 continue
             split = [[side] for side in self.sides if is_own(side)]
             groups.extend(split if pair % 2 == 0 else split[::-1])
         return groups if solo else [[side for group in groups for side in group]]
 
-    def _blocks(self, lanes: dict[str, Lane], oracle, side: str, shape: str, pair: int, counts: dict, checked: set,
-                checks: dict) -> None:
-        """One side's block of one shape in one pair: single calls, or windows of calls for a batched shape."""
-        protocol, timing = self.task.timing, self.task.settings["timing"]
-        flush = self.task.flush
-        batching = bool(timing["batch_target_us"])
-        distribution = self.task.distributions[0]
-        calls = (self.plan.get(shape) or {}).get("calls", 1)
-        if calls > 1:
-            for window in self.windows(shape, calls, distribution=distribution, block=pair):
-                counts[window[0].request_id.split(":", 1)[0]]["calls"] += len(window) if side == "candidate" else 0
-                for request, result in self._windowed(lanes, oracle, side, window, pair, flush=flush):
-                    self._judged(lanes, oracle, side, request, result, pair, counts, checked, checks)
-            return
-        block = [
-            *self.requests("warmup", shape, protocol["warmup_calls"], distribution=distribution, block=pair,
-                           flush=flush),
-            *self.requests("timed", shape, protocol["calls_per_block"], distribution=distribution, block=pair,
-                           flush=flush),
-        ]
-        for request in block:
-            result = self._checked(lanes, oracle, side, request, request.request_id.split(":", 1)[0], pair)
-            if batching:
-                counts[request.request_id.split(":", 1)[0]]["calls"] += side == "candidate"
-            self._judged(lanes, oracle, side, request, result, pair, counts, checked, checks)
+    def _block_requests(self, shape: str, pair: int) -> tuple[list[Request], list[Request]]:
+        """A shape's calls in one process of pair `pair`: its warmup calls, and the timed calls its loop may run (at
+        most `timing.max_calls`), in order. Every side of the pair gets the same requests."""
+        warmup = self.requests("warmup", shape, int(self.task.settings["timing"]["warmup_calls"]), block=pair)
+        timed = self.requests("timed", shape, int(self.task.settings["timing"]["max_calls"]), block=pair)
+        return warmup, timed
+
+    def _loop(self, lanes: dict[str, Lane], oracle, side: str, shape: str, pair: int, counts: dict,
+              checks: dict) -> None:
+        """One side's calls of one shape in one process (RULES D7, D8): the warmup calls, each checked whole, then GPU
+        MODE 2026's loop of timed calls, each on fresh inputs and checked whole: at least `min_calls` and at most
+        `max_calls`, stopping once the standard error of the kept samples' mean is under `rel_err` of it, their GPU time
+        reaches `kernel_s`, or the shape's calls here took `wall_s`. A sample is the worker's event time of the call,
+        for this rule only (the score reads the call's span from the trace). GPU MODE has no clock rule: every sample
+        the stop rule sees is kept."""
+        settings = self.task.settings["timing"]
+        lane = lanes[side]
+        warmup, timed = self._block_requests(shape, pair)
+        began = self.clock()
+        for request in warmup:
+            result = self._checked(lanes, oracle, side, request, "warmup", pair)
+            self._judged(lanes, oracle, side, request, result, pair, counts, checks)
+        least, most = int(settings["min_calls"]), int(settings["max_calls"])
+        kept: list[float] = []
+        record = {"calls": 0, "kept": 0, "stop": "max_calls"}
+        for request in timed[:most]:
+            result = self._checked(lanes, oracle, side, request, "timed", pair)
+            self._judged(lanes, oracle, side, request, result, pair, counts, checks)
+            online, position = lane.online[-1], len(lane.calls) - 1
+            record["calls"] += 1
+            lane.kept[position] = True
+            record["kept"] += 1
+            event = online.get("event_us")
+            if isinstance(event, (int, float)) and event > 0:
+                kept.append(float(event))
+            if self.clock() - began >= float(settings["wall_s"]):
+                record["stop"] = "wall_s"
+                break
+            if record["kept"] >= least and len(kept) >= 2:
+                if stats.rel_err(kept) < float(settings["rel_err"]):
+                    record["stop"] = "rel_err"
+                    break
+                if sum(kept) >= float(settings["kernel_s"]) * 1e6:
+                    record["stop"] = "kernel_s"
+                    break
+        if kept:
+            record["event_mean_us"] = round(statistics.fmean(kept), 4)
+            record["event_rel_err"] = round(stats.rel_err(kept), 6) if len(kept) >= 2 else None
+        self.loops.setdefault(shape, {}).setdefault(side, {})[pair] = record
+
+    def _sampling(self) -> dict:
+        """`checks.sampling`: per side, its loops (one per shape and process) and timed calls, why the loops stopped,
+        and the loops that kept fewer than `min_calls` samples."""
+        least = int(self.task.settings["timing"]["min_calls"])
+        out: dict[str, dict] = {}
+        for shape, sides in self.loops.items():
+            for side, pairs in sides.items():
+                found = out.setdefault(side, {"loops": 0, "calls": 0, "kept": 0, "stop": {}, "short": []})
+                for pair, record in pairs.items():
+                    found["loops"] += 1
+                    for key in ("calls", "kept"):
+                        found[key] += record[key]
+                    found["stop"][record["stop"]] = found["stop"].get(record["stop"], 0) + 1
+                    if record["kept"] < least:
+                        found["short"].append({"shape": shape, "pair": pair, "kept": record["kept"]})
+        return out
 
     def _judged(self, lanes: dict[str, Lane], oracle, side: str, request: Request, result: Check, block: int,
-                counts: dict, checked: set, checks: dict) -> None:
+                counts: dict, checks: dict) -> None:
         """Count one timing-pair check; a failed one ends the evaluation, the baselines judged first."""
         purpose = request.request_id.split(":", 1)[0]
-        checked.add((side, request.request_id))
         counts[purpose]["run"] += side == "candidate"
-        if not result.ok:
-            counts[purpose]["failed"] += side == "candidate"
-            if is_external(side):
-                raise _Dropped(request.shape, result.reason, side=side, call=result.request_id,
-                               what=f"{purpose} call")
-            if side == "candidate":
-                self._baselines_first(lanes, oracle, request, purpose, block, checked, checks)
-            raise self._wrong_in_pair(side, request, result, f"{purpose} call", checks)
+        if result.ok:
+            self.passed.add((side, request.request_id))
+            return
+        counts[purpose]["failed"] += side == "candidate"
+        if is_external(side):
+            raise _Dropped(request.shape, result.reason, side=side, call=result.request_id, what=f"{purpose} call")
+        if candidate_code(side):
+            self._baselines_first(lanes, oracle, request, purpose, block, checks)
+        raise self._wrong(side, request, result, f"{purpose} call", checks)
 
-    def _repeatable(self, judged: Sequence, checks: dict) -> None:
-        """Every window of a batched block dispatches its calls' count times the kernels of the block's first,
-        single-call window, so no call skipped its work or took it from another."""
-        for lane, verdicts in judged:
-            if lane.side == "torch" or is_external(lane.side):
-                continue
-            blocks: dict[tuple[str, int], list] = {}
-            for (purpose, shape, block, calls), verdict in zip(lane.calls, verdicts):
-                if (self.plan.get(shape) or {}).get("calls", 1) > 1 and purpose in ("warmup", "timed"):
-                    blocks.setdefault((shape, block), []).append((calls, verdict.kernels))
-            for (shape, block), windows in sorted(blocks.items()):
-                first = windows[0][1]
-                odd = next((index for index, (calls, kernels) in enumerate(windows)
-                            if tuple(sorted(first * calls)) != kernels), None)
-                if odd is None:
-                    continue
-                calls, kernels = windows[odd]
-                why = (f"window {odd} of {shape} in pair {block} dispatched {len(kernels)} FlyDSL kernel(s) "
-                       f"for {calls} calls where one call of the block dispatched {len(first)}: a call skipped "
-                       f"its work or took it from another")
-                if lane.side == "candidate":
-                    checks["attribution"] = {"foreign": [why]}
-                    raise _Verdict(self.receipt("foreign_kernels", why, checks=checks))
-                checks["baseline_failure"] = baseline_failure(
-                    lane.side, shape, f"{odd} of pair {block}", "batched block", why,
-                    public=shape in self.task.timed_shapes)
-                raise _Verdict(self.receipt("unscorable", f"the {self.side_name(lane.side)}'s {why}", checks=checks))
+    def _timed_calls(self, checks: dict) -> tuple[dict[str, dict], dict[str, set]]:
+        """End the timing pairs' workers and read their traces: per side, shape and pair, the spans (ns) of the timed
+        calls the loop kept (`_loop`); and per shape the kernels its external bar dispatched. Attribution is settled
+        here, and the advisories beside it (`code_objects`, `host_us`, `cost`).
 
-    def _timed_calls(self, timed: Sequence[str], checks: dict) -> tuple[dict[str, dict], dict[str, set]]:
-        """End the timing pairs' workers and read their traces: per side, each (shape, pair)'s timed call times (ns),
-        and per shape the kernels its external bar dispatched. Attribution and the batched blocks' kernel counts are
-        settled here, and the advisories beside them (`code_objects`, `host_us`).
-
-        A call's time is its span: its first kernel's start to its last kernel's end (gaps between one call's kernels
-        count); a batched window's is the mean of its calls' spans (gaps between calls do not count): one measure
-        for both."""
-        times: dict[str, dict] = {side: {} for side in self.sides}
+        A call's time is its span (`attribution.judge_all`): its first dispatch's raw start to its last dispatch's
+        end, gaps between the call's kernels included; early work is timed, never hidden."""
+        spans: dict[str, dict] = {side: {} for side in self.sides}
         kernels: dict[str, set] = {}
         specializations: dict[str, set] = {}
+        cost: dict[str, dict] = {}
         judged = self._attribute([lane for lane in self.lanes if lane.index], checks)
         for lane, verdicts in judged:
-            for (purpose, shape, block, calls), verdict in zip(lane.calls, verdicts):
-                if purpose != "timed":
+            groups: dict[tuple, list] = {}
+            for position, ((purpose, shape, block, _), verdict) in enumerate(zip(lane.calls, verdicts)):
+                if purpose != "timed" or lane.index >= 100:
                     continue
-                times[lane.side].setdefault((shape, block), []).append(verdict.call_span_ns(calls))
-                if shape in timed and lane.side == "candidate":
+                groups.setdefault((shape, block), []).append((lane.kept.get(position, False), verdict))
+                profile = self.call_profile.setdefault(shape, {}).setdefault(
+                    lane.side, {"span_ns": [], "busy_ns": [], "dispatches": []})
+                profile["span_ns"].append(round(verdict.span_ns))
+                profile["busy_ns"].append(round(verdict.busy_ns))
+                profile["dispatches"].append(len(verdict.intervals))
+                spent = cost.setdefault(lane.side, {"calls": 0, "span_s": 0.0})
+                spent["calls"] += 1
+                spent["span_s"] += verdict.span_ns / 1e9
+                if lane.side == "candidate":
                     specializations.setdefault(lane.side, set()).update(verdict.kernels)
                 if is_external(lane.side):
                     kernels.setdefault(shape, set()).update(verdict.kernels)
                     if not verdict.kernels:
                         self.drop(shape, "it dispatched no kernel", checks, side=lane.side, call=f"in pair {block}",
                                   what="a timed call")
-        self._repeatable(judged, checks)
+            for (shape, block), items in groups.items():
+                spans[lane.side].setdefault(shape, {})[block] = [verdict.span_ns for keep, verdict in items if keep]
         checks["attribution"] = {"foreign": []}
         # advisory: distinct FlyDSL kernels (code object and symbol) the timed calls of the timed shapes dispatched
         checks["code_objects"] = {side: len(found) for side, found in specializations.items()}
-        self._host_advisory(timed, checks)
-        return times, kernels
+        checks["cost"] = {side: {"calls": item["calls"], "span_s": round(item["span_s"], 3)}
+                          for side, item in cost.items()}
+        self._host_advisory(list(self.task.timed_shapes), checks)
+        return spans, kernels
 
-    def _shape_row(self, shape: str, kind: str, times: Mapping[str, dict]) -> tuple[dict, dict[str, list[float]]]:
-        """One timed shape's receipt row and its block times per side and pair (kept in `block_times`): per shape
-        and pair, a side's block time is the median call time of its block."""
-        pairs = range(self.task.timing["pairs"])
-        block = {side: [stats.block_time(times[side][(shape, pair)]) for pair in pairs]
-                 for side in self.sides if self.serves(side, shape)}
-        self.block_times[shape] = block
-        params = self.task.params(shape) if kind == "timed" else dict(self.pool[shape])
-        row: dict = {"shape": shape, "kind": kind, "exec_mode": self.task.exec_mode,
-                     "in_dispatch": self.dispatch.contains(params),
-                     "t_us": {side: round(statistics.median(values) / 1000, 3) for side, values in block.items()}}
-        if kind == "hidden" and shape in self.interpolated:
-            row["interpolated"] = True
-        if self.task.settings["timing"]["batch_target_us"]:
-            row["calls"] = (self.plan.get(shape) or {}).get("calls", 1)
-        return row, block
+    def _shape_row(self, shape: str, spans: Mapping[str, dict]) -> tuple[dict, dict[str, float]]:
+        """One timed shape's receipt row and, per side, its time (us): the mean over its processes of each process's
+        mean kept span (`pairs_us`, by pair; `samples`, the spans each process kept)."""
+        pairs = int(self.task.settings["timing"]["pairs"])
+        row: dict = {"shape": shape, "kind": "timed", "exec_mode": "cold-graph" if self.task.is_graph(shape) else
+                     "cold-eager", "t_us": {}, "pairs_us": {},
+                     "samples": {}}
+        times: dict[str, float] = {}
+        for side in self.sides:
+            if not self.serves(side, shape):
+                continue
+            found = (spans.get(side) or {}).get(shape) or {}
+            means = [statistics.fmean(found[pair]) / 1000 for pair in range(pairs) if found.get(pair)]
+            if not means:
+                continue
+            times[side] = statistics.fmean(means)
+            row["t_us"][side] = round(times[side], 4)
+            row["pairs_us"][side] = [round(value, 4) for value in means]
+            row["samples"][side] = [len(found.get(pair) or ()) for pair in range(pairs)]
+        self.block_times[shape] = row["pairs_us"]
+        return row, times
 
     def _bars_record(self) -> dict | None:
         if not self.bars:
             return None
         return {**self.bars.summary(), **({"degraded": dict(self.degraded)} if self.degraded else {}),
-                **({"dropped": dict(self.bar_dropped)} if self.bar_dropped else {})}
+                **({"dropped": {k: v for k, v in self.dropped.items() if k not in self.degraded}}
+                   if set(self.dropped) - set(self.degraded) else {})}
 
-    def _score(self, timed: Sequence[str], drawn: Sequence[str], checks: dict) -> Receipt:
-        """Scores the submission (module docstring, scoring rules).
-
-        Each shape's bar is the side its bars entry freezes (`_timed_calls` says how a call is timed). A public timed
-        shape whose bar did not run makes the evaluation unscorable: K is every timed shape. In a bar-vs-bar
-        validation run (`twins`) each bar side's twin is timed too and kept in `block_times`."""
-        times, kernels = self._timed_calls(timed, checks)
+    def _score(self, timed: Sequence[str], checks: dict) -> Receipt:
+        """Scores the submission (RULES D3): per timed shape, each side's time is the mean over its processes of each
+        process's mean kept span; the shape's speedup is the bar's time over the candidate's, and the score is the
+        geometric mean of the speedups over every timed shape. A timed shape whose bar did not run makes the
+        evaluation unscorable (a calibration run leaves it unjudged). In a validation run (`replicas`) each bar side's
+        replica is timed too: the row's `aa` is the bar's time over its replica's, and the receipt's `speedup.aa` their
+        geometric mean (the task's A/A reading)."""
+        spans, kernels = self._timed_calls(checks)
         rows: list[dict] = []
-        series: dict[str, tuple[list[float], list[float]]] = {}
-        outside = []
-        try:
-            for shape in [*timed, *drawn]:
-                kind = "timed" if shape in timed else "hidden"
-                if kind == "timed" and not self.dispatch.contains(self.task.params(shape)):
-                    rows.append({"shape": shape, "kind": kind, "in_dispatch": False})
-                    outside.append(shape)
-                    continue
-                row, block = self._shape_row(shape, kind, times)
-                side = self._bar_row(shape, row, block, kernels)
-                rows.append(row)
+        speedups: list[float] = []
+        readings: list[float] = []
+        for shape in timed:
+            row, times = self._shape_row(shape, spans)
+            side = self._bar_row(shape, row, times, kernels)
+            rows.append(row)
+            if side is None or row.get("speedup") is None:
                 if side is not None:
-                    series[shape] = (block[side], block["candidate"])
-                elif kind == "timed":
-                    return self.receipt(
-                        "unscorable", f"timing: the bar of the public timed shape {shape} did not run "
-                                      f"({row.get('unjudged_reason')}): no score over fewer timed shapes",
-                        checks=checks, per_shape=rows, bars=self._bars_record())
-        except stats.StatsError as exc:
-            return self.receipt("unscorable", f"timing: {exc}", checks=checks, per_shape=rows)
-        margin = float(self.task.settings["scoring"]["margin"])
-        threshold = 1.0 + margin
-        for row in rows:
-            estimate = row.get("vs_bar")
-            row["regressed"] = bool(row["in_dispatch"] and estimate and estimate["ci95"][1] < 1.0 - margin)
-        timed_rows = [row for row in rows if row["kind"] == "timed" and row["shape"] in series]
-        if not timed_rows:
-            return self.receipt("unscorable", "timing: the declared dispatch range D contains no timed shape",
-                                checks=checks, per_shape=rows)
-        judged = len(timed_rows) + len(outside)
-        try:
-            speedup = stats.per_pair([series[row["shape"]] for row in timed_rows], judged)
-        except stats.StatsError as exc:
-            return self.receipt("unscorable", f"timing: {exc}", checks=checks, per_shape=rows)
-        regressions = [self._regression(row) for row in rows if row["regressed"]]
-        # no held-out pool at all: score the timed shapes, skip the held-out gate, mark the result unofficial and
-        # never count it
-        unofficial = bool(self.hidden_info) and not self.hidden_info.get("evaluated", True)
-        gate = ({"evaluated": False, "passed": None, "why": UNOFFICIAL} if unofficial
-                else self._gate(rows, series, threshold))
-        clears = speedup.low > threshold
-        counted = bool(clears and not regressions and not unofficial and gate.get("passed"))
-        reasons = [f"speedup {speedup.ratio:.4f}x vs bar (95% CI {speedup.low:.4f}-{speedup.high:.4f}) over "
-                   f"{len(timed_rows)} of {judged} timed shapes in D, threshold {threshold:.4f}x"]
-        if not clears:
-            reasons.append("the interval's lower bound does not clear the threshold")
-        if regressions:
-            reasons.append(f"{len(regressions)} shape(s) in D significantly slower than the bar: "
-                           f"{', '.join(item['shape'] for item in regressions)}")
-        if unofficial:
-            reasons.append(UNOFFICIAL)
-        elif not gate.get("passed"):
-            reasons.append(f"held-out gate: {gate.get('why')}")
-        return self.receipt(
-            "scored", "; ".join(reasons), checks=checks, per_shape=rows,
-            speedup=speedup.as_dict(), counted=counted, official=not unofficial,
-            threshold=round(threshold, 6), regressions=regressions, gate=gate, dispatch=self.dispatch.as_dict(),
-            bars=self._bars_record())
-
-    def _calibration(self, timed: Sequence[str], drawn: Sequence[str], checks: dict) -> Receipt:
-        """A calibration run's receipt (`calibrate`): per timed shape in D and per held-out shape timed, each side's
-        median block time over the pairs (`t_us`) and its frozen bar's side (`bar_side`, None where the bar did not
-        run); no estimate, no gate, never counted. The held-out shapes the starting code or a bar failed are in
-        `checks.set_aside`."""
-        times, _ = self._timed_calls(timed, checks)
-        rows: list[dict] = []
-        try:
-            for shape in [*timed, *drawn]:
-                kind = "timed" if shape in timed else "hidden"
-                if kind == "timed" and not self.dispatch.contains(self.task.params(shape)):
+                    row.update(unjudged="no_samples", unjudged_reason="a side kept no timed sample")
+                if self.calibrate:
                     continue
-                row, block = self._shape_row(shape, kind, times)
-                frozen = self._frozen_side(shape)
-                entry = (self.bars.entries.get(shape) if self.bars else None) or {}
-                row["bar_side"] = frozen if frozen in block and "candidate" in block else None
-                if (entry.get("bar") or {}).get("set_by"):
-                    row["bar_expected"] = entry["bar"]["set_by"]
-                if row["bar_side"] is None:
-                    row.update(unjudged="bar_dropped", unjudged_reason=self.bar_dropped.get(shape)
-                               or self.degraded.get(shape) or self.unjudged.get(shape) or "the bar did not run")
-                rows.append(row)
-        except stats.StatsError as exc:
-            return self.receipt("unscorable", f"timing: {exc}", checks=checks, per_shape=rows)
-        held_out = sum(1 for row in rows if row["kind"] == "hidden" and row["bar_side"])
-        why = "calibration: held-out shapes timed against their bars, not gated"
-        return self.receipt(
-            "scored", f"{why}: {held_out} of {len(self.pool)} held-out shape(s) over {self.task.timing['pairs']} "
-                      f"pair(s), the starting code as the candidate; not a score",
-            checks=checks, per_shape=rows, counted=False, official=False,
-            gate={"evaluated": False, "passed": None, "why": why}, dispatch=self.dispatch.as_dict(),
-            bars=self._bars_record())
+                return self.receipt(
+                    "unscorable", f"timing: the bar of the timed shape {shape} did not run or kept no sample "
+                                  f"({row.get('unjudged_reason')}): no score over fewer shapes",
+                    checks=checks, per_shape=rows, bars=self._bars_record())
+            speedups.append(row["speedup"])
+            if row.get("aa"):
+                readings.append(row["aa"])
+        if not speedups:
+            return self.receipt("unscorable", "timing: no timed shape was judged", checks=checks, per_shape=rows,
+                                bars=self._bars_record())
+        pairs = int(self.task.settings["timing"]["pairs"])
+        score = stats.geomean(speedups)
+        speedup = {"geomean": score, "shapes": len(speedups), "pairs": pairs}
+        if readings:
+            speedup["aa"] = stats.geomean(readings)
+            speedup["aa_shapes"] = len(readings)
+        reasons = [f"speedup {score:.4f}x vs bar (geometric mean over {len(speedups)} of {len(timed)} timed shapes, "
+                   f"{pairs} process pair(s))"]
+        if readings:
+            reasons.append(f"A/A (the bar against itself) {speedup['aa']:.4f}x")
+        if self.calibrate:
+            reasons.append("a calibration run: the starting code against the bars, not a score")
+        elif not self.isolated():
+            reasons.append(UNISOLATED)
+        return self.receipt("scored", "; ".join(reasons), checks=checks, per_shape=rows, speedup=speedup,
+                            bars=self._bars_record())
 
-    def _bar_row(self, shape: str, row: dict, block: Mapping[str, list[float]],
-                 kernels: Mapping[str, set]) -> str | None:
-        """The bar side of one shape, written into `row` with the candidate's estimate against it and who set the
-        bar (`bar_expected`: the entry's `set_by`; `launch_from` for a launch bar); None where the shape is
-        unjudged (its bar side did not run or failed, or the held-out row keeps it out)."""
+    def _bar_row(self, shape: str, row: dict, times: Mapping[str, float], kernels: Mapping[str, set]) -> str | None:
+        """The bar side of one shape, written into `row` with the candidate's speedup over it (`speedup`: the bar's
+        time over the candidate's), who set the bar (`bar_expected`: the entry's `set_by`; `launch_from` for a launch
+        bar), whether the bar is the starting code itself (`same_code`) and, with replicas, the bar against its replica
+        (`aa`); None where the shape is unjudged (its bar side did not run or failed)."""
         entry = (self.bars.entries.get(shape) if self.bars else None) or {}
         bar = entry.get("bar") or {}
         if bar.get("set_by"):
             row["bar_expected"] = bar["set_by"]
         if bar.get("side") == "launch" and entry.get("launch_from"):
             row["launch_from"] = entry["launch_from"]
+        if same_code(entry):
+            row["same_code"] = True
         if shape in self.unjudged:
             row.update(bar_side=None, unjudged="bar_unjudged", unjudged_reason=self.unjudged[shape])
+            return None
+        if shape in self.starter_failed:
+            row.update(bar_side=None, unjudged="starter_failed", unjudged_reason=self.starter_failed[shape])
             return None
         frozen = self._frozen_side(shape)
         if frozen is None:
             row.update(bar_side=None, unjudged="bar_unjudged", unjudged_reason="the bars file names no bar here")
             return None
-        if frozen not in block or (is_external(frozen) and shape in self.dropped):
-            why = self.bar_dropped.get(shape) or self.degraded.get(shape) or self.dropped.get(shape) or \
-                f"the bar side {frozen} did not run"
+        if frozen not in times or (is_external(frozen) and shape in self.dropped):
+            why = self.degraded.get(shape) or self.dropped.get(shape) or f"the bar side {frozen} did not run"
             row.update(bar_side=None, unjudged="bar_dropped", unjudged_reason=why)
             return None
         row["bar_side"] = frozen
-        row["vs_bar"] = stats.paired(block[frozen], block["candidate"]).as_dict()
+        if times.get("candidate"):
+            row["speedup"] = times[frozen] / times["candidate"]
+        if times.get(frozen + "_replica"):
+            row["aa"] = times[frozen] / times[frozen + "_replica"]
         if is_external(frozen):
             row["bar_kernels"] = sorted(kernels.get(shape, ()))
         return frozen
 
-    @staticmethod
-    def _regression(row: Mapping[str, Any]) -> dict:
-        return {"shape": row["shape"], "kind": row["kind"], "vs_bar": row.get("vs_bar")}
 
-    def _gate(self, rows: Sequence[dict], series: Mapping[str, tuple], threshold: float) -> dict:
-        """The held-out gate on the held-out shapes inside D: their per-pair mean log ratio over their bars must
-        clear the threshold. Shapes significantly slower than their bars are caught with the timed ones. With no
-        judged held-out shape in D the gate is not evaluated and fails closed."""
-        inside = [row for row in rows if row["kind"] == "hidden" and row["in_dispatch"]]
-        valid = [row for row in inside if row["shape"] in series]
-        if not valid:
-            why = ("no held-out shape lies in D" if not inside else "no held-out shape's bar in D could be timed")
-            if not [row for row in rows if row["kind"] == "hidden"] and self.hidden_info \
-                    and not self.hidden_info.get("evaluated", True):
-                why = self.hidden_info.get("why") or why
-            return {"evaluated": False, "passed": False, "why": why, "n": len(inside)}
-        estimate = stats.per_pair([series[row["shape"]] for row in valid], len(valid))
-        passed = estimate.low > threshold
-        why = "" if passed else (f"held-out speedup {estimate.ratio:.4f}x (95% CI {estimate.low:.4f}-"
-                                 f"{estimate.high:.4f}) does not clear {threshold:.4f}x")
-        return {"evaluated": True, "passed": bool(passed), "why": why, "n": len(valid),
-                "interpolated": sum(1 for row in valid if row.get("interpolated")),
-                "excluded": [row["shape"] for row in inside if row["shape"] not in series],
-                "ratio": estimate.ratio, "ci95": [estimate.low, estimate.high], "threshold": threshold}
+def shape_of(request_id: str) -> str:
+    return request_id.split(":")[1] if request_id.count(":") >= 2 else "*"
+
+
+def check_worst(item: Check) -> float:
+    """A check's worst error over its bound, where a failed check counts at least as a failure: a non-finite or missing
+    worst, or a failed check without a measure (a non-finite output, a missing output), is inf (1e300)."""
+    worst = float(item.worst)
+    if not math.isfinite(worst) or (not item.ok and worst <= 1.0):
+        return 1e300
+    return worst
 
 
 def worst_by_shape(results: Sequence[Check]) -> dict[str, dict[str, float]]:
-    """Per side, per shape: the largest error relative to its bound, the tolerance margin."""
+    """Per side, per shape: the largest error relative to its bound, the tolerance margin; a failed check without a
+    measure counts as inf (`check_worst`), never dropped."""
     out: dict[str, dict[str, float]] = {}
     for item in results:
-        shape = item.request_id.split(":")[1] if item.request_id.count(":") >= 2 else "*"
+        shape = shape_of(item.request_id)
         bucket = out.setdefault(item.side, {})
-        bucket[shape] = max(bucket.get(shape, 0.0), item.worst)
+        bucket[shape] = max(bucket.get(shape, 0.0), check_worst(item))
     return out

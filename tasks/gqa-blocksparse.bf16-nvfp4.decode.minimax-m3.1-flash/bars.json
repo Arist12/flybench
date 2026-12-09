@@ -1,0 +1,300 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-b1-kv0": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_amdk_nvfp4",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-f8e8ab23-mm",
+     "manifest": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92"
+    },
+    "production": {
+     "engine": "vLLM (MiniMax-M3.1-Flash, TP4, DSpark 7 verify)",
+     "call": "amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.nvfp4_sparse_decode",
+     "site": "akr_attn.decode"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 10.0239,
+    "flydsl_us": 8.7157,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "coverage task gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash: callable external_vllm_amdk_nvfp4 / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "akr_attn.decode -> amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.host.nvfp4_sparse_decode (compute_type float16)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "library": "flydsl"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)"
+    },
+    "launch": null,
+    "launch_from": null
+   }
+  },
+  "c1-b1-kv1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_amdk_nvfp4",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-f8e8ab23-mm",
+     "manifest": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92"
+    },
+    "production": {
+     "engine": "vLLM (MiniMax-M3.1-Flash, TP4, DSpark 7 verify)",
+     "call": "amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.nvfp4_sparse_decode",
+     "site": "akr_attn.decode"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 10.0856,
+    "flydsl_us": 8.6549,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "coverage task gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash: callable external_vllm_amdk_nvfp4 / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "akr_attn.decode -> amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.host.nvfp4_sparse_decode (compute_type float16)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "library": "flydsl"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)"
+    },
+    "launch": null,
+    "launch_from": null
+   }
+  },
+  "c1-b64-kv0": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_amdk_nvfp4",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-f8e8ab23-mm",
+     "manifest": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92"
+    },
+    "production": {
+     "engine": "vLLM (MiniMax-M3.1-Flash, TP4, DSpark 7 verify)",
+     "call": "amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.nvfp4_sparse_decode",
+     "site": "akr_attn.decode"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 17.1709,
+    "flydsl_us": 16.5251,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "coverage task gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash: callable external_vllm_amdk_nvfp4 / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "akr_attn.decode -> amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.host.nvfp4_sparse_decode (compute_type float16)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "library": "flydsl"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)"
+    },
+    "launch": null,
+    "launch_from": null
+   }
+  },
+  "c1-b64-kv1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_amdk_nvfp4",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-f8e8ab23-mm",
+     "manifest": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92"
+    },
+    "production": {
+     "engine": "vLLM (MiniMax-M3.1-Flash, TP4, DSpark 7 verify)",
+     "call": "amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.nvfp4_sparse_decode",
+     "site": "akr_attn.decode"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 17.2986,
+    "flydsl_us": 16.8775,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "coverage task gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash: callable external_vllm_amdk_nvfp4 / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "akr_attn.decode -> amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.host.nvfp4_sparse_decode (compute_type float16)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "library": "flydsl"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)"
+    },
+    "launch": null,
+    "launch_from": null
+   }
+  },
+  "c1-b8-kv0": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_amdk_nvfp4",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-f8e8ab23-mm",
+     "manifest": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92"
+    },
+    "production": {
+     "engine": "vLLM (MiniMax-M3.1-Flash, TP4, DSpark 7 verify)",
+     "call": "amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.nvfp4_sparse_decode",
+     "site": "akr_attn.decode"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 11.7717,
+    "flydsl_us": 10.0571,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "coverage task gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash: callable external_vllm_amdk_nvfp4 / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "akr_attn.decode -> amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.host.nvfp4_sparse_decode (compute_type float16)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "library": "flydsl"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)"
+    },
+    "launch": null,
+    "launch_from": null
+   }
+  },
+  "c1-b8-kv1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_amdk_nvfp4",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-f8e8ab23-mm",
+     "manifest": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92"
+    },
+    "production": {
+     "engine": "vLLM (MiniMax-M3.1-Flash, TP4, DSpark 7 verify)",
+     "call": "amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.nvfp4_sparse_decode",
+     "site": "akr_attn.decode"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 11.8224,
+    "flydsl_us": 10.1137,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "coverage task gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash: callable external_vllm_amdk_nvfp4 / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "akr_attn.decode -> amd_kernels.attention.nvfp4_sparse_decode_gqa16_d128_p128_top16.host.nvfp4_sparse_decode (compute_type float16)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)",
+    "library": "flydsl"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "amd_kernels FlyDSL nvfp4_sparse_decode (fp16 compute, FlyDSL 0.5.0)"
+    },
+    "launch": null,
+    "launch_from": null
+   }
+  }
+ },
+ "task": "gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash"
+}

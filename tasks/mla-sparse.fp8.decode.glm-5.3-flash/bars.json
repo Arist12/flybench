@@ -1,0 +1,144 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-b1-kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "tilelang",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_sglang_tilelang_sparse",
+    "library": "tilelang",
+    "environment": {
+     "name": "sglang-1438dd8b-tilelang",
+     "manifest": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea"
+    },
+    "production": {
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, tilelang prefill backend)",
+     "call": "tilelang_sparse_fwd(q, kv_cache, page_table_1, sm_scale 1/16, d_v 512)",
+     "site": "DeepseekSparseAttnBackend._forward_tilelang"
+    }
+   }
+  },
+  "c1-b1-kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "tilelang",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_sglang_tilelang_sparse",
+    "library": "tilelang",
+    "environment": {
+     "name": "sglang-1438dd8b-tilelang",
+     "manifest": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea"
+    },
+    "production": {
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, tilelang prefill backend)",
+     "call": "tilelang_sparse_fwd(q, kv_cache, page_table_1, sm_scale 1/16, d_v 512)",
+     "site": "DeepseekSparseAttnBackend._forward_tilelang"
+    }
+   }
+  },
+  "c1-b16-kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "tilelang",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_sglang_tilelang_sparse",
+    "library": "tilelang",
+    "environment": {
+     "name": "sglang-1438dd8b-tilelang",
+     "manifest": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea"
+    },
+    "production": {
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, tilelang prefill backend)",
+     "call": "tilelang_sparse_fwd(q, kv_cache, page_table_1, sm_scale 1/16, d_v 512)",
+     "site": "DeepseekSparseAttnBackend._forward_tilelang"
+    }
+   }
+  },
+  "c1-b16-kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "tilelang",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_sglang_tilelang_sparse",
+    "library": "tilelang",
+    "environment": {
+     "name": "sglang-1438dd8b-tilelang",
+     "manifest": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea"
+    },
+    "production": {
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, tilelang prefill backend)",
+     "call": "tilelang_sparse_fwd(q, kv_cache, page_table_1, sm_scale 1/16, d_v 512)",
+     "site": "DeepseekSparseAttnBackend._forward_tilelang"
+    }
+   }
+  },
+  "c1-b48-kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "tilelang",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_sglang_tilelang_sparse",
+    "library": "tilelang",
+    "environment": {
+     "name": "sglang-1438dd8b-tilelang",
+     "manifest": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea"
+    },
+    "production": {
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, tilelang prefill backend)",
+     "call": "tilelang_sparse_fwd(q, kv_cache, page_table_1, sm_scale 1/16, d_v 512)",
+     "site": "DeepseekSparseAttnBackend._forward_tilelang"
+    }
+   }
+  },
+  "c1-b48-kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "tilelang",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_sglang_tilelang_sparse",
+    "library": "tilelang",
+    "environment": {
+     "name": "sglang-1438dd8b-tilelang",
+     "manifest": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea"
+    },
+    "production": {
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, tilelang prefill backend)",
+     "call": "tilelang_sparse_fwd(q, kv_cache, page_table_1, sm_scale 1/16, d_v 512)",
+     "site": "DeepseekSparseAttnBackend._forward_tilelang"
+    }
+   }
+  }
+ },
+ "task": "mla-sparse.fp8.decode.glm-5.3-flash"
+}

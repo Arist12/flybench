@@ -1,0 +1,206 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter top-k sampled (HIP)"
+   },
+   "external": {
+    "callable": "external_aiter_topk_sampled",
+    "environment": {
+     "manifest": "cc383741ffcd9f58fbba0c15c526829b81b23fe1d67880a8e106387d3627e9c7",
+     "name": "topk-33efb7dc-bb337091-a61996b4"
+    },
+    "library": "hip",
+    "production": {
+     "call": "production top-k selection at the shape; the task layer calls it without the page-table tail",
+     "engine": "SGLang / vLLM DSA indexer",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "aiter top-k sampled (HIP)",
+     "key": [
+      1536,
+      142016,
+      512
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "aiter",
+     "table": "aiter.ops.topk"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter top-k sampled (HIP)",
+    "key": [
+     1536,
+     142016,
+     512
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "aiter",
+    "table": "aiter.ops.topk"
+   },
+   "production_kernel": {
+    "kernel": "aiter top-k sampled (HIP)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter top-k sampled (HIP)"
+   },
+   "external": {
+    "callable": "external_aiter_topk_sampled",
+    "environment": {
+     "manifest": "cc383741ffcd9f58fbba0c15c526829b81b23fe1d67880a8e106387d3627e9c7",
+     "name": "topk-33efb7dc-bb337091-a61996b4"
+    },
+    "library": "hip",
+    "production": {
+     "call": "production top-k selection at the shape; the task layer calls it without the page-table tail",
+     "engine": "SGLang / vLLM DSA indexer",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "aiter top-k sampled (HIP)",
+     "key": [
+      16384,
+      142016,
+      512
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "aiter",
+     "table": "aiter.ops.topk"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter top-k sampled (HIP)",
+    "key": [
+     16384,
+     142016,
+     512
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "aiter",
+    "table": "aiter.ops.topk"
+   },
+   "production_kernel": {
+    "kernel": "aiter top-k sampled (HIP)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  },
+  "c1-m3072": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter top-k sampled (HIP)"
+   },
+   "external": {
+    "callable": "external_aiter_topk_sampled",
+    "environment": {
+     "manifest": "cc383741ffcd9f58fbba0c15c526829b81b23fe1d67880a8e106387d3627e9c7",
+     "name": "topk-33efb7dc-bb337091-a61996b4"
+    },
+    "library": "hip",
+    "production": {
+     "call": "production top-k selection at the shape; the task layer calls it without the page-table tail",
+     "engine": "SGLang / vLLM DSA indexer",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "aiter top-k sampled (HIP)",
+     "key": [
+      3072,
+      142016,
+      512
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "aiter",
+     "table": "aiter.ops.topk"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter top-k sampled (HIP)",
+    "key": [
+     3072,
+     142016,
+     512
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "aiter",
+    "table": "aiter.ops.topk"
+   },
+   "production_kernel": {
+    "kernel": "aiter top-k sampled (HIP)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  },
+  "c1-m6144": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter top-k sampled (HIP)"
+   },
+   "external": {
+    "callable": "external_aiter_topk_sampled",
+    "environment": {
+     "manifest": "cc383741ffcd9f58fbba0c15c526829b81b23fe1d67880a8e106387d3627e9c7",
+     "name": "topk-33efb7dc-bb337091-a61996b4"
+    },
+    "library": "hip",
+    "production": {
+     "call": "production top-k selection at the shape; the task layer calls it without the page-table tail",
+     "engine": "SGLang / vLLM DSA indexer",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "aiter top-k sampled (HIP)",
+     "key": [
+      6144,
+      142016,
+      512
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "aiter",
+     "table": "aiter.ops.topk"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter top-k sampled (HIP)",
+    "key": [
+     6144,
+     142016,
+     512
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "aiter",
+    "table": "aiter.ops.topk"
+   },
+   "production_kernel": {
+    "kernel": "aiter top-k sampled (HIP)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "topk.f32.prefill.deepseek-v4.1-flash"
+}

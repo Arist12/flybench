@@ -1,0 +1,2812 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      1024,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     1024,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      1024,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     1024,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hipblaslt",
+     "kernel": "F.linear (hipBLASLt)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 22.1868,
+    "flydsl_us": 21.7753
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      1024,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     1024,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      1024,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     1024,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c10-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      128,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     128,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c10-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      128,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     128,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c10-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      128,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     128,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c10-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      128,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     128,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c11-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      2048,
+      1024
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     2048,
+     1024
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c11-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      2048,
+      1024
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     2048,
+     1024
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c11-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      2048,
+      1024
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     2048,
+     1024
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c11-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      2048,
+      1024
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "opportunity": {
+    "flydsl_us": 34.0044,
+    "production_us": 36.483
+   },
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     2048,
+     1024
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   }
+  },
+  "c12-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      4,
+      12288
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     4,
+     12288
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c12-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      4,
+      12288
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     4,
+     12288
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c12-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      4,
+      12288
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     4,
+     12288
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c12-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      4,
+      12288
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     4,
+     12288
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c13-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "auto"
+   },
+   "external": {
+    "callable": "external_aiter_triton_gemm_a16w16",
+    "environment": {
+     "manifest": "c3630153e2eafab1bbea5bdd419a18dd63acb7ddea5afcc70377b28fa4b3252d",
+     "name": "vllm-0dba2518-cfd29639-gemm"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter tuned_gemm libtype triton -> triton_gemm",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": "model_configs/glm53_bf16_tuned_gemm.csv",
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "auto",
+     "key": [
+      16,
+      4096,
+      1024
+     ],
+     "level": "padded-fine",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": "model_configs/glm53_bf16_tuned_gemm.csv",
+    "kernel": "auto",
+    "key": [
+     16,
+     4096,
+     1024
+    ],
+    "level": "padded-fine",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "auto",
+    "library": "triton",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c13-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "auto"
+   },
+   "external": {
+    "callable": "external_aiter_triton_gemm_a16w16",
+    "environment": {
+     "manifest": "c3630153e2eafab1bbea5bdd419a18dd63acb7ddea5afcc70377b28fa4b3252d",
+     "name": "vllm-0dba2518-cfd29639-gemm"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter tuned_gemm libtype triton -> triton_gemm",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": "model_configs/glm53_bf16_tuned_gemm.csv",
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "auto",
+     "key": [
+      32,
+      4096,
+      1024
+     ],
+     "level": "padded-fine",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": "model_configs/glm53_bf16_tuned_gemm.csv",
+    "kernel": "auto",
+    "key": [
+     32,
+     4096,
+     1024
+    ],
+    "level": "padded-fine",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "auto",
+    "library": "triton",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c13-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "auto"
+   },
+   "external": {
+    "callable": "external_aiter_triton_gemm_a16w16",
+    "environment": {
+     "manifest": "c3630153e2eafab1bbea5bdd419a18dd63acb7ddea5afcc70377b28fa4b3252d",
+     "name": "vllm-0dba2518-cfd29639-gemm"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter tuned_gemm libtype triton -> triton_gemm",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": "model_configs/glm53_bf16_tuned_gemm.csv",
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "auto",
+     "key": [
+      8,
+      4096,
+      1024
+     ],
+     "level": "padded-fine",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": "model_configs/glm53_bf16_tuned_gemm.csv",
+    "kernel": "auto",
+    "key": [
+     8,
+     4096,
+     1024
+    ],
+    "level": "padded-fine",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "auto",
+    "library": "triton",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c13-m8192": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      4096,
+      1024
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 63.9123,
+    "flydsl_us": 60.0689
+   },
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     4096,
+     1024
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hipblaslt",
+     "kernel": "F.linear (hipBLASLt)"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c14-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      3072,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     3072,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c14-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      3072,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     3072,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c14-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      3072,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     3072,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c14-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      3072,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     3072,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c15-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      15104,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     15104,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c15-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      15104,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     15104,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c15-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      15104,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     15104,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c15-m8192": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      15104,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 605.6127,
+    "flydsl_us": 563.1901
+   },
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     15104,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hipblaslt",
+     "kernel": "F.linear (hipBLASLt)"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c2-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      576,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     576,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c2-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      576,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     576,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c2-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      576,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     576,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c2-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      576,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     576,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c3-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      4096,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     4096,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c3-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      4096,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     4096,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c3-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      4096,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     4096,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c3-m8192": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      4096,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 144.2515,
+    "flydsl_us": 143.435
+   },
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     4096,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hipblaslt",
+     "kernel": "F.linear (hipBLASLt)"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c4-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      3456,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     3456,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c4-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      3456,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     3456,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c4-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      3456,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     3456,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c4-m8192": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      3456,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 148.931,
+    "flydsl_us": 136.8046
+   },
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     3456,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hipblaslt",
+     "kernel": "F.linear (hipBLASLt)"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c5-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      3072,
+      1728
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     3072,
+     1728
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c5-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      3072,
+      1728
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     3072,
+     1728
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c5-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      3072,
+      1728
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     3072,
+     1728
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c5-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      3072,
+      1728
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     3072,
+     1728
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c6-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      384,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     384,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c6-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      384,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     384,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c6-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      384,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     384,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c6-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      384,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     384,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c8-m12": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x16x256x4_ks1_w1x1x2_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 16,
+    "block_n": 16,
+    "block_k": 256,
+    "stages": 4,
+    "split_k": 1,
+    "m_waves": 1,
+    "n_waves": 1,
+    "k_waves": 2,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": "model_configs/dsv3_bf16_tuned_gemm.csv",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x16x256x4_ks1_w1x1x2_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     16,
+     3072,
+     1536
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "c8-m24": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x32x128x5_ks1_w1x1x2_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 16,
+    "block_n": 32,
+    "block_k": 128,
+    "stages": 5,
+    "split_k": 1,
+    "m_waves": 1,
+    "n_waves": 1,
+    "k_waves": 2,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": "model_configs/dsv3_bf16_tuned_gemm.csv",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x32x128x5_ks1_w1x1x2_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     32,
+     3072,
+     1536
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "c8-m6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x16x256x5_ks1_w1x1x2_bias0_ktail0_gm0_pft_gfx950"
+   },
+   "launch": {
+    "block_m": 16,
+    "block_n": 16,
+    "block_k": 256,
+    "stages": 5,
+    "split_k": 1,
+    "m_waves": 1,
+    "n_waves": 1,
+    "k_waves": 2,
+    "group_m": 0,
+    "use_half_tile_interleaved": false
+   },
+   "launch_from": "production",
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": "model_configs/dsv3_bf16_tuned_gemm.csv",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x16x256x5_ks1_w1x1x2_bias0_ktail0_gm0_pft_gfx950",
+    "key": [
+     8,
+     3072,
+     1536
+    ],
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "c8-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      3072,
+      1536
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     3072,
+     1536
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c9-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      12,
+      1536,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     12,
+     1536,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c9-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      24,
+      1536,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     24,
+     1536,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c9-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      1536,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     1536,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c9-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+     "file": null,
+     "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      1536,
+      3072
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     1536,
+     3072
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "cfd296392661bee433a83e444faf9a52b8173153",
+    "image": "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  }
+ },
+ "task": "gemm.bf16.hy4-flash"
+}

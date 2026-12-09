@@ -1,0 +1,138 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "production's FlyDSL launch at this shape"
+    },
+    "launch": {
+     "block_m": 64,
+     "tile_n": 128,
+     "tile_k": 256,
+     "k_wave": 1,
+     "waves_per_eu": 4,
+     "b_nt": 0,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 65.5586,
+    "flydsl_us": 65.2147,
+    "run": "final aa timing"
+   }
+  },
+  "c1-m224": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "production's FlyDSL launch at this shape"
+    },
+    "launch": {
+     "block_m": 32,
+     "tile_n": 128,
+     "tile_k": 256,
+     "k_wave": 1,
+     "waves_per_eu": 2,
+     "b_nt": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 52.4509,
+    "flydsl_us": 36.0637,
+    "run": "release calibration"
+   }
+  },
+  "c1-m288": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "production's FlyDSL launch at this shape"
+    },
+    "launch": {
+     "block_m": 32,
+     "tile_n": 128,
+     "tile_k": 256,
+     "k_wave": 1,
+     "waves_per_eu": 2,
+     "b_nt": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 38.907,
+    "flydsl_us": 38.8511,
+    "run": "release calibration"
+   }
+  },
+  "c1-m464": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "production's FlyDSL launch at this shape"
+    },
+    "launch": {
+     "block_m": 32,
+     "tile_n": 128,
+     "tile_k": 256,
+     "k_wave": 1,
+     "waves_per_eu": 2,
+     "b_nt": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 45.3454,
+    "flydsl_us": 45.2756,
+    "run": "release calibration"
+   }
+  }
+ },
+ "task": "moe-stage1.a4w4.muse-spark-open"
+}

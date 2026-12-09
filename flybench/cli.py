@@ -4,20 +4,18 @@
     flybench show TASK [--summary]
     flybench workspace TASK --dir /job [--budget-s N]
     flybench evaluate TASK --patch FILE --out DIR
-    flybench validate TASK [--scenario NAME ...] [--rows I:N] --out DIR
+    flybench validate TASK [--scenario NAME ...] [--pairs N] --out DIR
     flybench aggregate RESULT_DIR ...
     flybench freeze TASK RECEIPT [--write]
     flybench check
     flybench report [--write]
 
-`evaluate` reads the patch's dispatch range D from `dispatch.json` at the root of the task's kernel subtree (absent:
-the whole task) and writes `receipt.json` (everything the evaluator recorded) and `result.json` (per shape:
-candidate and bar times, the bar's side, whether the shape is in D, ratios with 95% intervals, verdicts) into
-`--out`.
-`validate --scenario calibrate` times every held-out row (or, with `--rows I:N`, the rows whose index in the held-out
-file is I modulo N) against its bar with the starting code as the candidate, and writes `pool_times.json` (evaluator
-only: it holds the rows' parameters) into `--out`/calibrate.
-Locations come from the environment (`flybench/paths.py`); the held-out pool from `FLYBENCH_HIDDEN`.
+`evaluate` writes `receipt.json` (everything the evaluator recorded) and `result.json` (the score, and per timed
+shape the candidate's and the bar's times, the bar's side and the speedup) into `--out`.
+`validate --scenario aa` times the bar against itself (its fresh-process replica) beside the starting code: the task's A/A
+reading and the starting code's correctness on every shape. `--scenario calibrate` times the starting code against
+the bars (the input to re-picking them). `--pairs N` overrides the process pairs (`timing.pairs`).
+Locations come from the environment (`flybench/paths.py`).
 """
 
 from __future__ import annotations
@@ -28,12 +26,14 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import shutil
+import signal
 import sys
 import time
 from pathlib import Path
 
-from . import agent, bars, brief, catalog, dispatch, freeze, paths, report, runner, score, validate
+from . import agent, bars, brief, catalog, freeze, paths, report, runner, sandbox, score, validate
 
 
 def _span(task: catalog.Task) -> str:
@@ -92,6 +92,30 @@ def _setup(args, scratch: Path) -> runner.Setup:
                         deadline=time.time() + args.deadline_s if args.deadline_s else None)
 
 
+class DeadlineExceeded(Exception):
+    """The evaluation ran past `--deadline-s`."""
+
+
+@contextlib.contextmanager
+def deadline(seconds: int | None):
+    """Stop the evaluation at `seconds` of wall time (`--deadline-s`): its worker processes end with it (the runner's
+    cleanup), and the caller writes an unscorable receipt."""
+    if not seconds:
+        yield
+        return
+
+    def expired(signum, frame):
+        raise DeadlineExceeded(f"the evaluation ran past its deadline (--deadline-s {seconds})")
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.alarm(int(seconds))
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+
 def hand_back(out: Path) -> None:
     """Give what a root evaluator wrote under `out` to the owner of the directory `out` is in.
 
@@ -109,13 +133,30 @@ def hand_back(out: Path) -> None:
                 os.chown(item, owner.st_uid, owner.st_gid, follow_symlinks=False)
 
 
+def _gpu(out: Path | None = None) -> None:
+    problem = sandbox.gpu_access_problem()
+    if problem:
+        raise runner.RunnerError(f"no GPU: {problem}")
+    problem = sandbox.space_problem([out] if out is not None else [Path.cwd()])
+    if problem:
+        raise runner.RunnerError(problem)
+
+
 def _evaluate(args) -> int:
+    _gpu(Path(args.out))
     task = catalog.load_task(args.task)
     patch = Path(args.patch).read_bytes()
     out = Path(args.out)
     scratch = out / "scratch"
     try:
-        receipt, observed = runner.evaluate_task(task, _setup(args, scratch), patch)
+        try:
+            with deadline(args.deadline_s):
+                receipt, observed = runner.evaluate_task(task, _setup(args, scratch), patch)
+        except DeadlineExceeded as exc:
+            receipt = score.Receipt(task=task.task_id, verdict="unscorable", reason=str(exc),
+                                    patch_sha256=hashlib.sha256(patch).hexdigest(), per_shape=[], checks={},
+                                    official=False)
+            observed = {}
         score.write(receipt, out, task_info={"flydsl": task.suite.flydsl["version"]})
         (out / "observed.json").write_text(json.dumps(observed, indent=1, sort_keys=True, default=str) + "\n")
         if not args.keep_scratch:
@@ -124,33 +165,29 @@ def _evaluate(args) -> int:
     finally:
         hand_back(out)
     print(json.dumps({"task": task.task_id, "verdict": receipt.verdict, "official": receipt.official,
-                      "counted": receipt.counted, "speedup": receipt.speedup, "reason": receipt.reason}, indent=1))
+                      "label": "OFFICIAL" if receipt.official else "UNOFFICIAL",
+                      "task_score": receipt.task_score, "speedup": receipt.speedup, "reason": receipt.reason},
+                     indent=1))
     if not receipt.official:
-        print(f"UNOFFICIAL: {score.UNOFFICIAL}", file=sys.stderr)
+        print(f"UNOFFICIAL: {receipt.note}", file=sys.stderr)
     return 0
 
 
-def rows_shard(text: str) -> tuple[int, int]:
-    """`--rows I:N`: the held-out rows whose index in the file is I modulo N."""
-    try:
-        index, count = (int(part) for part in text.split(":"))
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"--rows takes I:N, not {text!r}") from None
-    if not 0 <= index < count:
-        raise argparse.ArgumentTypeError(f"--rows I:N needs 0 <= I < N, not {text!r}")
-    return index, count
-
-
 def _validate(args) -> int:
+    _gpu(Path(args.out))
     task = catalog.load_task(args.task)
     out = Path(args.out)
     setup = _setup(args, out / "scratch")
-    if args.rows is not None:
-        if "calibrate" not in (args.scenario or ()):
-            raise runner.RunnerError("--rows shards the held-out pool of the calibrate scenario only")
-        setup = dataclasses.replace(setup, pool_rows=args.rows)
+    if args.pairs is not None:
+        if args.pairs < 0:
+            raise runner.RunnerError("--pairs takes a number of process pairs")
+        setup = dataclasses.replace(setup, pairs=args.pairs)
     try:
-        report = validate.validate(task, setup, out, names=args.scenario or None)
+        with deadline(args.deadline_s):
+            report = validate.validate(task, setup, out, names=args.scenario or None)
+    except DeadlineExceeded as exc:
+        print(json.dumps({"task": task.task_id, "ok": False, "why": str(exc)}, indent=1))
+        return 1
     finally:
         hand_back(out)
     print(json.dumps({"task": task.task_id, "ok": report["ok"],
@@ -162,11 +199,11 @@ def _aggregate(args) -> int:
     receipts = [score.load(Path(path) / "receipt.json") for path in args.results]
     tasks = catalog.load_all()
     print(json.dumps(score.aggregate(receipts, [task.task_id for task in tasks],
-                                     {task.task_id: task.starter_origin for task in tasks}), indent=1))
+                                     {task.task_id: brief.noise(task) for task in tasks}), indent=1))
     return 0
 
 
-SET_BY = {"launch": ("production launch", "upstream dispatch", "starting code"), "external": ("production kernel",)}
+SET_BY = {"launch": ("production launch", "starting code"), "external": ("production kernel",)}
 #: A placeholder the release's documents must not ship with.
 PLACEHOLDERS = ("IMAGE_DIGEST",)
 #: The documents `flybench check` holds to the release: no placeholder left in them.
@@ -198,11 +235,90 @@ def release_documents(root: Path, tasks) -> list[str]:
     return problems
 
 
+def address_keys(root: Path) -> list[str]:
+    """Task code that calls `id()`: an object's address is a key only while the object lives, and a later input set
+    allocated at a freed one's address would be handed that input's cached terms (bound scales, references), so a
+    task's caches hold the object itself and compare with `is`."""
+    import ast
+
+    out = []
+    for path in sorted((root / "tasks").glob("*/*.py")):
+        try:
+            tree = ast.parse(path.read_text(), filename=str(path))
+        except SyntaxError as exc:
+            out.append(f"{path.relative_to(root)}: does not parse: {exc}")
+            continue
+        out += [f"{path.relative_to(root)}:{node.lineno}: id() in task code (a cache keyed by an address; hold the "
+                f"object and compare with `is`)" for node in ast.walk(tree)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "id"]
+    return out
+
+
+BASE_ENVIRONMENTS = "docker/base-environments.json"
+BASE_ENVIRONMENTS_SCHEMA = "flybench.base-environments/1"
+
+
+def base_environments_problems(root: Path, tasks) -> list[str]:
+    """The release manifest and the base image must state the same environments, byte for byte.
+
+    `docker/base-environments.json` is the environment list read back from the base image `suite.json` pins (name ->
+    `fbt-xenv.json` sha256; generated by `docker/base-environments.py`). A release environment the base does not carry
+    is unscorable, and an environment the base carries but the release does not name is a stale layer; both are
+    release errors. Every environment a shipped task names (an external bar's, or one kept for provenance) must be in
+    the base with the manifest the task names.
+    """
+    path = root / BASE_ENVIRONMENTS
+    try:
+        document = json.loads(path.read_text())
+    except FileNotFoundError:
+        return [f"{BASE_ENVIRONMENTS} is missing: no record of the base image's environment list"]
+    except json.JSONDecodeError as exc:
+        return [f"{BASE_ENVIRONMENTS}: invalid JSON: {exc}"]
+    if not isinstance(document, dict) or document.get("schema") != BASE_ENVIRONMENTS_SCHEMA:
+        return [f"{BASE_ENVIRONMENTS}: schema is not {BASE_ENVIRONMENTS_SCHEMA!r}"]
+    listed = document.get("environments")
+    if not isinstance(listed, dict) or not all(
+            isinstance(name, str) and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)
+            for name, digest in listed.items()):
+        return [f"{BASE_ENVIRONMENTS}: environments must map each name to its fbt-xenv.json sha256"]
+    release = json.loads((root / "docker" / "environments.json").read_text())["environments"]
+    pinned = ((json.loads((root / "suite.json").read_text()).get("image") or {}).get("base"))
+    problems = []
+    if document.get("image") != pinned:
+        problems.append(f"{BASE_ENVIRONMENTS}: records base image {document.get('image')!r}, suite.json pins {pinned!r}")
+    for name in sorted(set(release) - set(listed)):
+        problems.append(f"docker/environments.json lists {name}, which the base image does not carry")
+    for name in sorted(set(listed) - set(release)):
+        problems.append(f"{BASE_ENVIRONMENTS} carries {name}, which docker/environments.json does not list")
+    for name in sorted(set(release) & set(listed)):
+        wanted = (release[name] or {}).get("manifest_sha256")
+        if wanted != listed[name]:
+            problems.append(f"environment {name}: docker/environments.json records manifest {str(wanted)[:12]}, "
+                            f"the base carries {listed[name][:12]}")
+    for task in tasks:
+        try:
+            table = bars.load(task)
+        except bars.BarsError:
+            continue  # the bar check above reports it
+        for shape, entry in table.entries.items():
+            named = ((entry.get("external") or {}).get("environment") or {})
+            name = named.get("name")
+            if not name:
+                continue
+            if name not in listed:
+                problems.append(f"{task.task_id}.{shape}: shipped task references environment {name}, "
+                                f"which the base image does not carry")
+            elif named.get("manifest") != listed[name]:
+                problems.append(f"{task.task_id}.{shape}: environment {name} named with manifest "
+                                f"{str(named.get('manifest'))[:12]}, the base carries {listed[name][:12]}")
+    return problems
+
+
 def _check(args) -> int:
     """CPU checks of the release: every task parses, its bars load with `set_by` agreeing with the frozen side (and
     every external bar's environment listed for it in docker/environments.json), its patches match their sha256, its
-    brief fits, its `times.json` holds the bar's times (with the node-health reference) for every timed shape,
-    docs/validation.json records every task's release gate on its current timed shapes, no release document holds a
+    brief fits, its `times.json` holds the bar's time for every timed shape and the task's A/A reading;
+    docs/validation.json records every task's validation run on its current timed shapes, no release document holds a
     placeholder, and every generated document matches the catalog."""
     problems = []
     environments = json.loads((paths.root() / "docker" / "environments.json").read_text())["environments"]
@@ -232,13 +348,20 @@ def _check(args) -> int:
                 if bar.get("side") == "external" else None
             if env and task.task_id not in (environments.get(env) or {}).get("tasks", ()):
                 problems.append(f"{task.task_id}.{shape}: docker/environments.json does not list the task under {env}")
+            # one environment name, one manifest: any entry that names an environment (external or kept for
+            # provenance) must name the manifest docker/environments.json records for it
+            named = (entry.get("external") or {}).get("environment") or {}
+            recorded = (environments.get(named.get("name")) or {}).get("manifest_sha256")
+            if named.get("name") and recorded and named.get("manifest") != recorded:
+                problems.append(f"{task.task_id}.{shape}: environment {named['name']} named with manifest "
+                                f"{str(named.get('manifest'))[:12]}, docker/environments.json records {recorded[:12]}")
         times = task.directory / "times.json"
         found = (json.loads(times.read_text()).get("shapes") or {}) if times.is_file() else {}
-        missing = [shape for shape in task.timed_shapes
-                   if not all((found.get(shape) or {}).get(key) for key in ("bar_us", "check_us"))]
+        missing = [shape for shape in task.timed_shapes if not (found.get(shape) or {}).get("bar_us")]
         if missing:
-            problems.append(f"{task.task_id}: times.json lacks the bar's times (bar and node-health) of "
-                            f"{', '.join(missing)}")
+            problems.append(f"{task.task_id}: times.json lacks the bar's time of {', '.join(missing)}")
+        if brief.noise(task) is None:
+            problems.append(f"{task.task_id}: times.json lacks the task's A/A reading (`aa`, its published noise)")
         for item in task.stock_patches:
             path = paths.patches() / item["file"]
             if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
@@ -249,6 +372,8 @@ def _check(args) -> int:
         elif "more in /job/SUMMARY.md" in text:
             problems.append(f"{task.task_id}: the brief cuts timed shapes from its table to fit {brief.BRIEF_LIMIT} bytes")
     problems += release_documents(paths.root(), catalog.load_all())
+    problems += base_environments_problems(paths.root(), catalog.load_all())
+    problems += address_keys(paths.root())
     problems += report.check()
     print("\n".join(problems) or "release ok")
     return 1 if problems else 0
@@ -296,8 +421,7 @@ def main(argv=None) -> int:
             item.add_argument("--keep-scratch", action="store_true")
         else:
             item.add_argument("--scenario", action="append", choices=[s.name for s in validate.SCENARIOS])
-            item.add_argument("--rows", type=rows_shard, metavar="I:N",
-                              help="calibrate only: time the held-out rows whose index in the file is I modulo N")
+            item.add_argument("--pairs", type=int, help="override the process pairs (timing.pairs)")
         item.set_defaults(run=run)
     aggregate = sub.add_parser("aggregate")
     aggregate.add_argument("results", nargs="+")
@@ -314,7 +438,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.run(args)
-    except (catalog.CatalogError, runner.RunnerError, bars.BarsError, dispatch.DispatchError) as exc:
+    except (catalog.CatalogError, runner.RunnerError, bars.BarsError) as exc:
         print(f"flybench: {exc}", file=sys.stderr)
         return 2
 

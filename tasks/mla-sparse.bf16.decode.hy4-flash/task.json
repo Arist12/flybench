@@ -1,0 +1,362 @@
+{
+ "schema": "flybench.task/1",
+ "id": "mla-sparse.bf16.decode.hy4-flash",
+ "title": "Sparse (DSA top-k / SWA) MLA decode, bf16 query over a bf16 latent cache, with a per-head sink",
+ "family": "attention",
+ "starter_origin": "adoption",
+ "models": [
+  "Hy4-flash"
+ ],
+ "entry": {
+  "module": "kernels.attention.mla_sparse_bf16_decode",
+  "symbols": [
+   "compile_mla_sparse_bf16_decode",
+   "mla_sparse_bf16_decode"
+  ]
+ },
+ "editable": [
+  "kernels/attention/mla_sparse_bf16_decode.py"
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "source_files": [
+  "kernels/attention/mla_sparse_bf16_decode.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "mla-sparse-bf16-decode.patch",
+   "sha256": "7c59a2046f21f5c6d09d3dfd9dff4b5ebabc354990bd522dedfed8bcd7a8e338"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_attention_mla_sparse_bf16_decode.py"
+  ],
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "bf16": {
+    "atol": 0.02,
+    "rtol": 0.02
+   }
+  },
+  "family": "attn_bf16",
+  "base": 0.02,
+  "level": 0.02,
+  "ladder": [
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "mla-decode 2025 (GPU MODE AMD): bf16-KV attention/MLA, rtol = atol = 2e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.02 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1_m6_kv0",
+    "M": 6,
+    "H": 4,
+    "K": 2048,
+    "N": 2048,
+    "C": 1,
+    "S": 2944,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1_m6_kv1",
+    "M": 6,
+    "H": 4,
+    "K": 2048,
+    "N": 2048,
+    "C": 1,
+    "S": 4864,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1_m12_kv0",
+    "M": 12,
+    "H": 4,
+    "K": 2048,
+    "N": 2048,
+    "C": 1,
+    "S": 2944,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1_m12_kv1",
+    "M": 12,
+    "H": 4,
+    "K": 2048,
+    "N": 2048,
+    "C": 1,
+    "S": 4864,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1_m24_kv0",
+    "M": 24,
+    "H": 4,
+    "K": 2048,
+    "N": 2048,
+    "C": 1,
+    "S": 2944,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1_m24_kv1",
+    "M": 24,
+    "H": 4,
+    "K": 2048,
+    "N": 2048,
+    "C": 1,
+    "S": 4864,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2_m6_kv0",
+    "M": 6,
+    "H": 8,
+    "K": 512,
+    "N": 512,
+    "C": 2,
+    "W": 512,
+    "S": 2944,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2_m6_kv1",
+    "M": 6,
+    "H": 8,
+    "K": 512,
+    "N": 512,
+    "C": 2,
+    "W": 512,
+    "S": 4864,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2_m12_kv0",
+    "M": 12,
+    "H": 8,
+    "K": 512,
+    "N": 512,
+    "C": 2,
+    "W": 512,
+    "S": 2944,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2_m12_kv1",
+    "M": 12,
+    "H": 8,
+    "K": 512,
+    "N": 512,
+    "C": 2,
+    "W": 512,
+    "S": 4864,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2_m24_kv0",
+    "M": 24,
+    "H": 8,
+    "K": 512,
+    "N": 512,
+    "C": 2,
+    "W": 512,
+    "S": 2944,
+    "P": 256,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2_m24_kv1",
+    "M": 24,
+    "H": 8,
+    "K": 512,
+    "N": 512,
+    "C": 2,
+    "W": 512,
+    "S": 4864,
+    "P": 256,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1_m6_kv0",
+   "c1_m6_kv1",
+   "c1_m12_kv0",
+   "c1_m12_kv1",
+   "c1_m24_kv0",
+   "c1_m24_kv1",
+   "c2_m6_kv0",
+   "c2_m6_kv1",
+   "c2_m12_kv0",
+   "c2_m12_kv1",
+   "c2_m24_kv0",
+   "c2_m24_kv1"
+  ],
+  "phase": {
+   "c1_m6_kv0": "decode",
+   "c1_m6_kv1": "decode",
+   "c1_m12_kv0": "decode",
+   "c1_m12_kv1": "decode",
+   "c1_m24_kv0": "decode",
+   "c1_m24_kv1": "decode",
+   "c2_m6_kv0": "decode",
+   "c2_m6_kv1": "decode",
+   "c2_m12_kv0": "decode",
+   "c2_m12_kv1": "decode",
+   "c2_m24_kv0": "decode",
+   "c2_m24_kv1": "decode"
+  },
+  "provenance": {
+   "c1_m6_kv0": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c1_m6_kv1": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c1_m12_kv0": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c1_m12_kv1": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c1_m24_kv0": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c1_m24_kv1": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c2_m6_kv0": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c2_m6_kv1": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c2_m12_kv0": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c2_m12_kv1": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c2_m24_kv0": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c2_m24_kv1": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5; date_updated 2026-11-25); image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (vLLM 0.34.1rc1.dev100+gc2cc003c5, aiter 0.1.29.post1); the Hy4-flash TP8 serving-shape capture (Hy4-flash.vllm.tp8.json, 2026-12-07); model config: qk_nope_head_dim 192, qk_rope_head_dim 64, kv_lora_rank 512, v_head_dim 256; the kernel contracts the 512 latent + 64 rope dims and writes the 512 latent; self_attn.attn calls aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd with q [M,H,576] bf16, kv [S,1,1,576] bf16, top-k K (2,048 DSA / 512 SWA), attn_sink [H] f32, out [M,H,512] bf16; the captured per-rank H is 4 (DSA) / 8 (SWA); M = 6/12/24 tier-c decode points (1 request x verify width 6, geometric midpoint, graph cap 24); S = 2,944 (p50) / 4,864 (p90) of the AgentX corpus restricted to the Hy4-flash recipe's --max-model-len 8,192 (raw trace filtered in<=8192: n=6,189, p50 2,944, p90 4,864; InferenceX snapshot 2026-12-07T20:08Z, commit 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ]
+  }
+ }
+}

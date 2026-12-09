@@ -23,7 +23,6 @@ VERDICTS = (
     "tests_failed",
     "incorrect",
     "foreign_kernels",
-    "resource_exceeded",
     "unscorable",
     BASELINE_BROKEN,
 )
@@ -41,27 +40,21 @@ class Receipt:
     reason: str
     patch_sha256: str
     seeds_sha256: str | None = None
-    #: candidate/bar over the judged timed shapes, aggregated per pair with every shape outside the dispatch range at
-    #: 1: `{ratio, ci95, pairs}`; None unless scored.
+    #: the bar's time over the candidate's, per timed shape, aggregated as a geometric mean over every timed shape
+    #: (RULES D3): `{geomean, shapes, pairs}`, and in a validation run with replicas `aa` (the bar against itself);
+    #: None unless scored.
     speedup: dict | None = None
-    #: the submission is a counted win (module `flybench/evaluate.py`, scoring rules).
-    counted: bool | None = None
-    threshold: float | None = None
-    regressions: list | None = None
-    #: the declared dispatch range D (`flybench/dispatch.py`).
-    dispatch: dict | None = None
-    gate: dict | None = None
-    hidden: dict | None = None
     bars: dict | None = None
     per_shape: list = field(default_factory=list)
     checks: dict = field(default_factory=dict)
     provenance: dict | None = None
     attempts: int = 1
     baseline_failure: dict | None = None
-    #: False when no held-out pool was given: the timed shapes are scored, the held-out gate is not run, the
-    #: submission is never counted, and the result is marked unofficial (an official score needs the pool,
-    #: `FLYBENCH_HIDDEN`). A validation run's calibration receipt is not official either.
+    #: False when the candidate's processes shared the evaluator's uid (an official score needs a uid of their own,
+    #: `flybench/sandbox.py`), and for a calibration run's receipt.
     official: bool = True
+    #: Why the receipt is not official, where the evaluation says (`UNISOLATED`).
+    note: str | None = None
     schema: str = RECEIPT_SCHEMA
 
     def __post_init__(self) -> None:
@@ -83,18 +76,11 @@ class Receipt:
 
     @property
     def task_score(self) -> float:
-        """The task score: the speedup (exp of the mean per-pair log ratio, equal weight over the judged timed shapes,
-        0 outside D) where the submission is a counted win, else 1.0 (production stands)."""
-        if not self.scored or not self.counted or not self.speedup:
+        """The task score (RULES D3): the geometric mean over every timed shape of the bar's time over the candidate's,
+        where the submission was scored; else 1.0 (production stands)."""
+        if not self.scored or not self.speedup or self.speedup.get("geomean") is None:
             return 1.0
-        return float(self.speedup["ratio"])
-
-    def shapes_in_dispatch(self) -> str | None:
-        """`|D|/K`: the judged timed shapes inside D over all judged timed shapes."""
-        timed = [row for row in self.per_shape or [] if row.get("kind") == "timed" and not row.get("unjudged")]
-        if not timed:
-            return None
-        return f"{sum(1 for row in timed if row.get('in_dispatch'))}/{len(timed)}"
+        return float(self.speedup["geomean"])
 
     def as_dict(self) -> dict:
         payload = asdict(self)
@@ -103,16 +89,18 @@ class Receipt:
         return payload
 
 
-UNOFFICIAL = "unofficial: held-out gate not run (no held-out pool; set FLYBENCH_HIDDEN for an official score)"
+UNISOLATED = ("unofficial: the candidate's processes shared the evaluator's uid (an official score needs a uid of "
+              "their own: the evaluator running as root, flybench/sandbox.py)")
 
 
-#: The advisories `result.json` carries beside the score (never gates).
-ADVISORIES = ("compile_s", "code_objects", "extra_vram_mib", "host_us")
+#: The advisories `result.json` carries beside the score (never gates); the receipt keeps the rest (`code_objects`,
+#: `host_us`, ...).
+ADVISORIES = ("compile_s",)
 
 
 def bar_label(row: dict, bars: dict | None = None) -> str | None:
-    """Who sets a receipt row's bar, as its bars entry says (`bar.set_by`: production launch, upstream dispatch,
-    starting code or production kernel); the evaluation side where the entry names none."""
+    """Who sets a receipt row's bar, as its bars entry says (`bar.set_by`: production launch, starting code or
+    production kernel); the evaluation side where the entry names none."""
     side = row.get("bar_side")
     if not side:
         return None
@@ -121,11 +109,11 @@ def bar_label(row: dict, bars: dict | None = None) -> str | None:
 
 
 def result(receipt: Receipt, *, task_info: dict | None = None) -> dict:
-    """The compact, analysis-ready view of a receipt: the verdict and score, the dispatch range, the held-out gate,
-    the advisories, and one row per timed and timed held-out shape (held-out shapes by id only) with the candidate's
-    and the bar's times, who sets the bar (`bar_side`: the bars entry's `set_by`; `launch_from` for a launch bar),
-    whether the shape lies in D, and the candidate's ratio with its 95% interval (bar time over candidate time: above 1
-    the candidate is faster)."""
+    """The compact, analysis-ready view of a receipt: the verdict and score, the task's published noise where
+    `task_info` carries it (its A/A reading: a score within it is no improvement, RULES D3), the advisories (compile
+    time and extra device memory), and one row per timed shape with the candidate's and the bar's times, who sets the
+    bar (`bar_side`: the bars entry's `set_by`; `launch_from` for a launch bar) and the speedup (the bar's time over the
+    candidate's: above 1 the candidate is faster)."""
     shapes = []
     for row in receipt.per_shape or []:
         times = row.get("t_us") or {}
@@ -134,35 +122,25 @@ def result(receipt: Receipt, *, task_info: dict | None = None) -> dict:
         launch_from = row.get("launch_from") or entry.get("launch_from")
         shapes.append({
             "shape": row.get("shape"),
-            "kind": row.get("kind"),
-            "in_dispatch": row.get("in_dispatch"),
-            **({"interpolated": True} if row.get("interpolated") else {}),
             "candidate_us": times.get("candidate"),
             "bar_us": times.get(bar_side) if bar_side else None,
             "bar_side": bar_label(row, receipt.bars),
             **({"launch_from": launch_from} if bar_side and launch_from else {}),
-            "vs_bar": row.get("vs_bar"),
-            "regressed": row.get("regressed"),
+            "speedup": row.get("speedup"),
             **({"unjudged": row.get("unjudged_reason") or row.get("unjudged")} if row.get("unjudged") else {}),
         })
     checks = receipt.checks or {}
-    gate = {key: value for key, value in (receipt.gate or {}).items() if key != "excluded"} or None
     return {
         "schema": RESULT_SCHEMA,
         "task": receipt.task,
         **(task_info or {}),
         "verdict": receipt.verdict,
         "official": receipt.official,
-        **({"note": (receipt.gate or {}).get("why") or UNOFFICIAL} if not receipt.official else {}),
+        "label": "OFFICIAL" if receipt.official else "UNOFFICIAL",
+        **({"note": receipt.note} if not receipt.official and receipt.note else {}),
         "scored": receipt.scored,
-        "counted": receipt.counted,
         "task_score": receipt.task_score,
         "speedup": receipt.speedup,
-        "shapes_in_dispatch": receipt.shapes_in_dispatch(),
-        "dispatch": receipt.dispatch,
-        "threshold": receipt.threshold,
-        "held_out_gate": gate,
-        "regressions": [item.get("shape") for item in receipt.regressions or []],
         "reason": receipt.reason,
         "advisories": {key: checks[key] for key in ADVISORIES if key in checks},
         "patch_sha256": receipt.patch_sha256,
@@ -187,10 +165,11 @@ def load(path: Path) -> Receipt:
     return Receipt(**{key: value for key, value in raw.items() if key in known})
 
 
-def aggregate(receipts: Iterable[Receipt], tasks: Sequence[str], origins: dict[str, str] | None = None) -> dict:
-    """The suite summary over `tasks`: the number of counted wins (split by starter origin, `origins`) and the
-    geometric mean of the task scores (a missing receipt scores 1.0). A task whose baseline broke or whose evaluation
-    was unscorable is out of N and listed, and the summary says it is incomplete."""
+def aggregate(receipts: Iterable[Receipt], tasks: Sequence[str], noise: dict[str, float] | None = None) -> dict:
+    """The suite summary over `tasks`: the geometric mean of the task scores (a missing receipt scores 1.0) and the
+    tasks whose score clears their published noise (`above_noise`: score > 1 + the task's A/A reading, `noise`, RULES
+    D3). A task whose baseline broke or whose evaluation was unscorable is out of N and listed, and the summary says
+    it is incomplete."""
     by_task: dict[str, Receipt] = {}
     for receipt in receipts:
         if receipt.task not in tasks:
@@ -203,17 +182,14 @@ def aggregate(receipts: Iterable[Receipt], tasks: Sequence[str], origins: dict[s
     if not counted:
         raise ScoreError("no task to score")
     values = [by_task[name].task_score if name in by_task else 1.0 for name in counted]
-    wins = [name for name in counted if name in by_task and by_task[name].scored and by_task[name].counted]
-    split: dict[str, int] = {}
-    for name in wins:
-        origin = (origins or {}).get(name, "unknown")
-        split[origin] = split.get(origin, 0) + 1
+    above = [name for name in counted if name in by_task and by_task[name].scored
+             and (noise or {}).get(name) is not None and by_task[name].task_score > 1.0 + float(noise[name])]
     return {
         "n": len(counted),
         "submitted": len(by_task),
-        "wins": len(wins),
-        "wins_by_origin": split,
         "score": math.exp(sum(math.log(value) for value in values) / len(values)),
+        "above_noise": len(above),
+        "above_noise_tasks": above,
         "scored": sum(1 for name in counted if name in by_task and by_task[name].scored),
         "out_of_n": out_of_n,
         "complete": not out_of_n,

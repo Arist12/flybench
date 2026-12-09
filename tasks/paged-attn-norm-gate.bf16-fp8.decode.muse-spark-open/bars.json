@@ -1,0 +1,300 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-b224-kv0": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_verify",
+    "library": "triton",
+    "environment": {
+     "name": "sglang-d231181d-muse",
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851"
+    },
+    "production": {
+     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
+     "call": "Muse target verify (gqa_verify_flydsl / swa_verify_splitkv) + verify_reduce_norm_gate",
+     "site": "MuseSpark1xAttention.forward"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open: callable external_sglang_muse_verify / kernel 'Triton _swa_verify_partials + Triton _reduce_norm_gate'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "MuseSpark1xAttention.forward (VERIFY_REDUCE_DEFERRAL) -> AiterAttnBackend.forward_extend target verify -> _muse_verify_attention (aiter_backend.py:237-345) -> FusedRMSNormGate.forward_verify_partials -> verify_reduce_norm_gate (srt/rocm_muse_spark/model.py:693-707)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 123.626,
+    "flydsl_us": 115.5119,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-b224-kv1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_verify",
+    "library": "triton",
+    "environment": {
+     "name": "sglang-d231181d-muse",
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851"
+    },
+    "production": {
+     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
+     "call": "Muse target verify (gqa_verify_flydsl / swa_verify_splitkv) + verify_reduce_norm_gate",
+     "site": "MuseSpark1xAttention.forward"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open: callable external_sglang_muse_verify / kernel 'Triton _swa_verify_partials + Triton _reduce_norm_gate'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "MuseSpark1xAttention.forward (VERIFY_REDUCE_DEFERRAL) -> AiterAttnBackend.forward_extend target verify -> _muse_verify_attention (aiter_backend.py:237-345) -> FusedRMSNormGate.forward_verify_partials -> verify_reduce_norm_gate (srt/rocm_muse_spark/model.py:693-707)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 124.2181,
+    "flydsl_us": 115.5037,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-b288-kv0": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_verify",
+    "library": "triton",
+    "environment": {
+     "name": "sglang-d231181d-muse",
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851"
+    },
+    "production": {
+     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
+     "call": "Muse target verify (gqa_verify_flydsl / swa_verify_splitkv) + verify_reduce_norm_gate",
+     "site": "MuseSpark1xAttention.forward"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open: callable external_sglang_muse_verify / kernel 'Triton _swa_verify_partials + Triton _reduce_norm_gate'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "MuseSpark1xAttention.forward (VERIFY_REDUCE_DEFERRAL) -> AiterAttnBackend.forward_extend target verify -> _muse_verify_attention (aiter_backend.py:237-345) -> FusedRMSNormGate.forward_verify_partials -> verify_reduce_norm_gate (srt/rocm_muse_spark/model.py:693-707)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 152.7263,
+    "flydsl_us": 142.5718,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-b288-kv1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_verify",
+    "library": "triton",
+    "environment": {
+     "name": "sglang-d231181d-muse",
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851"
+    },
+    "production": {
+     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
+     "call": "Muse target verify (gqa_verify_flydsl / swa_verify_splitkv) + verify_reduce_norm_gate",
+     "site": "MuseSpark1xAttention.forward"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open: callable external_sglang_muse_verify / kernel 'Triton _swa_verify_partials + Triton _reduce_norm_gate'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "MuseSpark1xAttention.forward (VERIFY_REDUCE_DEFERRAL) -> AiterAttnBackend.forward_extend target verify -> _muse_verify_attention (aiter_backend.py:237-345) -> FusedRMSNormGate.forward_verify_partials -> verify_reduce_norm_gate (srt/rocm_muse_spark/model.py:693-707)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 152.6446,
+    "flydsl_us": 142.7209,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-b464-kv0": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_verify",
+    "library": "triton",
+    "environment": {
+     "name": "sglang-d231181d-muse",
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851"
+    },
+    "production": {
+     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
+     "call": "Muse target verify (gqa_verify_flydsl / swa_verify_splitkv) + verify_reduce_norm_gate",
+     "site": "MuseSpark1xAttention.forward"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open: callable external_sglang_muse_verify / kernel 'Triton _swa_verify_partials + Triton _reduce_norm_gate'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "MuseSpark1xAttention.forward (VERIFY_REDUCE_DEFERRAL) -> AiterAttnBackend.forward_extend target verify -> _muse_verify_attention (aiter_backend.py:237-345) -> FusedRMSNormGate.forward_verify_partials -> verify_reduce_norm_gate (srt/rocm_muse_spark/model.py:693-707)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 229.5216,
+    "flydsl_us": 214.6826,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-b464-kv1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_muse_verify",
+    "library": "triton",
+    "environment": {
+     "name": "sglang-d231181d-muse",
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851"
+    },
+    "production": {
+     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
+     "call": "Muse target verify (gqa_verify_flydsl / swa_verify_splitkv) + verify_reduce_norm_gate",
+     "site": "MuseSpark1xAttention.forward"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open: callable external_sglang_muse_verify / kernel 'Triton _swa_verify_partials + Triton _reduce_norm_gate'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "MuseSpark1xAttention.forward (VERIFY_REDUCE_DEFERRAL) -> AiterAttnBackend.forward_extend target verify -> _muse_verify_attention (aiter_backend.py:237-345) -> FusedRMSNormGate.forward_verify_partials -> verify_reduce_norm_gate (srt/rocm_muse_spark/model.py:693-707)",
+    "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton _swa_verify_partials + Triton _reduce_norm_gate"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 229.9999,
+    "flydsl_us": 214.8063,
+    "run": "clean-release calibration"
+   }
+  }
+ },
+ "task": "paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open"
+}

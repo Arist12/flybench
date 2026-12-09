@@ -1,0 +1,163 @@
+{
+ "schema": "flybench.task/1",
+ "id": "rmsnorm-fp8group.bf16.mimo-v2.6-flash",
+ "title": "RMSNorm + per-group FP8 quantization",
+ "family": "norm",
+ "starter_origin": "adoption",
+ "models": [
+  "MiMo-V2.6-Flash"
+ ],
+ "entry": {
+  "module": "kernels.norm.rmsnorm_fp8_group_quant",
+  "symbols": [
+   "build_rmsnorm_fp8_group_quant_module"
+  ]
+ },
+ "editable": [
+  "kernels/norm/rmsnorm_fp8_group_quant.py"
+ ],
+ "subtree": [
+  "kernels/norm/"
+ ],
+ "source_files": [
+  "kernels/norm/rmsnorm_fp8_group_quant.py",
+  "kernels/norm/rmsnorm_common.py",
+  "kernels/common/kernels_common.py",
+  "kernels/common/tensor_shim.py",
+  "kernels/common/buffer_ops.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "rmsnorm-fp8group-bench.patch",
+   "sha256": "b59cea1a7a3eeda9f79dd75c459a2cb29d9350d47c7ad9d543786616e0d30843"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_rmsnorm_fp8_group_quant.py"
+  ],
+  "expect": {
+   "passed": 1,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_rmsq.py"
+  },
+  "markers": "not large_shape and not multi_gpu and not benchmark"
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.01
+  },
+  "family": "other",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; task-layer scale-aware form t(|ref| + S) plus the fp8 output's own one-code step and half a step for the final rounding (D11 q = 1); clean-release level 0.01 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m1",
+    "N": 4096,
+    "GROUP": 128,
+    "M": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m24",
+    "N": 4096,
+    "GROUP": 128,
+    "M": 24,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m512",
+    "N": 4096,
+    "GROUP": 128,
+    "M": 512,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m16384",
+    "N": 4096,
+    "GROUP": 128,
+    "M": 16384,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m1",
+   "c1-m24",
+   "c1-m512",
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m1": "decode",
+   "c1-m24": "decode",
+   "c1-m512": "decode",
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m1": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes XiaomiMiMo/MiMo-V2.6-Flash-RL.yaml (variant default MOPD, TP4); InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); vLLM 0.35.0rc1.dev376+g899943466; image vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3; launch vllm serve XiaomiMiMo/MiMo-V2.6-Flash-MOPD --tensor-parallel-size 4 --max-model-len auto --kv-cache-dtype fp8 --block-size 16 --max-num-batched-tokens 16384",
+     "source": "the deployment capture (MiMo-V2.6-Flash vLLM TP4, .ops.json.gz, captured 2026-12-07 on 4x MI355X) names the call site `rocm_aiter_rmsnorm_fp8_group_quant` with N=4096, group=128, eps=1e-6; the four M are the tier-c rule's values (smallest 1, graph cap 512, geometric midpoint 24, prefill chunk 16384)"
+    }
+   ],
+   "c1-m24": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes XiaomiMiMo/MiMo-V2.6-Flash-RL.yaml (variant default MOPD, TP4); InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); vLLM 0.35.0rc1.dev376+g899943466; image vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3; launch vllm serve XiaomiMiMo/MiMo-V2.6-Flash-MOPD --tensor-parallel-size 4 --max-model-len auto --kv-cache-dtype fp8 --block-size 16 --max-num-batched-tokens 16384",
+     "source": "the deployment capture (MiMo-V2.6-Flash vLLM TP4, .ops.json.gz, captured 2026-12-07 on 4x MI355X) names the call site `rocm_aiter_rmsnorm_fp8_group_quant` with N=4096, group=128, eps=1e-6; the four M are the tier-c rule's values (smallest 1, graph cap 512, geometric midpoint 24, prefill chunk 16384)"
+    }
+   ],
+   "c1-m512": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes XiaomiMiMo/MiMo-V2.6-Flash-RL.yaml (variant default MOPD, TP4); InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); vLLM 0.35.0rc1.dev376+g899943466; image vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3; launch vllm serve XiaomiMiMo/MiMo-V2.6-Flash-MOPD --tensor-parallel-size 4 --max-model-len auto --kv-cache-dtype fp8 --block-size 16 --max-num-batched-tokens 16384",
+     "source": "the deployment capture (MiMo-V2.6-Flash vLLM TP4, .ops.json.gz, captured 2026-12-07 on 4x MI355X) names the call site `rocm_aiter_rmsnorm_fp8_group_quant` with N=4096, group=128, eps=1e-6; the four M are the tier-c rule's values (smallest 1, graph cap 512, geometric midpoint 24, prefill chunk 16384)"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "vLLM recipes XiaomiMiMo/MiMo-V2.6-Flash-RL.yaml (variant default MOPD, TP4); InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); vLLM 0.35.0rc1.dev376+g899943466; image vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3; launch vllm serve XiaomiMiMo/MiMo-V2.6-Flash-MOPD --tensor-parallel-size 4 --max-model-len auto --kv-cache-dtype fp8 --block-size 16 --max-num-batched-tokens 16384",
+     "source": "the deployment capture (MiMo-V2.6-Flash vLLM TP4, .ops.json.gz, captured 2026-12-07 on 4x MI355X) names the call site `rocm_aiter_rmsnorm_fp8_group_quant` with N=4096, group=128, eps=1e-6; the four M are the tier-c rule's values (smallest 1, graph cap 512, geometric midpoint 24, prefill chunk 16384)"
+    }
+   ]
+  }
+ }
+}

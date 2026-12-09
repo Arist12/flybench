@@ -1,0 +1,169 @@
+{
+ "schema": "flybench.task/1",
+ "id": "gemm.bf16.mimo-v2.6-flash",
+ "title": "bf16 GEMM",
+ "family": "gemm",
+ "starter_origin": "upstream",
+ "models": [
+  "MiMo-V2.6-Flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.kernels.gemm_a16w16_gfx950",
+  "symbols": [
+   "gemm_a16w16"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_gemm_a16w16.py"
+  ],
+  "expect": {
+   "passed": 17,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16",
+  "bf16-f32out",
+  "fp16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "atol": 0.02,
+    "rtol": 0.02
+   },
+   "bf16-f32out": {
+    "atol": 0.02,
+    "rtol": 0.02
+   },
+   "fp16": {
+    "atol": 0.02,
+    "rtol": 0.02
+   }
+  },
+  "family": "dense_gemm",
+  "base": 0.01,
+  "level": 0.02,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.02 (D11: the split-K / k-wave production rows pass with at least a 2x margin at this level)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m1",
+    "N": 4096,
+    "K": 2048,
+    "M": 1,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m24",
+    "N": 4096,
+    "K": 2048,
+    "M": 24,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m512",
+    "N": 4096,
+    "K": 2048,
+    "M": 512,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m16384",
+    "N": 4096,
+    "K": 2048,
+    "M": 16384,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m1",
+   "c1-m24",
+   "c1-m512",
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m1": "decode",
+   "c1-m24": "decode",
+   "c1-m512": "decode",
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m1": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM 0.35.0rc1.dev376 TP4, MiMo-V2.6-Flash"
+    }
+   ],
+   "c1-m24": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM 0.35.0rc1.dev376 TP4, MiMo-V2.6-Flash"
+    }
+   ],
+   "c1-m512": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM 0.35.0rc1.dev376 TP4, MiMo-V2.6-Flash"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM 0.35.0rc1.dev376 TP4, MiMo-V2.6-Flash"
+    }
+   ]
+  }
+ }
+}

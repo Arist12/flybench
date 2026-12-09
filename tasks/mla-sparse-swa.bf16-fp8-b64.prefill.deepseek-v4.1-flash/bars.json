@@ -1,0 +1,52 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-chunk16384-pf0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_fwd",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (DeepSeek-V4.1-Flash, TP8, DP8, DSpark 6)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q, kv [pages, 32, 584], indptr, indices, 512**-0.5, out_mxfp8=(out, out_scale))",
+     "site": "models/deepseek_v41/amd/rocm.py -> rocm_aiter_ops.rocm_aiter_ops.triton_sparse_mla_fwd"
+    }
+   }
+  },
+  "c1-chunk16384-pf1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_fwd",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (DeepSeek-V4.1-Flash, TP8, DP8, DSpark 6)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q, kv [pages, 32, 584], indptr, indices, 512**-0.5, out_mxfp8=(out, out_scale))",
+     "site": "models/deepseek_v41/amd/rocm.py -> rocm_aiter_ops.rocm_aiter_ops.triton_sparse_mla_fwd"
+    }
+   }
+  }
+ },
+ "task": "mla-sparse-swa.bf16-fp8-b64.prefill.deepseek-v4.1-flash"
+}

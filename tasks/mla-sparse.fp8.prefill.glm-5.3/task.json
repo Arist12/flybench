@@ -1,0 +1,124 @@
+{
+ "schema": "flybench.task/1",
+ "id": "mla-sparse.fp8.prefill.glm-5.3",
+ "title": "Sparse (DSA top-k) MLA prefill over an fp8 latent cache, per-row index lists",
+ "family": "attention",
+ "starter_origin": "adoption",
+ "models": [
+  "GLM-5.3"
+ ],
+ "entry": {
+  "module": "kernels.attention.mla_sparse_prefill",
+  "symbols": [
+   "compile_mla_sparse_prefill",
+   "mla_sparse_prefill"
+  ]
+ },
+ "editable": [
+  "kernels/attention/mla_sparse_prefill.py"
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "source_files": [
+  "kernels/attention/mla_sparse_prefill.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "mla-sparse-prefill.patch",
+   "sha256": "7363b3fc85dbc8e44dab18821728868d3f11e53e6a76cba5ad270985a756eea8"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_attention_mla_sparse_prefill.py"
+  ],
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "fp8": {
+    "atol": 0.1,
+    "rtol": 0.1
+   }
+  },
+  "family": "attn_fp8_fp4",
+  "base": 0.1,
+  "level": 0.1,
+  "ladder": [
+   0.1
+  ],
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-chunk32768-pf0",
+    "M": 32768,
+    "O": 0,
+    "K": 2048,
+    "G": 2,
+    "S": 1310400,
+    "P": 64,
+    "C": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-chunk32768-pf1",
+    "M": 32768,
+    "O": 549504,
+    "K": 2048,
+    "G": 2,
+    "S": 1310400,
+    "P": 64,
+    "C": 1,
+    "dtype": "fp8"
+   }
+  ],
+  "timed": [
+   "c1-chunk32768-pf0",
+   "c1-chunk32768-pf1"
+  ],
+  "phase": {
+   "c1-chunk32768-pf0": "prefill",
+   "c1-chunk32768-pf1": "prefill"
+  },
+  "provenance": {
+   "c1-chunk32768-pf0": [
+    {
+     "model": "GLM-5.3",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX glm5.3-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815"
+    }
+   ],
+   "c1-chunk32768-pf1": [
+    {
+     "model": "GLM-5.3",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX glm5.3-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815"
+    }
+   ]
+  }
+ }
+}

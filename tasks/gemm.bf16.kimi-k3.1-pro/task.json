@@ -1,0 +1,1101 @@
+{
+ "schema": "flybench.task/1",
+ "id": "gemm.bf16.kimi-k3.1-pro",
+ "title": "bf16 GEMM",
+ "family": "gemm",
+ "starter_origin": "upstream",
+ "models": [
+  "Kimi-K3.1-Pro"
+ ],
+ "entry": {
+  "module": "kernels.aiter.kernels.gemm_a16w16_gfx950",
+  "symbols": [
+   "gemm_a16w16"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_gemm_a16w16.py"
+  ],
+  "expect": {
+   "passed": 17,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16",
+  "bf16-f32out",
+  "fp16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "atol": 0.05,
+    "rtol": 0.05
+   },
+   "bf16-f32out": {
+    "atol": 0.05,
+    "rtol": 0.05
+   },
+   "fp16": {
+    "atol": 0.05,
+    "rtol": 0.05
+   }
+  },
+  "family": "dense_gemm",
+  "base": 0.01,
+  "level": 0.05,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.05 (D11: the split-K / k-wave production rows pass with at least a 2x margin at this level)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c9-m64",
+    "K": 7168,
+    "N": 6016,
+    "dtype": "bf16-f32out",
+    "M": 64
+   },
+   {
+    "id": "c9-m256",
+    "K": 7168,
+    "N": 6016,
+    "dtype": "bf16-f32out",
+    "M": 256
+   },
+   {
+    "id": "c9-m1536",
+    "K": 7168,
+    "N": 6016,
+    "dtype": "bf16-f32out",
+    "M": 1536
+   },
+   {
+    "id": "c9-m16384",
+    "K": 7168,
+    "N": 6016,
+    "dtype": "bf16-f32out",
+    "M": 16384
+   },
+   {
+    "id": "c10-m64",
+    "K": 7168,
+    "N": 6288,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c10-m256",
+    "K": 7168,
+    "N": 6288,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c10-m1536",
+    "K": 7168,
+    "N": 6288,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c10-m16384",
+    "K": 7168,
+    "N": 6288,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c11-m64",
+    "K": 7168,
+    "N": 128,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c11-m256",
+    "K": 7168,
+    "N": 128,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c11-m1536",
+    "K": 7168,
+    "N": 128,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c11-m16384",
+    "K": 7168,
+    "N": 128,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c13-m64",
+    "K": 7168,
+    "N": 2112,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c13-m256",
+    "K": 7168,
+    "N": 2112,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c13-m1536",
+    "K": 7168,
+    "N": 2112,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c13-m16384",
+    "K": 7168,
+    "N": 2112,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c14-m64",
+    "K": 7168,
+    "N": 32,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c14-m256",
+    "K": 7168,
+    "N": 32,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c14-m1536",
+    "K": 7168,
+    "N": 32,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c14-m16384",
+    "K": 7168,
+    "M": 16384,
+    "N": 32,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c15-m64",
+    "K": 7168,
+    "N": 1536,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c15-m256",
+    "K": 7168,
+    "N": 1536,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c15-m1536",
+    "K": 7168,
+    "N": 1536,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c15-m16384",
+    "K": 7168,
+    "N": 1536,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c18-m64",
+    "K": 1536,
+    "N": 7168,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c18-m256",
+    "K": 1536,
+    "N": 7168,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c18-m1536",
+    "K": 1536,
+    "N": 7168,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c18-m16384",
+    "K": 1536,
+    "N": 7168,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c19-m64",
+    "K": 7168,
+    "N": 20480,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c19-m256",
+    "K": 7168,
+    "N": 20480,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c19-m1536",
+    "K": 7168,
+    "N": 20480,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c19-m16384",
+    "K": 7168,
+    "N": 20480,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c21-m64",
+    "K": 1536,
+    "N": 2304,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c21-m256",
+    "K": 1536,
+    "N": 2304,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c21-m1536",
+    "K": 1536,
+    "N": 2304,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c21-m16384",
+    "K": 1536,
+    "N": 2304,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c22-m64",
+    "K": 7168,
+    "N": 8448,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c22-m256",
+    "K": 7168,
+    "N": 8448,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c22-m1536",
+    "K": 7168,
+    "N": 8448,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c22-m16384",
+    "K": 7168,
+    "N": 8448,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c23-m64",
+    "K": 7168,
+    "N": 160,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c23-m256",
+    "K": 7168,
+    "N": 160,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c23-m1536",
+    "K": 7168,
+    "N": 160,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c23-m16384",
+    "K": 7168,
+    "N": 160,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c26-m64",
+    "K": 1536,
+    "N": 4096,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c26-m256",
+    "K": 1536,
+    "N": 4096,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c26-m1536",
+    "K": 1536,
+    "N": 4096,
+    "dtype": "bf16",
+    "M": 1536
+   },
+   {
+    "id": "c26-m16384",
+    "K": 1536,
+    "N": 4096,
+    "dtype": "bf16",
+    "M": 16384
+   },
+   {
+    "id": "c27-m64",
+    "K": 4224,
+    "N": 7168,
+    "dtype": "bf16",
+    "M": 64
+   },
+   {
+    "id": "c27-m256",
+    "K": 4224,
+    "N": 7168,
+    "dtype": "bf16",
+    "M": 256
+   },
+   {
+    "id": "c27-m1536",
+    "K": 4224,
+    "N": 7168,
+    "dtype": "bf16",
+    "M": 1536
+   }
+  ],
+  "timed": [
+   "c9-m64",
+   "c9-m256",
+   "c9-m1536",
+   "c9-m16384",
+   "c10-m64",
+   "c10-m256",
+   "c10-m1536",
+   "c10-m16384",
+   "c11-m64",
+   "c11-m256",
+   "c11-m1536",
+   "c11-m16384",
+   "c13-m64",
+   "c13-m256",
+   "c13-m1536",
+   "c13-m16384",
+   "c14-m64",
+   "c14-m256",
+   "c14-m1536",
+   "c14-m16384",
+   "c15-m64",
+   "c15-m256",
+   "c15-m1536",
+   "c15-m16384",
+   "c18-m64",
+   "c18-m256",
+   "c18-m1536",
+   "c18-m16384",
+   "c19-m64",
+   "c19-m256",
+   "c19-m1536",
+   "c19-m16384",
+   "c21-m64",
+   "c21-m256",
+   "c21-m1536",
+   "c21-m16384",
+   "c22-m64",
+   "c22-m256",
+   "c22-m1536",
+   "c22-m16384",
+   "c23-m64",
+   "c23-m256",
+   "c23-m1536",
+   "c23-m16384",
+   "c26-m64",
+   "c26-m256",
+   "c26-m1536",
+   "c26-m16384",
+   "c27-m64",
+   "c27-m256",
+   "c27-m1536"
+  ],
+  "phase": {
+   "c9-m64": "decode",
+   "c9-m256": "decode",
+   "c9-m1536": "decode",
+   "c9-m16384": "prefill",
+   "c10-m64": "decode",
+   "c10-m256": "decode",
+   "c10-m1536": "decode",
+   "c10-m16384": "prefill",
+   "c11-m64": "decode",
+   "c11-m256": "decode",
+   "c11-m1536": "decode",
+   "c11-m16384": "prefill",
+   "c13-m64": "decode",
+   "c13-m256": "decode",
+   "c13-m1536": "decode",
+   "c13-m16384": "prefill",
+   "c14-m64": "decode",
+   "c14-m256": "decode",
+   "c14-m1536": "decode",
+   "c14-m16384": "prefill",
+   "c15-m64": "decode",
+   "c15-m256": "decode",
+   "c15-m1536": "decode",
+   "c15-m16384": "prefill",
+   "c18-m64": "decode",
+   "c18-m256": "decode",
+   "c18-m1536": "decode",
+   "c18-m16384": "prefill",
+   "c19-m64": "decode",
+   "c19-m256": "decode",
+   "c19-m1536": "decode",
+   "c19-m16384": "prefill",
+   "c21-m64": "decode",
+   "c21-m256": "decode",
+   "c21-m1536": "decode",
+   "c21-m16384": "prefill",
+   "c22-m64": "decode",
+   "c22-m256": "decode",
+   "c22-m1536": "decode",
+   "c22-m16384": "prefill",
+   "c23-m64": "decode",
+   "c23-m256": "decode",
+   "c23-m1536": "decode",
+   "c23-m16384": "prefill",
+   "c26-m64": "decode",
+   "c26-m256": "decode",
+   "c26-m1536": "decode",
+   "c26-m16384": "prefill",
+   "c27-m64": "decode",
+   "c27-m256": "decode",
+   "c27-m1536": "decode"
+  },
+  "provenance": {
+   "c9-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c9-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c9-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c9-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c10-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c10-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c10-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c10-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c11-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c11-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c11-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c11-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c13-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c13-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c13-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c13-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c14-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c14-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c14-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c14-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c15-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c15-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c15-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c15-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c18-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c18-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c18-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c18-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c19-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c19-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c19-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c19-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c21-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c21-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c21-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c21-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c22-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c22-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c22-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c22-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c23-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c23-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c23-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c23-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c26-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c26-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c26-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c26-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c27-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c27-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c27-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ]
+  },
+  "excluded": {
+   "c9-m1536": "production's tuned row selects hipBLASLt (module_hipbsolgemm), which the flybench image cannot load (pybind11 ABI differs from module_aiter_core); the starting code is the bar",
+   "c1-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c1-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c1-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c1-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c2-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c2-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c2-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c2-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c3-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c3-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c3-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c3-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c4-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c4-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c4-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c4-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c5-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c5-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c5-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c5-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c8-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c8-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c8-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c8-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c12-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c12-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c12-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c12-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c16-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c16-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c16-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c16-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c20-m8": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c20-m120": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c20-m304": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes",
+   "c20-m4096": "Kimi-K3 left the model scope on 12-04 (replaced by Kimi-K3.1-Pro); this shared GEMM task keeps only the K3.1-Pro deployment's shapes"
+  }
+ }
+}

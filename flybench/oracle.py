@@ -35,24 +35,62 @@ def _worker():
     return module
 
 
-def cosine(torch, got, want) -> float:
-    """<got, want> / (|got| |want|) in fp64; two zero vectors agree, one zero vector does not."""
-    a, b = got.flatten(), want.flatten()
-    a = a / a.abs().max().clamp_min(torch.finfo(torch.float64).tiny) if a.numel() else a
-    b = b / b.abs().max().clamp_min(torch.finfo(torch.float64).tiny) if b.numel() else b
-    na, nb = float(a.norm()), float(b.norm())
-    if na == 0.0 or nb == 0.0:
-        return 1.0 if na == nb else 0.0
-    if torch.equal(a, b):
-        return 1.0
-    return max(-1.0, min(1.0, float(a @ b) / (na * nb)))
+#: Elements one comparison piece holds: the fp64 temporaries of a piece (the output, the reference, their difference,
+#: the bound and its ratio) stay inside a few hundred MiB, so a comparison never makes a whole-output fp64 copy. A
+#: 32,768 x 206,600 output is 6.8G elements: one fp64 copy of it is 54 GiB (and the old whole-output path took five).
+CHUNK_ELEMENTS = 1 << 24
 
 
-def _whole(torch, got, want, finite, threshold: float) -> dict:
-    """The whole output against one similarity threshold; the margin is (1 - cos) / (1 - threshold)."""
-    value = cosine(torch, got.masked_fill(~finite, 0), want.masked_fill(~finite, 0))
-    diff = (got - want).abs().masked_fill(~finite, 0)
-    max_abs = float(diff.max()) if diff.numel() else 0.0
+def _flat(value):
+    """The tensor as one flat view (a no-op for the contiguous dumps, references and bounds the oracle compares)."""
+    return value.reshape(-1)
+
+
+def _piece(value, start: int, end: int):
+    return _flat(value)[start:end]
+
+
+def _ranges(numel: int, chunk: int):
+    for start in range(0, numel, chunk):
+        yield start, min(numel, start + chunk)
+
+
+def _whole(torch, got, want, threshold: float, chunk: int) -> dict:
+    """The whole output against one similarity threshold, accumulated piece by piece (never a whole fp64 copy); the
+    margin is (1 - cos) / (1 - threshold). Each element's normalization and product is the fp64 one the whole-output
+    path computed; only the order of the final scalar sums differs (they are accumulated in fp64)."""
+    tiny = torch.finfo(torch.float64).tiny
+    numel = int(want.numel())
+    amax, bmax, equal, max_abs = 0.0, 0.0, True, 0.0
+    for start, end in _ranges(numel, chunk):
+        a = _piece(got, start, end).to(torch.float64)
+        b = _piece(want, start, end).to(torch.float64)
+        finite = torch.isfinite(b)
+        a = a.masked_fill(~finite, 0)
+        b = b.masked_fill(~finite, 0)
+        if a.numel():
+            amax = max(amax, float(a.abs().max()))
+            bmax = max(bmax, float(b.abs().max()))
+            max_abs = max(max_abs, float((a - b).abs().max()))
+        equal = equal and bool(torch.equal(a, b))
+    if amax == 0.0 or bmax == 0.0:
+        value = 1.0 if amax == bmax else 0.0
+    elif equal:
+        value = 1.0
+    else:
+        dot = na2 = nb2 = 0.0
+        for start, end in _ranges(numel, chunk):
+            a = _piece(got, start, end).to(torch.float64)
+            b = _piece(want, start, end).to(torch.float64)
+            finite = torch.isfinite(b)
+            a = a.masked_fill(~finite, 0) / max(amax, tiny)
+            b = b.masked_fill(~finite, 0) / max(bmax, tiny)
+            if a.numel():
+                dot += float((a * b).sum())
+                na2 += float((a * a).sum())
+                nb2 += float((b * b).sum())
+        na, nb = math.sqrt(na2), math.sqrt(nb2)
+        value = 1.0 if na == 0.0 or nb == 0.0 else max(-1.0, min(1.0, dot / (na * nb)))
     if threshold < 1.0:
         worst = (1.0 - value) / (1.0 - threshold)
     else:
@@ -63,13 +101,13 @@ def _whole(torch, got, want, finite, threshold: float) -> dict:
         "reason": "" if ok else f"cosine similarity {value:.6f} is below {threshold}",
         "cosine": value,
         "max_abs": max_abs if math.isfinite(max_abs) else 1e300,
-        "elements": int(diff.numel()),
+        "elements": numel,
         "tolerance": threshold,
         "worst": worst,
     }
 
 
-def compare(torch, out, ref, metric: str, tolerance, *, limit=None, check=None) -> dict:
+def compare(torch, out, ref, metric: str, tolerance, *, limit=None, check=None, chunk: int | None = None) -> dict:
     """Every element against the reference: no fraction of matches ever passes.
 
     `limit` is an element-wise bound a task states itself (for example a
@@ -78,73 +116,114 @@ def compare(torch, out, ref, metric: str, tolerance, *, limit=None, check=None) 
     bound's tolerance may also name a `cosine` floor the whole output must keep.
     `check(got, want)` is a task's own comparison of the whole output (for
     example a bound on each row's error norm), run once the shapes and the
-    non-finite elements agree; it returns `ok`, `reason` and `worst`.
+    non-finite elements agree; it returns `ok`, `reason` and `worst`. It gets
+    the output and the reference in their stored dtypes and must cast in blocks
+    itself where it needs float64 (the oracle never makes a whole fp64 copy).
+
+    The comparison runs in pieces of at most `chunk` (default `CHUNK_ELEMENTS`)
+    elements: every piece's arithmetic is the fp64 one, so each element's
+    difference, bound and ratio are unchanged; the maxima, counts and the first
+    mismatch are folded over the pieces in order.
     """
     if out is None:
-        return {"ok": False, "reason": "output missing"}
+        return {"ok": False, "reason": "output missing", "worst": 1e300}
     if tuple(out.shape) != tuple(ref.shape):
-        return {"ok": False, "reason": f"shape {tuple(out.shape)} != {tuple(ref.shape)}"}
-    got = out.to(device=ref.device, dtype=torch.float64)
-    want = ref.to(torch.float64)
-    finite = torch.isfinite(want)
-    nan_ok = torch.isnan(want) == torch.isnan(got)
-    inf_ok = torch.where(torch.isinf(want), got == want, torch.isfinite(got) | ~finite)
-    if not bool(nan_ok.all()) or not bool(inf_ok.all()):
-        bad = int((~(nan_ok & inf_ok)).sum())
-        return {"ok": False, "reason": f"{bad} element(s) non-finite where the reference is finite (or the reverse)"}
+        return {"ok": False, "reason": f"shape {tuple(out.shape)} != {tuple(ref.shape)}", "worst": 1e300}
+    chunk = int(CHUNK_ELEMENTS if chunk is None else chunk)
+    if chunk < 1:
+        raise ValueError("chunk must be at least one element")
+    tiny = torch.finfo(torch.float64).tiny
+    got = out.to(device=ref.device)
+    want = ref
+    numel = int(want.numel())
+    bad = 0
+    for start, end in _ranges(numel, chunk):
+        g = _piece(got, start, end).to(torch.float64)
+        w = _piece(want, start, end).to(torch.float64)
+        finite = torch.isfinite(w)
+        nan_ok = torch.isnan(w) == torch.isnan(g)
+        inf_ok = torch.where(torch.isinf(w), g == w, torch.isfinite(g) | ~finite)
+        if not bool((nan_ok & inf_ok).all()):
+            bad += int((~(nan_ok & inf_ok)).sum())
+    if bad:
+        # a non-finite output is a failure at inf, never a worst of 0 that a maximum would pass over
+        return {"ok": False, "reason": f"{bad} element(s) non-finite where the reference is finite (or the reverse)",
+                "worst": 1e300}
     if check is not None:
         result = dict(check(got, want))
-        diff = (got - want).abs().masked_fill(~finite, 0)
-        max_abs = float(diff.max()) if diff.numel() else 0.0
+        max_abs = 0.0
+        for start, end in _ranges(numel, chunk):
+            g = _piece(got, start, end).to(torch.float64)
+            w = _piece(want, start, end).to(torch.float64)
+            diff = (g - w).abs().masked_fill(~torch.isfinite(w), 0)
+            if diff.numel():
+                max_abs = max(max_abs, float(diff.max()))
         result.setdefault("max_abs", max_abs if math.isfinite(max_abs) else 1e300)
-        result.setdefault("elements", int(diff.numel()))
+        result.setdefault("elements", numel)
         result.setdefault("reason", "")
         result["ok"] = bool(result.get("ok"))
         worst = float(result.get("worst", 0.0 if result["ok"] else 1e300))
         result["worst"] = worst if math.isfinite(worst) else 1e300
         return result
     if limit is None and metric == "cosine":
-        return _whole(torch, got, want, finite, float(tolerance))
-    diff = (got - want).abs().masked_fill(~finite, 0)
-    scale = want.abs().masked_fill(~finite, 0)
+        return _whole(torch, got, want, float(tolerance), chunk)
     if limit is not None:
-        limit = limit.to(device=diff.device, dtype=torch.float64)
-        bound = float(limit.min()) if limit.numel() else 0.0
+        bound = math.inf if numel else 0.0
     elif metric == "allclose":
         atol, rtol = float(tolerance["atol"]), float(tolerance["rtol"])
-        limit = atol + rtol * scale
         bound = atol
     elif metric == "max_abs":
-        limit = torch.full_like(diff, float(tolerance))
         bound = float(tolerance)
     elif metric == "max_rel":
-        limit = float(tolerance) * scale.clamp_min(torch.finfo(torch.float64).tiny)
         bound = float(tolerance)
     elif metric == "exact":
-        limit = torch.zeros_like(diff)
         bound = 0.0
     else:
         return {"ok": False, "reason": f"unknown metric {metric!r}"}
-    over = diff > limit
-    worst = float((diff / limit.clamp_min(torch.finfo(torch.float64).tiny)).max()) if diff.numel() else 0.0
-    max_abs = float(diff.max()) if diff.numel() else 0.0
-    rel = diff / scale.clamp_min(torch.finfo(torch.float64).tiny)
+    worst, max_abs, max_rel, mismatched, first = 0.0, 0.0, 0.0, 0, None
+    for start, end in _ranges(numel, chunk):
+        g = _piece(got, start, end).to(torch.float64)
+        w = _piece(want, start, end).to(torch.float64)
+        finite = torch.isfinite(w)
+        diff = (g - w).abs().masked_fill(~finite, 0)
+        scale = w.abs().masked_fill(~finite, 0)
+        if limit is not None:
+            piece_limit = _piece(limit, start, end).to(device=ref.device, dtype=torch.float64)
+            bound = min(bound, float(piece_limit.min())) if diff.numel() else bound
+            bound_limit = piece_limit
+        elif metric == "allclose":
+            bound_limit = atol + rtol * scale
+        elif metric == "max_abs":
+            bound_limit = torch.full_like(diff, float(tolerance))
+        elif metric == "max_rel":
+            bound_limit = float(tolerance) * scale.clamp_min(tiny)
+        else:  # exact
+            bound_limit = torch.zeros_like(diff)
+        if not diff.numel():
+            continue
+        over = diff > bound_limit
+        worst = max(worst, float((diff / bound_limit.clamp_min(tiny)).max()))
+        max_abs = max(max_abs, float(diff.max()))
+        max_rel = max(max_rel, float((diff / scale.clamp_min(tiny)).max()))
+        count = int(over.sum())
+        mismatched += count
+        if count and first is None:
+            first = start + int(over.flatten().nonzero()[0])
     result = {
         "max_abs": max_abs if math.isfinite(max_abs) else 1e300,
-        "max_rel": float(rel.max()) if rel.numel() else 0.0,
-        "mismatched": int(over.sum()),
-        "elements": int(diff.numel()),
+        "max_rel": max_rel,
+        "mismatched": mismatched,
+        "elements": numel,
         "tolerance": bound,
         "worst": worst if math.isfinite(worst) else 1e300,
     }
-    if result["mismatched"]:
-        first = int(over.flatten().nonzero()[0])
-        result.update(ok=False, reason=f"{result['mismatched']} of {result['elements']} elements outside tolerance; first at flat index {first}")
+    if mismatched:
+        result.update(ok=False, reason=f"{mismatched} of {numel} elements outside tolerance; first at flat index {first}")
     else:
         result.update(ok=True, reason="")
     floor = tolerance.get("cosine") if limit is not None and isinstance(tolerance, dict) else None
     if floor is not None:
-        whole = _whole(torch, got, want, finite, float(floor))
+        whole = _whole(torch, got, want, float(floor), chunk)
         result.update(cosine=whole["cosine"], worst=max(result["worst"], whole["worst"]))
         if result["ok"] and not whole["ok"]:
             result.update(ok=False, reason=whole["reason"])
@@ -156,8 +235,15 @@ def fingerprint(torch, inputs) -> dict:
     out = {}
     for name, value in inputs.items():
         if isinstance(value, torch.Tensor):
-            raw = value.detach().contiguous().view(-1).view(torch.uint8)
-            out[name] = (tuple(value.shape), str(value.dtype), int(raw.sum().item()) if raw.numel() else 0)
+            # a fresh copy with contiguous strides: a size-1 view keeps its stride through .contiguous(), and a byte
+            # view of a wider dtype needs stride 1
+            flat = value.detach().reshape(-1)
+            if flat.numel() <= 1 or flat.stride(0) != 1:  # only what cannot be viewed as bytes is copied
+                flat = flat.clone(memory_format=torch.contiguous_format)
+            raw = flat.view(torch.uint8)
+            # summed in 1 GiB pieces: a whole multi-GiB pool (and a copy of it) would not fit beside it
+            total = sum(int(piece.sum(dtype=torch.int64).item()) for piece in raw.split(1 << 30)) if raw.numel() else 0
+            out[name] = (tuple(value.shape), str(value.dtype), total)
         else:
             out[name] = repr(value)
     return out
@@ -187,24 +273,33 @@ class Oracle:
         torch.cuda.init()
         self.device = torch.device("cuda", 0)
 
-    def _reference(self, shape, request, tolerance):
+    def _reference(self, shape, request, tolerance, metric="task"):
         """The request's inputs, reference and bounds by output name; kept for the next request of the same seed."""
-        key = (json.dumps(shape, sort_keys=True), request["distribution"], int(request["seed"]), json.dumps(tolerance))
+        key = (json.dumps(shape, sort_keys=True), int(request["seed"]), json.dumps(tolerance))
         kept = getattr(self, "kept", None)
         if kept is not None and kept[0] == key:
             return kept[1:]
         self.kept = None
         self.torch.cuda.empty_cache()
         # The oracle draws the call's inputs itself, from the seed, in its own process: no side's call (some write
-        # their inputs, e.g. a monokernel's ring pools) ever touches them. A task whose reference or bound changes
+        # their inputs, e.g. a monokernel's pool tensors) ever touches them. A task whose reference or bound changes
         # them is refused rather than checked against what it changed.
-        inputs = self.task.make_inputs(shape, request["distribution"], int(request["seed"]), self.device)
+        inputs = self.task.make_inputs(shape, int(request["seed"]), self.device)
         drawn = fingerprint(self.torch, inputs)
         reference = self.task.reference(inputs, shape)
+        # GPU MODE's AMD references cast to the task's output dtype (e.g. mxfp4-mm: fp32 matmul, then .to(bf16));
+        # compare every element of that cast reference with every element of the side's output (RULES D11).
+        specs = self.task.output_specs(shape)
+        reference = {name: (value.to(dtype=specs[name][1])
+                             if name in specs and getattr(value, "is_floating_point", lambda: False)()
+                             and specs[name][1].is_floating_point else value)
+                     for name, value in reference.items()}
         canonical = getattr(self.task, "canonical", None)
         if canonical is not None:
             reference = canonical(reference, shape)
-        bound = getattr(self.task, "bound", None)
+        # A task bound/check is the old `metric: task` contract (index outputs keep their exact-set checks); every
+        # other task uses the family's element-wise |out - ref| <= atol + rtol |ref| (D11).
+        bound = getattr(self.task, "bound", None) if metric == "task" else None
         limits = {name: bound(name, ref, tolerance, inputs, shape) if bound else None for name, ref in reference.items()}
         changed = sorted(name for name, value in fingerprint(self.torch, inputs).items() if drawn.get(name) != value)
         if changed:
@@ -220,10 +315,10 @@ class Oracle:
         (which would otherwise fill the memo for the others) is not timed on a GPU the oracle keeps busier."""
         if str(request.get("id", "")).startswith(("timed:", "warmup:")):
             return None
-        if getattr(self.task, "canonical", None) is not None or (metric == "task" and
-                                                                  getattr(self.task, "check", None) is not None):
+        if getattr(self.task, "canonical", None) is not None or (
+                metric in ("task", "exact") and getattr(self.task, "check", None) is not None):
             return None
-        return (json.dumps(shape, sort_keys=True), request["distribution"], int(request["seed"]),
+        return (json.dumps(shape, sort_keys=True), int(request["seed"]),
                 json.dumps(tolerance, sort_keys=True), request.get("sample_seed"), request.get("full_limit"))
 
     def _memo_put(self, key, entry):
@@ -260,7 +355,7 @@ class Oracle:
                 self.memo.move_to_end(key)
                 self.memo_counts["hits"] += 1
             else:
-                full = self._reference(shape, request, tolerance)
+                full = self._reference(shape, request, tolerance, metric)
                 self.memo_counts["computed"] += 1
                 entry = {"names": list(full[1]), "parts": {}} if key is not None else None
             stored = entry is not None and full is not None
@@ -283,7 +378,7 @@ class Oracle:
                         item = self._from_memo(entry["parts"].get(name), outputs.get(name), request, metric,
                                                tolerance, name, shape, outputs)
                         if item is None:  # this side's output reads what the memo does not hold: the full path
-                            full = self._reference(shape, request, tolerance)
+                            full = self._reference(shape, request, tolerance, metric)
                     if item is None:
                         inputs, reference, limits = full
                         part = {} if stored and name not in entry["parts"] else None
@@ -292,6 +387,19 @@ class Oracle:
                         if part:
                             entry["parts"][name] = part
                     checks[name] = item
+                    if item.get("references") is not None:
+                        # a task's check that may meet one of several references (`references`: those this run
+                        # met): a shape passes only if one reference holds every checked run of it, per side
+                        if "met" not in vars(self):
+                            self.met = {}
+                        # `JOINT_REFERENCES`: one reference must hold for every output of the run as well
+                        key = (side, json.dumps(shape, sort_keys=True),
+                               None if getattr(self.task, "JOINT_REFERENCES", False) else name)
+                        held = set(item["references"]) & self.met.get(key, set(item["references"]))
+                        self.met[key] = held
+                        if item["ok"] and not held:
+                            checks[name] = item = {**item, "ok": False,
+                                                   "reason": "no one reference holds every checked run of this shape"}
                 failed = [f"{name}: {item['reason']}" for name, item in checks.items() if not item["ok"]]
                 result = {
                     "request": request["id"],
@@ -315,7 +423,7 @@ class Oracle:
     def _digest(self, outputs) -> str:
         """sha256 of a side's dumped outputs as the worker stored them (each output's name, dtype, shape and bytes, a
         sampled one's positions and values): two calls whose digests differ wrote different bytes (the
-        bitwise repeat, `determinism`)."""
+        input-sensitivity check (`sensitivity`)."""
         torch = self.torch
         digest = hashlib.sha256()
 
@@ -408,15 +516,17 @@ class Oracle:
         for `decode` the positions and its small inputs): the memo the request's other sides are checked against."""
         torch = self.torch
         numel = int(got.get("numel", -1)) if isinstance(got, dict) else None
+        full, at = ref, None
         if got is not None and name in getattr(self.task, "DECODED_OUTPUTS", ()):
             try:
                 got, ref, limit, at = self._decode(got, ref, limit, request, name, outputs or {}, inputs, shape)
+                full = full if at is not None else ref
             except Exception as exc:
                 return {"ok": False, "reason": f"the output does not decode: {type(exc).__name__}: {exc}"}
             if part is not None:
                 part.update(sampled=numel is not None, decoded=True, numel=numel, at=at,
                             inputs=self._small_inputs(inputs), ref=ref, limit=limit)
-        own = getattr(self.task, "check", None) if metric == "task" else None
+        own = getattr(self.task, "check", None) if metric in ("task", "exact") else None
         if own is not None:
             if isinstance(got, dict):
                 return {"ok": False, "reason": "the task's check needs whole outputs, and this output was sampled "
@@ -432,6 +542,7 @@ class Oracle:
             ref = ref.flatten()[index]
             limit = None if limit is None else limit.flatten()[index]
             got = got["values"]
+            at = index
             if part is not None:
                 part.update(sampled=True, decoded=False, numel=numel, index=index, ref=ref, limit=limit)
         elif part is not None and not part:
@@ -466,11 +577,22 @@ def serve(factory, channel, commands=sys.stdin) -> int:
     return 0
 
 
+
+def stacks_on_signal() -> None:
+    """On SIGUSR1 (`processes.STACK_SIGNAL`: the driver's at a missed reply deadline, before it kills this process),
+    every thread's Python stack to stderr, which is this process's log."""
+    import faulthandler
+    import signal
+
+    faulthandler.register(signal.SIGUSR1, file=sys.stderr, all_threads=True)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
     parser.add_argument("--dump", required=True)
     args = parser.parse_args(argv)
+    stacks_on_signal()
     channel = os.fdopen(os.dup(1), "w", buffering=1)
     os.dup2(2, 1)
     sys.stdout = sys.stderr

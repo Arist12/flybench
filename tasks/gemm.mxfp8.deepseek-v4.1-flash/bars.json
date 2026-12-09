@@ -1,0 +1,1200 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      1536,
+      4096,
+      1280
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     1536,
+     4096,
+     1280
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      16384,
+      4096,
+      1280
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 150.4401,
+    "flydsl_us": 98.1115
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     16384,
+     4096,
+     1280
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m3072": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      3072,
+      4096,
+      1280
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 29.4014,
+    "flydsl_us": 25.4748
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     3072,
+     4096,
+     1280
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m6144": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      6144,
+      4096,
+      1280
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 59.196,
+    "flydsl_us": 48.5789
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     6144,
+     4096,
+     1280
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c2-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      1536,
+      5120,
+      1024
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     1536,
+     5120,
+     1024
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c2-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      16384,
+      5120,
+      1024
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 154.3793,
+    "flydsl_us": 103.44
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     16384,
+     5120,
+     1024
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c2-m3072": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      3072,
+      5120,
+      1024
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 33.9203,
+    "flydsl_us": 23.3799
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     3072,
+     5120,
+     1024
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c2-m6144": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      6144,
+      5120,
+      1024
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 64.5315,
+    "flydsl_us": 43.9435
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     6144,
+     5120,
+     1024
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c3-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      1536,
+      576,
+      5120
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     1536,
+     576,
+     5120
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c3-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      16384,
+      576,
+      5120
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 115.1889,
+    "flydsl_us": 63.1055
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     16384,
+     576,
+     5120
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c3-m3072": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      3072,
+      576,
+      5120
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     3072,
+     576,
+     5120
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c3-m6144": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      6144,
+      576,
+      5120
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     6144,
+     576,
+     5120
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c4-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      1536,
+      448,
+      5120
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     1536,
+     448,
+     5120
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c4-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      16384,
+      448,
+      5120
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 70.5807,
+    "flydsl_us": 63.3231
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     16384,
+     448,
+     5120
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c4-m3072": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      3072,
+      448,
+      5120
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     3072,
+     448,
+     5120
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c4-m6144": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      6144,
+      448,
+      5120
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     6144,
+     448,
+     5120
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c5-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "_block32_tiled_kernel"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      1536,
+      5120,
+      288
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": null,
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     1536,
+     5120,
+     288
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "launch_from": null
+  },
+  "c5-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      16384,
+      5120,
+      288
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 91.6663,
+    "flydsl_us": 74.3689
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     16384,
+     5120,
+     288
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c5-m3072": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      3072,
+      5120,
+      288
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 20.7601,
+    "flydsl_us": 16.9131
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     3072,
+     5120,
+     288
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c5-m6144": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_mxfp8_block32",
+    "environment": {
+     "manifest": "56baaec3cdd4e4887322fbd9cdc67ca17e8c693994eb6afed5621bf6f2051a30",
+     "name": "vllm-6f126f27"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_mxfp8_block32_gemm_quant: mxfp8_e4m3_quantize then _block32_tiled_kernel at _config(M,N,K)",
+     "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+     "engine": "vLLM",
+     "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+     "kernel": "_block32_tiled_kernel",
+     "key": [
+      6144,
+      5120,
+      288
+     ],
+     "level": "dispatched",
+     "repository": "vllm",
+     "table": "vLLM rocm_mxfp8_block32_gemm._config"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 38.1776,
+    "flydsl_us": 31.2478
+   },
+   "production": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "kernel": "_block32_tiled_kernel",
+    "key": [
+     6144,
+     5120,
+     288
+    ],
+    "level": "dispatched",
+    "repository": "vllm",
+    "table": "vLLM rocm_mxfp8_block32_gemm._config"
+   },
+   "production_kernel": {
+    "commit": "vllm 0.33.0rc1.dev910+g4fab5a074",
+    "image": "vllm/vllm-openai-rocm:nightly-4fab5a07475822c6eaa971dceb2e2220d0446808@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0a3ae9f8563bda7317d6a7e6",
+    "kernel": "_block32_tiled_kernel",
+    "library": "triton",
+    "repository": "vllm"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_block32_tiled_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  }
+ },
+ "task": "gemm.mxfp8.deepseek-v4.1-flash"
+}

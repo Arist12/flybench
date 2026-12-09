@@ -1,0 +1,118 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m3328-pf4864": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter 0.1.29.post1 Gluon sparse MLA (_sparse_mla, gfx950), bf16 cache, sink"
+   },
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16_prefill",
+    "environment": {
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91",
+     "name": "vllm-656af39d-dsv4"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_aiter_ops.triton_sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, out [M,H,512] bf16, 1/16, indptr, indices, kv_lora_rank 512, qk_rope_head_dim 64, attn_sink [H], has_invalid False) -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5 (Hy4-flash, TP8, DFly 5)",
+     "site": "vllm/v1/attention/backends/mla/rocm_aiter_mla_sparse.py::_forward_mla_aiter -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production_kernel": {
+    "entry": "vllm _forward_mla_aiter -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd",
+    "kernel": "aiter 0.1.29.post1 Gluon sparse MLA (_sparse_mla, gfx950), bf16 cache, sink",
+    "library": "triton"
+   }
+  },
+  "c1-m8192-pf0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter 0.1.29.post1 Gluon sparse MLA (_sparse_mla, gfx950), bf16 cache, sink"
+   },
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16_prefill",
+    "environment": {
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91",
+     "name": "vllm-656af39d-dsv4"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_aiter_ops.triton_sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, out [M,H,512] bf16, 1/16, indptr, indices, kv_lora_rank 512, qk_rope_head_dim 64, attn_sink [H], has_invalid False) -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5 (Hy4-flash, TP8, DFly 5)",
+     "site": "vllm/v1/attention/backends/mla/rocm_aiter_mla_sparse.py::_forward_mla_aiter -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production_kernel": {
+    "entry": "vllm _forward_mla_aiter -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd",
+    "kernel": "aiter 0.1.29.post1 Gluon sparse MLA (_sparse_mla, gfx950), bf16 cache, sink",
+    "library": "triton"
+   }
+  },
+  "c2-m3328-pf4864": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter 0.1.29.post1 Gluon sparse MLA (_sparse_mla, gfx950), bf16 cache, sink"
+   },
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16_prefill",
+    "environment": {
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91",
+     "name": "vllm-656af39d-dsv4"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_aiter_ops.triton_sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, out [M,H,512] bf16, 1/16, indptr, indices, kv_lora_rank 512, qk_rope_head_dim 64, attn_sink [H], has_invalid False) -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5 (Hy4-flash, TP8, DFly 5)",
+     "site": "vllm/v1/attention/backends/mla/rocm_aiter_mla_sparse.py::_forward_mla_aiter -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production_kernel": {
+    "entry": "vllm _forward_mla_aiter -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd",
+    "kernel": "aiter 0.1.29.post1 Gluon sparse MLA (_sparse_mla, gfx950), bf16 cache, sink",
+    "library": "triton"
+   }
+  },
+  "c2-m8192-pf0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter 0.1.29.post1 Gluon sparse MLA (_sparse_mla, gfx950), bf16 cache, sink"
+   },
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16_prefill",
+    "environment": {
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91",
+     "name": "vllm-656af39d-dsv4"
+    },
+    "library": "triton",
+    "production": {
+     "call": "rocm_aiter_ops.triton_sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, out [M,H,512] bf16, 1/16, indptr, indices, kv_lora_rank 512, qk_rope_head_dim 64, attn_sink [H], has_invalid False) -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd",
+     "engine": "vLLM 0.34.1rc1.dev100+gc2cc003c5 (Hy4-flash, TP8, DFly 5)",
+     "site": "vllm/v1/attention/backends/mla/rocm_aiter_mla_sparse.py::_forward_mla_aiter -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production_kernel": {
+    "entry": "vllm _forward_mla_aiter -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd",
+    "kernel": "aiter 0.1.29.post1 Gluon sparse MLA (_sparse_mla, gfx950), bf16 cache, sink",
+    "library": "triton"
+   }
+  }
+ },
+ "task": "mla-sparse.bf16.prefill.hy4-flash"
+}

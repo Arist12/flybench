@@ -1,0 +1,126 @@
+{
+ "schema": "flybench.task/1",
+ "id": "gdn.bf16.prefill.qwen3.8-flash-next",
+ "title": "Gated DeltaNet chunked prefill, bf16 operands, states read from and written back to a slot pool",
+ "family": "linear-attention",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.aiter.gdn_fused_prefill",
+  "symbols": [
+   "gdn_fused_prefill_fwd"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/gdn_fused_prefill.py",
+  "kernels/aiter/kernels/gdr_prefill/gdn_fused_prefill.py",
+  "kernels/aiter/gdn_fused_prefill_f32pool.py",
+  "kernels/aiter/kernels/gdr_prefill/gdn_fused_prefill_f32pool.py",
+  "kernels/aiter/kernels/gdr_prefill/__init__.py",
+  "kernels/aiter/kernels/gdr_prefill/chunk_gated_delta_h.py",
+  "kernels/aiter/kernels/gdr_prefill/gdn_prepare.py",
+  "kernels/aiter/kernels/tensor_shim.py",
+  "kernels/aiter/kernels/kernels_common.py",
+  "kernels/aiter/kernels/gdr_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/gdn_fused_prefill.py",
+  "kernels/aiter/kernels/gdr_prefill/gdn_fused_prefill.py",
+  "kernels/aiter/gdn_fused_prefill_f32pool.py",
+  "kernels/aiter/kernels/gdr_prefill/gdn_fused_prefill_f32pool.py",
+  "kernels/aiter/kernels/gdr_prefill/__init__.py",
+  "kernels/aiter/kernels/gdr_prefill/chunk_gated_delta_h.py",
+  "kernels/aiter/kernels/gdr_prefill/gdn_prepare.py",
+  "kernels/aiter/kernels/tensor_shim.py",
+  "kernels/aiter/kernels/kernels_common.py",
+  "kernels/aiter/kernels/gdr_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "aiter-flydsl-linattn-7a8a0a37.patch",
+   "sha256": "145f6b54fb8958af16691e2b208dc318989c801634d6ea83b36a359e4ef1e8bb"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_gdn_prefill.py"
+  ],
+  "expect": {
+   "passed": 5,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_gdn_prefill.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   }
+  },
+  "family": "other",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m16384",
+    "L": 16384,
+    "B": 1,
+    "I": 2,
+    "HK": 16,
+    "G": 3,
+    "F": 1,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m16384": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
+    }
+   ]
+  }
+ }
+}

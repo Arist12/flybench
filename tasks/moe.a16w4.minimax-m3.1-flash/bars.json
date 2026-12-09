@@ -1,0 +1,150 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_2stage_a16w4",
+    "environment": {
+     "manifest": "ec3ac21b203f54b91da02fcdd8f0d93aa55b6dc516a7ddc3a14eff51cb5363c6",
+     "name": "vllm-ae868121-cktile"
+    },
+    "library": "ck",
+    "production": {
+     "call": "aiter fused_moe(bf16 [M, K], w1 / w2 MXFP4 shuffle_weight(16, 16), e8m0_shuffle scales, QuantType.per_1x32, Swiglu with swiglu_limit 7, gate_mode separated): get_2stage_cfgs at the padded M takes the CK-Tile a16w4 branch (aiter 0.1.26 fused_moe.py:4371-4406): cktile_moe_stage1 with split-K 2 and the standard post-activation layout, then cktile_moe_stage2, block_m 16 below 2048 tokens",
+     "engine": "vLLM (the vLLM recipe's MiniMax-M3.1-Flash MI355X image)",
+     "image": "vllm/vllm-openai-rocm:minimax-m31-flash@sha256:ae8681212aa5291d8c27f06e90016435e3fca144a68fd5c439231f6475f74569",
+     "read_at": "amd-aiter 0.1.26 84077b3c aiter/fused_moe.py; vLLM 8d0f05a0 quark_moe.py, fused_moe/oracle/mxfp4.py, experts/rocm_aiter_moe.py",
+     "site": "vLLM QuarkOCP_MX_MoEMethod (aiter backend) -> AiterMxfp4Experts -> aiter fused_moe"
+    }
+   },
+   "launch": null,
+   "production": {
+    "engine": "vllm",
+    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)"
+   },
+   "production_kernel": {
+    "commit": "84077b3c0461dac1f0f3f8b9590a9282e2035a2f",
+    "entry": "aiter fused_moe (2-stage, CK-Tile)",
+    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_2stage_a16w4",
+    "environment": {
+     "manifest": "ec3ac21b203f54b91da02fcdd8f0d93aa55b6dc516a7ddc3a14eff51cb5363c6",
+     "name": "vllm-ae868121-cktile"
+    },
+    "library": "ck",
+    "production": {
+     "call": "aiter fused_moe(bf16 [M, K], w1 / w2 MXFP4 shuffle_weight(16, 16), e8m0_shuffle scales, QuantType.per_1x32, Swiglu with swiglu_limit 7, gate_mode separated): get_2stage_cfgs at the padded M takes the CK-Tile a16w4 branch (aiter 0.1.26 fused_moe.py:4371-4406): cktile_moe_stage1 with split-K 2 and the standard post-activation layout, then cktile_moe_stage2, block_m 16 below 2048 tokens",
+     "engine": "vLLM (the vLLM recipe's MiniMax-M3.1-Flash MI355X image)",
+     "image": "vllm/vllm-openai-rocm:minimax-m31-flash@sha256:ae8681212aa5291d8c27f06e90016435e3fca144a68fd5c439231f6475f74569",
+     "read_at": "amd-aiter 0.1.26 84077b3c aiter/fused_moe.py; vLLM 8d0f05a0 quark_moe.py, fused_moe/oracle/mxfp4.py, experts/rocm_aiter_moe.py",
+     "site": "vLLM QuarkOCP_MX_MoEMethod (aiter backend) -> AiterMxfp4Experts -> aiter fused_moe"
+    }
+   },
+   "launch": null,
+   "production": {
+    "engine": "vllm",
+    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)"
+   },
+   "production_kernel": {
+    "commit": "84077b3c0461dac1f0f3f8b9590a9282e2035a2f",
+    "entry": "aiter fused_moe (2-stage, CK-Tile)",
+    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_2stage_a16w4",
+    "environment": {
+     "manifest": "ec3ac21b203f54b91da02fcdd8f0d93aa55b6dc516a7ddc3a14eff51cb5363c6",
+     "name": "vllm-ae868121-cktile"
+    },
+    "library": "ck",
+    "production": {
+     "call": "aiter fused_moe(bf16 [M, K], w1 / w2 MXFP4 shuffle_weight(16, 16), e8m0_shuffle scales, QuantType.per_1x32, Swiglu with swiglu_limit 7, gate_mode separated): get_2stage_cfgs at the padded M takes the CK-Tile a16w4 branch (aiter 0.1.26 fused_moe.py:4371-4406): cktile_moe_stage1 with split-K 2 and the standard post-activation layout, then cktile_moe_stage2, block_m 16 below 2048 tokens",
+     "engine": "vLLM (the vLLM recipe's MiniMax-M3.1-Flash MI355X image)",
+     "image": "vllm/vllm-openai-rocm:minimax-m31-flash@sha256:ae8681212aa5291d8c27f06e90016435e3fca144a68fd5c439231f6475f74569",
+     "read_at": "amd-aiter 0.1.26 84077b3c aiter/fused_moe.py; vLLM 8d0f05a0 quark_moe.py, fused_moe/oracle/mxfp4.py, experts/rocm_aiter_moe.py",
+     "site": "vLLM QuarkOCP_MX_MoEMethod (aiter backend) -> AiterMxfp4Experts -> aiter fused_moe"
+    }
+   },
+   "launch": null,
+   "production": {
+    "engine": "vllm",
+    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)"
+   },
+   "production_kernel": {
+    "commit": "84077b3c0461dac1f0f3f8b9590a9282e2035a2f",
+    "entry": "aiter fused_moe (2-stage, CK-Tile)",
+    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m8": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2"
+   },
+   "external": {
+    "callable": "external_aiter_fmoe_2stage_a16w4",
+    "environment": {
+     "manifest": "ec3ac21b203f54b91da02fcdd8f0d93aa55b6dc516a7ddc3a14eff51cb5363c6",
+     "name": "vllm-ae868121-cktile"
+    },
+    "library": "ck",
+    "production": {
+     "call": "aiter fused_moe(bf16 [M, K], w1 / w2 MXFP4 shuffle_weight(16, 16), e8m0_shuffle scales, QuantType.per_1x32, Swiglu with swiglu_limit 7, gate_mode separated): get_2stage_cfgs at the padded M takes the CK-Tile a16w4 branch (aiter 0.1.26 fused_moe.py:4371-4406): cktile_moe_stage1 with split-K 2 and the standard post-activation layout, then cktile_moe_stage2, block_m 16 below 2048 tokens",
+     "engine": "vLLM (the vLLM recipe's MiniMax-M3.1-Flash MI355X image)",
+     "image": "vllm/vllm-openai-rocm:minimax-m31-flash@sha256:ae8681212aa5291d8c27f06e90016435e3fca144a68fd5c439231f6475f74569",
+     "read_at": "amd-aiter 0.1.26 84077b3c aiter/fused_moe.py; vLLM 8d0f05a0 quark_moe.py, fused_moe/oracle/mxfp4.py, experts/rocm_aiter_moe.py",
+     "site": "vLLM QuarkOCP_MX_MoEMethod (aiter backend) -> AiterMxfp4Experts -> aiter fused_moe"
+    }
+   },
+   "launch": null,
+   "production": {
+    "engine": "vllm",
+    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)"
+   },
+   "production_kernel": {
+    "commit": "84077b3c0461dac1f0f3f8b9590a9282e2035a2f",
+    "entry": "aiter fused_moe (2-stage, CK-Tile)",
+    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  }
+ },
+ "task": "moe.a16w4.minimax-m3.1-flash"
+}

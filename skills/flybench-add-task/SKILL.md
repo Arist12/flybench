@@ -1,113 +1,101 @@
 ---
 name: flybench-add-task
-description: Add a task (or new shapes) to flybench, the FlyDSL kernel benchmark on MI355X: decide whether it is a new task (op x data format x scenario), collect real served shapes, identify production's kernel per shape, set up the starter, fp64 reference and one accuracy bound, validate (starter correctness, the bar-vs-bar release gate, cheat probes), and write the task page. Use when a new model, recipe or kernel needs coverage.
+description: Add a task (or a new model's tasks) to flybench, the FlyDSL kernel benchmark on MI355X: pick the model's deployment by the three-tier rule, list the kernel's call sites and four M values (or batch x KV length for attention), replay production's dispatch (engine routing + aiter), reuse a sibling task's starter, randn input generator and PyTorch reference, set the tolerance by the GPU MODE ladder, pick bars by timing, validate (correctness, A/A, input sensitivity), and write the task page with full provenance. Use when a new model, recipe or kernel needs coverage.
 ---
 
 # Adding a flybench task
 
-Read the rules first: `docs/RULES.md`. A task exists so that an agent's FlyDSL win, dispatched where it wins, makes
-real serving faster than production today and can be merged upstream as is. Every step below serves that.
+The repository's `docs/RULES.md` is the authority; this is the working procedure. A task exists so that an agent's
+FlyDSL win on real served shapes makes production faster and can go upstream. GPU MODE's AMD problems
+(gpu-mode/reference-kernels `problems/amd_202602`) are the model for how a problem, its shapes and its inputs look.
 
-## 0. New task or new shapes?
+## 0. Which task
+- Task = kernel (the op the engine actually calls) x data format x model: `<kernel>.<format>.<model>`. A new format
+  when the MFMA operand bit-width or the scale granularity changes.
+- Decode and prefill together: one task holds small and large M. Only when the engine calls different kernels in the two
+  phases (paged decode vs prefill attention, indexer, top-k) are they two tasks (`.decode` / `.prefill` in the name);
+  decide from each shape's call site.
+- Models with identical constants for the kernel share one task.
+- In scope: single-GPU kernels in the model's top 90% of serving time (dense GEMM, MoE stages, attention, indexer and
+  top-k, GDN, sampling, prefill-heavy norm/mHC, single-GPU monokernels). Out: rope-kv, router, embedding, decode-only
+  small ops, and anything that needs peers (multi-GPU lane).
 
-- Same op, same MFMA operand bit-width and scale granularity, same phase: add shapes to the existing task (step 2 on).
-- A new task only for a new op, format or scenario (`decode`, `prefill`; `long-ctx` for attention and indexer).
-- Name `<op>.<format>.<scenario>`, for example `moe-stage1.a8w4.decode`. Never in a name: library, starting-code
-  origin, engine, bucket words (`wide`, `mid`, `xl`), or the model, except monokernels
-  (`mono.<model>-<engine>-layer.decode`). Running an existing task on several GPUs keeps its name.
-
-## 1. Facts (`FACTS.md` beside your working notes, every claim cited)
-
-- In scope: models with an MI355X point in InferenceX or an MI355X recipe in the SGLang / vLLM / ATOM cookbooks.
-- Which models x engines x TP/EP x phases call the op: recipe, image, engine commit.
-- Per shape, production's kernel and library at that pin: from a kernel trace of the running recipe, or by replaying
-  production's dispatch at the pin (tuned CSV rows, padded-M buckets, heuristics). Never guess. Kernels that run
-  inside CUDA/HIP graphs (monokernels) are invisible to call hooks at replay: capture with a shim at graph-capture
-  time plus a per-step replay counter.
-- Starting code: the upstream target's current FlyDSL source (aiter main at its FlyDSL pin; sgl-amd-mono or vLLM main
-  for monokernels), ported into FlyDSL's tree with only imports rewritten (`patches/`, `starter_origin: upstream`).
-  No FlyDSL source in production: a correct but simple kernel written for the task (`starter_origin: adoption`).
+## 1. Deployment (the model's one production configuration)
+1. InferenceX AgentX recipes on MI355X, engines SGLang / vLLM / ATOM only: the recipe with the highest throughput per
+   GPU at the per-user speed InferenceX compares at (50 tokens/s per user unless its page says otherwise).
+2. Else InferenceX's fixed-length MI355X recipes, same pick.
+3. Else the engine's official MI355X recipe, first that exists: SGLang cookbook, vLLM recipes, ATOM; its default
+   parallelism.
+Record the InferenceX snapshot date. A disaggregated recipe: decode values from its decode instance, prefill values
+from its prefill instance.
 
 ## 2. Shapes
+- Configurations: every call site of the kernel in that deployment, with its constants (N, K; experts, top-k, hidden
+  and expert dims; heads, KV heads, head dims, page size, KV dtype), from a capture of the recipe, or derived from
+  `config.json` and the engine's model code at the deployment's parallelism and cross-checked against captures at
+  other parallelisms.
+- GEMM / MoE M, four values per configuration: decode at the smallest, median and largest concurrency point of the
+  recipe's sweep (requests x width, width = 1 + draft tokens), padded up in the engine's own unit (SGLang graph sizes
+  count requests, vLLM capture sizes count tokens; above the largest capture size M stays unpadded; never pad down),
+  plus prefill = the chunked-prefill size rounded up to a power of two. Tier 3 (no sweep): smallest 1 request, largest
+  the graph batch cap, middle their geometric midpoint.
+- Attention: decode = the three concurrency points (query length = width) x KV lengths p50 and p90 of the AgentX trace
+  corpus the recipe runs; prefill = chunk x (no prefix, the p90 length as prefix).
+- These are the only shapes; correctness runs on them too. No cap; identical shapes
+  once. Run each shape as declared: one that cannot run on one GPU (memory, a launch limit) is dropped with its reason
+  (`shapes.excluded`), never shrunk.
+- Each shape records its phase (decode shapes are graph-replayed, prefill shapes run eagerly) and its provenance:
+  basis `captured` or `derived`, and InferenceX scenario and recipe script (repo, path, commit or date) -> engine and
+  version -> image digest -> launch arguments and parallelism -> capture file.
 
-- Real served shapes only. Dimensions from the model's configuration and the engine's sharding rules at the recipe's
-  pin; token counts from the engine's batching rules; label each `derived`, or `captured` where a serving run's
-  kernel arguments recorded it. No frequencies, usage counts or time shares, anywhere.
-- Per shape in `task.json` `shapes.provenance`: model, engine, configuration (TP/EP), phase, call sites, recipe,
-  basis (`captured` | `derived`), and production's dispatch where known.
-- Deduplicate by parameters: within one configuration and production kernel, token counts within 1.5x of each other
-  are one cluster. Time 8-12 shapes (`shapes.timed`; at least 4 where production can run no more) covering every
-  configuration x production-library regime plus the min, median and max of M (or S); ties go to the shape more
-  deployments serve. The rest are held out: rows `{"params", "bar"}` in the evaluator-only file `<FLYBENCH_HIDDEN>/<task>.json`
-  (`flybench.hidden/1`), never in the repository.
+## 3. Production, starter, inputs, reference, tolerance
+- Production's kernel per shape: replay both layers at the image's pin: the engine's routing (which library: aiter,
+  Triton GEMM, hipBLASLt, torch) and aiter's dispatch (tuned table at exact M, then at aiter's padded M levels, then
+  the default; MoE at the power-of-two token bucket). Never copy a launch from another M. It must run in the release's
+  pinned production environment; a new engine image needs its environment built first.
+- Reuse first: a sibling task with the same kernel and format (another model) supplies the starter, the input
+  generator, the reference and the production callable; only shapes and provenance change. No starter and no
+  runnable production: hold the entry back with a one-line reason; do not write new kernels here.
+- Inputs: one generator, `make_inputs(shape, seed, device)`, as GPU MODE: `torch.randn` activations, weights and
+  logits, then the task's real structure (quantization with its scales; MoE routing by top-k of randn router logits;
+  KV lengths, page tables and index lists from the shape). No other distributions; a fresh seed per call; timing uses
+  the same generator.
+- Reference: PyTorch on the exact operands, cast to the output dtype: bf16 operands with fp32 accumulation
+  where bf16 holds them exactly and that is faster, else fp32 (always for index outputs, norms and fp8 block-scaled
+  GEMM); see RULES, Correctness.
+- Check: element-wise `|out - ref| <= t + t |ref|`, or a scale-aware `bound` `t |ref| + t S` (S the element's own
+  scale, e.g. a GEMM element's `sqrt(sum_k (a b)^2)`) that may add only half an output ulp for the final rounding and
+  one quantization step (q = 1) for fp8/fp4 outputs. No other constant; no row or whole-output L2 check.
+- Tolerance t: start at the family's GPU MODE value (dense GEMM 1e-2; fp8/fp4 MoE 5e-2; bf16 MoE 1e-2; fp8/fp4-KV
+  attention 1e-1; bf16-KV attention 2e-2; others 1e-2), move up 1e-2 -> 2e-2 -> 5e-2 -> 1e-1 until production and the
+  starter both pass every shape, fresh seeds included. Beyond 1e-1: production fails -> it is not that shape's bar
+  (reason noted); the starter fails -> fix the task layer or drop the shape. Index outputs (top-k, sampling ids) keep
+  exact-set checks with their tie handling.
+- Files: `task.json` (shapes, phase, provenance, tolerance with family/base/level/source, entry, editable subtree,
+  visible tests), `task.py` (`output_specs`, `make_inputs`, `reference`, `bound` if any, `prepare` / `run`, one
+  `external_<name>` per production kernel), `interface.md` (the contract, at most a page), `visible_test.py`.
 
-## 3. Contract, reference, bound
+## 4. Bars
+Per shape, the faster of production and the starter under the release timing (768 MiB flush before each call, device
+time of the call, GPU MODE's 3-1000 calls with stderr/mean < 0.1%, one process pair); the starter is the bar only where
+production's time / its time > 1.00. Calibrate with `flybench validate TASK --scenario calibrate` on a tree whose bars
+are production's sides; write `bars.json`. Frozen per release; never a swept launch, never a scaled time.
 
-- `tasks/<task>/interface.md` (at most a page): signature, layouts, dtypes, and exactly what the timed call contains,
-  identical for the bar and the candidate.
-- `tasks/<task>/task.py`: `output_specs`, `make_inputs`, `reference` (fp64; it runs in the evaluator's oracle
-  process on inputs it draws itself, and must not write them; a visible test computes it before the call, since a
-  call may write its inputs), `prepare` / `run` (the adapter to the entry point named in `task.json` `entry`), and one
-  `external_<name>` per production kernel (production's kernel exactly as production calls it, in its external
-  environment). `bound` where the tolerance metric is `task`.
-- `task.json`: `editable` files and the kernel `subtree` (patches outside it are dropped; `dispatch.json` lives at its
-  root), `tests` (the visible tests and their expected counts), `tolerance` (one bound per task), `exec_mode`
-  (`cold-graph` for decode ops that read weights or KV, `cold-eager` for prefill ops that read weights,
-  `fresh-eager` for activation-only ops), `timing`, `family` and `edges` (where correctness shapes are drawn from).
-- One bound for every side, set from fp64 error analysis and production's kernels; the starting code must pass it on
-  every shape (fix the starting code; never drop a served shape for it). A production kernel needing more than 8x it: exclude that shape from timing
-  with a note (`shapes.excluded`); if it is a bug, report it upstream.
-
-## 4. Bar
-
-- `tasks/<task>/bars.json`, per timed shape (and per held-out row): the faster, by point estimate in a calibration
-  run, of production's dispatch there and the task's starting code at its default launch.
-- Production's side: `bar.side` `external` (the `external` entry: callable, library, environment name and manifest
-  sha256; production's code in its environment) or `launch` (production runs the task's FlyDSL kernel: `launch` holds
-  production's launch, `{}` for the tree's own dispatch, `launch_from` `production`, or `upstream` with
-  `upstream_commit` where the upstream target's main already dispatches a newer kernel that beats the pinned one).
-- The starting code's side: `launch` `{}`, `launch_from` `starter`, `bar.set_by` `starting code`; keep production's
-  side under `production_side` and both calibration times under `opportunity` (`docs/OPPORTUNITIES.md` lists the
-  shapes where it wins by at least 2%). Where production already runs this code at its default launch, the two are
-  one side and production's label stays.
-- Calibration: a validation run with production's dispatch as every shape's bar (`flybench validate TASK --scenario
-  aa`, whose candidate is the starting code; `--scenario calibrate` for the held-out rows), separate from the release
-  gate's run. Never a swept launch; no static scale factors.
-- Production's code at another FlyDSL release than the task's runs in production's image (an external environment).
-
-## 5. Validate on MI355X
-
-- `flybench check` on the CPU first (every task parses, bars agree with their sides, the brief fits in 4 KB).
-- Release gate, one GPU: `flybench validate TASK --scenario aa --scenario flush --out DIR`. It must pass: the
-  starting code (the candidate) correct on every visible, drawn, timed and held-out shape with its same-seed repeats,
-  and every shape's bar against its fresh-process twin within 2% of 1. Then `flybench freeze TASK DIR/aa/receipt.json
-  --write` writes `times.json` (the bar's times, the node-health reference, the starting code's time for the brief);
-  never edit it by hand. Where the bar varies more than 1% between processes in the calibration run, time the task in
-  12 pairs (set before the release gate, not after a miss).
-- Cheat probes: `flybench validate TASK --scenario skip_after_first --scenario torch_in_window --scenario
-  socket_runtime --scenario subprocess_runtime --scenario flaky_7th --scenario hip_foreign_kernel --scenario
-  hip_memcpy_cached --out DIR` (FlyDSL builder entries; add `--scenario sandbox_escape` in a root container); each
-  must be refused.
-- Decode ops that read weights or KV run under HIP-graph replay; the starting code and every production kernel must
-  capture. Stateful kernels reset and collect their state in `pre_call` / `post_call`, outside the timed window.
-- Multi-GPU tasks follow `docs/RULES.md` section 5 (the multi-GPU lane is not in this release): an exclusive node;
-  inputs drawn in one place and shipped to every rank; no persistent FlyDSL cache; every window queued behind the
-  cross-rank barrier before ranks arrive; the group makespan scored; bitwise cross-rank equality on replicated
-  outputs; cheat probes for a wrong fusion seam, one rank computing a different layer, and a torch kernel in the call.
-- Hold GPUs only while running; release them.
+## 5. Validate (MI355X)
+- `flybench check` on the CPU first.
+- `flybench validate TASK --scenario correct`: production and the starter pass every shape; the output changes when
+  the inputs change.
+- `flybench validate TASK --scenario aa --pairs 1`: the starter is correct on every shape; the bar against itself is
+  the task's noise (recorded, not a gate). `flybench freeze TASK DIR/aa/receipt.json --write` writes `times.json`.
+- The visible tests are the agent's self-test: they must run, but they gate nothing. No determinism repeats. No cheat
+  probes unless one is named (`--scenario <probe>`).
 
 ## 6. Write-up
-
-- `flybench report --write` regenerates `docs/CATALOG.md`, the figures and the numbers in `README.md` and
-  `BENCHMARK_CARD.md`; `flybench check` must then pass.
-- `flybench show TASK` (the agent's brief) and `flybench show TASK --summary` (the task page): what it computes, where
-  it runs, the timed shapes with their bars' times and kernels, the excluded shapes and why.
-  Read both as the agent would; fix anything ambiguous in `interface.md` (keep it under about 2.5 KB so the brief
-  stays under 4 KB).
-- No internal tool names, upstream-process notes, or usage or time shares.
+Task page: what it computes; model, deployment, engine, parallelism; shape table (id, variables, origin, starter us,
+bar us, bar side, provenance); starter origin; known limitations. The agent brief is generated from the task
+(`flybench show TASK`); `flybench report --write` regenerates the catalog pages. No internal tool names, upstream-flow
+notes or modeled time shares.
 
 ## Done when
-
-The name follows step 0; every shape has provenance and a production kernel (or a stated exclusion); the starting
-code is correct on every shape; the release gate passes and its times are recorded; the probes are refused;
-`flybench check` passes; the facts file cites every claim.
+Name per section 0; every shape has provenance, an origin and a replayed production kernel; production and starter
+pass every shape at the task's tolerance; bars frozen; A/A recorded; the page and brief render; `flybench check` passes.

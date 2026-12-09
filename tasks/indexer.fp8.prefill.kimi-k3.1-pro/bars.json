@@ -1,0 +1,239 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_gluon_fp8_mqa_logits",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits(q, kv, scale, weights, ks, ke, clean_logits=<the shape's C>)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM rocm_fp8_mqa_logits -> aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits; aiter 90ee93a6 (Gluon kernel on gfx950 with Triton 3.8)",
+     "site": "vllm/v1/attention/ops/rocm_aiter_mla_sparse.py rocm_fp8_mqa_logits -> the DSA indexer's prefill logits",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6",
+    "key": [
+     406,
+     99267,
+     3201,
+     1,
+     2
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6",
+    "library": "triton",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gluon_fp8_mqa_logits",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits(q, kv, scale, weights, ks, ke, clean_logits=<the shape's C>)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM rocm_fp8_mqa_logits -> aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits; aiter 90ee93a6 (Gluon kernel on gfx950 with Triton 3.8)",
+     "site": "vllm/v1/attention/ops/rocm_aiter_mla_sparse.py rocm_fp8_mqa_logits -> the DSA indexer's prefill logits",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6",
+    "key": [
+     406,
+     99267,
+     3201,
+     1,
+     2
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6",
+    "library": "triton",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_gluon_fp8_mqa_logits_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 16463.8141,
+    "flydsl_us": 13917.433,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m256": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gluon_fp8_mqa_logits",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits(q, kv, scale, weights, ks, ke, clean_logits=<the shape's C>)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM rocm_fp8_mqa_logits -> aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits; aiter 90ee93a6 (Gluon kernel on gfx950 with Triton 3.8)",
+     "site": "vllm/v1/attention/ops/rocm_aiter_mla_sparse.py rocm_fp8_mqa_logits -> the DSA indexer's prefill logits",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6",
+    "key": [
+     406,
+     99267,
+     3201,
+     1,
+     2
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6",
+    "library": "triton",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_gluon_fp8_mqa_logits_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 284.1414,
+    "flydsl_us": 259.0896,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m64": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gluon_fp8_mqa_logits",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits(q, kv, scale, weights, ks, ke, clean_logits=<the shape's C>)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM rocm_fp8_mqa_logits -> aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits; aiter 90ee93a6 (Gluon kernel on gfx950 with Triton 3.8)",
+     "site": "vllm/v1/attention/ops/rocm_aiter_mla_sparse.py rocm_fp8_mqa_logits -> the DSA indexer's prefill logits",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6",
+    "key": [
+     406,
+     99267,
+     3201,
+     1,
+     2
+    ],
+    "level": "captured",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits",
+    "kernel": "aiter fp8_mqa_logits (Gluon _gluon_fp8_mqa_logits_kernel) at aiter 90ee93a6",
+    "library": "triton",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_gluon_fp8_mqa_logits_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 104.2848,
+    "flydsl_us": 69.3268,
+    "run": "clean-release calibration"
+   }
+  }
+ },
+ "task": "indexer.fp8.prefill.kimi-k3.1-pro"
+}

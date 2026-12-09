@@ -1,0 +1,98 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-b1-kv0": {
+   "bar": {
+    "kernel": "production",
+    "library": "flydsl",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sglang_flydsl_qsa_decode",
+    "environment": {
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.flydsl.qsa_sparse_decode.flydsl_qsa_sparse_decode(q [M, 16, 256] bf16, k/v cache fp8, req_to_token, row_req_pool_indices, topk_indices, sequence_lengths)",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1)",
+     "site": "QwenSparseAttnBackend._forward_flydsl_fused_sparse"
+    }
+   },
+   "launch": null,
+   "launch_from": null
+  },
+  "c1-b1-kv1": {
+   "bar": {
+    "kernel": "production",
+    "library": "flydsl",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sglang_flydsl_qsa_decode",
+    "environment": {
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.flydsl.qsa_sparse_decode.flydsl_qsa_sparse_decode(q [M, 16, 256] bf16, k/v cache fp8, req_to_token, row_req_pool_indices, topk_indices, sequence_lengths)",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1)",
+     "site": "QwenSparseAttnBackend._forward_flydsl_fused_sparse"
+    }
+   },
+   "launch": null,
+   "launch_from": null
+  },
+  "c1-b12-kv0": {
+   "bar": {
+    "kernel": "production",
+    "library": "flydsl",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sglang_flydsl_qsa_decode",
+    "environment": {
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.flydsl.qsa_sparse_decode.flydsl_qsa_sparse_decode(q [M, 16, 256] bf16, k/v cache fp8, req_to_token, row_req_pool_indices, topk_indices, sequence_lengths)",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1)",
+     "site": "QwenSparseAttnBackend._forward_flydsl_fused_sparse"
+    }
+   },
+   "launch": null,
+   "launch_from": null
+  },
+  "c1-b12-kv1": {
+   "bar": {
+    "kernel": "production",
+    "library": "flydsl",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sglang_flydsl_qsa_decode",
+    "environment": {
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.ops.flydsl.qsa_sparse_decode.flydsl_qsa_sparse_decode(q [M, 16, 256] bf16, k/v cache fp8, req_to_token, row_req_pool_indices, topk_indices, sequence_lengths)",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1)",
+     "site": "QwenSparseAttnBackend._forward_flydsl_fused_sparse"
+    }
+   },
+   "launch": null,
+   "launch_from": null
+  }
+ },
+ "task": "gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next"
+}

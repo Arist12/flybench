@@ -1,0 +1,342 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m120": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 144.6717,
+    "production_us": 144.8025,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "production's FlyDSL launch at this shape",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 128,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "kernel": "production's FlyDSL launch at this shape",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {
+    "b_nt": 2,
+    "block_m": 32,
+    "k_wave": 1,
+    "tile_k": 256,
+    "tile_n": 128,
+    "waves_per_eu": 2,
+    "xcd_swizzle": 0
+   },
+   "launch_from": "production",
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [
+     24,
+     2048,
+     6144,
+     65,
+     9
+    ],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   }
+  },
+  "c1-m72": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 126.5152,
+    "production_us": 127.3948,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "production's FlyDSL launch at this shape",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 128,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  },
+  "c2-m120": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 143.5974,
+    "production_us": 144.2743,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "production's FlyDSL launch at this shape",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 128,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  },
+  "c2-m24": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 83.9098,
+    "production_us": 84.0909,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "production's FlyDSL launch at this shape",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 128,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  },
+  "c2-m72": {
+   "bar": {
+    "kernel": "production's FlyDSL launch at this shape",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
+   },
+   "launch": {
+    "b_nt": 2,
+    "block_m": 32,
+    "k_wave": 1,
+    "tile_k": 256,
+    "tile_n": 128,
+    "waves_per_eu": 2,
+    "xcd_swizzle": 0
+   },
+   "launch_from": "production",
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   }
+  },
+  "c3-m120": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 144.254,
+    "production_us": 145.168,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "production's FlyDSL launch at this shape",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 128,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  },
+  "c3-m24": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 81.6151,
+    "production_us": 81.7409,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "production's FlyDSL launch at this shape",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 128,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  },
+  "c3-m72": {
+   "bar": {
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 125.2528,
+    "production_us": 125.7066,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "kernel": "flydsl_moe_stage1",
+    "key": [],
+    "level": "task",
+    "repository": "aiter",
+    "table": "the task's launch table"
+   },
+   "production_side": {
+    "bar": {
+     "kernel": "production's FlyDSL launch at this shape",
+     "library": "flydsl",
+     "set_by": "production launch",
+     "side": "launch"
+    },
+    "launch": {
+     "b_nt": 2,
+     "block_m": 32,
+     "k_wave": 1,
+     "tile_k": 256,
+     "tile_n": 128,
+     "waves_per_eu": 2,
+     "xcd_swizzle": 0
+    },
+    "launch_from": "production"
+   }
+  }
+ },
+ "task": "moe-stage1.a4w4.glm-5.3"
+}

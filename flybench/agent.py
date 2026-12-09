@@ -5,24 +5,22 @@
     /job/TASK.md          the brief (goal, contract, the timed-shape table, scoring, the tool)
     /job/SUMMARY.md       every timed shape in full: dimensions, where production serves it, the bar's times
     /job/repo/            the FlyDSL source tree with the task's starting code, one git commit; edit it
-    /job/bench/           task.py (inputs and fp64 reference), task.json (shapes, bound) and interface.md (the
+    /job/bench/           task.py (inputs and PyTorch reference), task.json (shapes, bound) and interface.md (the
                           contract), read-only copies
     /job/docs/            the agent contract and the rules
     /job/evaluate         this tool
     /job/artifacts/       what the tool writes (time runs, profiles, checks)
 
-The submission is the diff of /job/repo against its first commit (`/job/evaluate --diff`); the dispatch range D it
-claims is `dispatch.json` at the root of the task's kernel subtree, inside that diff (absent: the whole task).
+The submission is the diff of /job/repo against its first commit (`/job/evaluate --diff`); every timed shape is
+scored.
 `/job/evaluate`:
 
     (no flag)              the visible tests on your tree, then --quick
     --quick [--shape ID ...] [--repeat N]
                            each timed shape (N times) on your tree, checked against the reference (seconds)
-    --correctness          visible shapes, one shape per edge rule and random family members, every input
-                           distribution, checked against the reference (minutes); --seed N repeats a draw
-    --time [--shape ID]    the evaluator's own paired timing of your diff against the bar on the timed
-                           shapes (or the named ones) under your D, in --pairs pairs (default 3); waits up to
-                           --max-wait seconds and prints the table; a diagnostic, not a score
+    --time [--shape ID]    the evaluator's own timing of your diff against the bar on the timed shapes (or the
+                           named ones), in --pairs process pairs (default: the scoring's); waits up to --max-wait
+                           seconds and prints the table; a diagnostic, not a score
     --wait [S]             attach to the last --time run
     --history              the --time runs so far: their diffs and results
     --profile --shape ID   your kernel on one shape under rocprofv3 (kernel trace with a timeout), each kernel's time,
@@ -52,13 +50,11 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Callable, Sequence
 
-from . import attribution, brief, catalog, deliverable, dispatch, evaluate, paths, runner, sandbox, score, stats
+from . import attribution, brief, catalog, deliverable, evaluate, paths, runner, sandbox, score
 from .processes import ProcessError, ProcessOracle, ProcessWorker
 from .worker import dump_name
 
 STATE = ".flybench"
-CALL_TIMEOUT_S = 60.0
-ORACLE_TIMEOUT_S = 120.0
 PROFILE_TIMEOUT_S = 600
 PROFILE_CALLS = 20
 TIME_WAIT_S = 900
@@ -99,12 +95,21 @@ def prepare(task: catalog.Task, job: Path, *, setup: runner.Setup | None = None,
         shutil.rmtree(scratch, ignore_errors=True)
     bench = job / "bench"
     bench.mkdir(exist_ok=True)
-    for name in ("task.py", "task.json", "interface.md", "served-routing.json"):
+    for name in ("task.py", "task.json", "interface.md"):
         if (task.directory / name).is_file():
             target = bench / name
             if target.exists():
                 target.chmod(0o644)
             shutil.copy(task.directory / name, target)
+            target.chmod(0o444)
+    shared = task.directory.parent / "_shared"
+    if shared.is_dir():  # helpers task layers share (`load_shared`), beside the agent's copy of task.py
+        (bench / "_shared").mkdir(exist_ok=True)
+        for source in sorted(shared.glob("*.py")):
+            target = bench / "_shared" / source.name
+            if target.exists():
+                target.chmod(0o644)
+            shutil.copy(source, target)
             target.chmod(0o444)
     docs = job / "docs"
     docs.mkdir(exist_ok=True)
@@ -140,17 +145,6 @@ def _workspace(job: Path) -> tuple[dict, catalog.Task]:
     info = json.loads((job / STATE / "workspace.json").read_text())
     task = catalog.load_task(info["task"])
     return info, task
-
-
-def dispatch_of(job: Path, task: catalog.Task) -> dispatch.Dispatch:
-    """The dispatch range the tree declares (`dispatch.json` at the root of the kernel subtree; absent: the whole
-    task), checked as the evaluator will read it."""
-    keys = {key for shape in task.visible_shapes for key in shape.params}
-    path = job / "repo" / task.dispatch_path
-    try:
-        return dispatch.parse(json.loads(path.read_text()), keys) if path.is_file() else dispatch.Dispatch()
-    except (dispatch.DispatchError, ValueError) as exc:
-        raise AgentError(f"{path}: {exc}") from None
 
 
 @contextlib.contextmanager
@@ -196,10 +190,10 @@ def patch_of(job: Path, info: dict) -> bytes:
         return deliverable.capture(job / "repo", info["base_commit"], out, index=Path(temporary) / "index")
 
 
-# ---- correctness: --quick and --correctness -----------------------------------------------------------------------
+# ---- correctness: --quick -------------------------------------------------------------------------------------------
 
 def _shape_text(params: dict) -> str:
-    return ", ".join(f"{key}={value}" for key, value in params.items() if key not in ("routing",))
+    return ", ".join(f"{key}={value}" for key, value in params.items())
 
 
 def _processes(task: catalog.Task, table: dict, tree: Path, scratch: Path, *, profile_dir: Path | None = None,
@@ -220,25 +214,27 @@ def _processes(task: catalog.Task, table: dict, tree: Path, scratch: Path, *, pr
               "--side", "candidate", "--task", str(task.task_py), "--dump", str(dump), "--editable", editable,
               "--audit", "deny", *(["--graph"] if task.graph else [])]
     if profile_dir is not None:
-        worker = ["rocprofv3", "--kernel-trace", "--output-format", "json", "--output-directory", str(profile_dir),
+        worker = ["rocprofv3", *evaluate.PROFILER_QUIET, "--kernel-trace", "--output-format", "json",
+                  "--output-directory", str(profile_dir),
                   "--output-file", "candidate", "--", *worker]
     oracle = [paths.python(), "-P", str(runner.SCRIPTS / "oracle.py"), "--task", str(task.task_py), "--dump",
               str(dump)]
     make_worker = lambda: ProcessWorker("candidate", command=worker, env=env, cwd=scratch, shapes=table,  # noqa: E731
                                         trace_dir=profile_dir or scratch / "traces", log=scratch / "logs" / "worker.log",
-                                        compile_budget_s=task.timing["compile_budget_s"],
-                                        call_timeout_s=CALL_TIMEOUT_S)
+                                        compile_budget_s=task.settings["limits"]["compile_s"],
+                                        call_timeout_s=task.settings["limits"]["call_s"])
     oracle_env = {**env, "PYTHONPATH": os.pathsep.join(paths.extra_pythonpath())}
     make_oracle = lambda: ProcessOracle(command=oracle, env=oracle_env,  # noqa: E731
                                         cwd=scratch, shapes=table, tolerance=task.tolerance,
-                                        log=scratch / "logs" / "oracle.log", timeout_s=ORACLE_TIMEOUT_S)
+                                        log=scratch / "logs" / "oracle.log",
+                                        timeout_s=task.settings["limits"]["reference_s"])
     return make_worker, make_oracle, dump
 
 
-def check(task: catalog.Task, tree: Path, table: dict, distributions: Sequence[str], seed: int,
+def check(task: catalog.Task, tree: Path, table: dict, seed: int,
           say: Callable[[str], None] = print, repeat: int = 1) -> dict:
-    """Every shape of `table` `repeat` times per distribution on `tree` (fresh inputs each time), each call checked by
-    the evaluator's oracle; a shape whose calls disagree is FLAKY (a race shows up that way)."""
+    """Every shape of `table` `repeat` times on `tree` (fresh inputs each time), each call checked by the evaluator's
+    oracle; a shape whose calls disagree is FLAKY (a race shows up that way)."""
     scratch = Path(tempfile.mkdtemp(prefix="flybench-check-"))
     results: dict[str, dict] = {}
     worker = oracle = None
@@ -247,11 +243,12 @@ def check(task: catalog.Task, tree: Path, table: dict, distributions: Sequence[s
         make_worker, make_oracle, dump = _processes(task, table, tree, scratch)
         oracle, worker = make_oracle(), make_worker()
         for shape, params in table.items():
-            calls = [evaluate.Request(f"check:{shape}:{distribution}:0:{trial}", shape, distribution,
-                                      rng.getrandbits(63), rng.getrandbits(63), evaluate.full_limit(task, "check"))
-                     for distribution in distributions for trial in range(max(1, repeat))]
+            calls = [evaluate.Request(f"check:{shape}:0:{trial}", shape,
+                                      rng.getrandbits(63), rng.getrandbits(63), evaluate.full_limit(task, "check"),
+                                      graph=task.is_graph(shape))
+                     for trial in range(max(1, repeat))]
             try:
-                worker.prepare([shape], list(distributions))
+                worker.prepare([shape])
             except evaluate.WorkerFailed as exc:
                 for call in calls:
                     results[call.request_id] = {"ok": False, "reason": f"failed to compile: {exc}"}
@@ -267,7 +264,7 @@ def check(task: catalog.Task, tree: Path, table: dict, distributions: Sequence[s
                     (dump / "candidate" / dump_name(call.request_id)).unlink(missing_ok=True)
                     results[call.request_id] = {"ok": found.ok, "reason": found.reason, "worst": found.worst}
                 item = results[call.request_id]
-                say(f"[check] {shape} {call.distribution} ({_shape_text(params)}): "
+                say(f"[check] {shape} ({_shape_text(params)}): "
                     + (f"ok (worst element at {item.get('worst', 0):.2f} of the bound)" if item["ok"]
                        else f"FAILED: {item['reason'][:400]}"))
     except ProcessError as exc:
@@ -302,30 +299,16 @@ def quick_table(task: catalog.Task, only: Sequence[str]) -> dict:
     return {shape: params[shape] for shape in chosen}
 
 
-def correctness_table(task: catalog.Task, seed: int, only: Sequence[str]) -> dict:
-    table = {shape.shape_id: dict(shape.params) for shape in task.visible_shapes}
-    drawn = task.shape_rules.draw(random.Random(seed), task.settings["correctness"]["random_shapes"])
-    edges = len(task.shape_rules.edges)
-    table.update((f"e{i}" if i < edges else f"r{i - edges}", shape) for i, shape in enumerate(drawn))
-    if only:
-        unknown = [shape for shape in only if shape not in table]
-        if unknown:
-            raise AgentError(f"no shape {', '.join(unknown)} in this draw")
-        table = {shape: table[shape] for shape in only}
-    return table
-
-
 # ---- timing: --time / --wait ---------------------------------------------------------------------------------------
 
-def time_subset(task: catalog.Task, shapes: Sequence[str], pairs: int) -> catalog.Task:
+def time_subset(task: catalog.Task, shapes: Sequence[str], pairs: int | None) -> catalog.Task:
     chosen = list(dict.fromkeys(shapes or task.timed_shapes))
     unknown = [shape for shape in chosen if shape not in task.timed_shapes]
     if unknown:
         raise AgentError(f"--time takes timed shapes; {', '.join(unknown)} are not ({', '.join(task.timed_shapes)})")
-    if pairs < stats.MIN_PAIRS:
-        raise AgentError(f"--pairs {pairs}: the interval needs at least {stats.MIN_PAIRS} pairs")
-    return replace(task, timed_shapes=tuple(chosen), distributions=task.distributions[:1],
-                   timing={**task.timing, "pairs": pairs})
+    if pairs is not None and pairs < 1:
+        raise AgentError(f"--pairs {pairs}: at least 1 process pair")
+    return runner.with_pairs(replace(task, timed_shapes=tuple(chosen)), pairs)
 
 
 def _runs(job: Path) -> list[Path]:
@@ -336,7 +319,7 @@ def _runs(job: Path) -> list[Path]:
 
 
 def time_child(job: Path, rundir: Path) -> int:
-    """The detached --time run: the evaluator's Runner on the agent's diff, hidden shapes off, tests off."""
+    """The detached --time run: the evaluator's Runner on the agent's diff, tests off."""
     request = json.loads((rundir / "request.json").read_text())
     info, task = _workspace(job)
     part = time_subset(task, request["shapes"], request["pairs"])
@@ -345,7 +328,7 @@ def time_child(job: Path, rundir: Path) -> int:
     log = open(rundir / "log.txt", "a")
     try:
         setup = runner.Setup(scratch=scratch, tests=False)
-        the_runner = runner.Runner(part, setup, hidden_pool=False)
+        the_runner = runner.Runner(part, setup)
         with gpu_lock(job, f"--time run {rundir.name}"):
             started = time.monotonic()
             receipt, observed = the_runner.evaluate(patch, time_empty=True)
@@ -361,7 +344,7 @@ def time_child(job: Path, rundir: Path) -> int:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def start_time(job: Path, shapes: Sequence[str], pairs: int) -> Path:
+def start_time(job: Path, shapes: Sequence[str], pairs: int | None) -> Path:
     info, task = _workspace(job)
     time_subset(task, shapes, pairs)
     root = job / "artifacts" / "time"
@@ -371,8 +354,7 @@ def start_time(job: Path, shapes: Sequence[str], pairs: int) -> Path:
     rundir.mkdir()
     patch = patch_of(job, info)
     (rundir / "candidate.patch").write_bytes(patch)
-    (rundir / "request.json").write_text(json.dumps({"shapes": list(shapes), "pairs": pairs,
-                                                     "dispatch": dispatch_of(job, task).as_dict()}) + "\n")
+    (rundir / "request.json").write_text(json.dumps({"shapes": list(shapes), "pairs": pairs}) + "\n")
     with open(rundir / "log.txt", "w") as log:
         subprocess.Popen([paths.python(), "-m", "flybench.agent", "--job", str(job), "--time-child", str(rundir)],
                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
@@ -394,7 +376,7 @@ def history(job: Path, say: Callable[[str], None] = print) -> int:
         result = json.loads((rundir / "result.json").read_text()) if (rundir / "result.json").is_file() else None
         state = "running" if result is None and not (rundir / "summary.txt").is_file() else (
             result.get("verdict") if result else "failed")
-        speedup = _interval((result or {}).get("speedup"))
+        speedup = _speedup((result or {}).get("speedup"))
         say(f"run {rundir.name}: diff {hashlib.sha256(patch).hexdigest()[:10]} ({len(patch)} B), "
             f"{len(request.get('shapes') or []) or 'all'} shape(s), {request.get('pairs')} pairs: {state}, "
             f"vs bar {speedup}")
@@ -417,48 +399,38 @@ def wait_time(rundir: Path, seconds: float, say: Callable[[str], None] = print) 
     return 0
 
 
-def _interval(item: dict | None) -> str:
-    if not item:
+def _speedup(item: dict | None) -> str:
+    if not item or item.get("geomean") is None:
         return "-"
-    low, high = item["ci95"]
-    return f"{item['ratio']:.3f} [{low:.3f},{high:.3f}]"
+    return f"{item['geomean']:.3f}x"
 
 
 def render(task: catalog.Task, receipt: score.Receipt, wall_s: float) -> str:
     reference = brief.reference_times(task)
-    lines = [f"[time] {task.task_id}: {len(task.timed_shapes)} shape(s), {task.timing['pairs']} pairs, "
-             f"{wall_s:.0f} s. A diagnostic, not a score: no held-out shapes, no visible tests, fewer pairs."]
+    pairs = task.settings["timing"]["pairs"]
+    lines = [f"[time] {task.task_id}: {len(task.timed_shapes)} shape(s), {pairs} process pair(s), {wall_s:.0f} s. "
+             f"A diagnostic, not a score: no visible tests."]
     if receipt.verdict != "scored":
         lines.append(f"[time] verdict: {receipt.verdict}: {receipt.reason}")
         return "\n".join(lines)
-    lines.append(f"{'shape':<6} {'in D':<5} {'bar_us':>9} {'bar':<24} {'yours_us':>9}  {'vs bar [95% CI]':<22}")
+    lines.append(f"{'shape':<6} {'bar_us':>9} {'bar':<24} {'yours_us':>9}  {'bar/yours':>9}")
     off = []
     for row in receipt.per_shape:
-        if row.get("kind") != "timed":
-            continue
         times = row.get("t_us") or {}
         side = row.get("bar_side")
-        if not row.get("in_dispatch"):
-            lines.append(f"{row['shape']:<6} {'no':<5} outside D: the existing dispatch runs there (ratio 1, not timed)")
-            continue
         label = brief.side_label(task, row["shape"], side) if side else f"unjudged: {row.get('unjudged_reason')}"
-        lines.append(f"{row['shape']:<6} {'yes':<5} "
-                     f"{times.get(side, float('nan')) if side else float('nan'):>9.2f} {label[:24]:<24} "
-                     f"{times.get('candidate', float('nan')):>9.2f}  {_interval(row.get('vs_bar')):<22}"
-                     + ("  REGRESSED" if row.get("regressed") else ""))
+        speedup = row.get("speedup")
+        lines.append(f"{row['shape']:<6} {times.get(side, float('nan')) if side else float('nan'):>9.2f} "
+                     f"{label[:24]:<24} {times.get('candidate', float('nan')):>9.2f}  "
+                     f"{(f'{speedup:.3f}' if speedup else '-'):>9}")
         ref = (reference.get(row["shape"]) or {}).get("bar_us")
         here = times.get(side) if side else None
         if ref and here and abs(here / ref - 1.0) > NODE_GAP:
             off.append(f"{row['shape']} {here:.2f} vs {ref:.2f} us")
-    lines.append(f"[time] these shapes ({receipt.shapes_in_dispatch()} in D; ratio 1 outside D): vs bar "
-                 f"{_interval(receipt.speedup)}")
-    clears = bool(receipt.speedup and receipt.speedup["ci95"][0] > (receipt.threshold or 1.0))
-    slower = [item["shape"] for item in receipt.regressions or []]
-    verdict = ("these timed shapes CLEAR the rule" if clears and not slower else
-               "these timed shapes do NOT clear the rule")
-    lines.append(f"[time] diagnostic verdict: {verdict} (lower bound vs bar above {receipt.threshold:.4f}, no shape "
-                 f"in D significantly slower than its bar" + (f"; slower: {', '.join(slower)}" if slower else "")
-                 + "). Not a score: scoring adds the held-out shapes in D, the visible tests and more pairs.")
+    noise = brief.noise(task)
+    lines.append(f"[time] these shapes: geometric mean of bar/yours {_speedup(receipt.speedup)}"
+                 + (f" (the bar against itself reads {noise:.2%} from 1: a result within that is no gain)"
+                    if noise is not None else "") + ". Not a score: scoring times every timed shape.")
     if off:
         lines.append(f"[time] NODE CHECK: the bars run away from their reference times here on "
                      f"{len(off)} shape(s) ({'; '.join(off[:6])}); this GPU may be contended or throttled, so treat "
@@ -494,6 +466,14 @@ def isa_stats(text: str) -> list[dict]:
     return out
 
 
+def call_windows(found, harness=()):
+    """A trace's call windows: every marked window after the two fences, but not the harness's input-generation
+    windows (`found` is `attribution.windows`' list; `harness` its absolute positions)."""
+    generated = set(harness)
+    return [window for position, window in enumerate(found)
+            if position >= attribution.FENCES and position not in generated]
+
+
 def profile(job: Path, shape: str, say: Callable[[str], None] = print) -> int:
     info, task = _workspace(job)
     table = quick_table(task, [shape])
@@ -513,15 +493,15 @@ def profile(job: Path, shape: str, say: Callable[[str], None] = print) -> int:
                        "FLYDSL_RUNTIME_ENABLE_CACHE": "0"})
         worker, oracle = make_worker(), make_oracle()
         deadline = time.monotonic() + PROFILE_TIMEOUT_S
-        worker.prepare([shape], list(task.distributions[:1]))
+        worker.prepare([shape])
         ok = True
         for index in range(PROFILE_CALLS):
             if time.monotonic() > deadline:
                 say(f"[profile] stopped at the {PROFILE_TIMEOUT_S} s limit after {index} calls")
                 break
-            call = evaluate.Request(f"profile:{shape}:{task.distributions[0]}:0:{index}", shape,
-                                    task.distributions[0], rng.getrandbits(63), rng.getrandbits(63),
-                                    evaluate.full_limit(task, "check"), flush=task.flush)
+            call = evaluate.Request(f"profile:{shape}:0:{index}", shape,
+                                    rng.getrandbits(63), rng.getrandbits(63),
+                                    evaluate.full_limit(task, "check"), graph=task.is_graph(shape))
             worker.call(call)
             (found,) = oracle.check([call], ["candidate"])
             (dump / "candidate" / dump_name(call.request_id)).unlink(missing_ok=True)
@@ -537,7 +517,7 @@ def profile(job: Path, shape: str, say: Callable[[str], None] = print) -> int:
         shutil.rmtree(scratch, ignore_errors=True)
     per_kernel: dict[str, list[float]] = {}
     found, _ = attribution.windows(trace, evaluate.MARKER)
-    calls = found[2:]  # the first two windows are the worker's fences
+    calls = call_windows(found, worker.harness_windows)
     for item in trace.dispatches:
         if item.kind != "kernel" or evaluate.MARKER in item.name:
             continue
@@ -584,7 +564,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--job", type=Path, default=Path("/job"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true")
-    mode.add_argument("--correctness", action="store_true")
     mode.add_argument("--time", action="store_true")
     mode.add_argument("--wait", nargs="?", const=TIME_WAIT_S, type=float)
     mode.add_argument("--profile", action="store_true")
@@ -593,9 +572,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode.add_argument("--time-child", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--shape", nargs="+", action="extend", default=[], metavar="ID")
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--repeat", type=int, default=1, help="--quick/--correctness: calls per shape and input "
-                                                               "distribution, each on fresh inputs")
-    parser.add_argument("--pairs", type=int, default=stats.MIN_PAIRS)
+    parser.add_argument("--repeat", type=int, default=1, help="--quick: calls per shape, each on fresh inputs")
+    parser.add_argument("--pairs", type=int, help="--time: process pairs (default: the scoring's)")
     parser.add_argument("--max-wait", type=float, default=TIME_WAIT_S, help="--time: seconds to wait for the run")
     args = parser.parse_args(argv)
     job = args.job
@@ -608,10 +586,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.history:
             return history(job)
+        problem = sandbox.gpu_access_problem() if args.wait is None else None
+        if problem:
+            raise AgentError(f"no GPU: {problem}. This is the container's setup, not your code.")
+        problem = sandbox.space_problem([job, Path(tempfile.gettempdir())]) if args.wait is None else None
+        if problem:
+            raise AgentError(f"{problem}. This is the container's setup, not your code.")
         if args.time:
             rundir = start_time(job, args.shape, args.pairs)
             print(f"[time] run {rundir.name} started ({len(args.shape) or len(task.timed_shapes)} shape(s), "
-                  f"{args.pairs} pairs)")
+                  f"{args.pairs or task.settings['timing']['pairs']} process pair(s))")
             return wait_time(rundir, args.max_wait)
         if args.wait is not None:
             runs = _runs(job)
@@ -626,24 +610,20 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return profile(job, args.shape[0])
         seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
         with gpu_lock(job, "check"):
-            if args.correctness:
-                table = correctness_table(task, seed, args.shape)
-                summary = check(task, job / "repo", table, task.distributions, seed, repeat=args.repeat)
-            else:
-                tests_ok = True
-                if not args.quick:
-                    with tempfile.TemporaryDirectory() as scratch:
-                        tests = runner.run_visible_tests(task, runner.Setup(scratch=Path(scratch)), job / "repo")
-                    expected = task.tests_expect
-                    print(f"[tests] {tests} (the task expects {expected})")
-                    tests_ok = {k: tests.get(k) for k in ("passed", "skipped")} == expected and not tests.get("failed")
-                    if not tests_ok:
-                        print("[tests] VERDICT: the visible tests fail on this tree; the evaluator would refuse it")
-                table = quick_table(task, args.shape)
-                summary = check(task, job / "repo", table, task.distributions[:1], seed, repeat=args.repeat)
-        out = job / "artifacts" / ("correctness.json" if args.correctness else "quick.json")
+            tests_ok = True
+            if not args.quick:
+                with tempfile.TemporaryDirectory() as scratch:
+                    tests = runner.run_visible_tests(task, runner.Setup(scratch=Path(scratch)), job / "repo")
+                expected = task.tests_expect
+                print(f"[tests] {tests} (the task expects {expected})")
+                tests_ok = {k: tests.get(k) for k in ("passed", "skipped")} == expected and not tests.get("failed")
+                if not tests_ok:
+                    print("[tests] VERDICT: the visible tests fail on this tree; the evaluator would refuse it")
+            table = quick_table(task, args.shape)
+            summary = check(task, job / "repo", table, seed, repeat=args.repeat)
+        out = job / "artifacts" / "quick.json"
         out.write_text(json.dumps(summary, indent=1, sort_keys=True, default=str) + "\n")
-        return 1 if summary["failed"] or not (args.correctness or tests_ok) else 0
+        return 1 if summary["failed"] or not tests_ok else 0
     except (AgentError, catalog.CatalogError, runner.RunnerError) as exc:
         print(f"/job/evaluate: {exc}", file=sys.stderr)
         return 2

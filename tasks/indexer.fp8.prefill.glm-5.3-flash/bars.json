@@ -1,0 +1,242 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m288": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gluon_fp8_mqa_logits",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits(q, kv, scale, weights, ks, ke, clean_logits=<the shape's C>)",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash's k-pool, Kimi-K3.1-Pro)",
+     "read_at": "aiter 285579b6 (Gluon kernel file sha256 118caafa...)",
+     "site": "the DSA indexer's prefill logits (dsa_indexer.py, dsa_indexer_kpool.py)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 150.0308,
+    "flydsl_us": 75.3183,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "_gluon_fp8_mqa_logits_kernel",
+    "key": [
+     8192,
+     42321,
+     8192,
+     4,
+     1
+    ],
+    "level": "derived (p90 context)",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits",
+    "kernel": "_gluon_fp8_mqa_logits_kernel",
+    "library": "triton",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_gluon_fp8_mqa_logits_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gluon_fp8_mqa_logits",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits(q, kv, scale, weights, ks, ke, clean_logits=<the shape's C>)",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash's k-pool, Kimi-K3.1-Pro)",
+     "read_at": "aiter 285579b6 (Gluon kernel file sha256 118caafa...)",
+     "site": "the DSA indexer's prefill logits (dsa_indexer.py, dsa_indexer_kpool.py)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 93.814,
+    "flydsl_us": 8.5733,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "_gluon_fp8_mqa_logits_kernel",
+    "key": [
+     8192,
+     42321,
+     8192,
+     4,
+     1
+    ],
+    "level": "derived (p90 context)",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits",
+    "kernel": "_gluon_fp8_mqa_logits_kernel",
+    "library": "triton",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_gluon_fp8_mqa_logits_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gluon_fp8_mqa_logits",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits(q, kv, scale, weights, ks, ke, clean_logits=<the shape's C>)",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash's k-pool, Kimi-K3.1-Pro)",
+     "read_at": "aiter 285579b6 (Gluon kernel file sha256 118caafa...)",
+     "site": "the DSA indexer's prefill logits (dsa_indexer.py, dsa_indexer_kpool.py)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 2144.4363,
+    "flydsl_us": 1858.9286,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "_gluon_fp8_mqa_logits_kernel",
+    "key": [
+     8192,
+     42321,
+     8192,
+     4,
+     1
+    ],
+    "level": "derived (p90 context)",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits",
+    "kernel": "_gluon_fp8_mqa_logits_kernel",
+    "library": "triton",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_gluon_fp8_mqa_logits_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m96": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_gluon_fp8_mqa_logits",
+    "environment": {
+     "manifest": "327789c04ce851a1f562a610b26fc567be53ab55e8a3997cc8e1df1a41045975",
+     "name": "sglang-b28fe77a"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits(q, kv, scale, weights, ks, ke, clean_logits=<the shape's C>)",
+     "engine": "SGLang (GLM-5.3, GLM-5.3-Flash's k-pool, Kimi-K3.1-Pro)",
+     "read_at": "aiter 285579b6 (Gluon kernel file sha256 118caafa...)",
+     "site": "the DSA indexer's prefill logits (dsa_indexer.py, dsa_indexer_kpool.py)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 109.5697,
+    "flydsl_us": 28.824,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "evidence": "\"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "_gluon_fp8_mqa_logits_kernel",
+    "key": [
+     8192,
+     42321,
+     8192,
+     4,
+     1
+    ],
+    "level": "derived (p90 context)",
+    "table": "capture"
+   },
+   "production_kernel": {
+    "commit": "e7d2453f25e5aaeea72a3a40b284ba453e026624",
+    "entry": "aiter.ops.triton.attention.fp8_mqa_logits.fp8_mqa_logits",
+    "kernel": "_gluon_fp8_mqa_logits_kernel",
+    "library": "triton",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "_gluon_fp8_mqa_logits_kernel"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  }
+ },
+ "task": "indexer.fp8.prefill.glm-5.3-flash"
+}

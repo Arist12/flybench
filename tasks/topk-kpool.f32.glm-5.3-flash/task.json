@@ -1,0 +1,387 @@
+{
+ "schema": "flybench.task/1",
+ "id": "topk-kpool.f32.glm-5.3-flash",
+ "title": "GLM-5.3-Flash k-pool top-k: the 512 best pooled index keys per row, expanded to token ids",
+ "family": "topk",
+ "starter_origin": "adoption",
+ "models": [
+  "GLM-5.3-Flash"
+ ],
+ "entry": {
+  "module": "kernels.attention.kpool_topk",
+  "symbols": [
+   "compile_kpool_topk",
+   "kpool_topk"
+  ]
+ },
+ "editable": [
+  "kernels/attention/kpool_topk.py",
+  "kernels/aiter/topk/topk_per_row.py",
+  "kernels/aiter/kernels/topk/radix_topk_one_block.py",
+  "kernels/aiter/kernels/topk/topk_common.py",
+  "kernels/aiter/kernels/topk/topk_launch.py"
+ ],
+ "subtree": [
+  "kernels/attention/",
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/attention/kpool_topk.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "aiter-flydsl-topk-7a8a0a37.patch",
+   "sha256": "f0a6c40b26d5f1e0f5881a5eb7027fccfcb37e30abf7b7a47b0acee083689c62"
+  },
+  {
+   "file": "kpool-topk.patch",
+   "sha256": "90a7ec47ed931ea05a3e51a7424140fea9f0cbcfa9e7564e7c9f27f85abc64fa"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_kpool_topk.py"
+  ],
+  "expect": {
+   "passed": 3,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "f32"
+ ],
+ "tolerance": {
+  "metric": "exact",
+  "values": {
+   "__all__": {}
+  },
+  "family": "exact",
+  "base": null,
+  "level": null,
+  "ladder": [],
+  "source": "index output: exact-set check with tie handling (D11)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "t1",
+    "R": 6,
+    "B": 1,
+    "L": 144128,
+    "W": 262272,
+    "S": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "t5",
+    "R": 96,
+    "B": 16,
+    "L": 428864,
+    "W": 262272,
+    "S": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "t7",
+    "R": 12,
+    "B": 2,
+    "L": 1800,
+    "W": 262272,
+    "S": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "t2",
+    "R": 12,
+    "B": 2,
+    "L": 428864,
+    "W": 262272,
+    "S": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "t6",
+    "R": 192,
+    "B": 32,
+    "L": 428864,
+    "W": 262272,
+    "S": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "t3",
+    "R": 24,
+    "B": 4,
+    "L": 428864,
+    "W": 262272,
+    "S": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "t4",
+    "R": 48,
+    "B": 8,
+    "L": 428864,
+    "W": 262272,
+    "S": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "p1",
+    "R": 8192,
+    "O": 0,
+    "W": 2048,
+    "S": 2,
+    "dtype": "f32"
+   },
+   {
+    "id": "p6",
+    "R": 1152,
+    "O": 106960,
+    "W": 27028,
+    "S": 2,
+    "dtype": "f32"
+   },
+   {
+    "id": "p4",
+    "R": 8192,
+    "O": 122880,
+    "W": 32768,
+    "S": 2,
+    "dtype": "f32"
+   },
+   {
+    "id": "p7",
+    "R": 448,
+    "O": 144128,
+    "W": 36144,
+    "S": 2,
+    "dtype": "f32"
+   },
+   {
+    "id": "p5",
+    "R": 8192,
+    "O": 237568,
+    "W": 61440,
+    "S": 2,
+    "dtype": "f32"
+   },
+   {
+    "id": "p2",
+    "R": 8192,
+    "O": 24576,
+    "W": 8192,
+    "S": 2,
+    "dtype": "f32"
+   },
+   {
+    "id": "p3",
+    "R": 8192,
+    "O": 57344,
+    "W": 16384,
+    "S": 2,
+    "dtype": "f32"
+   }
+  ],
+  "timed": [
+   "t1",
+   "t5",
+   "t7",
+   "t2",
+   "t6",
+   "t3",
+   "t4",
+   "p1",
+   "p6",
+   "p4",
+   "p7",
+   "p5",
+   "p2",
+   "p3"
+  ],
+  "phase": {
+   "t1": "decode",
+   "t5": "decode",
+   "t7": "decode",
+   "t2": "decode",
+   "t6": "decode",
+   "t3": "decode",
+   "t4": "decode",
+   "p1": "prefill",
+   "p6": "prefill",
+   "p4": "prefill",
+   "p7": "prefill",
+   "p5": "prefill",
+   "p2": "prefill",
+   "p3": "prefill"
+  },
+  "provenance": {
+   "t1": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (TARGET_VERIFY graph; DRAFT_EXTEND_V2 graph)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "t5": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (TARGET_VERIFY graph; DRAFT_EXTEND_V2 graph)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "t7": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (TARGET_VERIFY graph; DRAFT_EXTEND_V2 graph)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "t2": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (TARGET_VERIFY graph; DRAFT_EXTEND_V2 graph)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "t6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (TARGET_VERIFY graph; DRAFT_EXTEND_V2 graph)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "t3": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (TARGET_VERIFY graph; DRAFT_EXTEND_V2 graph)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "t4": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (TARGET_VERIFY graph; DRAFT_EXTEND_V2 graph)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "p1": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (EXTEND)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "p6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (EXTEND)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "p4": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (EXTEND)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "p7": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (EXTEND)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "p5": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (EXTEND)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "p2": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (EXTEND)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ],
+   "p3": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-fp8-tp4ep4-eagle6",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp (TP4 EP4, c1-c32); capture: the deployment's AgentX TP4 EP4 trace; sites: fast_kpool_topk_transform_fused (EXTEND)",
+     "source": "rows and widths captured from the GLM-5.3-Flash TP4 EP4 serving trace; contexts derived from it"
+    }
+   ]
+  }
+ }
+}

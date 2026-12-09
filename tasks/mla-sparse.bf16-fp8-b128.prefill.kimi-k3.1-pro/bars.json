@@ -1,0 +1,120 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-chunk16384-pf0": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_flydsl_fp8ds_prefill",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-278c367-kimi-mla",
+     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe"
+    },
+    "production": {
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "call": "vllm.models.kimi_k3.amd.ops.flydsl_sparse_mla.flydsl_sparse_mla_fp8ds_fwd(q [M, 12, 576] bf16, kv [S, 1, 656], kv_indptr, kv_indices, softmax_scale, has_invalid True, out, return_lse False)",
+     "site": "vllm/models/kimi_k3/amd/mla.py sparse MLA prefill -> vllm/models/kimi_k3/amd/ops/flydsl_sparse_mla.py",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "read_at": "vLLM VLLM_ROCM_USE_AITER_FLYDSL_SPARSE_MLA=1 -> vllm/models/kimi_k3/amd/ops/flydsl_sparse_mla.py flydsl_sparse_mla_fp8ds_fwd; the vLLM 278c367 tree, FlyDSL 0.5.0",
+     "evidence": "vLLM deployment kimik3.1-fp4-mi355x-vllm-agentic-dspark at image kimi-k31-278c367: VLLM_ROCM_USE_AITER_FLYDSL_SPARSE_MLA=1 selects the FlyDSL sparse-MLA prefill; the kernel does not depend on M"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task mla-sparse.bf16-fp8-b128.prefill.kimi-k3.1-pro: callable external_sglang_hip_fp8ds_prefill / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "vLLM FlyDSL sparse_mla_fp8ds_fwd at image kimi-k31-278c367 (FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+   },
+   "production_kernel": {
+    "entry": "vllm.models.kimi_k3.amd.ops.flydsl_sparse_mla.flydsl_sparse_mla_fp8ds_fwd (FlyDSL 0.5.0)",
+    "kernel": "vLLM FlyDSL sparse_mla_fp8ds_fwd at image kimi-k31-278c367 (FlyDSL 0.5.0)",
+    "library": "flydsl",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "vLLM FlyDSL sparse_mla_fp8ds_fwd at image kimi-k31-278c367 (FlyDSL 0.5.0)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 2296.0168,
+    "flydsl_us": 2289.4652,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-chunk16384-pf1": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_vllm_flydsl_fp8ds_prefill",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-278c367-kimi-mla",
+     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe"
+    },
+    "production": {
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "call": "vllm.models.kimi_k3.amd.ops.flydsl_sparse_mla.flydsl_sparse_mla_fp8ds_fwd(q [M, 12, 576] bf16, kv [S, 1, 656], kv_indptr, kv_indices, softmax_scale, has_invalid True, out, return_lse False)",
+     "site": "vllm/models/kimi_k3/amd/mla.py sparse MLA prefill -> vllm/models/kimi_k3/amd/ops/flydsl_sparse_mla.py",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "read_at": "vLLM VLLM_ROCM_USE_AITER_FLYDSL_SPARSE_MLA=1 -> vllm/models/kimi_k3/amd/ops/flydsl_sparse_mla.py flydsl_sparse_mla_fp8ds_fwd; the vLLM 278c367 tree, FlyDSL 0.5.0",
+     "evidence": "vLLM deployment kimik3.1-fp4-mi355x-vllm-agentic-dspark at image kimi-k31-278c367: VLLM_ROCM_USE_AITER_FLYDSL_SPARSE_MLA=1 selects the FlyDSL sparse-MLA prefill; the kernel does not depend on M"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task mla-sparse.bf16-fp8-b128.prefill.kimi-k3.1-pro: callable external_sglang_hip_fp8ds_prefill / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "vLLM FlyDSL sparse_mla_fp8ds_fwd at image kimi-k31-278c367 (FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+   },
+   "production_kernel": {
+    "entry": "vllm.models.kimi_k3.amd.ops.flydsl_sparse_mla.flydsl_sparse_mla_fp8ds_fwd (FlyDSL 0.5.0)",
+    "kernel": "vLLM FlyDSL sparse_mla_fp8ds_fwd at image kimi-k31-278c367 (FlyDSL 0.5.0)",
+    "library": "flydsl",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "vLLM FlyDSL sparse_mla_fp8ds_fwd at image kimi-k31-278c367 (FlyDSL 0.5.0)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3061.4946,
+    "flydsl_us": 3059.7028,
+    "run": "clean-release calibration"
+   }
+  }
+ },
+ "task": "mla-sparse.bf16-fp8-b128.prefill.kimi-k3.1-pro"
+}

@@ -1,0 +1,238 @@
+{
+ "schema": "flybench.bars/1",
+ "task": "moe.a16w4.muse-spark-open",
+ "shapes": {
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_muse_flydsl_a16w4",
+    "environment": {
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851",
+     "name": "sglang-d231181d-muse"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "muse_moe_flydsl: align, then FlyDSL muse_moe_gemm for gate/up with SiLU and for the down projection; per-expert norm and weighted sum are another op",
+     "engine": "SGLang d231181d (InferenceX agentic Muse Spark Open MI355X image), TP4 EP4",
+     "kernel": "muse_moe_flydsl (FlyDSL muse_moe_gemm gate/up and down)",
+     "library": "flydsl",
+     "read_at": "rocm_muse_spark/muse_moe_flydsl.py:197-415; aiter ops/flydsl/muse_moe_gemm.py",
+     "repository": "sglang",
+     "site": "SGLang MUSE_MOE_BACKEND=flydsl -> muse_moe_flydsl"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "call": "muse_moe_flydsl: align, then FlyDSL muse_moe_gemm for gate/up with SiLU and for the down projection; per-expert norm and weighted sum are another op",
+    "engine": "SGLang d231181d (InferenceX agentic Muse Spark Open MI355X image), TP4 EP4",
+    "kernel": "muse_moe_flydsl (FlyDSL muse_moe_gemm gate/up and down)",
+    "library": "flydsl",
+    "read_at": "rocm_muse_spark/muse_moe_flydsl.py:197-415; aiter ops/flydsl/muse_moe_gemm.py",
+    "repository": "sglang",
+    "site": "SGLang MUSE_MOE_BACKEND=flydsl -> muse_moe_flydsl"
+   },
+   "production_kernel": {
+    "commit": "aiter 4ad99832",
+    "entry": "muse_moe_flydsl -> launch_muse_moe_gemm",
+    "kernel": "muse_moe_gemm (FlyDSL, image aiter 4ad99832 on FlyDSL 0.3.2)",
+    "library": "flydsl",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "muse_moe_gemm (FlyDSL, image aiter 4ad99832 on FlyDSL 0.3.2)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 478.6969,
+    "flydsl_us": 405.3984,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m224": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_muse_flydsl_a16w4",
+    "environment": {
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851",
+     "name": "sglang-d231181d-muse"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "muse_moe_flydsl: align, then FlyDSL muse_moe_gemm for gate/up with SiLU and for the down projection; per-expert norm and weighted sum are another op",
+     "engine": "SGLang d231181d (InferenceX agentic Muse Spark Open MI355X image), TP4 EP4",
+     "kernel": "muse_moe_flydsl (FlyDSL muse_moe_gemm gate/up and down)",
+     "library": "flydsl",
+     "read_at": "rocm_muse_spark/muse_moe_flydsl.py:197-415; aiter ops/flydsl/muse_moe_gemm.py",
+     "repository": "sglang",
+     "site": "SGLang MUSE_MOE_BACKEND=flydsl -> muse_moe_flydsl"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "call": "muse_moe_flydsl: align, then FlyDSL muse_moe_gemm for gate/up with SiLU and for the down projection; per-expert norm and weighted sum are another op",
+    "engine": "SGLang d231181d (InferenceX agentic Muse Spark Open MI355X image), TP4 EP4",
+    "kernel": "muse_moe_flydsl (FlyDSL muse_moe_gemm gate/up and down)",
+    "library": "flydsl",
+    "read_at": "rocm_muse_spark/muse_moe_flydsl.py:197-415; aiter ops/flydsl/muse_moe_gemm.py",
+    "repository": "sglang",
+    "site": "SGLang MUSE_MOE_BACKEND=flydsl -> muse_moe_flydsl"
+   },
+   "production_kernel": {
+    "commit": "aiter 4ad99832",
+    "entry": "muse_moe_flydsl -> launch_muse_moe_gemm",
+    "kernel": "muse_moe_gemm (FlyDSL, image aiter 4ad99832 on FlyDSL 0.3.2)",
+    "library": "flydsl",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "muse_moe_gemm (FlyDSL, image aiter 4ad99832 on FlyDSL 0.3.2)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 118.1094,
+    "flydsl_us": 105.2055,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m288": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_muse_flydsl_a16w4",
+    "environment": {
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851",
+     "name": "sglang-d231181d-muse"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "muse_moe_flydsl: align, then FlyDSL muse_moe_gemm for gate/up with SiLU and for the down projection; per-expert norm and weighted sum are another op",
+     "engine": "SGLang d231181d (InferenceX agentic Muse Spark Open MI355X image), TP4 EP4",
+     "kernel": "muse_moe_flydsl (FlyDSL muse_moe_gemm gate/up and down)",
+     "library": "flydsl",
+     "read_at": "rocm_muse_spark/muse_moe_flydsl.py:197-415; aiter ops/flydsl/muse_moe_gemm.py",
+     "repository": "sglang",
+     "site": "SGLang MUSE_MOE_BACKEND=flydsl -> muse_moe_flydsl"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "call": "muse_moe_flydsl: align, then FlyDSL muse_moe_gemm for gate/up with SiLU and for the down projection; per-expert norm and weighted sum are another op",
+    "engine": "SGLang d231181d (InferenceX agentic Muse Spark Open MI355X image), TP4 EP4",
+    "kernel": "muse_moe_flydsl (FlyDSL muse_moe_gemm gate/up and down)",
+    "library": "flydsl",
+    "read_at": "rocm_muse_spark/muse_moe_flydsl.py:197-415; aiter ops/flydsl/muse_moe_gemm.py",
+    "repository": "sglang",
+    "site": "SGLang MUSE_MOE_BACKEND=flydsl -> muse_moe_flydsl"
+   },
+   "production_kernel": {
+    "commit": "aiter 4ad99832",
+    "entry": "muse_moe_flydsl -> launch_muse_moe_gemm",
+    "kernel": "muse_moe_gemm (FlyDSL, image aiter 4ad99832 on FlyDSL 0.3.2)",
+    "library": "flydsl",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "muse_moe_gemm (FlyDSL, image aiter 4ad99832 on FlyDSL 0.3.2)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 124.1683,
+    "flydsl_us": 109.1671,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m464": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_muse_flydsl_a16w4",
+    "environment": {
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851",
+     "name": "sglang-d231181d-muse"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "muse_moe_flydsl: align, then FlyDSL muse_moe_gemm for gate/up with SiLU and for the down projection; per-expert norm and weighted sum are another op",
+     "engine": "SGLang d231181d (InferenceX agentic Muse Spark Open MI355X image), TP4 EP4",
+     "kernel": "muse_moe_flydsl (FlyDSL muse_moe_gemm gate/up and down)",
+     "library": "flydsl",
+     "read_at": "rocm_muse_spark/muse_moe_flydsl.py:197-415; aiter ops/flydsl/muse_moe_gemm.py",
+     "repository": "sglang",
+     "site": "SGLang MUSE_MOE_BACKEND=flydsl -> muse_moe_flydsl"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "call": "muse_moe_flydsl: align, then FlyDSL muse_moe_gemm for gate/up with SiLU and for the down projection; per-expert norm and weighted sum are another op",
+    "engine": "SGLang d231181d (InferenceX agentic Muse Spark Open MI355X image), TP4 EP4",
+    "kernel": "muse_moe_flydsl (FlyDSL muse_moe_gemm gate/up and down)",
+    "library": "flydsl",
+    "read_at": "rocm_muse_spark/muse_moe_flydsl.py:197-415; aiter ops/flydsl/muse_moe_gemm.py",
+    "repository": "sglang",
+    "site": "SGLang MUSE_MOE_BACKEND=flydsl -> muse_moe_flydsl"
+   },
+   "production_kernel": {
+    "commit": "aiter 4ad99832",
+    "entry": "muse_moe_flydsl -> launch_muse_moe_gemm",
+    "kernel": "muse_moe_gemm (FlyDSL, image aiter 4ad99832 on FlyDSL 0.3.2)",
+    "library": "flydsl",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "muse_moe_gemm (FlyDSL, image aiter 4ad99832 on FlyDSL 0.3.2)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 132.5862,
+    "flydsl_us": 117.3511,
+    "run": "clean-release calibration"
+   }
+  }
+ }
+}

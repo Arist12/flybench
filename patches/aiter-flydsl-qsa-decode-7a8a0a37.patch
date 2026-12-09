@@ -1,0 +1,51 @@
+Stock patch: aiter-flydsl-qsa-decode-7a8a0a37
+Change: two changes to aiter's QSA sparse decode entry, which aiter-flydsl-7a8a0a37.patch carries (kernels/aiter/qsa_sparse_decode.py): an optional `out=` argument, so the call writes into it instead of allocating a new tensor, as the bench's in-place contract needs; and the bench entry `compile_qsa_sparse_decode(num_splits)`, which returns the launcher (functools.partial of the entry) the bench calls.
+Taken from aiter commit 7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd into FlyDSL's tree on top of aiter-flydsl-7a8a0a37.patch.
+Files: 1 (aiter path, git blob at the commit, path in this tree)
+ aiter/ops/flydsl/qsa_sparse_decode.py 9585b883eaa9323072217559073c4da7e7526168 kernels/aiter/qsa_sparse_decode.py
+
+diff --git a/kernels/aiter/qsa_sparse_decode.py b/kernels/aiter/qsa_sparse_decode.py
+index 9585b883eaa9323072217559073c4da7e7526168..e5ecdaa3c8d534a29f1307b04fda4e1b762ee7c0 100644
+--- a/kernels/aiter/qsa_sparse_decode.py
++++ b/kernels/aiter/qsa_sparse_decode.py
+@@ -130,6 +130,7 @@ def flydsl_qsa_sparse_decode(
+     *,
+     num_splits: int,
+     workspace: tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None = None,
++    out: torch.Tensor | None = None,
+ ) -> torch.Tensor:
+     """Sparse attention of each query row over its selected KV pool tokens.
+ 
+@@ -140,7 +141,8 @@ def flydsl_qsa_sparse_decode(
+     ``req_to_token[row_req_pool_indices[row], pos]``. ``workspace``: flat f32
+     ``(part_m, part_l, part_o)`` holding at least ``rows * num_q_heads * splits``
+     (times 256 for ``part_o``) entries, needed only when ``num_splits > 1``;
+-    allocated here when omitted. Returns ``[rows, num_q_heads, 256]`` bf16.
++    allocated here when omitted. Returns ``[rows, num_q_heads, 256]`` bf16, written into ``out`` when given
++    (contiguous, q's shape and dtype; flybench port: the only change besides the imports).
+     """
+     if not can_use_flydsl_qsa_sparse_decode(q, k_cache, v_cache):
+         raise ValueError("unsupported operands for the gfx950 QSA sparse decode")
+@@ -173,7 +175,10 @@ def flydsl_qsa_sparse_decode(
+     _check_index_tensor("row_req_pool_indices", row_req_pool_indices, rows)
+     _check_index_tensor("seq_lens", seq_lens, rows)
+ 
+-    out = torch.empty_like(q)
++    if out is None:
++        out = torch.empty_like(q)
++    elif out.shape != q.shape or out.dtype != q.dtype or not out.is_contiguous() or out.device != q.device:
++        raise ValueError("`out` must be a contiguous tensor of q's shape, dtype and device.")
+     topk = indices.shape[1]
+     if rows == 0 or topk == 0:
+         # No selected tokens: the same zeros the kernel writes for an empty row.
+@@ -256,3 +261,10 @@ def flydsl_qsa_sparse_decode(
+                 stream,
+             )
+     return out
++
++
++def compile_qsa_sparse_decode(num_splits: int):
++    """flybench entry: a launcher for `flydsl_qsa_sparse_decode` at `num_splits`, called as `launch(q, k_cache,
++    v_cache, req_to_token, row_req_pool_indices, indices, seq_lens, softmax_scale, out=out)` (the FlyDSL kernels
++    compile on its first call)."""
++    return functools.partial(flydsl_qsa_sparse_decode, num_splits=num_splits)

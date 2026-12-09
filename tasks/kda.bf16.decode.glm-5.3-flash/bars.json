@@ -1,0 +1,171 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m288": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kda_verify",
+    "environment": {
+     "manifest": "75c359f50ce2dfb5b061bea301483833e685f94fb8f9d5ae732520e602ca2745",
+     "name": "sglang-1438dd8b"
+    },
+    "kwargs": {
+     "vendor": "sgl_1438dd8b"
+    },
+    "library": "triton",
+    "production": {
+     "call": "kda_verify(...) at the SGLang 1438dd8b image pin",
+     "engine": "SGLang GLM-5.3-Flash TP4 EP4",
+     "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)",
+     "key": [
+      6,
+      16,
+      288
+     ],
+     "level": "code",
+     "library": "triton",
+     "repository": "sglang",
+     "table": "code"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 393.6212,
+    "flydsl_us": 382.7656,
+    "run": "release calibration"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kda_verify",
+    "environment": {
+     "manifest": "75c359f50ce2dfb5b061bea301483833e685f94fb8f9d5ae732520e602ca2745",
+     "name": "sglang-1438dd8b"
+    },
+    "kwargs": {
+     "vendor": "sgl_1438dd8b"
+    },
+    "library": "triton",
+    "production": {
+     "call": "kda_verify(...) at the SGLang 1438dd8b image pin",
+     "engine": "SGLang GLM-5.3-Flash TP4 EP4",
+     "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)",
+     "key": [
+      6,
+      16,
+      6
+     ],
+     "level": "code",
+     "library": "triton",
+     "repository": "sglang",
+     "table": "code"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 30.019,
+    "flydsl_us": 26.9973,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m96": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_kda_verify",
+    "environment": {
+     "manifest": "75c359f50ce2dfb5b061bea301483833e685f94fb8f9d5ae732520e602ca2745",
+     "name": "sglang-1438dd8b"
+    },
+    "kwargs": {
+     "vendor": "sgl_1438dd8b"
+    },
+    "library": "triton",
+    "production": {
+     "call": "kda_verify(...) at the SGLang 1438dd8b image pin",
+     "engine": "SGLang GLM-5.3-Flash TP4 EP4",
+     "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)",
+     "key": [
+      6,
+      16,
+      96
+     ],
+     "level": "code",
+     "library": "triton",
+     "repository": "sglang",
+     "table": "code"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "SGLang KDA verify (fused conv+recurrence / conv update + fused_sigmoid_gating)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 148.7797,
+    "flydsl_us": 148.3408,
+    "run": "clean-release calibration"
+   }
+  }
+ },
+ "task": "kda.bf16.decode.glm-5.3-flash"
+}

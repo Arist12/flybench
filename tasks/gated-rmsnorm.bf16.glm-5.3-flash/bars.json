@@ -1,0 +1,202 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m288": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_fla_gated_norm",
+    "environment": {
+     "manifest": "9b2c6e5f7bd69285526b1c7957a5a5e2f0d61e958ef75d44dd3c0ec0fd48eb09",
+     "name": "hcnorm-sglang-1438dd8b-ops"
+    },
+    "kwargs": {
+     "vendor": "sgl_1438dd8b"
+    },
+    "library": "triton",
+    "production": {
+     "call": "Glm5NextLinearAttention.forward -> self.o_norm(core_attn_out, norm_gate) -> FusedRMSNormGated.forward -> rms_norm_gated(x, g, w, None, 'sigmoid', eps=1e-5)",
+     "engine": "sglang baa9befa (InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp TP4 EP4 (EAGLE 6 drafts))",
+     "site": "srt/models/glm5_next.py:568-570,676-677 (norm_gate = g_proj_states.unflatten, the fused fg_b projection's output: contiguous)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "baa9befa",
+    "entry": "Glm5NextLinearAttention.forward -> self.o_norm(core_attn_out, norm_gate) -> FusedRMSNormGated.forward -> rms_norm_gated(x, g, w, None, 'sigmoid', eps=1e-5)",
+    "image": "lmsysorg/sglang@sha256:1438dd8b",
+    "kernel": "Triton layer_norm_gated_fwd_kernel (fla fused_norm_gate)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton layer_norm_gated_fwd_kernel (fla fused_norm_gate)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.9689,
+    "flydsl_us": 3.6545,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_fla_gated_norm",
+    "environment": {
+     "manifest": "9b2c6e5f7bd69285526b1c7957a5a5e2f0d61e958ef75d44dd3c0ec0fd48eb09",
+     "name": "hcnorm-sglang-1438dd8b-ops"
+    },
+    "kwargs": {
+     "vendor": "sgl_1438dd8b"
+    },
+    "library": "triton",
+    "production": {
+     "call": "Glm5NextLinearAttention.forward -> self.o_norm(core_attn_out, norm_gate) -> FusedRMSNormGated.forward -> rms_norm_gated(x, g, w, None, 'sigmoid', eps=1e-5)",
+     "engine": "sglang baa9befa (InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp TP4 EP4 (EAGLE 6 drafts))",
+     "site": "srt/models/glm5_next.py:568-570,676-677 (norm_gate = g_proj_states.unflatten, the fused fg_b projection's output: contiguous)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "baa9befa",
+    "entry": "Glm5NextLinearAttention.forward -> self.o_norm(core_attn_out, norm_gate) -> FusedRMSNormGated.forward -> rms_norm_gated(x, g, w, None, 'sigmoid', eps=1e-5)",
+    "image": "lmsysorg/sglang@sha256:1438dd8b",
+    "kernel": "Triton layer_norm_gated_fwd_kernel (fla fused_norm_gate)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton layer_norm_gated_fwd_kernel (fla fused_norm_gate)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.6061,
+    "flydsl_us": 3.543,
+    "run": "release calibration"
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_fla_gated_norm",
+    "environment": {
+     "manifest": "9b2c6e5f7bd69285526b1c7957a5a5e2f0d61e958ef75d44dd3c0ec0fd48eb09",
+     "name": "hcnorm-sglang-1438dd8b-ops"
+    },
+    "kwargs": {
+     "vendor": "sgl_1438dd8b"
+    },
+    "library": "triton",
+    "production": {
+     "call": "Glm5NextLinearAttention.forward -> self.o_norm(core_attn_out, norm_gate) -> FusedRMSNormGated.forward -> rms_norm_gated(x, g, w, None, 'sigmoid', eps=1e-5)",
+     "engine": "sglang baa9befa (InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp TP4 EP4 (EAGLE 6 drafts))",
+     "site": "srt/models/glm5_next.py:568-570,676-677 (norm_gate = g_proj_states.unflatten, the fused fg_b projection's output: contiguous)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "baa9befa",
+    "entry": "Glm5NextLinearAttention.forward -> self.o_norm(core_attn_out, norm_gate) -> FusedRMSNormGated.forward -> rms_norm_gated(x, g, w, None, 'sigmoid', eps=1e-5)",
+    "image": "lmsysorg/sglang@sha256:1438dd8b",
+    "kernel": "Triton layer_norm_gated_fwd_kernel (fla fused_norm_gate)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton layer_norm_gated_fwd_kernel (fla fused_norm_gate)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 23.9672,
+    "flydsl_us": 15.7467,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m96": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_fla_gated_norm",
+    "environment": {
+     "manifest": "9b2c6e5f7bd69285526b1c7957a5a5e2f0d61e958ef75d44dd3c0ec0fd48eb09",
+     "name": "hcnorm-sglang-1438dd8b-ops"
+    },
+    "kwargs": {
+     "vendor": "sgl_1438dd8b"
+    },
+    "library": "triton",
+    "production": {
+     "call": "Glm5NextLinearAttention.forward -> self.o_norm(core_attn_out, norm_gate) -> FusedRMSNormGated.forward -> rms_norm_gated(x, g, w, None, 'sigmoid', eps=1e-5)",
+     "engine": "sglang baa9befa (InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp TP4 EP4 (EAGLE 6 drafts))",
+     "site": "srt/models/glm5_next.py:568-570,676-677 (norm_gate = g_proj_states.unflatten, the fused fg_b projection's output: contiguous)"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "commit": "baa9befa",
+    "entry": "Glm5NextLinearAttention.forward -> self.o_norm(core_attn_out, norm_gate) -> FusedRMSNormGated.forward -> rms_norm_gated(x, g, w, None, 'sigmoid', eps=1e-5)",
+    "image": "lmsysorg/sglang@sha256:1438dd8b",
+    "kernel": "Triton layer_norm_gated_fwd_kernel (fla fused_norm_gate)",
+    "library": "triton",
+    "repository": "sglang"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "Triton layer_norm_gated_fwd_kernel (fla fused_norm_gate)"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 3.7536,
+    "flydsl_us": 3.6265,
+    "run": "release calibration"
+   }
+  }
+ },
+ "task": "gated-rmsnorm.bf16.glm-5.3-flash"
+}

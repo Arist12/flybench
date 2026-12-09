@@ -1,0 +1,180 @@
+{
+ "schema": "flybench.task/1",
+ "id": "topk.f32.prefill.deepseek-v4.1-flash",
+ "title": "Sparse-attention indexer top-k per row over fp32 logits",
+ "family": "attention",
+ "starter_origin": "upstream",
+ "models": [
+  "DeepSeek-V4.1-Flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.topk.topk_per_row",
+  "symbols": [
+   "flydsl_radix_topk_one_block",
+   "_decode_with_backend",
+   "is_flydsl_top_k_per_row_decode_supported"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/topk/topk_per_row.py",
+  "kernels/aiter/topk/row_lens.py",
+  "kernels/aiter/_deps/ops/topk_decode_gate.py",
+  "kernels/aiter/kernels/topk/radix_topk_one_block.py",
+  "kernels/aiter/kernels/topk/topk_per_row_decode.py",
+  "kernels/aiter/kernels/topk/topk_per_row_decode_persistent.py",
+  "kernels/aiter/kernels/topk/topk_per_row_decode_adaptive.py",
+  "kernels/aiter/kernels/topk/topk_common.py",
+  "kernels/aiter/kernels/topk/topk_launch.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/topk/topk_per_row.py",
+  "kernels/aiter/topk/row_lens.py",
+  "kernels/aiter/_deps/ops/topk_decode_gate.py",
+  "kernels/aiter/kernels/topk/radix_topk_one_block.py",
+  "kernels/aiter/kernels/topk/topk_per_row_decode.py",
+  "kernels/aiter/kernels/topk/topk_per_row_decode_persistent.py",
+  "kernels/aiter/kernels/topk/topk_per_row_decode_adaptive.py",
+  "kernels/aiter/kernels/topk/topk_common.py",
+  "kernels/aiter/kernels/topk/topk_launch.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "aiter-flydsl-topk-7a8a0a37.patch",
+   "sha256": "f0a6c40b26d5f1e0f5881a5eb7027fccfcb37e30abf7b7a47b0acee083689c62"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_topk_per_row_prefill.py"
+  ],
+  "expect": {
+   "passed": 6,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_topk.py"
+  }
+ },
+ "dtypes": [
+  "f32"
+ ],
+ "tolerance": {
+  "metric": "exact",
+  "values": {
+   "__all__": {}
+  },
+  "family": "exact",
+  "base": null,
+  "level": null,
+  "ladder": [],
+  "source": "index output: exact-set check with tie handling (D11)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m1536",
+    "R": 1536,
+    "W": 142016,
+    "K": 512,
+    "E": 2,
+    "P": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "c1-m3072",
+    "R": 3072,
+    "W": 142016,
+    "K": 512,
+    "E": 2,
+    "P": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "c1-m6144",
+    "R": 6144,
+    "W": 142016,
+    "K": 512,
+    "E": 2,
+    "P": 1,
+    "dtype": "f32"
+   },
+   {
+    "id": "c1-m16384",
+    "R": 16384,
+    "W": 142016,
+    "K": 512,
+    "E": 2,
+    "P": 1,
+    "dtype": "f32"
+   }
+  ],
+  "timed": [
+   "c1-m1536",
+   "c1-m3072",
+   "c1-m6144",
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m1536": "prefill",
+   "c1-m3072": "prefill",
+   "c1-m6144": "prefill",
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m1536": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m3072": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m6144": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ]
+  }
+ }
+}

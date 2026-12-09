@@ -1,0 +1,75 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-chunk8192-pf0": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_sglang_tilelang_sparse",
+    "library": "tilelang",
+    "environment": {
+     "name": "sglang-1438dd8b-tilelang",
+     "manifest": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea"
+    },
+    "production": {
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, tilelang prefill backend)",
+     "call": "tilelang_sparse_fwd(q, kv_cache, page_table_1, sm_scale 1/16, d_v 512)",
+     "site": "DeepseekSparseAttnBackend._forward_tilelang"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "coverage task mla-sparse.fp8.prefill.glm-5.3-flash: callable external_sglang_tilelang_sparse / kernel 'TileLang sparse_mla_fwd_decode_partial_fp8 + sparse_mla_fwd_decode_combine (q cast to fp8 inside the call)'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "TileLang sparse_mla_fwd_decode_partial_fp8 + sparse_mla_fwd_decode_combine (q cast to fp8 inside the call)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DeepseekSparseAttnBackend.forward_extend (extend) -> _forward_tilelang -> sglang.kernels.ops.attention.dsa.tilelang_kernel.tilelang_sparse_fwd",
+    "kernel": "TileLang sparse_mla_fwd_decode_partial_fp8 + sparse_mla_fwd_decode_combine (q cast to fp8 inside the call)",
+    "library": "tilelang"
+   },
+   "excluded": "production's side (external) runs and fails at the D11 ladder's top level 1e-1 (worst 1.52 x the bound, 5 of 67,108,864 output elements on the calibration seed; 1.00 x on 1 element in the correctness run); the starting code stands"
+  },
+  "c1-chunk8192-pf1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "tilelang",
+    "kernel": "TileLang sparse_mla_fwd_decode_partial_fp8 + sparse_mla_fwd_decode_combine (q cast to fp8 inside the call)"
+   },
+   "external": {
+    "callable": "external_sglang_tilelang_sparse",
+    "library": "tilelang",
+    "environment": {
+     "name": "sglang-1438dd8b-tilelang",
+     "manifest": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea"
+    },
+    "production": {
+     "engine": "SGLang 0.5.22 (GLM-5.3-Flash FP8, InferenceX AgentX TP4 EP4, tilelang prefill backend)",
+     "call": "tilelang_sparse_fwd(q, kv_cache, page_table_1, sm_scale 1/16, d_v 512)",
+     "site": "DeepseekSparseAttnBackend._forward_tilelang"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "evidence": "coverage task mla-sparse.fp8.prefill.glm-5.3-flash: callable external_sglang_tilelang_sparse / kernel 'TileLang sparse_mla_fwd_decode_partial_fp8 + sparse_mla_fwd_decode_combine (q cast to fp8 inside the call)'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "TileLang sparse_mla_fwd_decode_partial_fp8 + sparse_mla_fwd_decode_combine (q cast to fp8 inside the call)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "DeepseekSparseAttnBackend.forward_extend (extend) -> _forward_tilelang -> sglang.kernels.ops.attention.dsa.tilelang_kernel.tilelang_sparse_fwd",
+    "kernel": "TileLang sparse_mla_fwd_decode_partial_fp8 + sparse_mla_fwd_decode_combine (q cast to fp8 inside the call)",
+    "library": "tilelang"
+   }
+  }
+ },
+ "task": "mla-sparse.fp8.prefill.glm-5.3-flash"
+}

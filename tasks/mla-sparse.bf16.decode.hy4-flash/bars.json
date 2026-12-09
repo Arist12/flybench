@@ -1,0 +1,282 @@
+{
+ "schema": "flybench.bars/1",
+ "task": "mla-sparse.bf16.decode.hy4-flash",
+ "shapes": {
+  "c1_m6_kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c1_m6_kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c1_m12_kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c1_m12_kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c1_m24_kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c1_m24_kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c2_m6_kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c2_m6_kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c2_m12_kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c2_m12_kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c2_m24_kv0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  },
+  "c2_m24_kv1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "production"
+   },
+   "launch": null,
+   "launch_from": null,
+   "external": {
+    "callable": "external_vllm_sparse_mla_bf16",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-656af39d-dsv4",
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5; image vllm/vllm-openai-rocm nightly-c2cc003c5 @sha256:1dd7481d)",
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M,H,576] bf16, kv [S,1,1,576] bf16, kv_indptr, kv_indices, 0.0625, attn_sink [H] f32, dot_precision='bf16', kv_lora_rank=512, qk_rope_head_dim=64, out [M,H,512] bf16, return_lse=False)",
+     "site": "language_model.model.layers.*.self_attn.attn (Hy4-flash HYV4DFly decode, all 42 layers)"
+    }
+   }
+  }
+ }
+}

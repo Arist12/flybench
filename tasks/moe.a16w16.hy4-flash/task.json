@@ -1,0 +1,186 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe.a16w16.hy4-flash",
+ "title": "MoE routed experts (bf16 tokens, bf16 experts) at Hy4-flash TP8",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "Hy4-flash"
+ ],
+ "entry": {
+  "module": "kernels.moe.moe_2stage_a16wmix.gemm1",
+  "symbols": [
+   "compile_gemm1_a16w4_port",
+   "compile_gemm2_a16w4_port"
+  ],
+  "call": "builder"
+ },
+ "editable": [
+  "kernels/moe/moe_2stage_a16wmix/gemm1.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm2.py",
+  "kernels/moe/moe_2stage_a16wmix/utils.py"
+ ],
+ "subtree": [
+  "kernels/moe/moe_2stage_a16wmix/"
+ ],
+ "source_files": [
+  "kernels/moe/moe_2stage_a16wmix/gemm1.py",
+  "kernels/moe/moe_2stage_a16wmix/gemm2.py",
+  "kernels/moe/moe_2stage_a16wmix/utils.py",
+  "kernels/common/tensor_shim.py",
+  "kernels/common/act.py"
+ ],
+ "stock_patches": [],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_moe_a16w16_hy4.py"
+  ],
+  "expect": {
+   "passed": 1,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "task.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.05
+  },
+  "family": "moe_bf16",
+  "base": 0.01,
+  "level": 0.05,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "moe 2025 (GPU MODE AMD): bf16/a16 MoE, rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.05 (D11: at 1e-2 both sides read 1.11-1.15 of the bound; at 2e-2 a timed c1-m8192 seed missed 1 of 12,582,912 elements; the 5e-2 rung passes every shape, production and starter)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m6",
+    "M": 6,
+    "E": 512,
+    "TOPK": 16,
+    "K": 1536,
+    "N": 192,
+    "N_PAD": 256,
+    "block_m": 32,
+    "dtype": "bf16",
+    "act": "silu"
+   },
+   {
+    "id": "c1-m12",
+    "M": 12,
+    "E": 512,
+    "TOPK": 16,
+    "K": 1536,
+    "N": 192,
+    "N_PAD": 256,
+    "block_m": 32,
+    "dtype": "bf16",
+    "act": "silu"
+   },
+   {
+    "id": "c1-m24",
+    "M": 24,
+    "E": 512,
+    "TOPK": 16,
+    "K": 1536,
+    "N": 192,
+    "N_PAD": 256,
+    "block_m": 32,
+    "dtype": "bf16",
+    "act": "silu"
+   },
+   {
+    "id": "c1-m8192",
+    "M": 8192,
+    "E": 512,
+    "TOPK": 16,
+    "K": 1536,
+    "N": 192,
+    "N_PAD": 256,
+    "block_m": 32,
+    "dtype": "bf16",
+    "act": "silu"
+   }
+  ],
+  "timed": [
+   "c1-m6",
+   "c1-m12",
+   "c1-m24",
+   "c1-m8192"
+  ],
+  "phase": {
+   "c1-m6": "decode",
+   "c1-m12": "decode",
+   "c1-m24": "decode",
+   "c1-m8192": "prefill"
+  },
+  "provenance": {
+   "c1-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5) | run None commit None (2026-11-25)  | engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100 | image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 | launch: vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5} | capture: the deployment's vLLM TP8 trace",
+     "deployment": "vllm-tp8-dfly5",
+     "derivation": "deployment tier 3, the engine's own recipe (InferenceX snapshot 2026-12-07T20:08Z): M = 6 (1 request x DFly width 6), 12 (geometric midpoint of 6 and the graph cap 24), 24 (graph cap), 8192 (chunked-prefill rounded up); per-rank call at TP8: routed hidden K = routed_expert_hidden_size 1536, inter N = moe_intermediate_size 1536 / TP8 = 192, E = 512, top-16, routed_scaling_factor 3.998; capture Hy4-flash.vllm.tp8.json",
+     "phase": "decode"
+    }
+   ],
+   "c1-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5) | run None commit None (2026-11-25)  | engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100 | image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 | launch: vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5} | capture: the deployment's vLLM TP8 trace",
+     "deployment": "vllm-tp8-dfly5",
+     "derivation": "deployment tier 3, the engine's own recipe (InferenceX snapshot 2026-12-07T20:08Z): M = 6 (1 request x DFly width 6), 12 (geometric midpoint of 6 and the graph cap 24), 24 (graph cap), 8192 (chunked-prefill rounded up); per-rank call at TP8: routed hidden K = routed_expert_hidden_size 1536, inter N = moe_intermediate_size 1536 / TP8 = 192, E = 512, top-16, routed_scaling_factor 3.998; capture Hy4-flash.vllm.tp8.json",
+     "phase": "decode"
+    }
+   ],
+   "c1-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5) | run None commit None (2026-11-25)  | engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100 | image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 | launch: vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5} | capture: the deployment's vLLM TP8 trace",
+     "deployment": "vllm-tp8-dfly5",
+     "derivation": "deployment tier 3, the engine's own recipe (InferenceX snapshot 2026-12-07T20:08Z): M = 6 (1 request x DFly width 6), 12 (geometric midpoint of 6 and the graph cap 24), 24 (graph cap), 8192 (chunked-prefill rounded up); per-rank call at TP8: routed hidden K = routed_expert_hidden_size 1536, inter N = moe_intermediate_size 1536 / TP8 = 192, E = 512, top-16, routed_scaling_factor 3.998; capture Hy4-flash.vllm.tp8.json",
+     "phase": "decode"
+    }
+   ],
+   "c1-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5) | run None commit None (2026-11-25)  | engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100 | image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 | launch: vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5} | capture: the deployment's vLLM TP8 trace",
+     "deployment": "vllm-tp8-dfly5",
+     "derivation": "deployment tier 3, the engine's own recipe (InferenceX snapshot 2026-12-07T20:08Z): M = 6 (1 request x DFly width 6), 12 (geometric midpoint of 6 and the graph cap 24), 24 (graph cap), 8192 (chunked-prefill rounded up); per-rank call at TP8: routed hidden K = routed_expert_hidden_size 1536, inter N = moe_intermediate_size 1536 / TP8 = 192, E = 512, top-16, routed_scaling_factor 3.998; capture Hy4-flash.vllm.tp8.json",
+     "phase": "prefill"
+    }
+   ]
+  },
+  "excluded": []
+ }
+}

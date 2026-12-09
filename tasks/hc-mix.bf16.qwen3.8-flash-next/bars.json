@@ -1,0 +1,68 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m4": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter FlyDSL hc_mix (_hc_down, _hc_reduce_silu, _hc_up_silu) on FlyDSL 0.4.2"
+   },
+   "external": {
+    "callable": "external_sglang_mix",
+    "environment": {
+     "manifest": "1ca105f90ffc26eb216941b9002bfc81b54ae86e77eaf32fd3751b2195a52e85",
+     "name": "hcnorm-sglang-08e2fbd5"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "GatedResidual.mix past hc_norm -> aiter hc_mix",
+     "engine": "sglang a841149815 (InferenceX qwen3.8next-fp8-mi355x-sglang-agentic-mtp TP1 (NEXTN 4 draft tokens, c1-c48))",
+     "site": "sglang/srt/layers/hyperconnection.py GatedResidual.mix; hc_mix_flydsl.py"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "commit": "a841149815",
+    "entry": "GatedResidual.mix past hc_norm -> aiter hc_mix",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261128@sha256:08e2fbd5",
+    "kernel": "aiter FlyDSL hc_mix (_hc_down, _hc_reduce_silu, _hc_up_silu) on FlyDSL 0.4.2",
+    "library": "flydsl",
+    "repository": "sglang"
+   }
+  },
+  "c1-m48": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter FlyDSL hc_mix (_hc_down, _hc_reduce_silu, _hc_up_silu) on FlyDSL 0.4.2"
+   },
+   "external": {
+    "callable": "external_sglang_mix",
+    "environment": {
+     "manifest": "1ca105f90ffc26eb216941b9002bfc81b54ae86e77eaf32fd3751b2195a52e85",
+     "name": "hcnorm-sglang-08e2fbd5"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "GatedResidual.mix past hc_norm -> aiter hc_mix",
+     "engine": "sglang a841149815 (InferenceX qwen3.8next-fp8-mi355x-sglang-agentic-mtp TP1 (NEXTN 4 draft tokens, c1-c48))",
+     "site": "sglang/srt/layers/hyperconnection.py GatedResidual.mix; hc_mix_flydsl.py"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "commit": "a841149815",
+    "entry": "GatedResidual.mix past hc_norm -> aiter hc_mix",
+    "image": "lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x-20261128@sha256:08e2fbd5",
+    "kernel": "aiter FlyDSL hc_mix (_hc_down, _hc_reduce_silu, _hc_up_silu) on FlyDSL 0.4.2",
+    "library": "flydsl",
+    "repository": "sglang"
+   }
+  }
+ },
+ "task": "hc-mix.bf16.qwen3.8-flash-next"
+}

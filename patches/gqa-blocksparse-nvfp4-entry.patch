@@ -1,0 +1,45 @@
+Stock patch: gqa-blocksparse-nvfp4-entry
+Launchers (written for this benchmark) for the ported aiter NVFP4 sparse paged attention: compile_* return the
+launch function the task calls, first argument the output.
+
+diff --git a/kernels/aiter/kernels/sparse_pa_nvfp4_entry.py b/kernels/aiter/kernels/sparse_pa_nvfp4_entry.py
+new file mode 100644
+index 0000000..49244aa
+--- /dev/null
++++ b/kernels/aiter/kernels/sparse_pa_nvfp4_entry.py
+@@ -0,0 +1,35 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (c) 2025 FlyDSL Project Contributors
++
++"""Launchers for aiter's NVFP4 sparse paged attention (MiniMax-M3.1-Flash MSA, written for the benchmark).
++
++`compile_sparse_pa_nvfp4_decode(query_len, sm_scale)` / `compile_sparse_pa_nvfp4_prefill(sm_scale)` return a launch
++function whose first argument is the output; the kernels are `sparse_pa_nvfp4_decode.py` / `_prefill.py`.
++"""
++
++from kernels.aiter.kernels.sparse_pa_nvfp4_decode import sparse_pa_nvfp4_decode
++from kernels.aiter.kernels.sparse_pa_nvfp4_prefill import sparse_pa_nvfp4_prefill
++
++__all__ = ["compile_sparse_pa_nvfp4_decode", "compile_sparse_pa_nvfp4_prefill"]
++
++
++def compile_sparse_pa_nvfp4_decode(query_len: int, sm_scale: float):
++    """launch(out [M, 16, 128] bf16, q, kv_cache, topk_idx, block_table, seq_lens, k_scale, v_scale)."""
++
++    def launch(out, q, kv_cache, topk_idx, block_table, seq_lens, k_scale, v_scale):
++        sparse_pa_nvfp4_decode(q, kv_cache, topk_idx, block_table, seq_lens, sm_scale, out=out, k_scale=k_scale,
++                               v_scale=v_scale, query_len=query_len)
++        return out
++
++    return launch
++
++
++def compile_sparse_pa_nvfp4_prefill(sm_scale: float):
++    """launch(out [T, 16, 128] bf16, q, kv_cache, topk_idx, block_table, row_req_id, row_kv_lens, k_scale, v_scale)."""
++
++    def launch(out, q, kv_cache, topk_idx, block_table, row_req_id, row_kv_lens, k_scale, v_scale):
++        sparse_pa_nvfp4_prefill(q, kv_cache, topk_idx, block_table, row_req_id, row_kv_lens, sm_scale, out=out,
++                                k_scale=k_scale, v_scale=v_scale)
++        return out
++
++    return launch

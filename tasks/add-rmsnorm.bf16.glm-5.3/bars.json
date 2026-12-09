@@ -1,0 +1,130 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m120": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_add_rmsnorm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rmsnorm2d_fwd_with_add(out [M, N] bf16, input [M, N], residual_in [M, N], residual_out [M, N], weight [N], eps)",
+     "engine": "SGLang (GLM-5.3, Kimi-K3, Kimi-K3.1-Pro, GLM-5.3-Flash, DeepSeek-V4.1-Flash: the production and the cookbook's ROCm 7.2 images, InferenceX's ROCm 10 images, all with aiter 285579b6)",
+     "read_at": "sglang 703e763d python/sglang/srt/layers/layernorm.py (the rocm724 image line); aiter 285579b6 aiter/ops/rmsnorm.py (_use_hip_common: bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "python/sglang/srt/layers/layernorm.py RMSNorm.forward_aiter (residual given, SGLANG_USE_AITER on gfx950) -> aiter.rmsnorm2d_fwd_with_add"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rmsnorm2d_fwd_with_add -> aiter.jit.module_rmsnorm_quant.add_rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_add_rmsnorm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rmsnorm2d_fwd_with_add(out [M, N] bf16, input [M, N], residual_in [M, N], residual_out [M, N], weight [N], eps)",
+     "engine": "SGLang (GLM-5.3, Kimi-K3, Kimi-K3.1-Pro, GLM-5.3-Flash, DeepSeek-V4.1-Flash: our production and the cookbook's ROCm 7.2 images, InferenceX's ROCm 10 images, all with aiter 285579b6)",
+     "read_at": "sglang 703e763d python/sglang/srt/layers/layernorm.py (the rocm724 image line); aiter 285579b6 aiter/ops/rmsnorm.py (_use_hip_common: bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "python/sglang/srt/layers/layernorm.py RMSNorm.forward_aiter (residual given, SGLANG_USE_AITER on gfx950) -> aiter.rmsnorm2d_fwd_with_add"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rmsnorm2d_fwd_with_add -> aiter.jit.module_rmsnorm_quant.add_rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m32768": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_add_rmsnorm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rmsnorm2d_fwd_with_add(out [M, N] bf16, input [M, N], residual_in [M, N], residual_out [M, N], weight [N], eps)",
+     "engine": "SGLang (GLM-5.3, Kimi-K3, Kimi-K3.1-Pro, GLM-5.3-Flash, DeepSeek-V4.1-Flash: the production and the cookbook's ROCm 7.2 images, InferenceX's ROCm 10 images, all with aiter 285579b6)",
+     "read_at": "sglang 703e763d python/sglang/srt/layers/layernorm.py (the rocm724 image line); aiter 285579b6 aiter/ops/rmsnorm.py (_use_hip_common: bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "python/sglang/srt/layers/layernorm.py RMSNorm.forward_aiter (residual given, SGLANG_USE_AITER on gfx950) -> aiter.rmsnorm2d_fwd_with_add"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rmsnorm2d_fwd_with_add -> aiter.jit.module_rmsnorm_quant.add_rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  },
+  "c1-m72": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_add_rmsnorm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rmsnorm2d_fwd_with_add(out [M, N] bf16, input [M, N], residual_in [M, N], residual_out [M, N], weight [N], eps)",
+     "engine": "SGLang (GLM-5.3, Kimi-K3, Kimi-K3.1-Pro, GLM-5.3-Flash, DeepSeek-V4.1-Flash: the production and the cookbook's ROCm 7.2 images, InferenceX's ROCm 10 images, all with aiter 285579b6)",
+     "read_at": "sglang 703e763d python/sglang/srt/layers/layernorm.py (the rocm724 image line); aiter 285579b6 aiter/ops/rmsnorm.py (_use_hip_common: bf16, 2-D, at most 8,192 columns -> module_rmsnorm_quant)",
+     "site": "python/sglang/srt/layers/layernorm.py RMSNorm.forward_aiter (residual given, SGLANG_USE_AITER on gfx950) -> aiter.rmsnorm2d_fwd_with_add"
+    }
+   },
+   "launch": null,
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "entry": "aiter.rmsnorm2d_fwd_with_add -> aiter.jit.module_rmsnorm_quant.add_rmsnorm",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   },
+   "launch_from": null
+  }
+ },
+ "task": "add-rmsnorm.bf16.glm-5.3"
+}

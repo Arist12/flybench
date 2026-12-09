@@ -1,0 +1,168 @@
+{
+ "schema": "flybench.task/1",
+ "id": "indexer.fp8.prefill.hy4-flash",
+ "title": "Hy4-flash compressed indexer logits (fp8 MQA logits over the pooled index keys), prefill",
+ "family": "attention",
+ "starter_origin": "upstream",
+ "models": [
+  "Hy4-flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.fp8_mqa_logits_kernels",
+  "symbols": [
+   "flydsl_fp8_mqa_logits"
+  ],
+  "call": "builder"
+ },
+ "editable": [
+  "kernels/aiter/fp8_mqa_logits_kernels.py",
+  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/fp8_mqa_logits_kernels.py",
+  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_hy4_indexer_fp8_mqa.py"
+  ],
+  "expect": {
+   "passed": 2,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "fp8": 0.01
+  },
+  "family": "other",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "GPU MODE recheck tolerance for other ops (indexer scores): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m6",
+    "M": 6,
+    "T": 8192,
+    "dtype": "fp8",
+    "N": 2048
+   },
+   {
+    "id": "c1-m12",
+    "M": 12,
+    "T": 8192,
+    "dtype": "fp8",
+    "N": 2048
+   },
+   {
+    "id": "c1-m24",
+    "M": 24,
+    "T": 8192,
+    "dtype": "fp8",
+    "N": 2048
+   },
+   {
+    "id": "c1-m8192",
+    "M": 8192,
+    "T": 8192,
+    "dtype": "fp8",
+    "N": 2048
+   }
+  ],
+  "timed": [
+   "c1-m6",
+   "c1-m12",
+   "c1-m24",
+   "c1-m8192"
+  ],
+  "phase": {
+   "c1-m6": "prefill",
+   "c1-m12": "prefill",
+   "c1-m24": "prefill",
+   "c1-m8192": "prefill"
+  },
+  "provenance": {
+   "c1-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "recipe": "InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); scenario engine recipe (no AgentX sweep); recipe vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5) (vllm/recipes/models/tencent/Hy4-flash.yaml, date_updated 2026-11-25; mi355x: verified; tp amd:8); engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100; image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271; launch vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5}; capture: the deployment's indexer site self_attn.indexer, 12 DSA layers, rocm_fp8_paged_mqa_logits [M,1,16,128] fp8 x [59016,64,1,132] uint8, context_lens [M,1], block_tables [1,32], max_model_len 2048; shape: one request, T=8192 tokens, the call holds the last 6 rows (the deployment's chunked-prefill size, no prefix)"
+    }
+   ],
+   "c1-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "recipe": "InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); scenario engine recipe (no AgentX sweep); recipe vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5) (vllm/recipes/models/tencent/Hy4-flash.yaml, date_updated 2026-11-25; mi355x: verified; tp amd:8); engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100; image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271; launch vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5}; capture: the deployment's indexer site self_attn.indexer, 12 DSA layers, rocm_fp8_paged_mqa_logits [M,1,16,128] fp8 x [59016,64,1,132] uint8, context_lens [M,1], block_tables [1,32], max_model_len 2048; shape: one request, T=8192 tokens, the call holds the last 12 rows (the deployment's chunked-prefill size, no prefix)"
+    }
+   ],
+   "c1-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "recipe": "InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); scenario engine recipe (no AgentX sweep); recipe vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5) (vllm/recipes/models/tencent/Hy4-flash.yaml, date_updated 2026-11-25; mi355x: verified; tp amd:8); engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100; image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271; launch vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5}; capture: the deployment's indexer site self_attn.indexer, 12 DSA layers, rocm_fp8_paged_mqa_logits [M,1,16,128] fp8 x [59016,64,1,132] uint8, context_lens [M,1], block_tables [1,32], max_model_len 2048; shape: one request, T=8192 tokens, the call holds the last 24 rows (the deployment's chunked-prefill size, no prefix)"
+    }
+   ],
+   "c1-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "sites": [
+      "self_attn.indexer"
+     ],
+     "recipe": "InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920); scenario engine recipe (no AgentX sweep); recipe vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5) (vllm/recipes/models/tencent/Hy4-flash.yaml, date_updated 2026-11-25; mi355x: verified; tp amd:8); engine vLLM 0.34.1rc1.dev100+gc2cc003c5.rocm100; image vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271; launch vllm serve tencent/Hy4-flash --tensor-parallel-size 8 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 4 --max-num-batched-tokens 8192 --speculative-config {\"method\":\"dfly\",\"num_speculative_tokens\":5}; capture: the deployment's indexer site self_attn.indexer, 12 DSA layers, rocm_fp8_paged_mqa_logits [M,1,16,128] fp8 x [59016,64,1,132] uint8, context_lens [M,1], block_tables [1,32], max_model_len 2048; shape: one request, T=8192 tokens, the call holds the last 8192 rows (the deployment's chunked-prefill size, no prefix)"
+    }
+   ]
+  }
+ }
+}

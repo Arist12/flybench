@@ -1,0 +1,162 @@
+{
+ "schema": "flybench.bars/1",
+ "task": "indexer.fp8.prefill.hy4-flash",
+ "shapes": {
+  "c1-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)"
+   },
+   "external": {
+    "callable": "external_vllm_fp8_paged_mqa_logits",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-1dd7481d-mqa",
+     "manifest": "efd9deeeadf8398a5cd0d12e1c55a4034296469b7332daadd9cd12854499b526"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5)",
+     "site": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits (block-flat cache -> rocm_fp8_paged_mqa_logits_triton -> _fp8_paged_mqa_logits_decode_kernel)",
+     "call": "rocm_fp8_paged_mqa_logits(q [M,1,16,128] fp8 e4m3fn, k_cache [pages,64,1,132] uint8 block-flat, weights [M,16] fp32, context_lens [M,1] int32, block_tables [M,32] int32, None, 2048, cache_layout='NORMAL')",
+     "read_at": "vllm/v1/attention/ops/rocm_aiter_mla_sparse.py:826-940 at image 1dd7481d (sha256 3ea665ac...); capture Hy4-flash.vllm.tp8.json, site self_attn.indexer"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "entry": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits (block-flat cache -> rocm_fp8_paged_mqa_logits_triton -> _fp8_paged_mqa_logits_decode_kernel)",
+    "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m12": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)"
+   },
+   "external": {
+    "callable": "external_vllm_fp8_paged_mqa_logits",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-1dd7481d-mqa",
+     "manifest": "efd9deeeadf8398a5cd0d12e1c55a4034296469b7332daadd9cd12854499b526"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5)",
+     "site": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits (block-flat cache -> rocm_fp8_paged_mqa_logits_triton -> _fp8_paged_mqa_logits_decode_kernel)",
+     "call": "rocm_fp8_paged_mqa_logits(q [M,1,16,128] fp8 e4m3fn, k_cache [pages,64,1,132] uint8 block-flat, weights [M,16] fp32, context_lens [M,1] int32, block_tables [M,32] int32, None, 2048, cache_layout='NORMAL')",
+     "read_at": "vllm/v1/attention/ops/rocm_aiter_mla_sparse.py:826-940 at image 1dd7481d (sha256 3ea665ac...); capture Hy4-flash.vllm.tp8.json, site self_attn.indexer"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "entry": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits (block-flat cache -> rocm_fp8_paged_mqa_logits_triton -> _fp8_paged_mqa_logits_decode_kernel)",
+    "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)"
+   },
+   "external": {
+    "callable": "external_vllm_fp8_paged_mqa_logits",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-1dd7481d-mqa",
+     "manifest": "efd9deeeadf8398a5cd0d12e1c55a4034296469b7332daadd9cd12854499b526"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5)",
+     "site": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits (block-flat cache -> rocm_fp8_paged_mqa_logits_triton -> _fp8_paged_mqa_logits_decode_kernel)",
+     "call": "rocm_fp8_paged_mqa_logits(q [M,1,16,128] fp8 e4m3fn, k_cache [pages,64,1,132] uint8 block-flat, weights [M,16] fp32, context_lens [M,1] int32, block_tables [M,32] int32, None, 2048, cache_layout='NORMAL')",
+     "read_at": "vllm/v1/attention/ops/rocm_aiter_mla_sparse.py:826-940 at image 1dd7481d (sha256 3ea665ac...); capture Hy4-flash.vllm.tp8.json, site self_attn.indexer"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "entry": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits (block-flat cache -> rocm_fp8_paged_mqa_logits_triton -> _fp8_paged_mqa_logits_decode_kernel)",
+    "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)"
+   },
+   "external": {
+    "callable": "external_vllm_fp8_paged_mqa_logits",
+    "library": "triton",
+    "environment": {
+     "name": "vllm-1dd7481d-mqa",
+     "manifest": "efd9deeeadf8398a5cd0d12e1c55a4034296469b7332daadd9cd12854499b526"
+    },
+    "production": {
+     "engine": "vLLM (Hy4-flash, TP8, DFly 5)",
+     "site": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits (block-flat cache -> rocm_fp8_paged_mqa_logits_triton -> _fp8_paged_mqa_logits_decode_kernel)",
+     "call": "rocm_fp8_paged_mqa_logits(q [M,1,16,128] fp8 e4m3fn, k_cache [pages,64,1,132] uint8 block-flat, weights [M,16] fp32, context_lens [M,1] int32, block_tables [M,32] int32, None, 2048, cache_layout='NORMAL')",
+     "read_at": "vllm/v1/attention/ops/rocm_aiter_mla_sparse.py:826-940 at image 1dd7481d (sha256 3ea665ac...); capture Hy4-flash.vllm.tp8.json, site self_attn.indexer"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production_kernel": {
+    "entry": "FlashCompressedIndexer.forward -> vllm.v1.attention.ops.rocm_aiter_mla_sparse.rocm_fp8_paged_mqa_logits (block-flat cache -> rocm_fp8_paged_mqa_logits_triton -> _fp8_paged_mqa_logits_decode_kernel)",
+    "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)",
+    "library": "triton"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "triton",
+     "kernel": "vLLM 0.34.1rc1.dev100 _fp8_paged_mqa_logits_decode_kernel (rocm_fp8_paged_mqa_logits_triton)"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  }
+ }
+}

@@ -4,10 +4,12 @@ import json
 from pathlib import Path
 
 from flybench import attribution as at
-from flybench import catalog, evaluate
+from flybench import catalog, evaluate, sandbox
 
 FLY = at.CodeObject(1, "memory://7#offset=0x1000&size=64", "memory", sha256="f" * 64)
 TORCH = at.CodeObject(2, "file:///opt/venv/lib/libtorch_hip.so#offset=0&size=9", "file")
+#: Another libtorch code object: the evaluator's input draw (first run before the fence in `prepare`).
+DRAW = at.CodeObject(4, "file:///opt/venv/lib/libtorch_hip.so#offset=9&size=9", "file")
 BLAS = at.CodeObject(3, "file:///opt/rocm/lib/hipblaslt/library/TensileLibrary.co#offset=0&size=9", "file")
 SPIN = "_ZN2at4cuda12_GLOBAL__N_111spin_kernelEl"
 
@@ -22,18 +24,16 @@ def task_json(**changes):
         "editable": ["kernels/norm/toy.py"], "subtree": ["kernels/norm/"], "source_files": ["kernels/norm/toy.py"],
         "stock_patches": [], "requires": {},
         "tests": {"visible": ["tests/kernels/test_toy.py"], "expect": {"passed": 1, "skipped": 0}},
-        "dtypes": ["bf16"], "distributions": ["normal"],
-        "tolerance": {"metric": "allclose", "values": {"bf16": {"atol": 0.02, "rtol": 0.004}}},
-        "determinism": "bitwise", "exec_mode": "fresh-eager",
-        "timing": {"pairs": 3, "calls_per_block": 5, "warmup_calls": 1, "compile_budget_s": 600,
-                   "trial_timeout_s": 120},
+        "dtypes": ["bf16"],
+        "tolerance": {"metric": "allclose", "values": {"bf16": {"atol": 0.02, "rtol": 0.004}},
+                      "family": "other", "base": 0.01, "level": 0.02,
+                      "source": "test fixture"},
+        "exec_mode": "cold-eager",
         "attribution": {"allowed_foreign": []},
         "shapes": {"visible": [{"id": "v0", "M": 64, "N": 256, "dtype": "bf16"},
                                {"id": "v1", "M": 128, "N": 512, "dtype": "bf16"},
                                {"id": "v2", "M": 3, "N": 33, "dtype": "bf16"}],
-                   "timed": ["v0", "v1"],
-                   "family": {"M": [1, 4096], "N": [1, 8192], "dtypes": ["bf16"]},
-                   "edges": [{"M": 1, "N": 1}], "provenance": {}},
+                   "timed": ["v0", "v1"], "provenance": {}},
     }
     raw.update(changes)
     return raw
@@ -57,74 +57,132 @@ def write_task(root: Path, raw=None, bars=None, suite_protocol=None) -> catalog.
     (root / "suite.json").write_text(json.dumps({
         "schema": "flybench.suite/1", "name": "flybench", "version": "test",
         "flydsl": {"version": "0.0", "commit": "0" * 40}, "hardware": {}, "image": None,
-        "protocol": suite_protocol or {"timing": {"batch_target_us": 0.0, "hidden_timed": 2}}}))
+        "protocol": suite_protocol or {"timing": {"pairs": 3, "max_calls": 5}}}))
     suite = catalog.load_suite(root / "suite.json")
     return catalog.load_task(raw["id"], root=root / "tasks", suite=suite)
+
+
+#: The flush's kernel, its time (a read of 512 MiB), and the dump's copy of a call's outputs to the host.
+FLUSH = "reduce_kernel<sum_functor<float>>"
+FLUSH_NS = 90_000
 
 
 def _marker(at_ns):
     return at.Dispatch("kernel", SPIN, at_ns, at_ns + 1, code_object_id=2)
 
 
+def _flush(at_ns, ns=FLUSH_NS):
+    return at.Dispatch("kernel", FLUSH, at_ns, at_ns + ns, code_object_id=2)
+
+
 class FakeWorker:
-    """Answers the evaluator like a worker process; each call's duration is `ns` (per shape where `per_shape` says)."""
+    """Answers the evaluator like a worker process; each call's duration is `ns` (per shape where `per_shape` says).
+
+    Its trace is laid out like a worker's: the evaluator's own work and flush, a first fence holding one flush, an
+    empty second fence, then per call its outputs' fill, the flush where the call asks for one, the marked call and
+    the dump's copy to the host. `extra` adds a dispatch inside each call after warmup; `outside` adds dispatches
+    before each such call's window; `flush_ns` is how long its flushes run (`None`: it skips them); `own_record`
+    reports the FlyDSL record only from the correctness worker (lane 0)."""
 
     def __init__(self, side, log, *, ns=1000, per_shape=None, extra=None, compile_error=None, digest_flip=False,
-                 workspace=1.0, workspace_by_shape=None, host_us=None):
+                 host_us=None, kernel=None, outside=None, flush_ns=FLUSH_NS,
+                 lane=0, own_record=False, no_record=False, refused_at_exit=None, online=None, compile_shape=None):
         self.side, self.log, self.ns, self.per_shape = side, log, ns, dict(per_shape or {})
-        self.workspace, self.workspace_by_shape = workspace, dict(workspace_by_shape or {})
+        #: The kernel name its calls dispatch (one code object, FLY): `<side>_kernel` unless named.
+        self.kernel = kernel or f"{side}_kernel"
         #: The host-side time a call reports (None: not reported, as a graph replay).
         self.host_us = host_us
-        self.extra, self.compile_error = extra, compile_error
+        self.extra, self.compile_error, self.compile_shape = extra, compile_error, compile_shape
+        self.outside, self.flush_ns, self.lane, self.own_record = outside, flush_ns, lane, own_record
+        self.no_record = no_record
+        #: A refusal the worker's exit reply reports (`processes.answered` fails the exit with it).
+        self.refused_at_exit = refused_at_exit
+        #: Per request it ran: whether it was checked whole (dumped) or left to the worker's non-finite check.
+        self.checked: dict[str, bool] = {}
+        #: `online(request)`: what the call's reply reports for the sampling loop beyond its event time;
+        #: the event time is the call's duration unless it says otherwise.
+        self.online = online or (lambda request: {})
         self.calls: list[tuple[str, str]] = []
+        #: Every request it ran, in order.
+        self.seen: list = []
+        self.flushes: list[bool] = []
         self.produced: set[str] = set()
 
-    def prepare(self, shapes, distributions):
-        if self.compile_error:
+    def prepare(self, shapes, build=True):
+        if self.compile_error and (self.compile_shape is None or self.compile_shape in shapes):
             raise RuntimeError(self.compile_error)
         return {"bytes": {shape: 1024 for shape in shapes}, "compile_s": {shape: 0.5 for shape in shapes}}
 
     def call(self, request):
+        self.seen.append(request)
         self.calls.append((request.request_id, request.shape))
+        self.flushes.append(True)
+        self.checked[request.request_id] = True
         self.produced.add(request.request_id)
         self.log.append(("call", self.side, request.request_id))
-        return {"calls": 1, "workspace_mib": self.workspace_by_shape.get(request.shape, self.workspace),
-                **({"host_us": self.host_us} if self.host_us is not None else {})}
-
-    def window(self, requests, *, flush, checked):
-        raise AssertionError("no batching in these tests")
+        online = {"event_us": self.per_shape.get(request.shape, self.ns) / 1000, **self.online(request)}
+        return {"calls": 1, **online,
+                **({"host_us": self.host_us} if self.host_us is not None and not request.graph else {})}
 
     def stop(self):
-        pass
+        if self.refused_at_exit:
+            raise evaluate.WorkerFailed("capability", f"flybench worker refused {self.refused_at_exit}")
 
     def trace(self):
-        dispatches = [at.Dispatch("kernel", "FillFunctor", 0, 1, code_object_id=2), *map(_marker, (2, 4, 6, 8))]
-        now = 10
+        dispatches = [at.Dispatch("kernel", "FillFunctor", 0, 1, code_object_id=2), _flush(2)]
+        now = 100_000
+        dispatches += [_marker(now), _flush(now + 2), _marker(now + FLUSH_NS + 4)]
+        now += FLUSH_NS + 10
+        dispatches += [_marker(now), _marker(now + 2)]
+        now += 10
+        flushes = iter(self.flushes)
         for request_id, shape in self.calls:
+            if request_id is None:  # a staged build: its own marked window holding the build's kernels
+                dispatches.append(_marker(now))
+                dispatches.append(at.Dispatch("kernel", "FillFunctor", now + 2, now + 50, code_object_id=2))
+                dispatches.append(at.Dispatch("kernel", self.kernel, now + 52, now + 60,
+                                              code_object_id={"external": 3}.get(self.side, 1)))
+                now += 70
+                dispatches.append(_marker(now))
+                now += 5
+                continue
+            flush = next(flushes)
+            dispatches.append(at.Dispatch("kernel", "FillFunctor", now, now + 1, code_object_id=2))
+            now += 2
+            if self.outside and not request_id.startswith("warmup"):
+                for item in self.outside(now):
+                    dispatches.append(item)
+                    now = max(now, item.end_ns + 1)
+            if flush and self.flush_ns is not None:
+                dispatches.append(_flush(now, self.flush_ns))
+                now += self.flush_ns + 1
             dispatches.append(_marker(now))
             duration = self.per_shape.get(shape, self.ns)
             code = {"external": 3}.get(self.side, 1)
-            dispatches.append(at.Dispatch("kernel", f"{self.side}_kernel", now + 2, now + 2 + duration,
+            dispatches.append(at.Dispatch("kernel", self.kernel, now + 2, now + 2 + duration,
                                           code_object_id=code))
             if self.extra and not request_id.startswith("warmup"):
                 dispatches.append(self.extra(now + 3 + duration))
             now += duration + 10
             dispatches.append(_marker(now))
             now += 5
+            dispatches.append(at.Dispatch("copy", "", now, now + 1, direction="d2h", bytes=1024))
+            now += 5
         ordered = tuple(sorted(dispatches, key=lambda item: (item.start_ns, item.end_ns)))
-        return at.Trace(ordered, {1: FLY, 2: TORCH, 3: BLAS}, frozenset({FLY.sha256}))
+        record = frozenset() if self.no_record or self.own_record and self.lane else frozenset({FLY.sha256})
+        return at.Trace(ordered, {1: FLY, 2: TORCH, 3: BLAS, 4: DRAW}, record)
 
 
 class FakeOracle:
-    def __init__(self, log, workers, *, wrong=lambda side, request: False):
-        self.log, self.workers, self.wrong = log, workers, wrong
+    def __init__(self, log, workers, *, wrong=lambda side, request: False, worst=lambda side, request: 0.05):
+        self.log, self.workers, self.wrong, self.worst = log, workers, wrong, worst
 
     def check(self, requests, sides):
         for side in sides:
             missing = {request.request_id for request in requests} - self.workers[side].produced
             assert not missing, f"checked before {side} produced {sorted(missing)[:2]}"
         return [evaluate.Check(request.request_id, side, not self.wrong(side, request), 0.001, 0.02, "",
-                               0.05, digest="d")
+                               self.worst(side, request), digest="d")
                 for request in requests for side in sides]
 
 
@@ -137,8 +195,8 @@ def gates(**changes):
     return out
 
 
-def run(task, *, workers=None, wrong=None, patch=b"patch", bars=None, hidden_in=None,
-        hidden_info=None, unavailable=None, gate_changes=None, dispatch=None, twins=False, calibrate=False):
+def run(task, *, workers=None, wrong=None, patch=b"patch", bars=None, unavailable=None, gate_changes=None,
+        replicas=False, calibrate=False, isolated=True, max_workers=None, worst=None):
     log: list = []
     specs = {"candidate": {}, "production": {}, "external": {}}
     for side, change in (workers or {}).items():
@@ -146,20 +204,17 @@ def run(task, *, workers=None, wrong=None, patch=b"patch", bars=None, hidden_in=
     made: dict = {}
 
     def worker(side, lane=0):
-        made[side] = FakeWorker(side, log, **specs.get(side, {}))
+        made[side] = FakeWorker(side, log, lane=lane, **specs.get(side, {}))
         return made[side]
 
-    oracle = FakeOracle(log, made, **({"wrong": wrong} if wrong else {}))
+    oracle = FakeOracle(log, made, **({"wrong": wrong} if wrong else {}), **({"worst": worst} if worst else {}))
     if bars is None:
         from flybench import bars as bars_module
 
         bars = bars_module.load(task)
-        if bars is not None and hidden_in:
-            bars = bars.with_hidden({shape: dict(LAUNCH) for shape in hidden_in if shape not in bars.entries})
     evaluation = evaluate.Evaluation(
         task, gates=gates(**(gate_changes or {})), workers=worker, oracle=lambda: oracle,
-        secrets=evaluate.Secrets(b"k" * 32), drawn_shapes=["e0"], patch_sha256="f" * 64, rules=at.Rules(),
-        bars=bars, unavailable=unavailable, hidden_in=hidden_in,
-        hidden_info=hidden_info or ({"evaluated": True} if hidden_in else {"evaluated": False, "why": "no pool"}),
-        dispatch=dispatch, twins=twins, calibrate=calibrate)
+        secrets=evaluate.Secrets(b"k" * 32), patch_sha256="f" * 64, rules=at.Rules(),
+        bars=bars, unavailable=unavailable, replicas=replicas, calibrate=calibrate, max_workers=max_workers,
+        isolation=sandbox.describe(True) if isolated else sandbox.describe(False, "the evaluator does not run as root"))
     return evaluation.run(patch), log, evaluation

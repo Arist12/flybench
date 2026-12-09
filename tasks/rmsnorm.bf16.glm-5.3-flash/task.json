@@ -1,0 +1,317 @@
+{
+ "schema": "flybench.task/1",
+ "id": "rmsnorm.bf16.glm-5.3-flash",
+ "title": "RMSNorm",
+ "family": "norm",
+ "starter_origin": "upstream",
+ "models": [
+  "GLM-5.3-Flash"
+ ],
+ "entry": {
+  "module": "kernels.norm.rmsnorm_kernel",
+  "symbols": [
+   "build_rmsnorm_module"
+  ]
+ },
+ "editable": [
+  "kernels/norm/rmsnorm_kernel.py"
+ ],
+ "subtree": [
+  "kernels/norm/"
+ ],
+ "source_files": [
+  "kernels/norm/rmsnorm_kernel.py",
+  "kernels/norm/rmsnorm_common.py"
+ ],
+ "stock_patches": [],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_eps_honored",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_small_n_mixed_weight_tail_and_rstd",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_fwd_cache_reuses_compiled_launcher",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_vec8_contiguous_storage_offset",
+   "tests/kernels/test_rmsnorm_autotune.py"
+  ],
+  "expect": {
+   "passed": 12,
+   "skipped": 0
+  },
+  "markers": "not large_shape and not multi_gpu and not benchmark"
+ },
+ "dtypes": [
+  "bf16",
+  "f16",
+  "f32"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   },
+   "f16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   },
+   "f32": {
+    "atol": 0.01,
+    "rtol": 0.01
+   }
+  },
+  "family": "other",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m6",
+    "S": 2112,
+    "N": 1536,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c1-m96",
+    "S": 2112,
+    "N": 1536,
+    "dtype": "bf16",
+    "M": 96
+   },
+   {
+    "id": "c1-m288",
+    "S": 2112,
+    "N": 1536,
+    "dtype": "bf16",
+    "M": 288
+   },
+   {
+    "id": "c1-m8192",
+    "M": 8192,
+    "N": 1536,
+    "S": 2112,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2-m6",
+    "O": 1536,
+    "S": 2112,
+    "N": 512,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c2-m96",
+    "O": 2048,
+    "S": 2624,
+    "N": 512,
+    "dtype": "bf16",
+    "M": 96
+   },
+   {
+    "id": "c2-m288",
+    "O": 1536,
+    "S": 2112,
+    "N": 512,
+    "dtype": "bf16",
+    "M": 288
+   },
+   {
+    "id": "c2-m8192",
+    "M": 8192,
+    "N": 512,
+    "O": 1536,
+    "S": 2112,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c3-m6",
+    "N": 4096,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c3-m96",
+    "N": 4096,
+    "dtype": "bf16",
+    "M": 96
+   },
+   {
+    "id": "c3-m288",
+    "N": 4096,
+    "dtype": "bf16",
+    "M": 288
+   },
+   {
+    "id": "c3-m8192",
+    "M": 8192,
+    "N": 4096,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m6",
+   "c1-m96",
+   "c1-m288",
+   "c1-m8192",
+   "c2-m6",
+   "c2-m96",
+   "c2-m288",
+   "c2-m8192",
+   "c3-m6",
+   "c3-m96",
+   "c3-m288",
+   "c3-m8192"
+  ],
+  "phase": {
+   "c1-m6": "decode",
+   "c1-m96": "decode",
+   "c1-m288": "decode",
+   "c1-m8192": "prefill",
+   "c2-m6": "decode",
+   "c2-m96": "decode",
+   "c2-m288": "decode",
+   "c2-m8192": "prefill",
+   "c3-m6": "decode",
+   "c3-m96": "decode",
+   "c3-m288": "decode",
+   "c3-m8192": "prefill"
+  },
+  "provenance": {
+   "c1-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c1-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c1-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c1-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c2-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c2-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c2-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c2-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c3-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c3-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c3-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ],
+   "c3-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | glm5.3flash-fp8-mi355x-sglang-agentic | run 45830437127 commit 35fd651b13d0d05ddb2aeb20c4906733ea5fcc4f (2026-12-07) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45830437127/attempts/2 | image lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45"
+    }
+   ]
+  }
+ }
+}

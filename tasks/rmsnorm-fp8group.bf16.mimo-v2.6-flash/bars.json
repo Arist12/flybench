@@ -1,0 +1,130 @@
+{
+ "schema": "flybench.bars/1",
+ "task": "rmsnorm-fp8group.bf16.mimo-v2.6-flash",
+ "shapes": {
+  "c1-m1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter fused_rms_fp8_group_quant (Triton _fused_rms_fp8_group_quant_kernel)"
+   },
+   "external": {
+    "callable": "external_aiter_rmsnorm_fp8_group_quant",
+    "environment": {
+     "name": "rmsq-vllm-ae33d5e7-aiter7a8a0a37",
+     "manifest": "7abf94a10a0a545094e631a6c3d111d9ba878fea3dc6ce38582b0e0ec03bc032"
+    },
+    "library": "triton",
+    "production": {
+     "call": "vllm _rocm_aiter_rmsnorm_fp8_group_quant_impl -> from aiter.ops.triton.fused_fp8_quant import fused_rms_fp8_group_quant (the deprecated alias of aiter.ops.triton.quant.fused_fp8_quant); fused_rms_fp8_group_quant(x, weight, eps, group_size=128, dtype_quant=fp8_e4m3fn)",
+     "engine": "vLLM TP4 (MiMo-V2.6-Flash, vLLM 0.35.0rc1.dev376+g899943466.rocm101)",
+     "kernel": "_fused_rms_fp8_group_quant_kernel",
+     "key": [
+      1,
+      4096
+     ],
+     "level": "dispatched",
+     "library": "triton",
+     "read_at": "aiter v0.1.30.post2 (7a8a0a37) aiter/ops/triton/quant/fused_fp8_quant.py and aiter/ops/triton/__init__.py's _BACKWARD_COMPAT_MAP",
+     "repository": "aiter",
+     "table": "vLLM's direct call: no tuned table"
+    }
+   },
+   "launch_from": null
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter fused_rms_fp8_group_quant (Triton _fused_rms_fp8_group_quant_kernel)"
+   },
+   "external": {
+    "callable": "external_aiter_rmsnorm_fp8_group_quant",
+    "environment": {
+     "name": "rmsq-vllm-ae33d5e7-aiter7a8a0a37",
+     "manifest": "7abf94a10a0a545094e631a6c3d111d9ba878fea3dc6ce38582b0e0ec03bc032"
+    },
+    "library": "triton",
+    "production": {
+     "call": "vllm _rocm_aiter_rmsnorm_fp8_group_quant_impl -> from aiter.ops.triton.fused_fp8_quant import fused_rms_fp8_group_quant (the deprecated alias of aiter.ops.triton.quant.fused_fp8_quant); fused_rms_fp8_group_quant(x, weight, eps, group_size=128, dtype_quant=fp8_e4m3fn)",
+     "engine": "vLLM TP4 (MiMo-V2.6-Flash, vLLM 0.35.0rc1.dev376+g899943466.rocm101)",
+     "kernel": "_fused_rms_fp8_group_quant_kernel",
+     "key": [
+      24,
+      4096
+     ],
+     "level": "dispatched",
+     "library": "triton",
+     "read_at": "aiter v0.1.30.post2 (7a8a0a37) aiter/ops/triton/quant/fused_fp8_quant.py and aiter/ops/triton/__init__.py's _BACKWARD_COMPAT_MAP",
+     "repository": "aiter",
+     "table": "vLLM's direct call: no tuned table"
+    }
+   },
+   "launch_from": null
+  },
+  "c1-m512": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter fused_rms_fp8_group_quant (Triton _fused_rms_fp8_group_quant_kernel)"
+   },
+   "external": {
+    "callable": "external_aiter_rmsnorm_fp8_group_quant",
+    "environment": {
+     "name": "rmsq-vllm-ae33d5e7-aiter7a8a0a37",
+     "manifest": "7abf94a10a0a545094e631a6c3d111d9ba878fea3dc6ce38582b0e0ec03bc032"
+    },
+    "library": "triton",
+    "production": {
+     "call": "vllm _rocm_aiter_rmsnorm_fp8_group_quant_impl -> from aiter.ops.triton.fused_fp8_quant import fused_rms_fp8_group_quant (the deprecated alias of aiter.ops.triton.quant.fused_fp8_quant); fused_rms_fp8_group_quant(x, weight, eps, group_size=128, dtype_quant=fp8_e4m3fn)",
+     "engine": "vLLM TP4 (MiMo-V2.6-Flash, vLLM 0.35.0rc1.dev376+g899943466.rocm101)",
+     "kernel": "_fused_rms_fp8_group_quant_kernel",
+     "key": [
+      512,
+      4096
+     ],
+     "level": "dispatched",
+     "library": "triton",
+     "read_at": "aiter v0.1.30.post2 (7a8a0a37) aiter/ops/triton/quant/fused_fp8_quant.py and aiter/ops/triton/__init__.py's _BACKWARD_COMPAT_MAP",
+     "repository": "aiter",
+     "table": "vLLM's direct call: no tuned table"
+    }
+   },
+   "launch_from": null
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "triton",
+    "kernel": "aiter fused_rms_fp8_group_quant (Triton _fused_rms_fp8_group_quant_kernel)"
+   },
+   "external": {
+    "callable": "external_aiter_rmsnorm_fp8_group_quant",
+    "environment": {
+     "name": "rmsq-vllm-ae33d5e7-aiter7a8a0a37",
+     "manifest": "7abf94a10a0a545094e631a6c3d111d9ba878fea3dc6ce38582b0e0ec03bc032"
+    },
+    "library": "triton",
+    "production": {
+     "call": "vllm _rocm_aiter_rmsnorm_fp8_group_quant_impl -> from aiter.ops.triton.fused_fp8_quant import fused_rms_fp8_group_quant (the deprecated alias of aiter.ops.triton.quant.fused_fp8_quant); fused_rms_fp8_group_quant(x, weight, eps, group_size=128, dtype_quant=fp8_e4m3fn)",
+     "engine": "vLLM TP4 (MiMo-V2.6-Flash, vLLM 0.35.0rc1.dev376+g899943466.rocm101)",
+     "kernel": "_fused_rms_fp8_group_quant_kernel",
+     "key": [
+      16384,
+      4096
+     ],
+     "level": "dispatched",
+     "library": "triton",
+     "read_at": "aiter v0.1.30.post2 (7a8a0a37) aiter/ops/triton/quant/fused_fp8_quant.py and aiter/ops/triton/__init__.py's _BACKWARD_COMPAT_MAP",
+     "repository": "aiter",
+     "table": "vLLM's direct call: no tuned table"
+    }
+   },
+   "launch_from": null
+  }
+ }
+}

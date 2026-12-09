@@ -1,0 +1,215 @@
+{
+ "schema": "flybench.bars/1",
+ "task": "moe-gemm2.a8w4.kimi-k3.1-pro",
+ "shapes": {
+  "c1-decode-ep1-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "production": {
+    "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
+    "key": [
+     2048,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "table",
+    "table": "tuned_fmoe"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.opus",
+    "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
+    "library": "opus",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": "starter",
+   "excluded": "production's side (external) runs and fails at the D11 ladder's top level 1e-1 (worst 1.7 x the bound on its checked calls); the starting code stands",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-decode-ep1-m256": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "production": {
+    "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
+    "key": [
+     2048,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "table",
+    "table": "tuned_fmoe"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.opus",
+    "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
+    "library": "opus",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": "starter",
+   "excluded": "production's side (external) runs and fails at the D11 ladder's top level 1e-1 (worst 1.29 x the bound on its checked calls); the starting code stands",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  },
+  "c1-decode-ep1-m64": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "production": {
+    "call": {
+     "BK": 128,
+     "BM": 16,
+     "BN": 128,
+     "SBM": 16,
+     "epilog": "atomic",
+     "persist": false,
+     "use_nt": true
+    },
+    "commit": "607b87792506ce5afc08f1eaedc39d824e9f8958",
+    "file": "model_configs/kimik3_a8w4_tuned_fmoe.csv",
+    "kernel": "flydsl_moe2_layout_afp8_wfp4_bf16_t16x128x128_atomic_nt_sbm16",
+    "key": [
+     70,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "table",
+    "repository": "aiter",
+    "table": "tuned_fmoe"
+   },
+   "production_pinned": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "kernel": "opus_moe2_afp8_wfp4_atomic_t32x128x256_sbm32_occ1_cache_b2_ws2",
+    "main_us": 39.59,
+    "run": "mg2-cal1-moe-gemm2.a8w4.decode",
+    "us": 41.86,
+    "why": "aiter main 607b8779 dispatches another kernel here that beats the pinned one (RULES 3.1); both timed in the restore calibration",
+    "worst": 0.2956858803081304
+   },
+   "external": {
+    "callable": "external_aiter_opus_stage2",
+    "library": "hip",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "kwargs": {
+     "kernel": "opus_moe2_afp8_wfp4_atomic_t32x128x256_sbm32_occ1_cache_b2_ws2"
+    },
+    "production": {
+     "call": "aiter's opus_moe_stage2_a8w4_fwd with opus_moe2_afp8_wfp4_atomic_t32x128x256_sbm32_occ1_cache_b2_ws2's launch plan",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM fused MoE at VLLM_ROCM_USE_AITER_MOE_SITUV2=1 -> aiter.fused_moe; stage 2 is aiter's opus a8w4 stage-2 kernel selected by aiter 90ee93a6's tuned_fmoe table",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "site": "vllm/model_executor/layers/fused_moe/experts/rocm_aiter_moe.py -> aiter.fused_moe -> opus_moe_stage2_a8w4_fwd"
+    }
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.opus",
+    "kernel": "opus_moe2_afp8_wfp4_atomic_t32x128x256_sbm32_occ1_cache_b2_ws2",
+    "library": "opus",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": "starter",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "opus",
+     "kernel": "opus_moe2_afp8_wfp4_atomic_t32x128x256_sbm32_occ1_cache_b2_ws2"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 80.8583,
+    "flydsl_us": 80.072,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-prefill-ep8-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "production": {
+    "evidence": "coverage task moe-gemm2.a8w4.kimi-k3.1-pro: callable external_aiter_opus_stage2 / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
+    "key": [
+     2048,
+     384,
+     3584,
+     896,
+     16
+    ],
+    "level": "table",
+    "table": "tuned_fmoe"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.opus",
+    "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
+    "library": "opus",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": "starter",
+   "excluded": "production's side (external) runs and fails at the D11 ladder's top level 1e-1 (worst 1.81 x the bound on its checked calls); the starting code stands",
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "hip",
+     "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584"
+    },
+    "launch": {},
+    "launch_from": null
+   }
+  }
+ }
+}

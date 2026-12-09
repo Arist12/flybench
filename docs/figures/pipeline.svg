@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 254" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How a flybench task is built and scored">
+<rect width="1000" height="254" fill="#ffffff"/>
+<path d="M38.8,56 V48 H596.8 V56" fill="none" stroke="#c9ced6" stroke-width="1.5"/>
+<text x="317.8" y="40.0" font-size="15" font-weight="400" fill="#6e7781" text-anchor="middle">built once per release</text>
+<path d="M646.2,56 V48 H961.2 V56" fill="none" stroke="#c9ced6" stroke-width="1.5"/>
+<text x="803.8" y="40.0" font-size="15" font-weight="400" fill="#6e7781" text-anchor="middle">each submission</text>
+<circle cx="74.8" cy="106" r="36" fill="#e9f6f1"/>
+<rect x="55.8" y="88.0" width="38" height="10" rx="3" fill="none" stroke="#1f8a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="86.8" cy="93.0" r="1.8" fill="#1f8a63"/><rect x="55.8" y="101.0" width="38" height="10" rx="3" fill="none" stroke="#1f8a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="86.8" cy="106.0" r="1.8" fill="#1f8a63"/><rect x="55.8" y="114.0" width="38" height="10" rx="3" fill="none" stroke="#1f8a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="86.8" cy="119.0" r="1.8" fill="#1f8a63"/>
+<text x="74.8" y="172.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">Deployment</text>
+<text x="74.8" y="196.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">best MI355X</text>
+<text x="74.8" y="216.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">serving recipe</text>
+<text x="74.8" y="236.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">per model</text>
+<path d="M130.5,98 L138.5,106 L130.5,114" fill="none" stroke="#b6bdc6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="196.2" cy="106" r="36" fill="#e9f6f1"/>
+<line x1="174.2" y1="115.0" x2="218.2" y2="115.0" fill="none" stroke="#1f8a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="178.2" y="97.0" width="6" height="14" rx="1.5" fill="none" stroke="#1f8a63" stroke-width="2"/><rect x="188.2" y="89.0" width="6" height="22" rx="1.5" fill="#1f8a63" stroke="#1f8a63" stroke-width="2"/><rect x="198.2" y="101.0" width="6" height="10" rx="1.5" fill="none" stroke="#1f8a63" stroke-width="2"/><rect x="208.2" y="89.0" width="6" height="22" rx="1.5" fill="#1f8a63" stroke="#1f8a63" stroke-width="2"/>
+<text x="196.2" y="172.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">Call sites</text>
+<text x="196.2" y="196.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">every place the</text>
+<text x="196.2" y="216.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">model calls</text>
+<text x="196.2" y="236.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">the kernel</text>
+<path d="M252.0,98 L260.0,106 L252.0,114" fill="none" stroke="#b6bdc6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="317.8" cy="106" r="36" fill="#e9f6f1"/>
+<circle cx="299.8" cy="94.0" r="3.4" fill="#1f8a63"/><circle cx="299.8" cy="106.0" r="3.4" fill="#1f8a63"/><circle cx="299.8" cy="118.0" r="3.4" fill="#1f8a63"/><circle cx="311.8" cy="94.0" r="3.4" fill="#1f8a63"/><circle cx="311.8" cy="106.0" r="3.4" fill="#1f8a63"/><circle cx="311.8" cy="118.0" r="3.4" fill="#1f8a63"/><circle cx="323.8" cy="94.0" r="3.4" fill="#1f8a63"/><circle cx="323.8" cy="106.0" r="3.4" fill="#1f8a63"/><circle cx="323.8" cy="118.0" r="3.4" fill="#1f8a63"/><circle cx="335.8" cy="94.0" r="3.4" fill="#1f8a63"/><circle cx="335.8" cy="106.0" r="3.4" fill="#1f8a63"/><circle cx="335.8" cy="118.0" r="3.4" fill="#1f8a63"/>
+<text x="317.8" y="172.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">Shapes</text>
+<text x="317.8" y="196.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">4 token counts</text>
+<text x="317.8" y="216.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">per call site</text>
+<path d="M373.5,98 L381.5,106 L373.5,114" fill="none" stroke="#b6bdc6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="439.2" cy="106" r="36" fill="#fdf1e6"/>
+<path d="M454.2,98.0 A17,17 0 1,0 455.2,112.0" fill="none" stroke="#c0631e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M447.2,97.0 L455.2,98.0 L456.2,90.0" fill="none" stroke="#c0631e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M434.2,98.0 L446.2,106.0 L434.2,114.0 Z" fill="#c0631e"/>
+<text x="439.2" y="172.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">Replay</text>
+<text x="439.2" y="196.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">production's</text>
+<text x="439.2" y="216.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">dispatch picks</text>
+<text x="439.2" y="236.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">its kernel</text>
+<path d="M495.0,98 L503.0,106 L495.0,114" fill="none" stroke="#b6bdc6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="560.8" cy="106" r="36" fill="#f1f2f4"/>
+<rect x="540.8" y="94.0" width="38" height="9" rx="2" fill="#f59b62"/><rect x="540.8" y="109.0" width="25" height="9" rx="2" fill="#9987e7"/><line x1="565.8" y1="87.0" x2="565.8" y2="125.0" stroke="#4b5563" stroke-width="2.4" stroke-linecap="round"/>
+<text x="560.8" y="172.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">Bar</text>
+<text x="560.8" y="196.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">the faster of</text>
+<text x="560.8" y="216.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">production and</text>
+<text x="560.8" y="236.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">the starter</text>
+<path d="M616.5,98 L624.5,106 L616.5,114" fill="none" stroke="#b6bdc6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="682.2" cy="106" r="36" fill="#f1ecfa"/>
+<path d="M673.2,92.0 L660.2,106.0 L673.2,120.0" fill="none" stroke="#6b4fbf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M691.2,92.0 L704.2,106.0 L691.2,120.0" fill="none" stroke="#6b4fbf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><line x1="686.2" y1="89.0" x2="678.2" y2="123.0" fill="none" stroke="#6b4fbf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="682.2" y="172.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">Agent</text>
+<text x="682.2" y="196.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">patches the</text>
+<text x="682.2" y="216.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">FlyDSL starter</text>
+<path d="M738.0,98 L746.0,106 L738.0,114" fill="none" stroke="#b6bdc6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="803.8" cy="106" r="36" fill="#e7f0fb"/>
+<circle cx="803.8" cy="106.0" r="18" fill="none" stroke="#2f6fbd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M795.8,107.0 L801.8,113.0 L812.8,100.0" fill="none" stroke="#2f6fbd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="803.8" y="172.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">Check</text>
+<text x="803.8" y="196.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">every call, on</text>
+<text x="803.8" y="216.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">fresh inputs</text>
+<path d="M859.5,98 L867.5,106 L859.5,114" fill="none" stroke="#b6bdc6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="925.2" cy="106" r="36" fill="#e7f0fb"/>
+<circle cx="925.2" cy="109.0" r="17" fill="none" stroke="#2f6fbd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="925.2" y1="109.0" x2="933.2" y2="100.0" fill="none" stroke="#2f6fbd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="920.2" y="84.0" width="10" height="5" rx="1.5" fill="#2f6fbd"/>
+<text x="925.2" y="172.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">Score</text>
+<text x="925.2" y="196.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">geometric mean</text>
+<text x="925.2" y="216.0" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">of the speedups</text>
+</svg>

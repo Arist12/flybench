@@ -1,0 +1,242 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_topk_sampled",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "vLLM dsa.py _select: top_k_per_row_prefill_sampled(logits, starts, lengths, out, None, rows, stride0, 1, k, workspace=scratch)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+     "key": [
+      1536,
+      142016,
+      2048
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "aiter",
+     "table": "aiter.ops.topk",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py `_select` -> aiter.ops.topk.top_k_per_row_prefill_sampled; aiter 90ee93a6 aiter/ops/topk.py (`_should_use_sampled_prefill`: wide rows, k in range -> the sampled kernels)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py KimiK3DSAIndexer._select (decode/verify rows) -> aiter.ops.topk.top_k_per_row_prefill_sampled",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+    "key": [
+     1536,
+     142016,
+     2048
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "aiter",
+    "table": "aiter.ops.topk",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+   },
+   "production_kernel": {
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.topk.top_k_per_row_prefill_sampled -> aiter.jit.module_top_k_per_row_sampled",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": null
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_topk_sampled",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "vLLM dsa.py _select: top_k_per_row_prefill_sampled(logits, starts, lengths, out, None, rows, stride0, 1, k, workspace=scratch)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+     "key": [
+      16384,
+      142016,
+      2048
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "aiter",
+     "table": "aiter.ops.topk",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py `_select` -> aiter.ops.topk.top_k_per_row_prefill_sampled; aiter 90ee93a6 aiter/ops/topk.py (`_should_use_sampled_prefill`: wide rows, k in range -> the sampled kernels)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py KimiK3DSAIndexer._select (decode/verify rows) -> aiter.ops.topk.top_k_per_row_prefill_sampled",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+    "key": [
+     16384,
+     142016,
+     2048
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "aiter",
+    "table": "aiter.ops.topk",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+   },
+   "production_kernel": {
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.topk.top_k_per_row_prefill_sampled -> aiter.jit.module_top_k_per_row_sampled",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": null
+  },
+  "c1-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_topk_sampled",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "vLLM dsa.py _select: top_k_per_row_prefill_sampled(logits, starts, lengths, out, None, rows, stride0, 1, k, workspace=scratch)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+     "key": [
+      256,
+      142016,
+      2048
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "aiter",
+     "table": "aiter.ops.topk",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py `_select` -> aiter.ops.topk.top_k_per_row_prefill_sampled; aiter 90ee93a6 aiter/ops/topk.py (`_should_use_sampled_prefill`: wide rows, k in range -> the sampled kernels)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py KimiK3DSAIndexer._select (decode/verify rows) -> aiter.ops.topk.top_k_per_row_prefill_sampled",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+    "key": [
+     256,
+     142016,
+     2048
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "aiter",
+    "table": "aiter.ops.topk",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+   },
+   "production_kernel": {
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.topk.top_k_per_row_prefill_sampled -> aiter.jit.module_top_k_per_row_sampled",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": null
+  },
+  "c1-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6"
+   },
+   "external": {
+    "callable": "external_aiter_topk_sampled",
+    "environment": {
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+     "name": "vllm-278c367-kimi"
+    },
+    "library": "hip",
+    "production": {
+     "call": "vLLM dsa.py _select: top_k_per_row_prefill_sampled(logits, starts, lengths, out, None, rows, stride0, 1, k, workspace=scratch)",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "evidence": "task.py external_* at the configuration pin",
+     "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+     "key": [
+      64,
+      142016,
+      2048
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "repository": "aiter",
+     "table": "aiter.ops.topk",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py `_select` -> aiter.ops.topk.top_k_per_row_prefill_sampled; aiter 90ee93a6 aiter/ops/topk.py (`_should_use_sampled_prefill`: wide rows, k in range -> the sampled kernels)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py KimiK3DSAIndexer._select (decode/verify rows) -> aiter.ops.topk.top_k_per_row_prefill_sampled",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "production": {
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+    "key": [
+     64,
+     142016,
+     2048
+    ],
+    "level": "dispatched",
+    "library": "hip",
+    "repository": "aiter",
+    "table": "aiter.ops.topk",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+   },
+   "production_kernel": {
+    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6",
+    "library": "hip",
+    "repository": "aiter",
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.ops.topk.top_k_per_row_prefill_sampled -> aiter.jit.module_top_k_per_row_sampled",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "launch_from": null
+  }
+ },
+ "task": "topk.f32.decode.kimi-k3.1-pro"
+}

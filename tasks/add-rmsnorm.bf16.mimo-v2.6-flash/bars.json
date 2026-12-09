@@ -1,0 +1,154 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_add_rmsnorm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rmsnorm2d_fwd_with_add(out, input, residual_in, residual_out, weight, eps), as vLLM vllm_aiter::fused_add_rms_norm calls it",
+     "engine": "vLLM tp4 fp8 (MiMo-V2.6-Flash, vLLM 0.35.0rc1.dev376+g899943466)",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+     "key": [
+      1,
+      4096
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "read_at": "aiter v0.1.30.post2 aiter/ops/rmsnorm.py _rms_norm_fwd_dispatch",
+     "repository": "aiter",
+     "table": "aiter.ops.rmsnorm._rms_norm_fwd_dispatch (bf16 2-D <= 8192 columns)"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_add_rmsnorm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rmsnorm2d_fwd_with_add(out, input, residual_in, residual_out, weight, eps), as vLLM vllm_aiter::fused_add_rms_norm calls it",
+     "engine": "vLLM tp4 fp8 (MiMo-V2.6-Flash, vLLM 0.35.0rc1.dev376+g899943466)",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+     "key": [
+      16384,
+      4096
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "read_at": "aiter v0.1.30.post2 aiter/ops/rmsnorm.py _rms_norm_fwd_dispatch",
+     "repository": "aiter",
+     "table": "aiter.ops.rmsnorm._rms_norm_fwd_dispatch (bf16 2-D <= 8192 columns)"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_add_rmsnorm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rmsnorm2d_fwd_with_add(out, input, residual_in, residual_out, weight, eps), as vLLM vllm_aiter::fused_add_rms_norm calls it",
+     "engine": "vLLM tp4 fp8 (MiMo-V2.6-Flash, vLLM 0.35.0rc1.dev376+g899943466)",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+     "key": [
+      24,
+      4096
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "read_at": "aiter v0.1.30.post2 aiter/ops/rmsnorm.py _rms_norm_fwd_dispatch",
+     "repository": "aiter",
+     "table": "aiter.ops.rmsnorm._rms_norm_fwd_dispatch (bf16 2-D <= 8192 columns)"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  },
+  "c1-m512": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hip",
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)"
+   },
+   "external": {
+    "callable": "external_aiter_add_rmsnorm",
+    "environment": {
+     "manifest": "3b3d39c3cd58fd91720cd1b741f3a33dee310f6fc63c5e317a96c6584cd4d6c5",
+     "name": "sglang-rocm720-285579b6-norm"
+    },
+    "library": "hip",
+    "production": {
+     "call": "rmsnorm2d_fwd_with_add(out, input, residual_in, residual_out, weight, eps), as vLLM vllm_aiter::fused_add_rms_norm calls it",
+     "engine": "vLLM tp4 fp8 (MiMo-V2.6-Flash, vLLM 0.35.0rc1.dev376+g899943466)",
+     "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+     "key": [
+      512,
+      4096
+     ],
+     "level": "dispatched",
+     "library": "hip",
+     "read_at": "aiter v0.1.30.post2 aiter/ops/rmsnorm.py _rms_norm_fwd_dispatch",
+     "repository": "aiter",
+     "table": "aiter.ops.rmsnorm._rms_norm_fwd_dispatch (bf16 2-D <= 8192 columns)"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production_kernel": {
+    "kernel": "add_rmsnorm_quant_kernel (aiter HIP add_rmsnorm, module_rmsnorm_quant)",
+    "library": "hip",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "add-rmsnorm.bf16.mimo-v2.6-flash"
+}

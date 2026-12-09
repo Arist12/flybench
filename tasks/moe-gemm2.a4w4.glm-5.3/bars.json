@@ -1,0 +1,182 @@
+{
+ "schema": "flybench.bars/1",
+ "task": "moe-gemm2.a4w4.glm-5.3",
+ "shapes": {
+  "c1-m120": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at production's launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "opportunity": {
+    "flydsl_us": 80.3472,
+    "production_us": 80.7774,
+    "run": "0.1.0-rc3 replay, 1 pair"
+   },
+   "production": {
+    "evidence": "the task layer carries production's launch table (launch(shape)); prepare() is the same code for both sides",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "key": [],
+    "launch": {
+     "BK": 128,
+     "BM": 32,
+     "BN": 128,
+     "block_m": 32,
+     "epilog": "atomic",
+     "g2_spart": null,
+     "is_ep": true,
+     "persist": false,
+     "use_nt": false
+    },
+    "repository": "aiter",
+    "table": "the task layer's production launch table (launch(shape))"
+   },
+   "production_kernel": {
+    "entry": "the task layer's prepare(shape) with its own launch(shape) table",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "launch",
+    "set_by": "production launch",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at production's launch"
+   },
+   "launch": {},
+   "launch_from": "production",
+   "opportunity": {
+    "flydsl_us": 48.6945,
+    "production_us": 64.736,
+    "run": "0.1.0-rc3 replay, 1 pair"
+   },
+   "production": {
+    "evidence": "the task layer carries production's launch table (launch(shape)); prepare() is the same code for both sides",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "key": [],
+    "launch": {
+     "BK": 128,
+     "BM": 32,
+     "BN": 128,
+     "block_m": 32,
+     "epilog": "atomic",
+     "g2_spart": null,
+     "is_ep": true,
+     "persist": false,
+     "use_nt": false
+    },
+    "repository": "aiter",
+    "table": "the task layer's production launch table (launch(shape))"
+   },
+   "production_kernel": {
+    "entry": "the task layer's prepare(shape) with its own launch(shape) table",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
+  },
+  "c1-m32768": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "evidence": "the task layer carries production's launch table (launch(shape)); prepare() is the same code for both sides",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "key": [],
+    "launch": {
+     "BK": 128,
+     "BM": 128,
+     "BN": 128,
+     "block_m": 128,
+     "epilog": "atomic",
+     "g2_spart": null,
+     "is_ep": true,
+     "persist": false,
+     "use_nt": false
+    },
+    "repository": "aiter",
+    "table": "the task layer's production launch table (launch(shape))"
+   },
+   "production_kernel": {
+    "entry": "the task layer's prepare(shape) with its own launch(shape) table",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "the task's FlyDSL kernel at production's launch"
+    },
+    "launch": {},
+    "launch_from": "production"
+   },
+   "opportunity": {
+    "production_us": 1306.8747,
+    "flydsl_us": 1301.01,
+    "run": "clean-release calibration"
+   }
+  },
+  "c1-m72": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "production_us": 73.3888,
+    "flydsl_us": 73.3724,
+    "run": "final times"
+   },
+   "production": {
+    "evidence": "the task layer carries production's launch table (launch(shape)); prepare() is the same code for both sides",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "key": [],
+    "launch": {
+     "BK": 128,
+     "BM": 32,
+     "BN": 128,
+     "block_m": 32,
+     "epilog": "atomic",
+     "g2_spart": null,
+     "is_ep": true,
+     "persist": false,
+     "use_nt": false
+    },
+    "repository": "aiter",
+    "table": "the task layer's production launch table (launch(shape))"
+   },
+   "production_kernel": {
+    "entry": "the task layer's prepare(shape) with its own launch(shape) table",
+    "kernel": "the task's FlyDSL kernel at production's launch",
+    "library": "flydsl",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "launch",
+     "set_by": "production launch",
+     "library": "flydsl",
+     "kernel": "the task's FlyDSL kernel at production's launch"
+    },
+    "launch": {},
+    "launch_from": "production"
+   }
+  }
+ }
+}

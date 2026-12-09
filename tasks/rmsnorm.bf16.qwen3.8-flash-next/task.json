@@ -1,0 +1,161 @@
+{
+ "schema": "flybench.task/1",
+ "id": "rmsnorm.bf16.qwen3.8-flash-next",
+ "title": "RMSNorm",
+ "family": "norm",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.norm.rmsnorm_kernel",
+  "symbols": [
+   "build_rmsnorm_module"
+  ]
+ },
+ "editable": [
+  "kernels/norm/rmsnorm_kernel.py"
+ ],
+ "subtree": [
+  "kernels/norm/"
+ ],
+ "source_files": [
+  "kernels/norm/rmsnorm_kernel.py",
+  "kernels/norm/rmsnorm_common.py"
+ ],
+ "stock_patches": [],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_eps_honored",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_small_n_mixed_weight_tail_and_rstd",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_fwd_cache_reuses_compiled_launcher",
+   "tests/kernels/test_rmsnorm.py::test_rmsnorm_vec8_contiguous_storage_offset",
+   "tests/kernels/test_rmsnorm_autotune.py"
+  ],
+  "expect": {
+   "passed": 12,
+   "skipped": 0
+  },
+  "markers": "not large_shape and not multi_gpu and not benchmark"
+ },
+ "dtypes": [
+  "bf16",
+  "f16",
+  "f32"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   },
+   "f16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   },
+   "f32": {
+    "atol": 0.01,
+    "rtol": 0.01
+   }
+  },
+  "family": "other",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m4",
+    "N": 2560,
+    "dtype": "bf16",
+    "M": 4
+   },
+   {
+    "id": "c1-m48",
+    "N": 2560,
+    "dtype": "bf16",
+    "M": 48
+   },
+   {
+    "id": "c1-m320",
+    "N": 2560,
+    "dtype": "bf16",
+    "M": 320
+   },
+   {
+    "id": "c1-m16384",
+    "N": 2560,
+    "dtype": "bf16",
+    "M": 16384
+   }
+  ],
+  "timed": [
+   "c1-m4",
+   "c1-m48",
+   "c1-m320",
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m4": "decode",
+   "c1-m48": "decode",
+   "c1-m320": "decode",
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m4": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
+    }
+   ],
+   "c1-m48": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
+    }
+   ],
+   "c1-m320": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,2202 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c10-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c10-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 1248.1493,
+    "flydsl_us": 1101.6056,
+    "run": "clean-release calibration"
+   }
+  },
+  "c10-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c10-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c11-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c11-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c11-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c11-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c13-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c13-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 506.6112,
+    "flydsl_us": 440.8391,
+    "run": "clean-release calibration"
+   }
+  },
+  "c13-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c13-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c14-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c14-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c14-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c14-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c15-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c15-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c15-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c15-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c18-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 47.6602,
+    "flydsl_us": 47.1429,
+    "run": "clean-release calibration"
+   }
+  },
+  "c18-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 277.8182,
+    "flydsl_us": 277.5646,
+    "run": "clean-release calibration"
+   }
+  },
+  "c18-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c18-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c19-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 587.783,
+    "flydsl_us": 325.15,
+    "run": "clean-release calibration"
+   }
+  },
+  "c19-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c19-m256": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 154.7031,
+    "flydsl_us": 152.2951,
+    "run": "clean-release calibration"
+   }
+  },
+  "c19-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c21-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c21-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c21-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c21-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c22-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c22-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c22-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c22-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c23-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c23-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c23-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c23-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c26-m1536": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c26-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 162.4087,
+    "flydsl_us": 162.1216,
+    "run": "clean-release calibration"
+   }
+  },
+  "c26-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c26-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c27-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "flydsl",
+     "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+    },
+    "launch": null,
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 93.2961,
+    "flydsl_us": 92.681,
+    "run": "clean-release calibration"
+   }
+  },
+  "c27-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c27-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   }
+  },
+  "c9-m1536": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   },
+   "excluded": "production's aiter tuned row at this (M, N, K) selects hipBLASLt (module_hipbsolgemm), which the flybench image cannot load: its pybind11 ABI differs from module_aiter_core; the starting code stays the bar"
+  },
+  "c9-m16384": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c9-m256": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  },
+  "c9-m64": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)"
+   },
+   "external": {
+    "callable": "external_aiter_tuned_gemm",
+    "environment": {
+     "name": "vllm-278c367-kimi",
+     "manifest": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167"
+    },
+    "library": "flydsl",
+    "production": {
+     "call": "aiter.tuned_gemm.gemm_a16w16_out(A [M, K] bf16, B [N, K] bf16, out [M, N])",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "read_at": "vLLM's ROCm unquantized linear -> aiter.tuned_gemm.gemm_a16w16; aiter 90ee93a6 aiter/tuned_gemm.py get_GEMM_A16W16_config (bf16_tuned_gemm.csv + model_configs/*bf16*, exact M then aiter's padded M)",
+     "site": "vllm/model_executor/layers/linear.py -> aiter tuned bf16 GEMM (VLLM_ROCM_USE_AITER=1)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "level": "dispatched",
+    "library": "flydsl",
+    "repository": "aiter",
+    "table": "aiter.tuned_gemm (bf16_tuned_gemm)"
+   },
+   "production_kernel": {
+    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "entry": "aiter.tuned_gemm.gemm_a16w16_out -> get_GEMM_A16W16_config -> solMap[libtype]",
+    "kernel": "aiter tuned_gemm.gemm_a16w16_out dispatch at aiter 90ee93a6 (bf16_tuned_gemm merged with model_configs)",
+    "library": "flydsl",
+    "repository": "aiter",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
+   }
+  }
+ },
+ "task": "gemm.bf16.kimi-k3.1-pro"
+}

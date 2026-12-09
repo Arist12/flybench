@@ -104,14 +104,26 @@ def test_a_real_gfx950_trace_parses_and_only_a_hashed_flydsl_code_object_counts(
     """Trimmed from rocprofv3 1.1.0 on MI355X: code object 0 is a placeholder, torch's are memory-backed too."""
     document = json.loads((Path(__file__).parent / "data" / "rocprofv3-gfx950.json").read_text())
     flydsl_uri = "memory://549#offset=0x7f7994018000&size=7624"
-    trace = attribution.parse(
-        rocprof.normalise(document, flydsl_code_objects=["a" * 64], loaded=[{"uri": flydsl_uri, "sha256": "a" * 64}])
-    )
+
+    def judge(document):
+        trace = attribution.parse(rocprof.normalise(document, flydsl_code_objects=["a" * 64],
+                                                    loaded=[{"uri": flydsl_uri, "sha256": "a" * 64}]))
+        (call,) = attribution.judge_all(trace, attribution.Rules(), marker="spin_kernel", expected=1)
+        return trace, call
+
+    # the trimmed trace ran the FlyDSL kernel before the first fence too: a code object that ran before any code under
+    # test was imported is no FlyDSL compile's, whatever the record says
+    trace, call = judge(document)
     assert 0 not in trace.code_objects and {item.storage for item in trace.code_objects.values()} == {"memory"}
     assert [item.sha256 for item in trace.code_objects.values() if item.sha256] == ["a" * 64]
-    (call,) = attribution.judge_all(trace, attribution.Rules(), marker="spin_kernel", expected=1)
+    assert call.flydsl_dispatches == 0 and any("record was forged" in item for item in call.violations)
+    records = document["rocprofiler-sdk-tool"][0]["buffer_records"]
+    records["kernel_dispatch"] = [item for item in records["kernel_dispatch"]
+                                  if item["start_timestamp"] != 5786792256551594]
+    trace, call = judge(document)
     assert call.flydsl_dispatches == 1 and call.busy_ns > 0
     assert call.violations and all("__amd_rocclr_copyBuffer" in item for item in call.violations)
+    assert [item.bytes for item in trace.dispatches if item.kind == "copy"] == [524288]
 
 
 def test_only_the_placeholder_code_object_may_have_no_storage():
@@ -121,4 +133,45 @@ def test_only_the_placeholder_code_object_may_have_no_storage():
     assert [item["code_object_id"] for item in rocprof.normalise(document)["code_objects"]] == [1, 2]
     objects[1]["storage_type"] = 0
     with pytest.raises(attribution.TraceError, match="storage 0"):
+        rocprof.normalise(document)
+
+
+def test_each_dispatch_keeps_its_enqueue_order_and_stream():
+    """Attribution by issuer (`attribution.Window.holds`) reads the internal correlation id of the HIP API call that
+    enqueued a dispatch and its HIP stream, kernels and copies alike."""
+    document = _tool()
+    records = document["rocprofiler-sdk-tool"][0]["buffer_records"]
+    for order, item in enumerate(records["kernel_dispatch"], 1):
+        item.update(correlation_id={"internal": order * 10, "external": 0}, stream_id={"handle": 3})
+    records["memory_copy"][0].update(correlation_id={"internal": 15, "external": 0}, stream_id={"handle": 4})
+    trace = attribution.parse(rocprof.normalise(document, flydsl_code_objects=["f" * 64], loaded=[]))
+    assert [(item.order, item.stream) for item in trace.dispatches] == [(10, 3), (20, 3), (15, 4), (30, 3)]
+    (window,), _ = attribution.windows(trace, "spin_kernel")
+    assert (window.opened_order, window.closed_order, window.stream) == (10, 30, 3)
+    assert all(window.holds(item) for item in trace.dispatches if item.order in (15, 20))
+
+
+def test_a_memory_api_call_that_left_no_gpu_work_is_a_host_dispatch():
+    """The HIP runtime serves small copies on the CPU (64 B and 4 KiB torch copies left no copy record
+    on gfx950, fha1); a memcpy/memset API call whose correlation id no kernel or copy shares becomes kind `host`."""
+    document = _tool()
+    tool = document["rocprofiler-sdk-tool"][0]
+    tables = [{"kind": "NONE", "operations": []}] * 21 + [
+        {"kind": "HIP_RUNTIME_API_EXT", "operations": ["hipApiName", "hipLaunchKernel", "hipMemcpyWithStream",
+                                                       "hipMemcpyAsync"]}]
+    tool["strings"] = {"buffer_records": tables}
+    tool["buffer_records"]["memory_copy"][0]["correlation_id"] = {"internal": 41}
+    tool["buffer_records"]["hip_api"] = [
+        {"kind": 21, "operation": 1, "correlation_id": {"internal": 40}, "start_timestamp": 105, "end_timestamp": 106,
+         "thread_id": 3},
+        {"kind": 21, "operation": 3, "correlation_id": {"internal": 41}, "start_timestamp": 111, "end_timestamp": 112,
+         "thread_id": 3},
+        {"kind": 21, "operation": 2, "correlation_id": {"internal": 42}, "start_timestamp": 130, "end_timestamp": 140,
+         "thread_id": 3},
+    ]
+    trace = attribution.parse(rocprof.normalise(document))
+    host = [item for item in trace.dispatches if item.kind == "host"]
+    assert [(item.name, item.start_ns, item.order, item.thread) for item in host] == [("hipMemcpyWithStream", 130, 42, 3)]
+    tool["buffer_records"]["hip_api"][0]["kind"] = 5
+    with pytest.raises(attribution.TraceError, match="unknown kind"):
         rocprof.normalise(document)

@@ -1,0 +1,273 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe-stage1.a8w4.kimi-k3.1-pro",
+ "title": "MoE stage 1 (gate/up GEMM + activation), fp8 tokens and MX fp4 experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "Kimi-K3.1-Pro"
+ ],
+ "entry": {
+  "module": "kernels.aiter.moe_kernels",
+  "symbols": [
+   "flydsl_moe_stage1"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_moe_stage1_fp8xfp4.py"
+  ],
+  "expect": {
+   "passed": 3,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_moe_stage1.py"
+  }
+ },
+ "dtypes": [
+  "bf16",
+  "fp8",
+  "fp8-sorted"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.05,
+   "fp8": 0.05,
+   "fp8-sorted": 0.05
+  },
+  "family": "moe_fp8_fp4",
+  "base": 0.05,
+  "level": 0.05,
+  "ladder": [
+   0.05,
+   0.1
+  ],
+  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE stages, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value (F9)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-decode-ep1-m64",
+    "E": 896,
+    "K": 3584,
+    "N": 384,
+    "dtype": "fp8",
+    "topk": 16,
+    "act": 2,
+    "M": 64
+   },
+   {
+    "id": "c1-decode-ep1-m256",
+    "E": 896,
+    "K": 3584,
+    "N": 384,
+    "dtype": "fp8",
+    "topk": 16,
+    "act": 2,
+    "M": 256
+   },
+   {
+    "id": "c1-decode-ep1-m1536",
+    "E": 896,
+    "K": 3584,
+    "N": 384,
+    "dtype": "fp8",
+    "topk": 16,
+    "act": 2,
+    "M": 1536
+   },
+   {
+    "id": "c1-prefill-ep8-m16384",
+    "E": 112,
+    "K": 3584,
+    "N": 384,
+    "dtype": "fp8",
+    "topk": 16,
+    "act": 2,
+    "M": 16384,
+    "ep": 8
+   },
+   {
+    "id": "c2-decode-ep1-m64",
+    "block_m": 64,
+    "E": 896,
+    "K": 3584,
+    "N": 384,
+    "dtype": "fp8-sorted",
+    "topk": 16,
+    "act": 2,
+    "M": 64
+   },
+   {
+    "id": "c2-decode-ep1-m256",
+    "block_m": 64,
+    "E": 896,
+    "K": 3584,
+    "N": 384,
+    "dtype": "fp8-sorted",
+    "topk": 16,
+    "act": 2,
+    "M": 256
+   },
+   {
+    "id": "c2-decode-ep1-m1536",
+    "E": 896,
+    "K": 3584,
+    "M": 1536,
+    "N": 384,
+    "act": 2,
+    "block_m": 64,
+    "dtype": "fp8-sorted",
+    "topk": 16
+   },
+   {
+    "id": "c2-prefill-ep8-m16384",
+    "E": 112,
+    "K": 3584,
+    "N": 384,
+    "dtype": "fp8-sorted",
+    "topk": 16,
+    "act": 2,
+    "M": 16384,
+    "ep": 8
+   }
+  ],
+  "timed": [
+   "c1-decode-ep1-m64",
+   "c1-decode-ep1-m256",
+   "c1-decode-ep1-m1536",
+   "c1-prefill-ep8-m16384",
+   "c2-decode-ep1-m64",
+   "c2-decode-ep1-m256",
+   "c2-decode-ep1-m1536",
+   "c2-prefill-ep8-m16384"
+  ],
+  "phase": {
+   "c1-decode-ep1-m64": "decode",
+   "c1-decode-ep1-m256": "decode",
+   "c1-decode-ep1-m1536": "decode",
+   "c1-prefill-ep8-m16384": "prefill",
+   "c2-decode-ep1-m64": "decode",
+   "c2-decode-ep1-m256": "decode",
+   "c2-decode-ep1-m1536": "decode",
+   "c2-prefill-ep8-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-decode-ep1-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic | run 42910486568 commit c618da509a69980727f992cbb9021ac5c307c10d (2026-11-11) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42910486568/attempts/1 | image lmsysorg/sglang:dev-kimi-k31-pro-mi35x@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8"
+    }
+   ],
+   "c1-decode-ep1-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic | run 42910486568 commit c618da509a69980727f992cbb9021ac5c307c10d (2026-11-11) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42910486568/attempts/1 | image lmsysorg/sglang:dev-kimi-k31-pro-mi35x@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8"
+    }
+   ],
+   "c1-decode-ep1-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic | run 42910486568 commit c618da509a69980727f992cbb9021ac5c307c10d (2026-11-11) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42910486568/attempts/1 | image lmsysorg/sglang:dev-kimi-k31-pro-mi35x@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8"
+    }
+   ],
+   "c1-prefill-ep8-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic | run 42910486568 commit c618da509a69980727f992cbb9021ac5c307c10d (2026-11-11) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42910486568/attempts/1 | image lmsysorg/sglang:dev-kimi-k31-pro-mi35x@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8"
+    }
+   ],
+   "c2-decode-ep1-m64": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic | run 42910486568 commit c618da509a69980727f992cbb9021ac5c307c10d (2026-11-11) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42910486568/attempts/1 | image lmsysorg/sglang:dev-kimi-k31-pro-mi35x@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8"
+    }
+   ],
+   "c2-decode-ep1-m256": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic | run 42910486568 commit c618da509a69980727f992cbb9021ac5c307c10d (2026-11-11) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42910486568/attempts/1 | image lmsysorg/sglang:dev-kimi-k31-pro-mi35x@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8"
+    }
+   ],
+   "c2-decode-ep1-m1536": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic | run 42910486568 commit c618da509a69980727f992cbb9021ac5c307c10d (2026-11-11) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42910486568/attempts/1 | image lmsysorg/sglang:dev-kimi-k31-pro-mi35x@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8"
+    }
+   ],
+   "c2-prefill-ep8-m16384": [
+    {
+     "model": "Kimi-K3.1-Pro",
+     "engine": "vllm",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic | run 42910486568 commit c618da509a69980727f992cbb9021ac5c307c10d (2026-11-11) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42910486568/attempts/1 | image lmsysorg/sglang:dev-kimi-k31-pro-mi35x@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8"
+    }
+   ]
+  },
+  "excluded": {
+   "c1-decode-ep1-m1536": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c1-decode-ep1-m256": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c1-decode-ep1-m64": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c1-prefill-ep8-m16384": "production's dispatch at this configuration is not replayed; the starting code is the bar",
+   "c2-prefill-ep8-m16384": "production's dispatch at this configuration is not replayed; the starting code is the bar"
+  }
+ }
+}

@@ -1,0 +1,238 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "aiter default gemm_a8w8_blockscale"
+   },
+   "external": {
+    "callable": "external_aiter_blockscale",
+    "environment": {
+     "manifest": "3796d58b6971a46a69d10395816ff0ff2efb86ca3ad910f16184c3a0e6f61bb3",
+     "name": "vllm-31350226-fmoe"
+    },
+    "library": "ck",
+    "production": {
+     "call": "no tuned row at the pin -> aiter default CK/Triton dispatch on plain weights",
+     "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+     "image": "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3",
+     "kernel": "aiter default gemm_a8w8_blockscale",
+     "key": [
+      1,
+      3712,
+      4096
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "a8w8_blockscale_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+    "kernel": "aiter default gemm_a8w8_blockscale",
+    "key": [
+     1,
+     3712,
+     4096
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "a8w8_blockscale_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+    "image": "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3",
+    "kernel": "aiter default gemm_a8w8_blockscale",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  },
+  "c1-m16384": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_blockscale",
+    "environment": {
+     "manifest": "3796d58b6971a46a69d10395816ff0ff2efb86ca3ad910f16184c3a0e6f61bb3",
+     "name": "vllm-31350226-fmoe"
+    },
+    "library": "ck",
+    "production": {
+     "call": "no tuned row at the pin -> aiter default CK/Triton dispatch on plain weights",
+     "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+     "image": "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3",
+     "kernel": "aiter default gemm_a8w8_blockscale",
+     "key": [
+      16384,
+      3712,
+      4096
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "a8w8_blockscale_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+    "kernel": "aiter default gemm_a8w8_blockscale",
+    "key": [
+     16384,
+     3712,
+     4096
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "a8w8_blockscale_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+    "image": "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3",
+    "kernel": "aiter default gemm_a8w8_blockscale",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "ck",
+     "kernel": "aiter default gemm_a8w8_blockscale"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 1306.7183,
+    "flydsl_us": 220.4818
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "ck",
+    "kernel": "aiter default gemm_a8w8_blockscale"
+   },
+   "external": {
+    "callable": "external_aiter_blockscale",
+    "environment": {
+     "manifest": "3796d58b6971a46a69d10395816ff0ff2efb86ca3ad910f16184c3a0e6f61bb3",
+     "name": "vllm-31350226-fmoe"
+    },
+    "library": "ck",
+    "production": {
+     "call": "no tuned row at the pin -> aiter default CK/Triton dispatch on plain weights",
+     "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+     "image": "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3",
+     "kernel": "aiter default gemm_a8w8_blockscale",
+     "key": [
+      24,
+      3712,
+      4096
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "a8w8_blockscale_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+    "kernel": "aiter default gemm_a8w8_blockscale",
+    "key": [
+     24,
+     3712,
+     4096
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "a8w8_blockscale_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+    "image": "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3",
+    "kernel": "aiter default gemm_a8w8_blockscale",
+    "library": "ck",
+    "repository": "aiter"
+   }
+  },
+  "c1-m512": {
+   "bar": {
+    "side": "launch",
+    "set_by": "starting code",
+    "library": "flydsl",
+    "kernel": "the task's FlyDSL kernel at its default launch"
+   },
+   "external": {
+    "callable": "external_aiter_blockscale",
+    "environment": {
+     "manifest": "3796d58b6971a46a69d10395816ff0ff2efb86ca3ad910f16184c3a0e6f61bb3",
+     "name": "vllm-31350226-fmoe"
+    },
+    "library": "ck",
+    "production": {
+     "call": "no tuned row at the pin -> aiter default CK/Triton dispatch on plain weights",
+     "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+     "image": "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3",
+     "kernel": "aiter default gemm_a8w8_blockscale",
+     "key": [
+      512,
+      3712,
+      4096
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "a8w8_blockscale_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": "starter",
+   "production": {
+    "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+    "kernel": "aiter default gemm_a8w8_blockscale",
+    "key": [
+     512,
+     3712,
+     4096
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "a8w8_blockscale_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "1bba3f6fa03caf95ebc0001ecc570151de82b412",
+    "image": "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3",
+    "kernel": "aiter default gemm_a8w8_blockscale",
+    "library": "ck",
+    "repository": "aiter"
+   },
+   "production_side": {
+    "bar": {
+     "side": "external",
+     "set_by": "production kernel",
+     "library": "ck",
+     "kernel": "aiter default gemm_a8w8_blockscale"
+    },
+    "launch": {},
+    "launch_from": null
+   },
+   "opportunity": {
+    "production_us": 51.1549,
+    "flydsl_us": 45.0065
+   }
+  }
+ },
+ "task": "gemm.fp8-b128.mimo-v2.6-flash"
+}

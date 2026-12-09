@@ -1,0 +1,63 @@
+{
+ "aa": {
+  "geomean": 0.99657,
+  "noise": 0.00343,
+  "pairs": 1
+ },
+ "measured": "validation run, FlyDSL 0.5.5 (rc4 review: D11 ladder, release timing, D4)",
+ "shapes": {
+  "c1-m320": {
+   "bar_us": 509.4865,
+   "starter_us": 590.818,
+   "aa": 1.00285
+  },
+  "c1-m4": {
+   "bar_us": 218.8316,
+   "starter_us": 218.6131,
+   "aa": 1.00037
+  },
+  "c1-m48": {
+   "bar_us": 229.9917,
+   "starter_us": 285.2361,
+   "aa": 1.00185
+  },
+  "c2-m16384": {
+   "bar_us": 174.8743,
+   "starter_us": 191.3228,
+   "aa": 0.99659
+  },
+  "c2-m320": {
+   "bar_us": 54.4609,
+   "starter_us": 62.0581,
+   "aa": 0.99272
+  },
+  "c2-m4": {
+   "bar_us": 19.7337,
+   "starter_us": 19.3717,
+   "aa": 0.99334
+  },
+  "c2-m48": {
+   "bar_us": 23.1979,
+   "starter_us": 23.0335,
+   "aa": 0.99732
+  },
+  "c3-m16384": {
+   "bar_us": 617.2357,
+   "starter_us": 617.2357
+  },
+  "c3-m320": {
+   "bar_us": 62.409,
+   "starter_us": 62.409
+  },
+  "c3-m4": {
+   "bar_us": 21.1632,
+   "starter_us": 21.4908,
+   "aa": 0.98441
+  },
+  "c3-m48": {
+   "bar_us": 23.3154,
+   "starter_us": 25.1294,
+   "aa": 0.99983
+  }
+ }
+}

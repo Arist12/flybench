@@ -1,0 +1,74 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-chunk16384-pf0": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_prefill (fp16, lazy rescale, FlyDSL 0.5.0)"
+   },
+   "external": {
+    "callable": "external_vllm_amdk_nvfp4_prefill",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-f8e8ab23-mm",
+     "manifest": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92"
+    },
+    "production": {
+     "engine": "vLLM (MiniMax-M3.1-Flash, TP4, DSpark 7 verify)",
+     "call": "amd_kernels.attention.nvfp4_sparse_prefill_gqa16_d128_p128_top16",
+     "site": "akr_attn.extend"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "evidence": "coverage task gqa-blocksparse.bf16-nvfp4.prefill.minimax-m3.1-flash: callable external_vllm_amdk_nvfp4_prefill / kernel 'amd_kernels FlyDSL nvfp4_sparse_prefill (fp16, lazy rescale, FlyDSL 0.5.0)'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_prefill (fp16, lazy rescale, FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "akr_attn.kernels().sparse_prefill -> amd_kernels.attention.nvfp4_sparse_prefill_gqa16_d128_p128_top16.host.nvfp4_sparse_prefill",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_prefill (fp16, lazy rescale, FlyDSL 0.5.0)",
+    "library": "flydsl"
+   }
+  },
+  "c1-chunk16384-pf1": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "flydsl",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_prefill (fp16, lazy rescale, FlyDSL 0.5.0)"
+   },
+   "external": {
+    "callable": "external_vllm_amdk_nvfp4_prefill",
+    "library": "flydsl",
+    "environment": {
+     "name": "vllm-f8e8ab23-mm",
+     "manifest": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92"
+    },
+    "production": {
+     "engine": "vLLM (MiniMax-M3.1-Flash, TP4, DSpark 7 verify)",
+     "call": "amd_kernels.attention.nvfp4_sparse_prefill_gqa16_d128_p128_top16",
+     "site": "akr_attn.extend"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "evidence": "coverage task gqa-blocksparse.bf16-nvfp4.prefill.minimax-m3.1-flash: callable external_vllm_amdk_nvfp4_prefill / kernel 'amd_kernels FlyDSL nvfp4_sparse_prefill (fp16, lazy rescale, FlyDSL 0.5.0)'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_prefill (fp16, lazy rescale, FlyDSL 0.5.0)",
+    "level": "code",
+    "table": "code"
+   },
+   "production_kernel": {
+    "entry": "akr_attn.kernels().sparse_prefill -> amd_kernels.attention.nvfp4_sparse_prefill_gqa16_d128_p128_top16.host.nvfp4_sparse_prefill",
+    "kernel": "amd_kernels FlyDSL nvfp4_sparse_prefill (fp16, lazy rescale, FlyDSL 0.5.0)",
+    "library": "flydsl"
+   }
+  }
+ },
+ "task": "gqa-blocksparse.bf16-nvfp4.prefill.minimax-m3.1-flash"
+}

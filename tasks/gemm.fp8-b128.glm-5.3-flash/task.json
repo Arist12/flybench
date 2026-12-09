@@ -1,0 +1,810 @@
+{
+ "schema": "flybench.task/1",
+ "id": "gemm.fp8-b128.glm-5.3-flash",
+ "title": "fp8 GEMM, 128x128 weight-block and 1x128 activation-group scales",
+ "family": "gemm",
+ "starter_origin": "upstream",
+ "models": [
+  "GLM-5.3-Flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.gemm_a8w8_blockscale",
+  "symbols": [
+   "run_gemm_a8w8_blockscale"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/gemm_a8w8_blockscale.py",
+  "kernels/aiter/kernels/gemm_a8w8_blockscale_8wave.py",
+  "kernels/aiter/gemm_tune/flydsl_gemm_a8w8_blockscale_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/gemm_a8w8_blockscale.py",
+  "kernels/aiter/kernels/gemm_a8w8_blockscale_8wave.py",
+  "kernels/aiter/gemm_tune/flydsl_gemm_a8w8_blockscale_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_gemm_a8w8_blockscale.py"
+  ],
+  "expect": {
+   "passed": 8,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "atol": 0.02,
+    "rtol": 0.02
+   }
+  },
+  "family": "dense_gemm",
+  "base": 0.01,
+  "level": 0.02,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.02 (D11: the preshuffled-CK rows that run fail 1e-1 and are excluded; the asm rows pass)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m6",
+    "K": 4096,
+    "N": 128,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 6
+   },
+   {
+    "id": "c1-m96",
+    "K": 4096,
+    "N": 128,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c1-m288",
+    "K": 4096,
+    "N": 128,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c1-m8192",
+    "K": 4096,
+    "N": 128,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 8192
+   },
+   {
+    "id": "c2-m6",
+    "K": 1536,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 6
+   },
+   {
+    "id": "c2-m96",
+    "K": 1536,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c2-m288",
+    "K": 1536,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c2-m8192",
+    "K": 1536,
+    "M": 8192,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2
+   },
+   {
+    "id": "c3-m6",
+    "K": 4096,
+    "M": 6,
+    "N": 6144,
+    "dtype": "bf16",
+    "layout": 2
+   },
+   {
+    "id": "c3-m96",
+    "K": 4096,
+    "N": 6144,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c3-m288",
+    "K": 4096,
+    "N": 6144,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c3-m8192",
+    "K": 4096,
+    "N": 6144,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 8192
+   },
+   {
+    "id": "c4-m6",
+    "K": 128,
+    "N": 2048,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 6
+   },
+   {
+    "id": "c4-m96",
+    "K": 128,
+    "N": 2048,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c4-m288",
+    "K": 128,
+    "N": 2048,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c4-m8192",
+    "K": 128,
+    "N": 2048,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 8192
+   },
+   {
+    "id": "c6-m6",
+    "K": 4096,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 6
+   },
+   {
+    "id": "c6-m96",
+    "K": 4096,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c6-m288",
+    "K": 4096,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c6-m8192",
+    "K": 4096,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 8192
+   },
+   {
+    "id": "c7-m6",
+    "K": 4096,
+    "N": 2048,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 6
+   },
+   {
+    "id": "c7-m96",
+    "K": 4096,
+    "N": 2048,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c7-m288",
+    "K": 4096,
+    "N": 2048,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c7-m8192",
+    "K": 4096,
+    "N": 2048,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 8192
+   },
+   {
+    "id": "c8-m6",
+    "K": 2048,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 6
+   },
+   {
+    "id": "c8-m96",
+    "K": 2048,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c8-m288",
+    "K": 2048,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c8-m8192",
+    "K": 2048,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 8192
+   },
+   {
+    "id": "c9-m6",
+    "K": 3072,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 6
+   },
+   {
+    "id": "c9-m96",
+    "K": 3072,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c9-m288",
+    "K": 3072,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c9-m8192",
+    "K": 3072,
+    "N": 4096,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 8192
+   },
+   {
+    "id": "c10-m6",
+    "K": 512,
+    "N": 8192,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 6
+   },
+   {
+    "id": "c10-m96",
+    "K": 512,
+    "N": 8192,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 96
+   },
+   {
+    "id": "c10-m288",
+    "K": 512,
+    "N": 8192,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 288
+   },
+   {
+    "id": "c10-m8192",
+    "K": 512,
+    "N": 8192,
+    "dtype": "bf16",
+    "layout": 2,
+    "M": 8192
+   }
+  ],
+  "timed": [
+   "c1-m6",
+   "c1-m96",
+   "c1-m288",
+   "c1-m8192",
+   "c2-m6",
+   "c2-m96",
+   "c2-m288",
+   "c2-m8192",
+   "c3-m6",
+   "c3-m96",
+   "c3-m288",
+   "c3-m8192",
+   "c4-m6",
+   "c4-m96",
+   "c4-m288",
+   "c4-m8192",
+   "c6-m6",
+   "c6-m96",
+   "c6-m288",
+   "c6-m8192",
+   "c7-m6",
+   "c7-m96",
+   "c7-m288",
+   "c7-m8192",
+   "c8-m6",
+   "c8-m96",
+   "c8-m288",
+   "c8-m8192",
+   "c9-m6",
+   "c9-m96",
+   "c9-m288",
+   "c9-m8192",
+   "c10-m6",
+   "c10-m96",
+   "c10-m288",
+   "c10-m8192"
+  ],
+  "phase": {
+   "c1-m6": "decode",
+   "c1-m96": "decode",
+   "c1-m288": "decode",
+   "c1-m8192": "prefill",
+   "c2-m6": "decode",
+   "c2-m96": "decode",
+   "c2-m288": "decode",
+   "c2-m8192": "prefill",
+   "c3-m6": "decode",
+   "c3-m96": "decode",
+   "c3-m288": "decode",
+   "c3-m8192": "prefill",
+   "c4-m6": "decode",
+   "c4-m96": "decode",
+   "c4-m288": "decode",
+   "c4-m8192": "prefill",
+   "c6-m6": "decode",
+   "c6-m96": "decode",
+   "c6-m288": "decode",
+   "c6-m8192": "prefill",
+   "c7-m6": "decode",
+   "c7-m96": "decode",
+   "c7-m288": "decode",
+   "c7-m8192": "prefill",
+   "c8-m6": "decode",
+   "c8-m96": "decode",
+   "c8-m288": "decode",
+   "c8-m8192": "prefill",
+   "c9-m6": "decode",
+   "c9-m96": "decode",
+   "c9-m288": "decode",
+   "c9-m8192": "prefill",
+   "c10-m6": "decode",
+   "c10-m96": "decode",
+   "c10-m288": "decode",
+   "c10-m8192": "prefill"
+  },
+  "provenance": {
+   "c1-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c1-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c1-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c1-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c2-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c2-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c2-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c2-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c3-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c3-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c3-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c3-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c4-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c4-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c4-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c4-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c6-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c6-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c6-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c6-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c7-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c7-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c7-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c7-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c8-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c8-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c8-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c8-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c9-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c9-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c9-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c9-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c10-m6": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c10-m96": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c10-m288": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ],
+   "c10-m8192": [
+    {
+     "model": "GLM-5.3-Flash",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-fp8-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "glm5.3flash-fp8-mi355x-sglang-agentic"
+    }
+   ]
+  },
+  "excluded": {
+   "c5-m6": "the deployment never calls the kernel at this shape: GLM-5.3-Flash TP4EP4 fuses b_proj into an unquantized bf16 linear, so this K 4096 / N 16 fp8 GEMM does not run there",
+   "c5-m96": "the deployment never calls the kernel at this shape: GLM-5.3-Flash TP4EP4 fuses b_proj into an unquantized bf16 linear, so this K 4096 / N 16 fp8 GEMM does not run there",
+   "c5-m288": "the deployment never calls the kernel at this shape: GLM-5.3-Flash TP4EP4 fuses b_proj into an unquantized bf16 linear, so this K 4096 / N 16 fp8 GEMM does not run there"
+  }
+ }
+}

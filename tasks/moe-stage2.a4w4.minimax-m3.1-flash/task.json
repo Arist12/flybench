@@ -1,0 +1,174 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe-stage2.a4w4.minimax-m3.1-flash",
+ "title": "MoE stage 2 (down GEMM + weighted top-k sum), MX fp4 rows and experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "MiniMax-M3.1-Flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.moe_kernels",
+  "symbols": [
+   "flydsl_moe_stage2"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_moe_stage2_a4w4.py"
+  ],
+  "expect": {
+   "passed": 5,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_moe_stage2_a4w4.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.05
+  },
+  "family": "moe_fp8_fp4",
+  "base": 0.05,
+  "level": 0.05,
+  "ladder": [
+   0.05,
+   0.1
+  ],
+  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE stages, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value (F9); clean-release level 0.05 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m8",
+    "E": 128,
+    "K": 6144,
+    "M": 8,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "topk": 4,
+    "shared": 0
+   },
+   {
+    "id": "c1-m64",
+    "E": 128,
+    "K": 6144,
+    "M": 64,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "topk": 4,
+    "shared": 0
+   },
+   {
+    "id": "c1-m256",
+    "E": 128,
+    "K": 6144,
+    "M": 256,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "topk": 4,
+    "shared": 0
+   },
+   {
+    "id": "c1-m16384",
+    "E": 128,
+    "K": 6144,
+    "M": 16384,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "topk": 4,
+    "shared": 0
+   }
+  ],
+  "timed": [
+   "c1-m8",
+   "c1-m64",
+   "c1-m256",
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m8": "decode",
+   "c1-m64": "decode",
+   "c1-m256": "decode",
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m8": [
+    {
+     "model": "MiniMax-M3.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-m64": [
+    {
+     "model": "MiniMax-M3.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-m256": [
+    {
+     "model": "MiniMax-M3.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "MiniMax-M3.1-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ]
+  },
+  "excluded": {}
+ }
+}

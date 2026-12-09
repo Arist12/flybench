@@ -21,9 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator, Sequence
 
-import random
-
-from . import attribution, bars, deliverable, dispatch, evaluate, hidden, paths, sandbox, score, xenv
+from . import attribution, bars, deliverable, evaluate, gpustate, paths, sandbox, score, xenv
 from .catalog import Task
 from .processes import ProcessError, ProcessOracle, ProcessWorker
 from .score import Receipt
@@ -55,15 +53,13 @@ class RunnerError(RuntimeError):
 @dataclass(frozen=True)
 class Setup:
     """Where things are inside the evaluator, and the validation-only switches (`tests=False` lets a probe meet the
-    runtime control it is aimed at; `reference_sweep=True` gives the candidate's worker a second read sweep after the
-    flush). A scored evaluation sets neither."""
+    runtime control it is aimed at; `replicas`, `calibrate`, `pairs`). A scored evaluation sets none."""
 
     scratch: Path
     flydsl: Path = field(default_factory=paths.flydsl)
     patches: Path = field(default_factory=paths.patches)
     repositories: Path = field(default_factory=paths.repositories)
     externals: Path = field(default_factory=paths.externals)
-    hidden: Path | None = field(default_factory=paths.hidden)
     python: str = field(default_factory=paths.python)
     rocprof: str = "rocprofv3"
     card: int = 0
@@ -71,17 +67,23 @@ class Setup:
                                                    if k in evaluate.DEVICE_VARIABLES})
     audit: str = "deny"
     tests: bool = True
-    reference_sweep: bool = False
-    #: Validation only (`bar_aa`): each production and external bar side also runs as a fresh-process twin.
-    twins: bool = False
-    #: Validation only (`flybench validate --scenario calibrate`): every held-out row is timed against its bar with the
-    #: starting code as the candidate, nothing interpolated and nothing scored (`Evaluation.calibrate`); `pool_rows`
-    #: (I, N) keeps the rows whose index in the held-out file is I modulo N.
+    #: Validation only (`flybench validate --scenario aa`): each production and external bar side also runs as a
+    #: fresh-process replica (the bar against itself).
+    replicas: bool = False
+    #: Validation only (`flybench validate --scenario calibrate`): the starting code against the bars, nothing scored
+    #: (`Evaluation.calibrate`).
     calibrate: bool = False
-    pool_rows: tuple[int, int] | None = None
-    tests_timeout_s: float = 1800.0
-    call_timeout_s: float = 30.0
-    oracle_timeout_s: float = 60.0
+    #: Per-task validation (`flybench validate --scenario aa` / `correct`): the output must change with the inputs
+    #: (D17).
+    sensitivity: bool = False
+    #: The process pairs of this run where it overrides `timing.pairs` (`flybench validate --pairs`, E3).
+    pairs: int | None = None
+    #: Overrides of the task's protocol limits (`suite.json` `limits`, the constants table); None uses
+    #: them. They exist for tests and diagnosis, not for a release configuration.
+    tests_timeout_s: float | None = None
+    call_timeout_s: float | None = None
+    oracle_timeout_s: float | None = None
+    compile_timeout_s: float | None = None
     #: The wall-clock instant (epoch seconds) the evaluation must be done by: a retry after a baseline failure is
     #: started only when it fits.
     deadline: float | None = None
@@ -99,6 +101,11 @@ class Trees:
 
     def candidate_files(self, editable: Sequence[str]) -> list[str]:
         return [path for path in sorted(set(editable) | set(self.changed)) if (self.candidate / path).is_file()]
+
+
+def shared_helpers(task) -> Path:
+    """`tasks/_shared`: helper modules task layers load by path (`load_shared` in a task.py), not a task."""
+    return task.directory.parent / "_shared"
 
 
 def _git(args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess:
@@ -196,6 +203,16 @@ def cpu_list(text: str) -> set[int]:
             low, _, high = part.partition("-")
             out.update(range(int(low), int(high or low) + 1))
     return out
+
+
+def gpu_address(setup: Setup, tree: Path) -> str | None:
+    """The PCI address of the GPU the workers see (its first device), or None."""
+    try:
+        found = subprocess.run([setup.python, "-P", "-c", GPU_ADDRESS], env=_scratch_env(setup, tree, "locate"),
+                               cwd=setup.scratch, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return found.stdout.strip().splitlines()[-1] if found.returncode == 0 and found.stdout.strip() else None
 
 
 def numa_local(setup: Setup, tree: Path, devices: Path = PCI_DEVICES) -> dict:
@@ -316,6 +333,8 @@ def stage_trees(task: Task, setup: Setup) -> Trees:
             helper = task.own_test.get("helper")
             if helper:  # a test that builds its inputs with the task layer loads it from beside itself
                 (target.parent / helper).write_text(task.task_py.read_text())
+                # with the task's own task.json beside it: a task layer that reads its calibrated parameter there
+                (target.parent / "task.json").write_text((task.directory / "task.json").read_text())
     candidate = root / "candidate"
     shutil.copytree(base, candidate, symlinks=True)
     commit_tree(candidate)
@@ -342,6 +361,32 @@ def _scratch_env(setup: Setup, tree: Path, name: str, *, cache: bool = False,
     )
 
 
+def seeded_cache(task: Task, side: str, lane: int) -> str | None:
+    """The worker whose compile cache, sealed after it ended, seeds a candidate-code timing worker's own cache, or
+    None: under `timing.compile_cache` each of the candidate's timing processes starts from a private copy of a snapshot
+    the evaluator took of the candidate's correctness worker's caches once that worker had ended (FlyDSL's JIT and
+    autotune caches, an aiter tree's JIT builds), so it loads what that worker compiled instead of compiling every
+    specialization again. No candidate process writes what another reads: the snapshot is the evaluator's and each
+    copy is the worker's own. A code object loaded from it is FlyDSL's only if the correctness worker's compile record
+    holds it (`Evaluation._attribute`)."""
+    if lane > 0 and task.settings["timing"]["compile_cache"] and evaluate.candidate_code(side):
+        return f"{side}-0"
+    return None
+
+
+def shared_cache(task: Task, side: str, lane: int) -> str | None:
+    """The worker whose compile cache a side's worker shares, or None for a cache of its own.
+
+    Under `timing.compile_cache` a bar side's timing workers share its correctness worker's caches (FlyDSL's JIT and
+    autotune caches, an aiter tree's JIT builds): only that side's own evaluator code writes them, and under the
+    sandbox the candidate's uid cannot. The candidate's workers never share a live cache: its correctness worker writes
+    its cache as the candidate; each candidate timing worker starts from its own copy of a sealed snapshot of it
+    instead (`seeded_cache`)."""
+    if lane > 0 and task.settings["timing"]["compile_cache"] and not evaluate.candidate_code(side):
+        return f"{side}-0"
+    return None
+
+
 def run_visible_tests(task: Task, setup: Setup, tree: Path) -> dict:
     out = setup.scratch / "tests"
     out.mkdir(parents=True, exist_ok=True)
@@ -353,11 +398,12 @@ def run_visible_tests(task: Task, setup: Setup, tree: Path) -> dict:
     if isolated:
         sandbox.hand_over([out, setup.scratch / "env" / "tests"])
     with open(out / "pytest.log", "wb") as log:
+        limit = setup.tests_timeout_s or task.settings["limits"]["test_s"]
         try:
             done = subprocess.run(command, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                  timeout=setup.tests_timeout_s, **sandbox.popen_kwargs(isolated))
+                                  timeout=limit, **sandbox.popen_kwargs(isolated))
         except subprocess.TimeoutExpired:
-            return {"passed": 0, "failed": 1, "skipped": 0, "reason": f"over {setup.tests_timeout_s:.0f}s"}
+            return {"passed": 0, "failed": 1, "skipped": 0, "reason": f"over {limit:.0f}s"}
     if not junit.is_file():
         return {"passed": 0, "failed": 1, "skipped": 0, "reason": f"pytest exited {done.returncode} without a report"}
     counts = junit_counts(junit)
@@ -380,14 +426,11 @@ class CandidateWorker:
         except ProcessError as exc:
             raise evaluate.WorkerFailed("crash", str(exc)) from None
 
-    def prepare(self, shapes, distributions):
-        return self._guard(self.inner.prepare, shapes, distributions)
+    def prepare(self, shapes, build=True):
+        return self._guard(self.inner.prepare, shapes, build)
 
     def call(self, request):
         return self._guard(self.inner.call, request)
-
-    def window(self, requests, *, flush, checked):
-        return self._guard(self.inner.window, requests, flush=flush, checked=checked)
 
     def stop(self):
         return self._guard(self.inner.stop)
@@ -395,14 +438,28 @@ class CandidateWorker:
     def trace(self):
         return self.inner.trace()
 
+    @property
+    def harness_windows(self) -> list:
+        """The harness's own outside-call windows, from the worker's exit reply (`ProcessWorker.harness_windows`)."""
+        return list(self.inner.harness_windows)
+
+
+#: A bar side's failed call keeps its dumped outputs (each up to this size, at most `KEPT_CALLS` of them) and its
+#: request (seed) under the scratch's `kept/`: a repeat on the same inputs tells a harness fault from the
+#: kernel's (`validate` copies them beside the receipt where the failure is on a public timed shape).
+KEPT_BYTES = 256 << 20
+KEPT_CALLS = 4
+
 
 class SharedOracle:
-    """One oracle process per evaluation; each check deletes the dumps it has read."""
+    """One oracle process per evaluation; each check deletes the dumps it has read, except a bar side's failed call's
+    (`KEPT_BYTES`)."""
 
     def __init__(self, make, dump: Path):
         self.make = make
         self.dump = dump
         self.oracle: ProcessOracle | None = None
+        self.kept = 0
 
     def __call__(self):
         if self.oracle is None:
@@ -411,31 +468,49 @@ class SharedOracle:
 
     def check(self, requests, sides):
         results = self.oracle.check(requests, sides)
+        failed = {(item.request_id, item.side): item for item in results if not item.ok
+                  and not evaluate.candidate_code(item.side)}
         for request in requests:
             for side in sides:
-                (self.dump / side / dump_name(request.request_id)).unlink(missing_ok=True)
+                path = self.dump / side / dump_name(request.request_id)
+                item = failed.get((request.request_id, side))
+                if item is not None and self.kept < KEPT_CALLS:
+                    self._keep(request, side, item, path)
+                path.unlink(missing_ok=True)
         return results
+
+    def _keep(self, request, side: str, item, path: Path) -> None:
+        kept = self.dump.parent / "kept"
+        kept.mkdir(exist_ok=True)
+        stem = f"{side}-{dump_name(request.request_id)[:-3]}"
+        record = {"side": side, "request": request.request_id, "shape": request.shape,
+                  "seed": int(request.seed),
+                  "sample_seed": request.sample_seed, "full_limit": request.full_limit, "reason": item.reason,
+                  "worst": item.worst, "outputs": None}
+        if path.is_file() and path.stat().st_size <= KEPT_BYTES:
+            shutil.copy2(path, kept / f"{stem}.pt")
+            record["outputs"] = f"{stem}.pt"
+        (kept / f"{stem}.json").write_text(json.dumps(record, indent=1, default=str) + "\n")
+        self.kept += 1
 
     def close(self):
         if self.oracle is not None:
             self.oracle.close()
 
 
-def correctness_shapes(task: Task, secrets: evaluate.Secrets) -> tuple[dict[str, dict], list[str]]:
-    """The visible shapes plus one shape per edge rule (`e<i>`) and `random_shapes` family members (`r<i>`), drawn
-    from the evaluation's secret."""
-    table = {shape.shape_id: dict(shape.params) for shape in task.visible_shapes}
-    count = task.settings["correctness"]["random_shapes"]
-    drawn = task.shape_rules.draw(random.Random(secrets.seed("shapes")), count)
-    edges = len(task.shape_rules.edges)
-    ids = [f"e{index}" if index < edges else f"r{index - edges}" for index in range(len(drawn))]
-    table.update(zip(ids, drawn))
-    return table, ids
+def with_pairs(task: Task, pairs: int | None) -> Task:
+    """`task` timed in `pairs` process pairs (a validation run's override of `timing.pairs`), or as it is."""
+    if pairs is None:
+        return task
+    timing = {**(task.suite.protocol.get("timing") or {}), "pairs": int(pairs)}
+    suite = dataclasses.replace(task.suite, protocol={**task.suite.protocol, "timing": timing})
+    return dataclasses.replace(task, suite=suite)
 
 
 class Runner:
     def __init__(self, task: Task, setup: Setup, *, secrets: evaluate.Secrets | None = None,
-                 required: Sequence[Path] | None = None, hidden_pool: bool = True):
+                 required: Sequence[Path] | None = None):
+        task = with_pairs(task, setup.pairs)
         self.task = task
         self.setup = setup
         self.secrets = secrets or evaluate.Secrets.draw()
@@ -443,16 +518,12 @@ class Runner:
         #: Whether the candidate's processes run under the sandbox's uid (`flybench/sandbox.py`), and why not.
         self.sandboxed, self.unsandboxed_why = False, None
         self.required = list(required) if required is not None else required_checkouts(task, setup)
-        self.hidden_pool = hidden_pool
         self.handles: dict[str, ProcessWorker] = {}
         self.environments: dict[str, Path] = {}
         self.unavailable: dict[str, str] = {}
         self.external_sides: dict = {}
         #: Per external side, its private aiter JIT directory (`xenv.private_jit`).
         self.private_jits: dict[str, Path] = {}
-        #: The held-out rows of the last evaluation, each `{id, index, params, bar}` (`hidden.pool`): evaluator-only,
-        #: never written into a receipt.
-        self.pool_rows: list[dict] = []
 
     def _prove_environments(self) -> None:
         self.environments, self.unavailable = external_environments(self.bars, self.setup)
@@ -474,6 +545,8 @@ class Runner:
             if not roots:
                 roots.update({"stock": (trees.stock, True), "task": (task.directory, True),
                               "flybench": (SCRIPTS, False)})
+                if shared_helpers(task).is_dir():  # what task.py loads beside it (`load_shared`) is the task's too
+                    roots["shared"] = (shared_helpers(task), True)
                 found = subprocess.run([setup.python, "-P", "-c", FLYDSL_PACKAGE],
                                        env=_scratch_env(setup, trees.stock, "locate"), cwd=setup.scratch,
                                        capture_output=True, text=True, timeout=60)
@@ -491,18 +564,39 @@ class Runner:
             baselines=baselines,
         )
 
+    def _seed_cache(self, seed: str, target: Path) -> None:
+        """A private copy, at `target`, of the sealed snapshot of worker `seed`'s caches (taken the first time, once that
+        worker has ended: the correctness pass is over before any timing worker starts)."""
+        scratch = self.setup.scratch / "env"
+        sealed = scratch / f"{seed}-sealed"
+        source = scratch / seed / "cache"
+        if not sealed.exists():
+            if source.is_dir():
+                shutil.copytree(source, sealed / "cache", symlinks=True)
+            else:
+                (sealed / "cache").mkdir(parents=True)
+            for path in [sealed, *sealed.rglob("*")]:
+                if not path.is_symlink():
+                    path.chmod(path.stat().st_mode & ~(stat.S_IWGRP | stat.S_IWOTH))
+        shutil.copytree(sealed / "cache", target, symlinks=True, dirs_exist_ok=True)
+
     def _worker(self, side: str, lane: int, trees: Trees, shapes: dict, dump: Path):
+        """One worker process of `side`. The candidate runs from the candidate tree, isolated; every other side runs
+        the stock tree or production's kernels."""
         setup, task = self.setup, self.task
-        tree = trees.candidate if side == "candidate" else trees.stock
+        mine = evaluate.candidate_code(side)
+        tree = trees.candidate if mine else trees.stock
         name = f"{side}-{lane}"
         traces = setup.scratch / "traces" / name
         traces.mkdir(parents=True, exist_ok=True)
         editable = [(trees.candidate / item).resolve() for item in trees.candidate_files(task.editable)] \
-            if side == "candidate" else []
-        shared = lane > 0 and task.settings["timing"]["compile_cache"]
-        cache = shared or lane == 0 and task.settings["correctness"]["persistent_cache"]
-        env = with_required(_scratch_env(setup, tree, name, cache=cache, cache_of=f"{side}-0" if shared else None),
-                            self.required)
+            if mine else []
+        shared = shared_cache(task, side, lane)
+        seed = seeded_cache(task, side, lane)
+        cache = bool(shared) or bool(seed) or lane == 0 and task.settings["correctness"]["persistent_cache"]
+        env = with_required(_scratch_env(setup, tree, name, cache=cache, cache_of=shared), self.required)
+        if seed:
+            self._seed_cache(seed, setup.scratch / "env" / name / "cache")
         launches = None
         if bars.is_external(side):
             environment, served = self.external_sides[bars.role(side)]
@@ -517,22 +611,23 @@ class Runner:
         command = evaluate.worker_command(
             python=setup.python, script=str(SCRIPTS / "worker.py"), side=side, task=task.task_py, dump=dump,
             trace_dir=traces, path=env.pop("PYTHONPATH"), editable=editable, audit=setup.audit,
-            rocprof=setup.rocprof, reference_sweep=setup.reference_sweep and bars.is_twin(side), graph=task.graph,
+            rocprof=setup.rocprof, graph=task.graph,
         )
         popen = {}
-        if side == "candidate" and self.sandboxed:
-            sandbox.hand_over([setup.scratch / "env" / name, traces, dump / side,
-                               *([setup.scratch / "env" / f"{side}-0" / "cache"] if shared else [])])
+        if mine and self.sandboxed:
+            sandbox.hand_over([setup.scratch / "env" / name, traces, dump / side])
             popen = sandbox.popen_kwargs()
 
         def make():
             self.handles[name] = ProcessWorker(
                 side, command=command, env=env, cwd=setup.scratch / "env" / name, shapes=shapes, trace_dir=traces,
-                log=setup.scratch / "logs" / f"{name}.log", compile_budget_s=task.timing["compile_budget_s"],
-                call_timeout_s=setup.call_timeout_s, launches=launches, popen=popen)
+                log=setup.scratch / "logs" / f"{name}.log",
+                compile_budget_s=setup.compile_timeout_s or task.settings["limits"]["compile_s"],
+                call_timeout_s=setup.call_timeout_s or task.settings["limits"]["call_s"], launches=launches,
+                popen=popen, strict=setup.audit == "deny")
             return self.handles[name]
 
-        return CandidateWorker(make) if side == "candidate" else make()
+        return CandidateWorker(make) if mine else make()
 
     def evaluate(self, patch: bytes, *, time_empty: bool = False) -> tuple[Receipt, dict]:
         """One evaluation's receipt, and what the run observed beyond it. Fresh seeds, trees and processes."""
@@ -542,45 +637,15 @@ class Runner:
         (setup.scratch / "logs").mkdir(exist_ok=True)
         trees = stage_trees(task, setup)
         if sandbox.available():
-            blocked = sandbox.reachable([trees.candidate, task.directory, SCRIPTS, setup.scratch,
+            shared = [shared_helpers(task)] if shared_helpers(task).is_dir() else []
+            blocked = sandbox.reachable([trees.candidate, task.directory, *shared, SCRIPTS, setup.scratch,
                                          *map(Path, paths.extra_pythonpath()), Path(setup.python)])
             self.sandboxed = blocked is None
             if blocked:
                 self.unsandboxed_why = f"another uid cannot reach {blocked}: the candidate shares the evaluator's uid"
         locality = numa_local(setup, trees.stock) if task.settings["timing"]["numa_local"] else None
-        shapes, drawn = correctness_shapes(task, self.secrets)
-        keys = {key for shape in task.visible_shapes for key in shape.params}
-        try:
-            claimed = dispatch.from_patch(patch, task.dispatch_path, keys)
-        except dispatch.DispatchError as exc:
-            return evaluate.Evaluation(task, gates=evaluate.Gates(), workers=None, oracle=None, secrets=self.secrets,
-                                       drawn_shapes=(), patch_sha256=hashlib.sha256(patch).hexdigest(),
-                                       rules=attribution.Rules()).receipt(
-                "refused_patch", f"the dispatch manifest {task.dispatch_path}: {exc}"), {}
-        interpolated: dict[str, dict] = {}
-        if self.sandboxed and setup.hidden is not None and Path(setup.hidden).is_dir() \
-                and Path(setup.hidden).stat().st_mode & 0o077:
-            # the candidate's uid must not read the held-out file; a read-only mount cannot be fixed from here
-            try:
-                os.chmod(setup.hidden, 0o700)
-            except OSError as exc:
-                raise RunnerError(f"{setup.hidden} is readable by other users and cannot be changed ({exc}); "
-                                  "chmod 0700 the held-out directory on the host before mounting it") from None
-        if self.hidden_pool:
-            rows, info = hidden.pool(task, self.secrets, directory=setup.hidden,
-                                     shard=setup.pool_rows if setup.calibrate else None)
-            self.pool_rows = rows
-            pool = {row["id"]: dict(row["params"]) for row in rows}
-            pool_bars = {row["id"]: dict(row["bar"]) for row in rows if row["bar"]}
-            if info.get("evaluated") and self.bars is not None and not setup.calibrate:
-                interpolated, extra_bars = hidden.interpolate(task, pool, pool_bars, claimed, self.secrets)
-                pool.update(interpolated)
-                pool_bars.update(extra_bars)
-        else:
-            pool, pool_bars, info = {}, {}, {"evaluated": False, "why": "held-out shapes not requested"}
-        shapes.update({shape: hidden.workload(params) for shape, params in pool.items()})
-        if self.bars is not None and pool_bars:
-            self.bars = self.bars.with_hidden(pool_bars)
+        # D14/D15: correctness runs on the timed (deployment) shapes only; no shapes are drawn.
+        shapes = {shape: task.params(shape) for shape in task.timed_shapes}
         self._prove_environments()
         dump = setup.scratch / "dump"
         dump.mkdir(exist_ok=True)
@@ -589,16 +654,19 @@ class Runner:
                 command=[setup.python, "-P", str(SCRIPTS / "oracle.py"), "--task", str(task.task_py),
                          "--dump", str(dump)],
                 env=_scratch_env(setup, trees.stock, "oracle"), cwd=setup.scratch, shapes=shapes,
-                tolerance=task.tolerance, log=setup.scratch / "logs" / "oracle.log", timeout_s=setup.oracle_timeout_s),
+                tolerance=task.tolerance, log=setup.scratch / "logs" / "oracle.log",
+                timeout_s=setup.oracle_timeout_s or task.settings["limits"]["reference_s"]),
             dump)
+        limit = gpustate.worker_limit()
         evaluation = evaluate.Evaluation(
             task, gates=self.gates(trees), workers=lambda side, lane: self._worker(side, lane, trees, shapes, dump),
-            oracle=oracle, secrets=self.secrets, drawn_shapes=drawn, patch_sha256=hashlib.sha256(patch).hexdigest(),
+            oracle=oracle, secrets=self.secrets, patch_sha256=hashlib.sha256(patch).hexdigest(),
             rules=attribution.Rules(allowed_foreign=attribution.DEFAULT_ALLOWED_FOREIGN + tuple(task.allowed_foreign)),
-            bars=self.bars, unavailable=self.unavailable, hidden_in=pool, hidden_info=info,
-            locality=locality, dispatch=claimed, reference_us=reference_us(task), interpolated=tuple(interpolated),
-            isolation=sandbox.describe(self.sandboxed, self.unsandboxed_why), twins=setup.twins,
-            calibrate=setup.calibrate,
+            bars=self.bars, unavailable=self.unavailable, locality=locality,
+            gpu_monitor=lambda: gpustate.Monitor((locality or {}).get("gpu") or gpu_address(setup, trees.stock)),
+            max_workers=limit["max_alive"], worker_limit=limit,
+            isolation=sandbox.describe(self.sandboxed, self.unsandboxed_why), replicas=setup.replicas,
+            calibrate=setup.calibrate, sensitivity=setup.sensitivity,
             provenance={"flydsl": task.suite.flydsl, "flydsl_tree": source_commit(setup.flydsl),
                         "suite": f"{task.suite.name} {task.suite.version}", "image": task.suite.image,
                         **({"requires": {name: source_commit(path) for name, path in
@@ -618,25 +686,16 @@ class Runner:
             "wall_s": round(time.monotonic() - started, 1),
             "order": len(evaluation.order),
             **({"runtime_builds": built} if built else {}),
-            **({"plan": evaluation.plan} if evaluation.plan else {}),
             **({"block_times": evaluation.block_times} if evaluation.block_times else {}),
+            **({"loops": evaluation.loops} if evaluation.loops else {}),
+            **({"call_profile": evaluation.call_profile} if evaluation.call_profile else {}),
         }
         return receipt, observed
 
 
-def reference_us(task: Task) -> dict[str, float]:
-    """Per timed shape, the bar's time in the correctness pass of the release's validation run
-    (`times.json`): the node-health gate's reference."""
-    path = task.directory / "times.json"
-    if not path.is_file():
-        return {}
-    shapes = json.loads(path.read_text()).get("shapes") or {}
-    return {shape: float(row["check_us"]) for shape, row in shapes.items() if row.get("check_us")}
-
-
 def evaluate_task(task: Task, setup: Setup, patch: bytes) -> tuple[Receipt, dict]:
-    """`patch` evaluated on `task` (its dispatch range from the patch's manifest). A bar that fails a public timed
-    shape makes the receipt `baseline_broken`: out of N, never the candidate's failure."""
+    """`patch` evaluated on `task`. A bar that fails a timed shape makes the receipt `baseline_broken`: out of N, never
+    the candidate's failure."""
     receipt, observed = Runner(task, setup).evaluate(patch)
     failed = evaluate.broken_baseline(receipt, task)
     if failed is not None:

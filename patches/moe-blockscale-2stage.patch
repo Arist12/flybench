@@ -32,10 +32,10 @@ index e7931db..024ba29 100644
      "compile_moe_reduction",
 diff --git a/kernels/moe/moe_gemm_2stage/blockscale.py b/kernels/moe/moe_gemm_2stage/blockscale.py
 new file mode 100644
-index 0000000..4ad8b66
+index 0000000..3217c10
 --- /dev/null
 +++ b/kernels/moe/moe_gemm_2stage/blockscale.py
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,96 @@
 +# SPDX-License-Identifier: Apache-2.0
 +# Copyright (c) 2025 FlyDSL Project Contributors
 +
@@ -57,6 +57,7 @@ index 0000000..4ad8b66
 +
 +import torch
 +
++from kernels.common.tensor_shim import _run_compiled
 +from kernels.moe.moe_gemm_2stage.blockscale_quant import compile_moe_blockscale_quant
 +from kernels.moe.moe_gemm_2stage.gemm1 import compile_moe_gemm1
 +from kernels.moe.moe_gemm_2stage.gemm2 import compile_moe_gemm2
@@ -118,14 +119,16 @@ index 0000000..4ad8b66
 +        a2 = torch.empty((rows, inter_dim), dtype=FP8, device=device)
 +        s2 = torch.empty((rows, inter_dim // 128), dtype=torch.float32, device=device)
 +        out.zero_()
-+        quant_x(x, a1, s1, int(tokens), stream=stream)
-+        stage1(h, a1.view(-1), w1.view(-1), s1.view(-1), w1_scale.view(-1), sorted_token_ids, sorted_expert_ids,
-+               sorted_weights, num_valid_ids, int(tokens), inter_dim, model_dim, sorted_expert_ids.numel(),
-+               stream=stream)
-+        quant_h(h.view(rows, inter_dim), a2, s2, rows, stream=stream)
-+        stage2(out, a2.view(-1), w2.view(-1), s2.view(-1), w2_scale.view(-1), sorted_token_ids, sorted_expert_ids,
-+               sorted_weights, num_valid_ids, int(tokens), model_dim, inter_dim, sorted_expert_ids.numel(),
-+               stream=stream)
++        # each launcher is traced and compiled on its first call, then dispatched compiled (`_run_compiled`): a
++        # `@flyc.jit` call would trace again every time, host time inside the call
++        _run_compiled(quant_x, x, a1, s1, int(tokens), stream)
++        _run_compiled(stage1, h, a1.view(-1), w1.view(-1), s1.view(-1), w1_scale.view(-1), sorted_token_ids,
++                      sorted_expert_ids, sorted_weights, num_valid_ids, int(tokens), inter_dim, model_dim,
++                      sorted_expert_ids.numel(), stream)
++        _run_compiled(quant_h, h.view(rows, inter_dim), a2, s2, rows, stream)
++        _run_compiled(stage2, out, a2.view(-1), w2.view(-1), s2.view(-1), w2_scale.view(-1), sorted_token_ids,
++                      sorted_expert_ids, sorted_weights, num_valid_ids, int(tokens), model_dim, inter_dim,
++                      sorted_expert_ids.numel(), stream)
 +        return out
 +
 +    return launch

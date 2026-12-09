@@ -1,0 +1,202 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m288": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "file": null,
+     "image": "lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      288,
+      38720,
+      4096
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     288,
+     38720,
+     4096
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "file": null,
+     "image": "lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      6,
+      38720,
+      4096
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     6,
+     38720,
+     4096
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "file": null,
+     "image": "lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      8192,
+      38720,
+      4096
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     8192,
+     38720,
+     4096
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   }
+  },
+  "c1-m96": {
+   "bar": {
+    "side": "external",
+    "set_by": "production kernel",
+    "library": "hipblaslt",
+    "kernel": "F.linear (hipBLASLt)"
+   },
+   "external": {
+    "callable": "external_torch_linear",
+    "library": "hipblaslt",
+    "production": {
+     "call": "aiter tuned_gemm default -> torch_gemm/F.linear (hipBLASLt)",
+     "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+     "file": null,
+     "image": "lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45",
+     "kernel": "F.linear (hipBLASLt)",
+     "key": [
+      96,
+      38720,
+      4096
+     ],
+     "level": "default",
+     "repository": "aiter",
+     "table": "bf16_tuned_gemm"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "file": null,
+    "kernel": "F.linear (hipBLASLt)",
+    "key": [
+     96,
+     38720,
+     4096
+    ],
+    "level": "default",
+    "repository": "aiter",
+    "table": "bf16_tuned_gemm"
+   },
+   "production_kernel": {
+    "commit": "285579b6211b0da30f35b91a890c29c823597cd1",
+    "image": "lmsysorg/sglang:v0.5.23-rocm10-mi35x@sha256:cff45eca86da10fbe140f85df196ef241e932bbae8036afa45",
+    "kernel": "F.linear (hipBLASLt)",
+    "library": "hipblaslt",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "gemm.bf16.glm-5.3-flash"
+}

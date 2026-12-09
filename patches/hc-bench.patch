@@ -1,0 +1,381 @@
+diff --git a/kernels/aiter/hc_entry.py b/kernels/aiter/hc_entry.py
+new file mode 100644
+index 0000000..5e6e94d
+--- /dev/null
++++ b/kernels/aiter/hc_entry.py
+@@ -0,0 +1,57 @@
++# SPDX-License-Identifier: MIT
++"""The gated-residual HC tasks' entry (written for this benchmark): `hc_launcher(op)` returns the starting code's
++call for one op as a single callable, so the bench's adapter (and its probes) reach every op through one builder.
++
++- `combine`: aiter's `flydsl_gr_two_stage_combine(r, y, inj, None, 4, eps)` -> r2
++- `mix-inject`: aiter's `flydsl_gr_two_stage_mix(r, w32, w_down, w_up, w_inject, 4, eps, w_down_merged=w_dm)`
++  -> (r, x, inj_next)
++- `combine-mix-inject`: aiter's `flydsl_gr_two_stage_combine_and_mix(r, y, inj, w32, w_down, w_up, w_inject, 4, eps,
++  w_down_merged=w_dm)` -> (r2, x, inj_next)
++- `inject-combine`: `hc_inject_norm(r, y, xn_prev, w_inj, None, eps=eps)` -> (r2, None)
++- `mix`: aiter's `hc_mix(xn, w_down_p, w_up_p)` -> x
++- `inject-combine-mix`: `hc_inject_norm(r, y, xn_prev, w_inj, w, eps=eps)` then `hc_mix(xn, w_down_p, w_up_p)`
++  -> (r2, xn, x)
++- `mix-inject-quant`, `combine-mix-inject-quant`: the op without `-quant`, then the per-token FP8 quant of its x
++  (`hc_quant.row_quant_fp8`) -> (r2 or r, x, inj_next, q, scale)
++"""
++
++
++def hc_launcher(op):
++    if op.endswith("-quant"):
++        from .hc_quant import row_quant_fp8
++
++        base = hc_launcher(op[: -len("-quant")])
++
++        def quantized(*args, **kwargs):
++            out = base(*args, **kwargs)
++            q, scale = row_quant_fp8(out[1])
++            return (*out, q, scale)
++
++        return quantized
++    if op == "combine":
++        from .kernels.hyper_connection_gated_residual import flydsl_gr_two_stage_combine
++
++        return flydsl_gr_two_stage_combine
++    if op == "mix-inject":
++        from .kernels.hyper_connection_gated_residual import flydsl_gr_two_stage_mix
++
++        return flydsl_gr_two_stage_mix
++    if op == "combine-mix-inject":
++        from .kernels.hyper_connection_gated_residual import flydsl_gr_two_stage_combine_and_mix
++
++        return flydsl_gr_two_stage_combine_and_mix
++    from .hc_inject_norm import hc_inject_norm
++    from .hc_mix import hc_mix
++
++    if op == "inject-combine":
++        return hc_inject_norm
++    if op == "mix":
++        return hc_mix
++    if op == "inject-combine-mix":
++
++        def combine_norm_mix(r, y, xn_prev, w_inj, w, w_down_p, w_up_p, *, eps=1e-6):
++            r2, xn = hc_inject_norm(r, y, xn_prev, w_inj, w, eps=eps)
++            return r2, xn, hc_mix(xn, w_down_p, w_up_p)
++
++        return combine_norm_mix
++    raise ValueError(f"unknown HC op {op!r}")
+diff --git a/kernels/aiter/hc_inject_norm.py b/kernels/aiter/hc_inject_norm.py
+new file mode 100644
+index 0000000..171e274
+--- /dev/null
++++ b/kernels/aiter/hc_inject_norm.py
+@@ -0,0 +1,137 @@
++# SPDX-License-Identifier: MIT
++"""The combine and norm of SGLang's gated-residual hyper-connections in FlyDSL (written for this benchmark; not an
++aiter file). SGLang keeps each mix's normalized residual `xn` [M, HC*HS] in memory and computes the inject logits at
++the combine from it, so its boundary needs, per token row and stream s:
++
++    logit[s] = xn_prev[row] . W_inject[s]                              (combine: a dot product over the whole row)
++    r2[s]    = bf16(r[s] + y * 2 sigmoid(logit[s] / HC))               (combine; without it r2 is r)
++    xn[s]    = bf16(r2[s] / sqrt(mean(r2[s]^2) + eps) * (1 + w[s]))    (norm, per stream, of the bf16 r2)
++
++One 64-lane workgroup per (stream, row), as aiter's two-stage combine prologue
++(`kernels/hyper_connection_gated_residual/k1.py` `_build_combine_rms`) lays its work out.
++"""
++
++import functools
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++import torch
++from flydsl.expr import const_expr, range_constexpr
++from flydsl.expr import math as fmath
++from flydsl.expr.typing import T
++
++from kernels.aiter.kernels.act import sigmoid_f32
++from kernels.aiter.kernels.tensor_shim import GTensor, _run_compiled
++
++WAVE = 64
++CHUNK = 8  # bf16 elements per 128-bit buffer access
++LOG2_WAVE = 6
++
++
++@functools.lru_cache(maxsize=32)
++def _build(hc: int, stream_dim: int, eps: float, combine: bool, norm: bool):
++    hidden = hc * stream_dim
++    if stream_dim % (WAVE * CHUNK):
++        raise ValueError(f"stream width {stream_dim} is not a multiple of {WAVE * CHUNK}")
++    chunks = stream_dim // (WAVE * CHUNK)
++    row_chunks = hidden // (WAVE * CHUNK)
++    inv_hc = 1.0 / hc
++    inv_hs = 1.0 / stream_dim
++
++    @flyc.kernel(name=f"hc_inject_norm_hc{hc}_hs{stream_dim}_c{int(combine)}_n{int(norm)}",
++                 known_block_size=[WAVE, 1, 1])
++    def kernel(
++        residual: fx.Tensor,  # [M, hidden] bf16
++        block_output: fx.Tensor,  # [M, stream_dim] bf16
++        normed_prev: fx.Tensor,  # [M, hidden] bf16
++        w_inject: fx.Tensor,  # [hc, hidden] bf16
++        norm_weight: fx.Tensor,  # [hidden] bf16
++        r2_out: fx.Tensor,  # [M, hidden] bf16
++        xn_out: fx.Tensor,  # [M, hidden] bf16
++    ):
++        stream = fx.block_idx.x
++        tok = fx.block_idx.y
++        tid = fx.thread_idx.x
++        r = GTensor(residual, T.bf16, (1, hidden))
++        row_r = tok * hidden + stream * stream_dim
++        if const_expr(combine):
++            y = GTensor(block_output, T.bf16, (1, stream_dim))
++            xp = GTensor(normed_prev, T.bf16, (1, hidden))
++            wi = GTensor(w_inject, T.bf16, (1, hidden))
++            r2 = GTensor(r2_out, T.bf16, (1, hidden))
++            dot = fx.Float32(0.0)
++            for c in range_constexpr(row_chunks):
++                off = c * (WAVE * CHUNK) + tid * CHUNK
++                xv = fx.Vector(xp.load(tok * hidden + off, vec_size=CHUNK)).to(fx.Float32)
++                wv = fx.Vector(wi.load(stream * hidden + off, vec_size=CHUNK)).to(fx.Float32)
++                for i in range_constexpr(CHUNK):
++                    dot = dot + xv[i] * wv[i]
++            for sh in range_constexpr(LOG2_WAVE):
++                dot = dot + fx.gpu.shuffle_xor(dot, WAVE // (2 << sh), WAVE)
++            gate = fx.Float32(2.0) * sigmoid_f32(dot * fx.Float32(inv_hc))
++            row_y = tok * stream_dim
++        if const_expr(norm):
++            wn = GTensor(norm_weight, T.bf16, (1, hidden))
++            xn = GTensor(xn_out, T.bf16, (1, hidden))
++        sq = fx.Float32(0.0)
++        kept = []
++        for c in range_constexpr(chunks):
++            off = c * (WAVE * CHUNK) + tid * CHUNK
++            r_raw = r.load(row_r + off, vec_size=CHUNK)
++            if const_expr(combine):
++                rv = fx.Vector(r_raw).to(fx.Float32)
++                yv = fx.Vector(y.load(row_y + off, vec_size=CHUNK)).to(fx.Float32)
++                comb = [rv[i] + yv[i] * gate for i in range_constexpr(CHUNK)]
++                comb_bf16 = fx.Vector.from_elements(comb, dtype=fx.Float32).to(fx.BFloat16)
++                r2.store(row_r + off, comb_bf16)
++            else:
++                comb_bf16 = fx.Vector(r_raw)
++            if const_expr(norm):
++                comb_f = comb_bf16.to(fx.Float32)
++                kept.append(comb_f)
++                for i in range_constexpr(CHUNK):
++                    sq = sq + comb_f[i] * comb_f[i]
++        if const_expr(norm):
++            for sh in range_constexpr(LOG2_WAVE):
++                sq = sq + fx.gpu.shuffle_xor(sq, WAVE // (2 << sh), WAVE)
++            rstd = fmath.rsqrt(sq * fx.Float32(inv_hs) + fx.Float32(eps))
++            for c in range_constexpr(chunks):
++                off = c * (WAVE * CHUNK) + tid * CHUNK
++                wv = fx.Vector(wn.load(stream * stream_dim + off, vec_size=CHUNK)).to(fx.Float32)
++                vals = [kept[c][i] * rstd * (fx.Float32(1.0) + wv[i]) for i in range_constexpr(CHUNK)]
++                xn.store(row_r + off, fx.Vector.from_elements(vals, dtype=fx.Float32).to(fx.BFloat16))
++
++    @flyc.jit
++    def launch(
++        residual: fx.Tensor,
++        block_output: fx.Tensor,
++        normed_prev: fx.Tensor,
++        w_inject: fx.Tensor,
++        norm_weight: fx.Tensor,
++        r2_out: fx.Tensor,
++        xn_out: fx.Tensor,
++        stream: fx.Stream = fx.Stream(None),  # noqa: B008
++    ):
++        tokens = fx.Int32(fx.get_scalar(residual.shape[0]))
++        kernel(residual, block_output, normed_prev, w_inject, norm_weight, r2_out, xn_out).launch(
++            grid=(hc, fx.Int64(tokens), 1), block=(WAVE, 1, 1), stream=stream)
++
++    return launch
++
++
++def hc_inject_norm(residual, block_output=None, normed_prev=None, w_inject=None, norm_weight=None, *, eps=1e-6,
++                   hc=4):
++    """`(r2, xn)`: the combine when `block_output` is given (its logits from `normed_prev` [M, HC*HS] and `w_inject`
++    [HC, HC*HS]; else `r2` is `residual` itself), then the per-stream Gemma RMSNorm of `r2` with `norm_weight` [HC*HS]
++    when it is given (else `xn` is None). bf16 throughout, row-major contiguous."""
++    tokens, hidden = residual.shape
++    combine, norm = block_output is not None, norm_weight is not None
++    r2 = torch.empty_like(residual) if combine else residual
++    xn = torch.empty_like(residual) if norm else None
++    if tokens == 0 or not (combine or norm):
++        return r2, xn
++    launch = _build(hc, hidden // hc, float(eps), combine, norm)
++    _run_compiled(launch, residual, block_output if combine else residual, normed_prev if combine else residual,
++                  w_inject if combine else residual, norm_weight if norm else residual, r2,
++                  xn if norm else r2, fx.Stream(torch.cuda.current_stream()))
++    return r2, xn
+diff --git a/kernels/aiter/hc_mix.py b/kernels/aiter/hc_mix.py
+index 9e9169a..622f707 100644
+--- a/kernels/aiter/hc_mix.py
++++ b/kernels/aiter/hc_mix.py
+@@ -411,7 +411,7 @@ def _launch(
+ 
+ 
+ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=False):
+-    """Return [M,K/4], for BF16 gfx950 inference with 1 <= M <= 128.
++    """Return [M,K/4], for BF16 gfx950 inference with M >= 1 (rows past 128 run as consecutive 128-row tiles).
+ 
+     Scratch belongs to each call, including captured graphs. No zeroing or
+     semaphore reset is required. ``split_k``, ``up_waves`` and ``fuse_reduce``
+@@ -447,7 +447,7 @@ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=F
+         x.dtype != torch.bfloat16
+         or not x.is_contiguous()
+         or x.data_ptr() % 16
+-        or not 1 <= m <= _MAX_M
++        or m < 1
+         or r <= 0
+         or k <= 0
+         or k % (32 * split_k)
+@@ -459,7 +459,7 @@ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=F
+         raise ValueError("fuse_reduce stages a single 16-row tile; needs M <= 16")
+     # The staged T tile is the up kernel's only LDS consumer. Unfused, a tile
+     # that does not fit is read from global memory instead.
+-    stage = _lds_tile_bytes(m, r) <= _LDS_BYTES
++    stage = _lds_tile_bytes(min(m, _MAX_M), r) <= _LDS_BYTES
+     if fuse_reduce and not stage:
+         raise ValueError("R too large to stage the HC mix operand in LDS")
+     for w in (down_packed, up_packed):
+@@ -478,26 +478,31 @@ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=F
+         8,
+     ):
+         raise ValueError("Invalid packed HC weight shape")
+-    p = torch.empty((split_k, m, r), device=x.device, dtype=torch.float32)
+-    # The fused path never touches T; P only fills the argument slot.
+-    t = p if fuse_reduce else torch.empty((m, r), device=x.device, dtype=x.dtype)
+     out = torch.empty((m, k // 4), device=x.device, dtype=x.dtype)
+-    _run_compiled(
+-        _launch,
+-        x,
+-        down_packed,
+-        up_packed,
+-        p,
+-        t,
+-        out,
+-        m,
+-        k,
+-        r,
+-        split_k,
+-        up_waves,
+-        bool(fuse_reduce),
+-        stage,
+-        torch.cuda.current_stream(x.device),
+-        specialization_key=(m, k, r, split_k, up_waves, bool(fuse_reduce), stage),
+-    )
++    # Past _MAX_M rows the call runs consecutive tiles of _MAX_M rows (and one
++    # shorter last tile), each a whole call of the kernels on its rows.
++    for start in range(0, m, _MAX_M):
++        rows = min(_MAX_M, m - start)
++        tile_stage = _lds_tile_bytes(rows, r) <= _LDS_BYTES
++        p = torch.empty((split_k, rows, r), device=x.device, dtype=torch.float32)
++        # The fused path never touches T; P only fills the argument slot.
++        t = p if fuse_reduce else torch.empty((rows, r), device=x.device, dtype=x.dtype)
++        _run_compiled(
++            _launch,
++            x[start : start + rows],
++            down_packed,
++            up_packed,
++            p,
++            t,
++            out[start : start + rows],
++            rows,
++            k,
++            r,
++            split_k,
++            up_waves,
++            bool(fuse_reduce),
++            tile_stage,
++            torch.cuda.current_stream(x.device),
++            specialization_key=(rows, k, r, split_k, up_waves, bool(fuse_reduce), tile_stage),
++        )
+     return out
+diff --git a/kernels/aiter/hc_quant.py b/kernels/aiter/hc_quant.py
+new file mode 100644
+index 0000000..99f1547
+--- /dev/null
++++ b/kernels/aiter/hc_quant.py
+@@ -0,0 +1,85 @@
++# SPDX-License-Identifier: MIT
++"""Dynamic per-token FP8 quantization of a bf16 row block in FlyDSL (written for this benchmark; the epilogue of the
++-quant HC tasks' adoption starter).
++
++Per row t of x [M, H] bf16 (H a multiple of 512):
++
++    scale[t] = max_h |x[t, h]| / 448                                    f32 [M, 1]
++    q[t]     = E4M3FN(clamp(x[t] / scale[t], -448, 448))                 [M, H] (0 where scale is 0)
++
++One 64-lane wave per row, eight values per lane per pass (128-bit loads), the row kept in registers for the amax.
++"""
++
++import functools
++
++import flydsl.compiler as flyc
++import flydsl.expr as fx
++import torch
++from flydsl.expr import range_constexpr, rocdl
++from flydsl.expr import math as fmath
++from flydsl.expr.typing import T
++
++from kernels.aiter.kernels.tensor_shim import GTensor, _run_compiled
++
++WAVE = 64
++CHUNK = 8
++FP8_MAX = 448.0
++
++
++@functools.lru_cache(maxsize=16)
++def _build(width: int):
++    if width % (WAVE * CHUNK):
++        raise ValueError(f"per-token FP8 quant: H={width} must be a multiple of {WAVE * CHUNK}")
++    passes = width // (WAVE * CHUNK)
++
++    @flyc.kernel(name=f"hc_row_quant_fp8_h{width}", known_block_size=[WAVE, 1, 1])
++    def kernel(x: fx.Tensor, q: fx.Tensor, s: fx.Tensor):
++        lane = fx.Int32(fx.thread_idx.x)
++        row = fx.Int32(fx.block_idx.x)
++        xg = GTensor(x, T.bf16, (1, CHUNK))
++        vals = []
++        amax = fx.Float32(0.0)
++        for p in range_constexpr(passes):
++            v = fx.Vector(xg.load(row * width + (p * WAVE + lane) * CHUNK, vec_size=CHUNK)).to(fx.Float32)
++            for i in range_constexpr(CHUNK):
++                vals.append(v[i])
++                mag = fmath.absf(v[i])
++                amax = (mag > amax).select(mag, amax)
++        for sh in range_constexpr(WAVE.bit_length() - 1):
++            other = fx.gpu.shuffle_xor(amax, WAVE // (2 << sh), WAVE)
++            amax = (other > amax).select(other, amax)
++        scale = amax * fx.Float32(1.0 / FP8_MAX)
++        inv = (scale > fx.Float32(0.0)).select(fx.Float32(1.0) / scale, fx.Float32(0.0))
++        qg = GTensor(q, T.i32, (1, CHUNK // 4))
++        hi, lo = fx.Float32(FP8_MAX), fx.Float32(-FP8_MAX)
++        for p in range_constexpr(passes):
++            c = []
++            for i in range_constexpr(CHUNK):
++                y = vals[p * CHUNK + i] * inv
++                y = (y > hi).select(hi, y)
++                c.append((y < lo).select(lo, y))
++            p0 = rocdl.cvt_pk_fp8_f32(T.i32, c[0], c[1], fx.Int32(0), 0)
++            p0 = rocdl.cvt_pk_fp8_f32(T.i32, c[2], c[3], p0, 1)
++            p1 = rocdl.cvt_pk_fp8_f32(T.i32, c[4], c[5], fx.Int32(0), 0)
++            p1 = rocdl.cvt_pk_fp8_f32(T.i32, c[6], c[7], p1, 1)
++            qg.store((row * width + (p * WAVE + lane) * CHUNK) // 4, fx.Vector.from_elements([p0, p1], dtype=fx.Int32))
++        GTensor(s, T.f32, (1, 1)).store(row, scale)
++
++    @flyc.jit
++    def launch(x: fx.Tensor, q: fx.Tensor, s: fx.Tensor, stream: fx.Stream = fx.Stream(None)):  # noqa: B008
++        rows = fx.Int32(fx.get_scalar(s.shape[0]))
++        kernel(x, q, s).launch(grid=(fx.Int64(rows), 1, 1), block=(WAVE, 1, 1), stream=stream)
++
++    return launch
++
++
++def row_quant_fp8(x):
++    """`(q, scale)`: x `[M, H]` bf16 contiguous -> q `[M, H]` float8_e4m3fn, scale `[M, 1]` f32."""
++    rows, width = x.shape
++    if not x.is_contiguous():
++        raise ValueError("per-token FP8 quant: x must be contiguous")
++    q = torch.empty(rows, width, dtype=torch.float8_e4m3fn, device=x.device)
++    s = torch.empty(rows, 1, dtype=torch.float32, device=x.device)
++    if rows:
++        _run_compiled(_build(width), x, q.view(torch.int32), s, fx.Stream(torch.cuda.current_stream()))
++    return q, s

@@ -1,0 +1,136 @@
+{
+ "schema": "flybench.task/1",
+ "id": "mla-sparse-swa.bf16-fp8-b64.prefill.deepseek-v4.1-flash",
+ "title": "Sparse MLA: sliding window + top-k compressed keys, bf16 q, 584-B fp8 records, sink, inverse rope",
+ "family": "attention",
+ "starter_origin": "adoption",
+ "models": [
+  "DeepSeek-V4.1-Flash"
+ ],
+ "entry": {
+  "module": "kernels.attention.mla_sparse_swa",
+  "symbols": [
+   "compile_mla_sparse_swa",
+   "mla_sparse_swa"
+  ]
+ },
+ "editable": [
+  "kernels/attention/mla_sparse_swa.py"
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "source_files": [
+  "kernels/attention/mla_sparse_swa.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "mla-sparse-swa.patch",
+   "sha256": "d9bd1ec38e587d47ac93167872dad4e9200fd23369ecd092181f51cb23a5be87"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_attention_mla_sparse_swa.py"
+  ],
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "fp8": {
+    "atol": 0.1,
+    "rtol": 0.1
+   }
+  },
+  "family": "attn_fp8_fp4",
+  "base": 0.1,
+  "level": 0.1,
+  "ladder": [
+   0.1
+  ],
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-chunk16384-pf0",
+    "H": 32,
+    "W": 128,
+    "A": 32,
+    "S": 65536,
+    "F": 2,
+    "C": 2,
+    "E": 512,
+    "X": 1,
+    "B": 128,
+    "U": 65536,
+    "N": 16384,
+    "O": 0,
+    "dtype": "fp8",
+    "K": 1
+   },
+   {
+    "id": "c1-chunk16384-pf1",
+    "H": 32,
+    "W": 128,
+    "A": 32,
+    "S": 65536,
+    "F": 2,
+    "C": 2,
+    "E": 512,
+    "X": 1,
+    "B": 128,
+    "U": 65536,
+    "N": 16384,
+    "O": 549504,
+    "dtype": "fp8",
+    "K": 1
+   }
+  ],
+  "timed": [
+   "c1-chunk16384-pf0",
+   "c1-chunk16384-pf1"
+  ],
+  "phase": {
+   "c1-chunk16384-pf0": "prefill",
+   "c1-chunk16384-pf1": "prefill"
+  },
+  "provenance": {
+   "c1-chunk16384-pf0": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-chunk16384-pf1": [
+    {
+     "model": "DeepSeek-V4.1-Flash",
+     "engine": "vLLM",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ]
+  }
+ }
+}

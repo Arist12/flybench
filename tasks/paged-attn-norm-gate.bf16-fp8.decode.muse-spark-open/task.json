@@ -1,0 +1,216 @@
+{
+ "schema": "flybench.task/1",
+ "id": "paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open",
+ "title": "Paged GQA target-verify attention over an fp8 KV cache, fused with the output's RMSNorm and sigmoid gate",
+ "family": "attention",
+ "starter_origin": "adoption",
+ "models": [
+  "Muse Spark Open"
+ ],
+ "entry": {
+  "module": "kernels.attention.paged_attn_norm_gate",
+  "symbols": [
+   "compile_paged_attn_norm_gate",
+   "paged_attn_norm_gate"
+  ]
+ },
+ "editable": [
+  "kernels/attention/paged_attn_norm_gate.py",
+  "kernels/attention/muse_verify_flydsl.py"
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "source_files": [
+  "kernels/attention/paged_attn_norm_gate.py",
+  "kernels/attention/muse_verify_flydsl.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "paged-attn-norm-gate.patch",
+   "sha256": "970db9a74eee8ca6414c551ad3df9504a0925233568eb56fa18c105ca77ddc5f"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_attention_paged_attn_norm_gate.py"
+  ],
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "fp8": {
+    "atol": 0.1,
+    "rtol": 0.1
+   }
+  },
+  "family": "attn_fp8_fp4",
+  "base": 0.1,
+  "level": 0.1,
+  "ladder": [
+   0.1
+  ],
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-b224-kv0",
+    "G": 4,
+    "B": 1,
+    "W": 2047,
+    "M": 224,
+    "N": 142016,
+    "V": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b224-kv1",
+    "G": 4,
+    "B": 1,
+    "W": 2047,
+    "M": 224,
+    "N": 549504,
+    "V": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b288-kv0",
+    "G": 4,
+    "B": 1,
+    "W": 2047,
+    "M": 288,
+    "N": 142016,
+    "V": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b288-kv1",
+    "G": 4,
+    "B": 1,
+    "W": 2047,
+    "M": 288,
+    "N": 549504,
+    "V": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b464-kv0",
+    "G": 4,
+    "B": 1,
+    "W": 2047,
+    "M": 464,
+    "N": 142016,
+    "V": 2,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-b464-kv1",
+    "G": 4,
+    "B": 1,
+    "W": 2047,
+    "M": 464,
+    "N": 549504,
+    "V": 2,
+    "dtype": "fp8"
+   }
+  ],
+  "timed": [
+   "c1-b224-kv0",
+   "c1-b224-kv1",
+   "c1-b288-kv0",
+   "c1-b288-kv1",
+   "c1-b464-kv0",
+   "c1-b464-kv1"
+  ],
+  "phase": {
+   "c1-b224-kv0": "decode",
+   "c1-b224-kv1": "decode",
+   "c1-b288-kv0": "decode",
+   "c1-b288-kv1": "decode",
+   "c1-b464-kv0": "decode",
+   "c1-b464-kv1": "decode"
+  },
+  "provenance": {
+   "c1-b224-kv0": [
+    {
+     "model": "Muse Spark Open",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX musespark-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ],
+   "c1-b224-kv1": [
+    {
+     "model": "Muse Spark Open",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX musespark-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ],
+   "c1-b288-kv0": [
+    {
+     "model": "Muse Spark Open",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX musespark-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ],
+   "c1-b288-kv1": [
+    {
+     "model": "Muse Spark Open",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX musespark-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ],
+   "c1-b464-kv0": [
+    {
+     "model": "Muse Spark Open",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX musespark-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ],
+   "c1-b464-kv1": [
+    {
+     "model": "Muse Spark Open",
+     "engine": "SGLang",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "AgentX musespark-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ]
+  }
+ }
+}

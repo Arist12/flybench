@@ -1,0 +1,52 @@
+diff --git a/kernels/aiter/bmm_a16w16.py b/kernels/aiter/bmm_a16w16.py
+new file mode 100644
+index 0000000..4e49fbb
+--- /dev/null
++++ b/kernels/aiter/bmm_a16w16.py
+@@ -0,0 +1,46 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Plain FlyDSL batched GEMM (bmm) for bf16 on gfx950: Hy4-flash's two MLA projections.
++
++    out[b, m, n] = sum_k a[b, m, k] * b[b, k, n]        for b in range(B)
++
++Production runs no FlyDSL kernel for this op: the deployment's `torch.bmm` is a hipBLASLt batched GEMM. FlyDSL at
++the release pin has no batched GEMM either (its bf16 kernel, `kernels/gemm/gemm_a16w16_gfx950.py`, takes one
++matrix; aiter's FlyDSL tree carries the same kernel and a preshuffled MXFP8 batched GEMM only, whose operands this
++task does not have). The closest existing FlyDSL kernel for the format is that bf16 GEMM, so this starter adapts it
++to the batched layout by calling it once per batch element. Speed comes later: a whole-call batching (one launch for
++all B matrices, as production's hipBLASLt kernel does) is the win this task asks for.
++
++`layout` is the two-operand layout `gemm_a16w16` takes, and the layout Hy4-flash serves: "nn" is A [M, K] row-major
++and B [K, N] row-major, "nt" is A [M, K] row-major and B [K, N] column-major (stored [N, K]). Both are bf16 with an
++fp32 accumulator; the output is bf16.
++
++The task layer loads this entry by path.
++"""
++
++import torch
++
++from kernels.aiter.kernels.gemm_a16w16_gfx950 import gemm_a16w16
++
++#: One launch for every shape: the bf16 kernel's small-tile policy (64x64x64, no half-tile interleave). It is the
++#: policy the kernel's own small-M test uses, and it runs all of this task's shapes: M as small as 6, and K 192
++#: (three K tiles, where the kernel's default half-tile-interleaved policy needs an even number of K tiles).
++LAUNCH = {
++    "block_m": 64,
++    "block_n": 64,
++    "block_k": 64,
++    "stages": 3,
++    "split_k": 1,
++    "m_waves": 2,
++    "n_waves": 2,
++    "group_m": 0,
++    "use_half_tile_interleaved": False,
++}
++
++
++def bmm_a16w16(a, b, out, layout="nn", stream=None):
++    """`out[b] = a[b] @ b[b]` for every b, one `gemm_a16w16` launch per batch element; returns `out`."""
++    if stream is None:
++        stream = torch.cuda.current_stream()
++    for index in range(a.shape[0]):
++        gemm_a16w16(a[index], b[index], out=out[index], user_kwargs=LAUNCH, stream=stream, layout=layout)
++    return out

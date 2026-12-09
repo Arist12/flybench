@@ -1,0 +1,218 @@
+{
+ "schema": "flybench.bars/1",
+ "shapes": {
+  "c1-m12": {
+   "bar": {
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_biased_grouped_topk",
+    "environment": {
+     "manifest": "8ae87d7d1f646ed3f9a214064b6b9cb6964296e70abc5cf223a6f7fc08187f73",
+     "name": "vllm-cfd29639-fmoe-asm"
+    },
+    "library": "asm",
+    "production": {
+     "call": "rocm_aiter_biased_grouped_topk -> aiter.ops.topk.biased_grouped_topk (biased_grouped_topk_hip, module_moe_asm)",
+     "engine": "vLLM (Hy4-flash TP8 DFly 5)",
+     "evidence": "capture Hy4-flash.vllm.tp8.ops.json.gz: vllm::rocm_aiter_biased_grouped_topk [M,512] f32 + [512] f32 bias -> [M,16] f32 weights + [M,16] i32 ids, num_expert_group 1, topk_group 1, need_renorm true, routed_scaling_factor 3.998",
+     "kernel": "aiter biased_grouped_topk (asm)",
+     "key": [
+      12,
+      512,
+      16
+     ],
+     "level": "dispatched",
+     "library": "asm",
+     "repository": "aiter",
+     "table": "aiter biased_grouped_topk dispatch at v0.1.29.post1"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "rocm_aiter_biased_grouped_topk -> aiter.ops.topk.biased_grouped_topk (biased_grouped_topk_hip, module_moe_asm)",
+    "engine": "vLLM (Hy4-flash TP8 DFly 5)",
+    "evidence": "capture Hy4-flash.vllm.tp8.ops.json.gz: vllm::rocm_aiter_biased_grouped_topk [M,512] f32 + [512] f32 bias -> [M,16] f32 weights + [M,16] i32 ids, num_expert_group 1, topk_group 1, need_renorm true, routed_scaling_factor 3.998",
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "key": [
+     12,
+     512,
+     16
+    ],
+    "level": "dispatched",
+    "library": "asm",
+    "repository": "aiter",
+    "table": "aiter biased_grouped_topk dispatch at v0.1.29.post1"
+   },
+   "production_kernel": {
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  },
+  "c1-m24": {
+   "bar": {
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_biased_grouped_topk",
+    "environment": {
+     "manifest": "8ae87d7d1f646ed3f9a214064b6b9cb6964296e70abc5cf223a6f7fc08187f73",
+     "name": "vllm-cfd29639-fmoe-asm"
+    },
+    "library": "asm",
+    "production": {
+     "call": "rocm_aiter_biased_grouped_topk -> aiter.ops.topk.biased_grouped_topk (biased_grouped_topk_hip, module_moe_asm)",
+     "engine": "vLLM (Hy4-flash TP8 DFly 5)",
+     "evidence": "capture Hy4-flash.vllm.tp8.ops.json.gz: vllm::rocm_aiter_biased_grouped_topk [M,512] f32 + [512] f32 bias -> [M,16] f32 weights + [M,16] i32 ids, num_expert_group 1, topk_group 1, need_renorm true, routed_scaling_factor 3.998",
+     "kernel": "aiter biased_grouped_topk (asm)",
+     "key": [
+      24,
+      512,
+      16
+     ],
+     "level": "dispatched",
+     "library": "asm",
+     "repository": "aiter",
+     "table": "aiter biased_grouped_topk dispatch at v0.1.29.post1"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "rocm_aiter_biased_grouped_topk -> aiter.ops.topk.biased_grouped_topk (biased_grouped_topk_hip, module_moe_asm)",
+    "engine": "vLLM (Hy4-flash TP8 DFly 5)",
+    "evidence": "capture Hy4-flash.vllm.tp8.ops.json.gz: vllm::rocm_aiter_biased_grouped_topk [M,512] f32 + [512] f32 bias -> [M,16] f32 weights + [M,16] i32 ids, num_expert_group 1, topk_group 1, need_renorm true, routed_scaling_factor 3.998",
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "key": [
+     24,
+     512,
+     16
+    ],
+    "level": "dispatched",
+    "library": "asm",
+    "repository": "aiter",
+    "table": "aiter biased_grouped_topk dispatch at v0.1.29.post1"
+   },
+   "production_kernel": {
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  },
+  "c1-m6": {
+   "bar": {
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_biased_grouped_topk",
+    "environment": {
+     "manifest": "8ae87d7d1f646ed3f9a214064b6b9cb6964296e70abc5cf223a6f7fc08187f73",
+     "name": "vllm-cfd29639-fmoe-asm"
+    },
+    "library": "asm",
+    "production": {
+     "call": "rocm_aiter_biased_grouped_topk -> aiter.ops.topk.biased_grouped_topk (biased_grouped_topk_hip, module_moe_asm)",
+     "engine": "vLLM (Hy4-flash TP8 DFly 5)",
+     "evidence": "capture Hy4-flash.vllm.tp8.ops.json.gz: vllm::rocm_aiter_biased_grouped_topk [M,512] f32 + [512] f32 bias -> [M,16] f32 weights + [M,16] i32 ids, num_expert_group 1, topk_group 1, need_renorm true, routed_scaling_factor 3.998",
+     "kernel": "aiter biased_grouped_topk (asm)",
+     "key": [
+      6,
+      512,
+      16
+     ],
+     "level": "dispatched",
+     "library": "asm",
+     "repository": "aiter",
+     "table": "aiter biased_grouped_topk dispatch at v0.1.29.post1"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "rocm_aiter_biased_grouped_topk -> aiter.ops.topk.biased_grouped_topk (biased_grouped_topk_hip, module_moe_asm)",
+    "engine": "vLLM (Hy4-flash TP8 DFly 5)",
+    "evidence": "capture Hy4-flash.vllm.tp8.ops.json.gz: vllm::rocm_aiter_biased_grouped_topk [M,512] f32 + [512] f32 bias -> [M,16] f32 weights + [M,16] i32 ids, num_expert_group 1, topk_group 1, need_renorm true, routed_scaling_factor 3.998",
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "key": [
+     6,
+     512,
+     16
+    ],
+    "level": "dispatched",
+    "library": "asm",
+    "repository": "aiter",
+    "table": "aiter biased_grouped_topk dispatch at v0.1.29.post1"
+   },
+   "production_kernel": {
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  },
+  "c1-m8192": {
+   "bar": {
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "library": "asm",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_aiter_biased_grouped_topk",
+    "environment": {
+     "manifest": "8ae87d7d1f646ed3f9a214064b6b9cb6964296e70abc5cf223a6f7fc08187f73",
+     "name": "vllm-cfd29639-fmoe-asm"
+    },
+    "library": "asm",
+    "production": {
+     "call": "rocm_aiter_biased_grouped_topk -> aiter.ops.topk.biased_grouped_topk (biased_grouped_topk_hip, module_moe_asm)",
+     "engine": "vLLM (Hy4-flash TP8 DFly 5)",
+     "evidence": "capture Hy4-flash.vllm.tp8.ops.json.gz: vllm::rocm_aiter_biased_grouped_topk [M,512] f32 + [512] f32 bias -> [M,16] f32 weights + [M,16] i32 ids, num_expert_group 1, topk_group 1, need_renorm true, routed_scaling_factor 3.998",
+     "kernel": "aiter biased_grouped_topk (asm)",
+     "key": [
+      8192,
+      512,
+      16
+     ],
+     "level": "dispatched",
+     "library": "asm",
+     "repository": "aiter",
+     "table": "aiter biased_grouped_topk dispatch at v0.1.29.post1"
+    }
+   },
+   "launch": null,
+   "launch_from": null,
+   "production": {
+    "call": "rocm_aiter_biased_grouped_topk -> aiter.ops.topk.biased_grouped_topk (biased_grouped_topk_hip, module_moe_asm)",
+    "engine": "vLLM (Hy4-flash TP8 DFly 5)",
+    "evidence": "capture Hy4-flash.vllm.tp8.ops.json.gz: vllm::rocm_aiter_biased_grouped_topk [M,512] f32 + [512] f32 bias -> [M,16] f32 weights + [M,16] i32 ids, num_expert_group 1, topk_group 1, need_renorm true, routed_scaling_factor 3.998",
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "key": [
+     8192,
+     512,
+     16
+    ],
+    "level": "dispatched",
+    "library": "asm",
+    "repository": "aiter",
+    "table": "aiter biased_grouped_topk dispatch at v0.1.29.post1"
+   },
+   "production_kernel": {
+    "kernel": "aiter biased_grouped_topk (asm)",
+    "library": "asm",
+    "repository": "aiter"
+   }
+  }
+ },
+ "task": "topk.f32.hy4-flash"
+}

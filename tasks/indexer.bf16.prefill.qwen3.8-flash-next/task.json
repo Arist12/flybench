@@ -1,0 +1,190 @@
+{
+ "schema": "flybench.task/1",
+ "id": "indexer.bf16.prefill.qwen3.8-flash-next",
+ "title": "QSA indexer logits (weight-free bf16 MQA over the paged compressed keys), prefill",
+ "family": "attention",
+ "starter_origin": "upstream",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "entry": {
+  "module": "kernels.aiter.kernels.mqa_logits.qsa_flydsl_layout",
+  "symbols": [
+   "compile_qsa_paged_mqa_logits",
+   "qsa_paged_mqa_logits_flydsl"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/kernels/mqa_logits/qsa_flydsl_layout.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/kernels/mqa_logits/qsa_flydsl_layout.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+  },
+  {
+   "file": "aiter-flydsl-qsa-logits-7a8a0a37.patch",
+   "sha256": "1c933dfc3343d6a6039b918433dd17dc5bf54b59c115c1ceea3a595c7ec55cc4"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_qsa_indexer_logits.py"
+  ],
+  "expect": {
+   "passed": 3,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.01
+  },
+  "family": "other",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.01 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m4",
+    "R": 4,
+    "n": 928,
+    "L": [
+     88768
+    ],
+    "W": 88768,
+    "C": 3,
+    "F": 1,
+    "dtype": "bf16",
+    "D": 2,
+    "pool": 45769,
+    "KB": 13
+   },
+   {
+    "id": "c1-m48",
+    "R": 48,
+    "n": 928,
+    "L": [
+     88768
+    ],
+    "W": 88768,
+    "C": 3,
+    "F": 1,
+    "dtype": "bf16",
+    "D": 2,
+    "pool": 45769,
+    "KB": 13
+   },
+   {
+    "id": "c1-m320",
+    "R": 320,
+    "n": 928,
+    "L": [
+     88768
+    ],
+    "W": 88768,
+    "C": 3,
+    "F": 1,
+    "dtype": "bf16",
+    "D": 2,
+    "pool": 45769,
+    "KB": 13
+   },
+   {
+    "id": "c1-m16384",
+    "R": 16384,
+    "n": 16384,
+    "L": [
+     88768
+    ],
+    "W": 22192,
+    "C": 3,
+    "F": 1,
+    "dtype": "bf16",
+    "D": 2,
+    "pool": 45769,
+    "KB": 13
+   }
+  ],
+  "timed": [
+   "c1-m4",
+   "c1-m48",
+   "c1-m320",
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m4": "prefill",
+   "c1-m48": "prefill",
+   "c1-m320": "prefill",
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m4": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
+    }
+   ],
+   "c1-m48": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
+    }
+   ],
+   "c1-m320": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "Qwen3.8-Flash-Next",
+     "engine": "SGLang",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
+    }
+   ]
+  }
+ }
+}

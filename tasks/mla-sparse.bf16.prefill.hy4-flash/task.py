@@ -46,9 +46,9 @@ def output_specs(shape):
 def make_inputs(shape, seed, device):
     """A bf16 cache of S records (record 0 is zero; records no index names may hold anything), a request's M rows on
     positions O .. O + M - 1, each row's CSR index list (valid, causal positions; DSA rows list every earlier position
-    while they number at most K, else a drawn block of K; SWA rows list the last min(position + 1, K) positions), a
-    randn per-head sink; q randn. The index structure is drawn on the host (a GPU draw between the calls would be a
-    kernel the evaluator did not launch); the dense values are drawn on the device."""
+    while they number at most K, else K distinct earlier positions drawn at random; SWA rows list the last
+    min(position + 1, K) positions), a randn per-head sink; q randn. The index structure is drawn on the host (a GPU
+    draw between the calls would be a kernel the evaluator did not launch); the dense values are drawn on the device."""
     p = problem(shape)
     gen = torch.Generator(device=device).manual_seed(seed)
     hgen = torch.Generator().manual_seed(seed)
@@ -65,10 +65,9 @@ def make_inputs(shape, seed, device):
     for t in range(M):
         n = int(lengths[t])
         if n == K:
-            if p["config"] == 1:  # DSA: a drawn block of K distinct positions, in drawn order
-                span = int(pos[t]) - K + 1
-                start = int(torch.randint(0, span, (1,), generator=hgen)) if span > 0 else 0
-                rows.append(start + torch.randperm(K, generator=hgen))
+            if p["config"] == 1:  # DSA: K distinct earlier positions drawn at random, in drawn order (production's
+                # top-k over the index logits picks a scattered subset, never one contiguous block)
+                rows.append(torch.randperm(int(pos[t]) + 1, generator=hgen)[:K])
             else:                 # SWA: the last K positions of the request
                 rows.append(torch.arange(int(pos[t]) - K + 1, int(pos[t]) + 1))
         else:                     # every earlier position (and itself), in drawn order

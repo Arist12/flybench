@@ -2,14 +2,20 @@
 
 The brief carries one table: per timed shape its dimensions, the bar's time (the faster of production's kernel and
 the starting code there, frozen offline), what sets the bar, and the starting code's time over the bar's. Times come
-from the release's validation run on the pinned image (`times.json` beside the task). The summary adds both times and
-where production serves each shape.
+from the release's validation run on the pinned image (`times.json` beside the task). The table's dimensions are
+production's raw shape values: where the task layer defines `problem(shape)`, the brief says so and points at the call
+it makes (the task layer can round, cap or reinterpret a dimension). The starting-code sentence is
+chosen from the side that sets the bars: where production's kernel does, it says so and the starting code's distance
+from it; "a win is a change to it" (upstream) and "a win is an adoption" (adoption) hold only where the starting code
+sets every bar. The summary adds both times and where production serves each shape.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 import re
+import subprocess
 from typing import Any
 
 from . import paths
@@ -18,10 +24,13 @@ from .catalog import Task
 BRIEF_LIMIT = 32768
 #: Engine names as their projects write them (some provenance rows record them in lower case).
 ENGINE_NAMES = {"sglang": "SGLang", "vllm": "vLLM", "atom": "ATOM"}
+ADOPTION = ("a correct but simple FlyDSL kernel written for this benchmark, where production runs no FlyDSL kernel "
+            "for this format")
+UPSTREAM = "the upstream target's own FlyDSL source"
+#: Each origin's starting-code description, and the sentence that holds only where it sets every bar.
 ORIGIN = {
-    "upstream": "the upstream target's own FlyDSL source; a win is a change to it",
-    "adoption": "a correct but simple FlyDSL kernel written for this benchmark, where production runs no FlyDSL kernel "
-                "for this format; a win is an adoption",
+    "upstream": (UPSTREAM, "a win is a change to it"),
+    "adoption": (ADOPTION, "a win is an adoption"),
 }
 EXEC = {
     "cold-graph": "a 768 MiB read flush before every call (outside the timed window), and each call captured in a HIP "
@@ -50,12 +59,31 @@ def deployments(task: Task, note: bool = True) -> str:
             f"{variants} ({', '.join(engines) or '-'})")
 
 
-def noise(task: Task) -> float | None:
-    """The task's published noise (RULES D3): its A/A reading's distance from 1 (`times.json` `aa.noise`), or None."""
+def _times(task: Task) -> dict:
     path = task.directory / "times.json"
-    if not path.is_file():
-        return None
-    value = (json.loads(path.read_text()).get("aa") or {}).get("noise")
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def worst_shape(task: Task) -> tuple[str, float] | None:
+    """The timed shape whose bar-over-replica A/A reading is furthest from 1, and that reading, or None where the
+    task's `times.json` records no per-shape A/A reading."""
+    readings = [(shape, float(row["aa"])) for shape, row in (_times(task).get("shapes") or {}).items()
+                if row.get("aa") is not None]
+    return max(readings, key=lambda item: abs(item[1] - 1.0)) if readings else None
+
+
+def noise(task: Task) -> float | None:
+    """The task's published noise (RULES D3): the largest per-shape distance from 1 among its A/A readings.
+
+    The shape-level spread is what a shape's win or regression is judged against, and the per-shape deviations can
+    cancel in their geometric mean; `times.json` `aa.noise` is the same number (the old single-geomean value is used
+    only where a task has no per-shape reading).
+    """
+    record = _times(task)
+    worst = worst_shape(task)
+    if worst is not None:
+        return round(abs(worst[1] - 1.0), 5)
+    value = (record.get("aa") or {}).get("noise")
     return float(value) if value is not None else None
 
 
@@ -94,6 +122,116 @@ def _dims(params: dict[str, Any]) -> str:
     return " ".join(f"{key}={value}" for key, value in params.items() if key not in ("routing", "value_transform"))
 
 
+def _span(values: list[float], fmt) -> str:
+    """A range of values, or one value where they round to the same text (659-662; 25.31-25.42)."""
+    low, high = fmt(min(values)), fmt(max(values))
+    return low if low == high else f"{low}-{high}"
+
+
+def _bar_times(task: Task, shapes: list[str]) -> tuple[str, str]:
+    """The bar's time range on `shapes` and the starting code's time over it there (`""` where times.json has none)."""
+    refs = reference_times(task)
+    bars = [float(refs[shape]["bar_us"]) for shape in shapes
+            if (refs.get(shape) or {}).get("bar_us") is not None]
+    ratios = [float(refs[shape]["starter_us"]) / float(refs[shape]["bar_us"]) for shape in shapes
+              if (refs.get(shape) or {}).get("starter_us") is not None
+              and (refs.get(shape) or {}).get("bar_us") is not None]
+    return (f"{_span(bars, _us)} us" if bars else "",
+            f"{_span(ratios, lambda value: f'{value:.2f}')}x" if ratios else "")
+
+
+def origin_sentence(task: Task) -> str:
+    """The sentence after `Starting code (<origin>):`, chosen from the side that sets the bars.
+
+    The starting code is either the upstream target's own FlyDSL source or a kernel written for this benchmark
+    (adoption). Neither means a win is only a change to the starting code: where production's kernel sets a bar, the
+    brief must say so, with the bar's time and how much slower the starting code is there. "a win is a change to it"
+    (upstream) and "a win is an adoption" (adoption) hold only where the starting code sets every bar.
+    """
+    stem, win = ORIGIN[task.starter_origin]
+    table = _entries(task)
+    external = [shape for shape in task.timed_shapes
+                if ((table.get(shape) or {}).get("bar") or {}).get("side") == "external"]
+    if not external:
+        return f"{stem}; {win}"
+    labels = sorted({side_label(task, shape) for shape in external})
+    who = (f"Production's {labels[0]} kernel" if len(labels) == 1
+           else f"Production's kernel ({', '.join(labels)})")
+    total, n = len(task.timed_shapes), len(external)
+    bar_span, ratio_span = _bar_times(task, external)
+    if n == total:
+        where = "on every timed shape" if not bar_span else ""
+        at = f" at {bar_span}" if bar_span else f" {where}"
+        check = f"; the starting code is {ratio_span} slower" if ratio_span else ""
+        return f"{stem}. {who} is the bar{at}{check}, so a win means beating production"
+    names = external[0] if n == 1 else ", ".join(external) if n <= 3 else f"{n} timed shapes (e.g. {external[0]})"
+    at = f" at {bar_span} on {names}" if bar_span else f" on {names}"
+    check = f"; the starting code is {ratio_span} slower there" if ratio_span else ""
+    other = "the other timed shape" if total - n == 1 else f"the other {total - n} timed shapes"
+    return (f"{stem}. {who} is the bar{at}{check}. The starting code sets the bar on {other}, so a win means "
+            f"beating production there and the starting code elsewhere")
+
+
+@functools.lru_cache(maxsize=256)
+def _call_dims(path: str, mtime_ns: int, shapes_json: str) -> dict[str, dict[str, Any]]:
+    """`flybench/call.py`'s answer for one task layer and one set of shapes: per shape, the `problem()` values that
+    differ from the table's raw ones. Empty where the task layer has no tuple-documented `problem` or cannot be read."""
+    try:
+        done = subprocess.run([paths.python(), "-P", str(paths.PACKAGE / "call.py"), path, shapes_json],
+                              capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if done.returncode != 0:
+        return {}
+    try:
+        found = json.loads(done.stdout.rsplit("__flybench_call__", 1)[-1])
+    except ValueError:
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def call_dims(task: Task) -> dict[str, dict[str, Any]]:
+    """Per timed shape, the dimensions the task layer's `problem(shape)` passes where they differ from production's raw
+    values (a GEMM's N/K rounded up to the kernel's granularity, for example). Empty where `task.py` has no
+    tuple-documented `problem`; the brief's note still says the task layer defines the call."""
+    path = task.task_py
+    try:
+        source = path.read_text()
+        mtime_ns = path.stat().st_mtime_ns
+    except OSError:
+        return {}
+    if not re.search(r"^def problem\(", source, re.MULTILINE):
+        return {}
+    shapes = {shape: task.params(shape) for shape in task.timed_shapes}
+    if not shapes:
+        return {}
+    return _call_dims(str(path), mtime_ns, json.dumps(shapes, sort_keys=True))
+
+
+def problem_note(task: Task, calls: dict[str, dict[str, Any]] | None = None) -> str | None:
+    """The line that says a table's dims are production's raw values, where the task layer's `problem(shape)` defines
+    the call: the brief's table lists `task.json` (production's) values, and the task layer can round, cap or
+    reinterpret them before calling the kernel. Only tasks whose `task.py` defines `problem` get it."""
+    path = task.directory / "task.py"
+    try:
+        source = path.read_text()
+    except OSError:
+        return None
+    if not re.search(r"^def problem\(", source, re.MULTILINE):
+        return None
+    shown = (f" The `call` column gives the values `problem(shape)` passes where they differ from these (`-`: the "
+             f"same).") if calls else ""
+    return ("Dims are production's raw shape values. The task layer's `problem(shape)` in `/job/bench/task.py` "
+            "defines the call and can round, cap or reinterpret them (a GEMM's N/K to the kernel's granularity, an "
+            f"attention task's row or pool counts); read it before keying tuned rows on these numbers.{shown} The bar "
+            "times above are for that call.")
+
+
+def _call_text(changes: dict[str, Any] | None) -> str:
+    """One table cell: the changed dimensions, `N=8 K=512`; `-` where the call is the table's raw values."""
+    return " ".join(f"{key}={value}" for key, value in (changes or {}).items()) or "-"
+
+
 def _us(value) -> str:
     """A time in microseconds to three significant digits or so (1481, 59.8, 8.96)."""
     if value is None:
@@ -113,18 +251,22 @@ def common_params(task: Task) -> dict[str, Any]:
 def table(task: Task) -> list[str]:
     refs = reference_times(task)
     common = common_params(task)
+    calls = call_dims(task)
+    show_call = any(calls.values())
     # one column per dimension that varies (unpadded, values only): twelve rows fit the brief with room to spare
     keys = [key for key in dict.fromkeys(k for shape in task.timed_shapes for k in task.params(shape))
             if key not in common and key not in ("routing", "value_transform")]
     phased = bool(task.phases)
-    lines = ["|" + "|".join(["id", *(["ph"] if phased else []), *keys, "bar us", "bar", "s/b"]) + "|",
-             "|" + "---|" * (len(keys) + 4 + phased)]
+    head = ["id", *(["ph"] if phased else []), *keys, *(["call"] if show_call else []), "bar us", "bar", "s/b"]
+    lines = ["|" + "|".join(head) + "|", "|" + "---|" * len(head)]
     for shape in task.timed_shapes:
         ref = refs.get(shape) or {}
         params = task.params(shape)
         lines.append("|" + "|".join([shape, *([task.phase(shape)[0].upper()] if phased else []),
-                                     *(str(params.get(key, "-")) for key in keys), _us(ref.get("bar_us")),
-                                     side_label(task, shape), _ratio(ref.get("starter_us"), ref.get("bar_us"))]) + "|")
+                                     *(str(params.get(key, "-")) for key in keys),
+                                     *([_call_text(calls.get(shape))] if show_call else []),
+                                     _us(ref.get("bar_us")), side_label(task, shape),
+                                     _ratio(ref.get("starter_us"), ref.get("bar_us"))]) + "|")
     return lines
 
 
@@ -163,16 +305,19 @@ def task_md(task: Task, *, budget_s: int | None = None) -> str:
     timing = task.settings["timing"]
     found = noise(task)
     k = len(task.timed_shapes)
+    note = problem_note(task, call_dims(task))
     lines = [
         f"# flybench: {task.task_id}",
         "",
         f"{task.title}, {task.scenario}. Make the FlyDSL kernel behind "
         f"{', '.join(f'`{symbol}`' for symbol in entry['symbols'])} "
         f"(`/job/repo/{module}`) faster than the bar on MI355X (gfx950) on these shapes, correct everywhere. "
-        f"`/job/repo`: FlyDSL {task.suite.flydsl['version']} with the starting code, one commit. Edit only under "
+        f"`/job/repo`: FlyDSL {task.suite.flydsl['version']}'s kernel tree with the starting code, one commit. Its "
+        f"Python package is not copied (the importable build is the installed wheel); run with "
+        f"`PYTHONPATH=/job/repo${{FLYBENCH_PYTHONPATH:+:$FLYBENCH_PYTHONPATH}}`. Edit only under "
         f"{', '.join(f'`{root}`' for root in task.subtree)}; FlyDSL only.",
         "",
-        f"Starting code ({task.starter_origin}): {ORIGIN[task.starter_origin]}.",
+        f"Starting code ({task.starter_origin}): {origin_sentence(task)}.",
         "",
         "Contract: `/job/bench/interface.md`; inputs and PyTorch reference: `/job/bench/task.py`. The evaluator calls "
         "your entry point as it calls the starting code; how the kernel picks its launch is yours to change.",
@@ -185,6 +330,7 @@ def task_md(task: Task, *, budget_s: int | None = None) -> str:
         "",
         *table(task),
         "",
+        *([note, ""] if note else []),
         "Bar per shape: the faster of production's kernel and the starting code at its default launch (a better "
         "launch counts, as a tuned-row change). `flydsl`: production's FlyDSL kernel; `starter`: the starting code; "
         "`upstream`: upstream main's dispatch; else production's library. Code under "
@@ -194,15 +340,19 @@ def task_md(task: Task, *, budget_s: int | None = None) -> str:
         f"process pair{'s' if timing['pairs'] != 1 else ''}, each shape {timing['min_calls']}-{timing['max_calls']} calls per "
         f"process until the mean is stable to {timing['rel_err']:.1%}); the task score is the geometric mean over all "
         f"{k} shapes"
-        + (f"; the bar against itself reads {found:.2%} from 1, so a score within that is no gain" if found is not None
-           else "") + ";",
+        + (f"; the bar against itself reads {found:.2%} from 1 on its worst shape, so a result within that is no "
+           f"win or regression" if found is not None else "") + ";",
         "- a wrong output on any checked call fails the submission, as do non-FlyDSL kernels in a call, host syncs "
         "in a decode call, or work carried between calls.",
         "",
         "Tool `/job/evaluate` (`--help`): no flag: visible tests, then `--quick` (timed shapes vs the reference); "
-        "`--profile --shape ID`: kernel times, registers, LDS, occupancy, ISA; "
-        "`--time`: your diff vs the bar (a diagnostic, the scoring's loop); `--diff`: the submission (the diff "
-        "of `/job/repo` against its first commit when the run ends).",
+        "`--profile --shape ID`: kernel times (not a speed measurement; the call's span is printed beside them), "
+        "registers, LDS, occupancy, ISA; "
+        "`--time`: your diff vs the bar (a diagnostic, the scoring's loop; a bar that cannot run here is named, "
+        "and your per-shape time is still printed); `--diff`: the submission (the diff "
+        "of `/job/repo` against its first commit when the run ends, with changes outside the kernel subtree and "
+        "binary files dropped). Profiler output belongs under `/tmp`: `rocprofv3` writes `.rocprofv3/` into the "
+        "current directory by default, and such a file is not part of the submission.",
     ]
     if budget_s:
         limit = f"{budget_s // 60} minutes" if budget_s >= 60 and budget_s % 60 == 0 else f"{budget_s} seconds"
@@ -226,24 +376,34 @@ def summary_md(task: Task) -> str:
     basis = {shape: "captured" if any(p.get("basis") == "captured" for p in task.provenance.get(shape) or [])
              else "derived" for shape in task.timed_shapes}
     lines = [f"# {task.task_id}", "",
-             f"{task.title}, {task.scenario}. Starting code: {task.starter_origin} ({ORIGIN[task.starter_origin]}). "
+             f"{task.title}, {task.scenario}. Starting code: {task.starter_origin} ({origin_sentence(task)}). "
              f"Timing: {timing_rule(task)}. FlyDSL {task.suite.flydsl['version']}; times in microseconds on MI355X "
              f"from the release's validation run.", "",
+             f"The workspace ships FlyDSL's kernel tree, not its Python package: import FlyDSL from the installed "
+             f"{task.suite.flydsl['version']} build (the harness stages it on `FLYBENCH_PYTHONPATH`); "
+             f"`/job/repo/python` is intentionally absent so an unbuilt source copy cannot shadow the wheel.", "",
              f"Where production serves the timed shapes ({deployments(task)}; model | engine | configuration | phase "
              f"| recipe):", ""]
+    calls = call_dims(task)
     lines += [f"- {model} | {engine} | {config} | {phase} | {recipe}" for model, engine, config, phase, recipe in seen]
     lines += ["", f"Timed shapes: {sum(1 for v in basis.values() if v == 'derived')} derived from the model's "
               "configuration and the engine's sharding and batching rules at the recipe's pin, "
               f"{sum(1 for v in basis.values() if v == 'captured')} captured from serving runs.", "",
-              "| id | dims | bar us | bar | starter us | starter/bar | basis |", "|---|---|---|---|---|---|---|"]
+              "| id | dims |" + (" call |" if calls else "") + " bar us | bar | starter us | starter/bar | basis |",
+             "|---|---|" + ("---|" if calls else "") + "---|---|---|---|---|"]
     for shape in task.timed_shapes:
         ref = refs.get(shape) or {}
         kernel = ((_entries(task).get(shape) or {}).get("bar") or {}).get("kernel")
         label = side_label(task, shape)
         who = label + (f" ({kernel})" if kernel else "")
-        lines.append(f"| {shape} | {_dims(task.params(shape))} | {_us(ref.get('bar_us'))} | {who} | "
+        lines.append(f"| {shape} | {_dims(task.params(shape))} |"
+                     + (f" {_call_text(calls.get(shape))} |" if calls else "")
+                     + f" {_us(ref.get('bar_us'))} | {who} | "
                      f"{_us(ref.get('starter_us'))} | {_ratio(ref.get('starter_us'), ref.get('bar_us'))} | "
                      f"{basis[shape]} |")
+    note = problem_note(task, calls)
+    if note:
+        lines += ["", note]
     untimed = len(task.visible_shapes) - len(task.timed_shapes)
     excluded = task.raw.get("shapes", {}).get("excluded") or {}
     lines += ["", f"{untimed} more visible shapes in `task.json` are not timed."]
@@ -262,4 +422,5 @@ def show(task_id: str) -> str:
     return task_md(catalog.load_task(task_id))
 
 
-__all__ = ["task_md", "summary_md", "reference_times", "side_label", "deployments", "show", "paths"]
+__all__ = ["task_md", "summary_md", "reference_times", "side_label", "deployments", "origin_sentence", "call_dims",
+           "problem_note", "show", "paths"]

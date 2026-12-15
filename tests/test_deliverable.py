@@ -290,3 +290,36 @@ def test_files_outside_the_kernel_subtree_are_stripped(repo, tmp_path):
     assert dict(verdict.stripped) == {"python/hook.py": "outside_subtree"}
     assert not deliverable.outside("kernels/norm/x.py", rules) and deliverable.outside("kernels/gemm/x.py", rules)
     assert not deliverable.outside("anything.py", deliverable.locked())
+
+
+def test_a_submission_keeps_only_the_entries_the_evaluation_takes(repo, tmp_path):
+    """F267: profiler output and test edits in the tree are not part of the submitted patch; the written file is
+    exactly the bytes the evaluator applies."""
+    (repo / "kernels/norm/rms.py").write_text("def build(n):\n    return 2 * n\n")
+    (repo / ".rocprofv3").mkdir()
+    (repo / ".rocprofv3/19375-19376-counter_values.dat").write_bytes(b"\0\1binary\0" * 100)
+    (repo / "tests/kernels/test_new.py").write_text("def test_new():\n    pass\n")
+    rules = deliverable.locked(["tests/kernels/test_rms.py"], "tests/", ["kernels/norm/"])
+    out = tmp_path / "submission.patch"
+    verdict = deliverable.submission(repo, _base(repo), out, rules)
+    assert verdict.ok and verdict.paths == EDITABLE, verdict
+    assert out.read_bytes() == verdict.patch
+    assert b"+    return 2 * n" in verdict.patch
+    assert b".rocprofv3" not in verdict.patch and b"test_new.py" not in verdict.patch
+    assert verdict.stripped_list() == [{"path": ".rocprofv3/19375-19376-counter_values.dat", "reason": "binary"},
+                                       {"path": "tests/kernels/test_new.py", "reason": "outside_subtree"}]
+
+
+def test_a_submission_with_no_applicable_entry_is_empty(repo, tmp_path):
+    """F267: a tree that changed only outside the task's kernel subtree is no submission (`unchanged`), not a
+    refusal and not a patch that carries the scratch files."""
+    (repo / ".rocprofv3").mkdir()
+    (repo / ".rocprofv3/20052-20053-counter_values.dat").write_bytes(b"\0\1binary\0")
+    (repo / "tests/kernels/test_new.py").write_text("def test_new():\n    pass\n")
+    rules = deliverable.locked(["tests/kernels/test_rms.py"], "tests/", ["kernels/norm/"])
+    out = tmp_path / "submission.patch"
+    verdict = deliverable.submission(repo, _base(repo), out, rules)
+    assert not verdict.ok and verdict.code == "all_stripped" and verdict.patch == b""
+    assert out.read_bytes() == b""
+    assert verdict.stripped_list() == [{"path": ".rocprofv3/20052-20053-counter_values.dat", "reason": "binary"},
+                                       {"path": "tests/kernels/test_new.py", "reason": "outside_subtree"}]

@@ -35,7 +35,7 @@
    "tests/flybench/test_attention_mla_sparse_bf16_prefill.py"
   ],
   "expect": {
-   "passed": 2,
+   "passed": 3,
    "skipped": 0
   },
   "own": {

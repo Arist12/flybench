@@ -84,10 +84,15 @@ class FakeWorker:
     before each such call's window; `flush_ns` is how long its flushes run (`None`: it skips them); `own_record`
     reports the FlyDSL record only from the correctness worker (lane 0)."""
 
-    def __init__(self, side, log, *, ns=1000, per_shape=None, extra=None, compile_error=None, digest_flip=False,
-                 host_us=None, kernel=None, outside=None, flush_ns=FLUSH_NS,
-                 lane=0, own_record=False, no_record=False, refused_at_exit=None, online=None, compile_shape=None):
+    def __init__(self, side, log, *, ns=1000, per_shape=None, duration=None, extra=None, compile_error=None,
+                 digest_flip=False, host_us=None, kernel=None, outside=None, flush_ns=FLUSH_NS,
+                 lane=0, own_record=False, no_record=False, refused_at_exit=None, online=None, compile_shape=None,
+                 timeout=None, prepare_failures=None):
         self.side, self.log, self.ns, self.per_shape = side, log, ns, dict(per_shape or {})
+        #: `duration(request_id, shape) -> ns` for that call, when a test needs the calls of one side to differ
+        #: (e.g. one 10 ms outlier among stable samples). A pure function: it is read once for the reply and once
+        #: for the trace.
+        self.duration = duration
         #: The kernel name its calls dispatch (one code object, FLY): `<side>_kernel` unless named.
         self.kernel = kernel or f"{side}_kernel"
         #: The host-side time a call reports (None: not reported, as a graph replay).
@@ -97,6 +102,13 @@ class FakeWorker:
         self.no_record = no_record
         #: A refusal the worker's exit reply reports (`processes.answered` fails the exit with it).
         self.refused_at_exit = refused_at_exit
+        #: `timeout(request)`: the call the worker stops answering on (a `WorkerFailed("timeout")`, as its handle
+        #: reports `ProcessTimeout`).
+        self.timeout = timeout
+        #: Kinds of prepare failure to raise, one per call and shared across this side's workers: "timeout" and
+        #: "crash" are process-level (`WorkerFailed`, as the handle reports a dead or silent child), "error" is the
+        #: worker's own failed reply. The list is the caller's: a retry on a fresh worker consumes the next entry.
+        self.prepare_failures = prepare_failures if prepare_failures is not None else []
         #: Per request it ran: whether it was checked whole (dumped) or left to the worker's non-finite check.
         self.checked: dict[str, bool] = {}
         #: `online(request)`: what the call's reply reports for the sampling loop beyond its event time;
@@ -109,20 +121,44 @@ class FakeWorker:
         self.produced: set[str] = set()
 
     def prepare(self, shapes, build=True):
+        if self.prepare_failures:
+            kind = self.prepare_failures.pop(0)
+            command = {"op": "prepare", "shapes": [{"id": shape} for shape in shapes]}
+            if kind == "error":
+                raise evaluate.WorkerFailed("error", "prepare: RuntimeError: the build refused")
+            if kind not in ("timeout", "crash"):
+                raise AssertionError(f"unknown prepare failure {kind!r}")
+            reason = ("prepare: no reply within 1800s (its stacks are in its log)" if kind == "timeout"
+                      else "prepare: the child exited with -6")
+            raise evaluate.WorkerFailed(
+                kind, reason,
+                diagnostic={"reason": reason, "exit": -6 if kind == "crash" else None, "command": command,
+                            "traceback": "", "log_tail": f"prepare child of {self.side} {kind}\n"})
         if self.compile_error and (self.compile_shape is None or self.compile_shape in shapes):
             raise RuntimeError(self.compile_error)
         return {"bytes": {shape: 1024 for shape in shapes}, "compile_s": {shape: 0.5 for shape in shapes}}
 
     def call(self, request):
+        if self.timeout and self.timeout(request):
+            raise evaluate.WorkerFailed(
+                "timeout", "run: no reply within 360s (its stacks are in its log)",
+                diagnostic={"reason": "run: no reply within 360s (its stacks are in its log)",
+                            "exit": None, "command": {"op": "run", "request": {"id": request.request_id}},
+                            "traceback": "", "log_tail": "stuck_in_here\n"})
         self.seen.append(request)
         self.calls.append((request.request_id, request.shape))
         self.flushes.append(True)
         self.checked[request.request_id] = True
         self.produced.add(request.request_id)
         self.log.append(("call", self.side, request.request_id))
-        online = {"event_us": self.per_shape.get(request.shape, self.ns) / 1000, **self.online(request)}
+        online = {"event_us": self._duration(request.request_id, request.shape) / 1000, **self.online(request)}
         return {"calls": 1, **online,
                 **({"host_us": self.host_us} if self.host_us is not None and not request.graph else {})}
+
+    def _duration(self, request_id: str, shape: str) -> float:
+        """The call's duration in ns: the per-call `duration` when given, else `per_shape`/`ns`."""
+        return (self.duration(request_id, shape) if self.duration is not None
+                else self.per_shape.get(shape, self.ns))
 
     def stop(self):
         if self.refused_at_exit:
@@ -157,7 +193,7 @@ class FakeWorker:
                 dispatches.append(_flush(now, self.flush_ns))
                 now += self.flush_ns + 1
             dispatches.append(_marker(now))
-            duration = self.per_shape.get(shape, self.ns)
+            duration = self._duration(request_id, shape)
             code = {"external": 3}.get(self.side, 1)
             dispatches.append(at.Dispatch("kernel", self.kernel, now + 2, now + 2 + duration,
                                           code_object_id=code))
@@ -174,16 +210,32 @@ class FakeWorker:
 
 
 class FakeOracle:
-    def __init__(self, log, workers, *, wrong=lambda side, request: False, worst=lambda side, request: 0.05):
+    def __init__(self, log, workers, *, wrong=lambda side, request: False, worst=lambda side, request: 0.05,
+                 counts=lambda side, request: None, crash=lambda side, request: False):
         self.log, self.workers, self.wrong, self.worst = log, workers, wrong, worst
+        self.counts, self.crash = counts, crash
 
     def check(self, requests, sides):
         for side in sides:
             missing = {request.request_id for request in requests} - self.workers[side].produced
             assert not missing, f"checked before {side} produced {sorted(missing)[:2]}"
-        return [evaluate.Check(request.request_id, side, not self.wrong(side, request), 0.001, 0.02, "",
-                               self.worst(side, request), digest="d")
-                for request in requests for side in sides]
+        for request in requests:
+            for side in sides:
+                if self.crash(side, request):
+                    raise evaluate.OracleCheckFailed({
+                        "reason": "check: the child exited with -6; a fresh oracle failed again: check: the child "
+                                  "exited with -6",
+                        "request": request.request_id, "seed": request.seed, "sample_seed": request.sample_seed,
+                        "side": side, "attempts": [{"attempt": 1, "exit": -6, "log_tail": "oracle pid 1 aborted\n"},
+                                                   {"attempt": 2, "exit": -6, "log_tail": "oracle pid 2 aborted\n"}]})
+        out = []
+        for request in requests:
+            for side in sides:
+                counts = self.counts(side, request) or (None, None)
+                out.append(evaluate.Check(request.request_id, side, not self.wrong(side, request), 0.001, 0.02, "",
+                                          self.worst(side, request), digest="d",
+                                          mismatched=counts[0], elements=counts[1]))
+        return out
 
 
 def gates(**changes):
@@ -196,7 +248,8 @@ def gates(**changes):
 
 
 def run(task, *, workers=None, wrong=None, patch=b"patch", bars=None, unavailable=None, gate_changes=None,
-        replicas=False, calibrate=False, isolated=True, max_workers=None, worst=None):
+        replicas=False, calibrate=False, diagnostic=False, isolated=True, max_workers=None, worst=None, counts=None,
+        crash=None):
     log: list = []
     specs = {"candidate": {}, "production": {}, "external": {}}
     for side, change in (workers or {}).items():
@@ -207,7 +260,8 @@ def run(task, *, workers=None, wrong=None, patch=b"patch", bars=None, unavailabl
         made[side] = FakeWorker(side, log, lane=lane, **specs.get(side, {}))
         return made[side]
 
-    oracle = FakeOracle(log, made, **({"wrong": wrong} if wrong else {}), **({"worst": worst} if worst else {}))
+    oracle = FakeOracle(log, made, **({"wrong": wrong} if wrong else {}), **({"worst": worst} if worst else {}),
+                        **({"counts": counts} if counts else {}), **({"crash": crash} if crash else {}))
     if bars is None:
         from flybench import bars as bars_module
 
@@ -215,6 +269,7 @@ def run(task, *, workers=None, wrong=None, patch=b"patch", bars=None, unavailabl
     evaluation = evaluate.Evaluation(
         task, gates=gates(**(gate_changes or {})), workers=worker, oracle=lambda: oracle,
         secrets=evaluate.Secrets(b"k" * 32), patch_sha256="f" * 64, rules=at.Rules(),
-        bars=bars, unavailable=unavailable, replicas=replicas, calibrate=calibrate, max_workers=max_workers,
+        bars=bars, unavailable=unavailable, replicas=replicas, calibrate=calibrate, diagnostic=diagnostic,
+        max_workers=max_workers,
         isolation=sandbox.describe(True) if isolated else sandbox.describe(False, "the evaluator does not run as root"))
     return evaluation.run(patch), log, evaluation

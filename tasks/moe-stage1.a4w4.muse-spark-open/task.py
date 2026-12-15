@@ -54,7 +54,7 @@ The stock copies the A tile asynchronously, as production does (fused_moe passes
 compile-time key the task reaches compiles free of the stage-1 race's pattern (`ASYNC_UNSAFE`, empty). A key found
 to leave an A copy in flight at a barrier goes in `ASYNC_UNSAFE` and copies synchronously.
 
-Trusted task layer: shapes and inputs, the reference, the PyTorch-eager baseline, the adapter that calls
+Trusted task layer: shapes and inputs, the fp32 reference, the PyTorch-eager baseline, the adapter that calls
 the entry point of the tree under test and the element-wise bound. Loaded by path by the worker and the oracle.
 
 Shape keys: `M` tokens, `E` this rank's experts (the shared expert, the last, included), `topk` slots a token routes
@@ -670,22 +670,22 @@ def _activation_slopes(g, u, act):
     return dg.abs(), du.abs()
 
 
-def _stage1(inputs, shape, dtype, scales=False, operands=None):
+def _stage1(inputs, shape, dtype, scales=False):
     """The routes this rank runs, NaN at the others (never written): per local expert, ascending, the products
     `a[token] @ W1[expert].T` (and with `scales` their RMS sizes); the activation and its slopes run on a group of
-    experts' routes at once, element by element, the same values. `operands` is the dtype of the exact fp4 codes and
-    e8m0 scales (bf16: the matmul accumulates in fp32, Reference precision); `dtype` is the accumulator."""
-    operands = dtype if operands is None else operands
+    experts' routes at once, element by element, the same values. `dtype` is the operands' and the accumulator's:
+    fp32 (`REF` under the reference), not bf16 operands, because `torch.matmul` returns bf16 for bf16 operands and
+    rounds g/u before the activation, which in SiLU's tail (g about -60) moves the output by up to ~6% (F270)."""
     tokens, experts, topk, ep, model, inter = dims(shape)
     act = act_of(shape)
-    a = _tokens(inputs, shape, operands)
+    a = _tokens(inputs, shape, dtype)
     groups, token, slot = _by_expert(local_experts(inputs["topk_ids"], experts, ep, shared_of(shape)))
     out = torch.full((tokens, topk, inter), float("nan"), dtype=dtype, device=a.device)
     spread = torch.zeros_like(out) if scales else None
     per = max(1, REFERENCE_BYTES // (2 * inter * model * a.element_size()))
     for at in range(0, len(groups), per):
         group = groups[at : at + per]
-        w = _experts_w1(inputs, shape, [expert for expert, _, _ in group], operands)
+        w = _experts_w1(inputs, shape, [expert for expert, _, _ in group], dtype)
         ww = w * w if scales else None
         lo, hi = group[0][1], group[-1][1] + group[-1][2]
         t, s = token[lo:hi], slot[lo:hi]
@@ -693,11 +693,13 @@ def _stage1(inputs, shape, dtype, scales=False, operands=None):
         squares = rows * rows if scales else None
         y = torch.empty((hi - lo, 2 * inter), dtype=dtype, device=a.device)
         r = torch.empty_like(y) if scales else None
+        calls = []
         for index, (_, start, count) in enumerate(group):
             part = slice(start - lo, start - lo + count)
-            y[part] = torch.matmul(rows[part], w[index].T).to(dtype)
+            calls.append(lambda part=part, index=index: torch.matmul(rows[part], w[index].T, out=y[part]))
             if scales:
-                r[part] = torch.matmul(squares[part], ww[index].T).to(dtype)
+                calls.append(lambda part=part, index=index: torch.matmul(squares[part], ww[index].T, out=r[part]))
+        _concurrently(calls, a.device)
         g, u = y[:, :inter], y[:, inter:]
         out[t, s] = activation(g, u, act)
         if scales:
@@ -755,7 +757,7 @@ def _fp32_reference(fn):
     return wrapped
 @_fp32_reference
 def reference(inputs, shape):
-    out, spread = _stage1(inputs, shape, REF, scales=True, operands=torch.bfloat16)
+    out, spread = _stage1(inputs, shape, REF, scales=True)
     _SPREAD.clear()
     _SPREAD["key"] = inputs["a"]
     _SPREAD["value"] = _laid_out(spread, inputs, shape)
@@ -766,8 +768,7 @@ def scale(name, ref, inputs, shape):
     """Each output element's error scale: the RMS sizes sqrt(sum_k (a_k w_k)^2) of its gate and up dot products,
     carried through the activation's slopes; what an fp32 accumulation's error grows with."""
     spread = _SPREAD.get("value") if _SPREAD.get("key") is inputs["a"] else None
-    return spread if spread is not None else _laid_out(
-        _stage1(inputs, shape, REF, scales=True, operands=torch.bfloat16)[1], inputs,
+    return spread if spread is not None else _laid_out(_stage1(inputs, shape, REF, scales=True)[1], inputs,
                                                        shape)
 
 

@@ -53,7 +53,7 @@
  "stock_patches": [
   {
    "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
   },
   {
    "file": "sgl-amd-mono-glm53-b444319c.patch",

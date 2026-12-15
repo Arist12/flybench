@@ -21,7 +21,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
@@ -309,6 +309,19 @@ def apply(patch: bytes, tree: Path, rules: Sequence[str] = locked()) -> Verdict:
     return Verdict(True, "accepted", tuple(changed), verdict.reason, verdict.stripped, verdict.patch)
 
 
+def _write(out: Path, payload: bytes) -> None:
+    """Write `payload` to `out` atomically, through a temporary file beside it."""
+    out = Path(out)
+    handle, temporary = tempfile.mkstemp(prefix=f".{out.name}.", dir=out.parent)
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(payload)
+        os.replace(temporary, out)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
 def capture(repo: Path, base_commit: str, out: Path, index: Path | None = None) -> bytes:
     """Write the whole-repo diff against the base commit to `out`, atomically.
 
@@ -339,13 +352,27 @@ def capture(repo: Path, base_commit: str, out: Path, index: Path | None = None) 
     )
     if diff.returncode:
         raise RuntimeError(diff.stderr.decode(errors="replace").strip() or "git diff failed")
-    out = Path(out)
-    handle, temporary = tempfile.mkstemp(prefix=f".{out.name}.", dir=out.parent)
-    try:
-        with os.fdopen(handle, "wb") as stream:
-            stream.write(diff.stdout)
-        os.replace(temporary, out)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    _write(out, diff.stdout)
     return diff.stdout
+
+
+def submission(repo: Path, base_commit: str, out: Path, rules: Sequence[str],
+               index: Path | None = None) -> Verdict:
+    """The patch an agent submits: `capture` with every entry no evaluation takes stripped.
+
+    `out` receives exactly the bytes the returned verdict's `patch` carries. When no applicable entry remains
+    (`empty`, or only entries the rules drop) it is an empty file, which the evaluator reads as `unchanged`: a tree
+    that changed only outside the task's kernel subtree is no submission. A malformed or over-large capture is
+    returned whole, so the evaluator refuses it with its own reason instead of hiding it.
+    """
+    captured = capture(repo, base_commit, out, index=index)
+    verdict = check(captured, rules)
+    if verdict.ok:
+        kept = verdict.patch
+    elif verdict.code in ("empty", "all_stripped"):
+        kept = b""
+    else:
+        kept = captured
+    if kept != captured:
+        _write(out, kept)
+    return replace(verdict, patch=kept)

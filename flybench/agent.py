@@ -4,7 +4,9 @@
 
     /job/TASK.md          the brief (goal, contract, the timed-shape table, scoring, the tool)
     /job/SUMMARY.md       every timed shape in full: dimensions, where production serves it, the bar's times
-    /job/repo/            the FlyDSL source tree with the task's starting code, one git commit; edit it
+    /job/REPOSITORY.md    the submission note: the /job/repo diff is the submission, there is no pull request
+    /job/repo/            the FlyDSL kernel tree with the task's starting code, one git commit; edit it (FlyDSL's
+                          Python package is the installed build, not a source copy)
     /job/bench/           task.py (inputs and PyTorch reference), task.json (shapes, bound) and interface.md (the
                           contract), read-only copies
     /job/docs/            the agent contract and the rules
@@ -12,23 +14,34 @@
     /job/artifacts/       what the tool writes (time runs, profiles, checks)
 
 The submission is the diff of /job/repo against its first commit (`/job/evaluate --diff`); every timed shape is
-scored.
+scored. The task catalog (the evaluator, `tasks/` and `suite.json`) is fingerprinted when the workspace is laid out;
+`/job/evaluate` refuses a run after any change to it, so a bar cannot be substituted for the local timing gate.
 `/job/evaluate`:
 
-    (no flag)              the visible tests on your tree, then --quick
+    (no flag)              the visible tests on your tree, then --quick (the visible tests are the task's
+                           self-test: a failure is an advisory, never a gate and never a refusal)
     --quick [--shape ID ...] [--repeat N]
-                           each timed shape (N times) on your tree, checked against the reference (seconds)
+                           each timed shape (N times) on your tree, checked against the reference (seconds); this is
+                           the correctness pass (there is no separate correctness mode)
     --time [--shape ID]    the evaluator's own timing of your diff against the bar on the timed shapes (or the
                            named ones), in --pairs process pairs (default: the scoring's); waits up to --max-wait
-                           seconds and prints the table; a diagnostic, not a score
+                           seconds and prints the table; a diagnostic, not a score. A bar that cannot run here is
+                           named, and the candidate's per-shape time is still printed; the run stays unscorable.
     --wait [S]             attach to the last --time run
     --history              the --time runs so far: their diffs and results
     --profile --shape ID   your kernel on one shape under rocprofv3 (kernel trace with a timeout), each kernel's time,
-                           and per kernel its VGPR/AGPR/SGPR counts, LDS bytes, scratch (spills) and occupancy from
-                           the ISA, which is saved under /job/artifacts/profile/
+                           the call's span beside it (host time between kernels counts, D5), and per kernel its
+                           VGPR/AGPR/SGPR counts, LDS bytes, scratch (spills) and occupancy from the ISA, which is
+                           saved under /job/artifacts/profile/. Kernel time only: not a speed measurement.
     --diff                 print your submission
 
-One GPU command runs at a time (a lock in /job/.flybench).
+`--quick`, `--diff` and `--history` warn when the current tree differs from the patch the last completed `--time`
+run measured; the warning is a reminder to re-time, never a gate. The timed patch and its result stay in
+`/job/artifacts/time/<run>/`.
+
+One GPU command runs at a time (a lock in /job/.flybench). The lock is an `fcntl.flock`: the kernel releases it
+when its holder exits, including after a kill. The pid written beside it is a diagnostic, not the lock state, so a
+leftover `gpu.lock` line does not need to be removed.
 """
 
 from __future__ import annotations
@@ -40,13 +53,14 @@ import json
 import os
 import random
 import re
+import shlex
 import shutil
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -57,12 +71,22 @@ from .worker import dump_name
 STATE = ".flybench"
 PROFILE_TIMEOUT_S = 600
 PROFILE_CALLS = 20
+#: A profile call's kernel time under this fraction of its span: host time between kernels dominates, so the profile
+#: line warns that the kernel table is not a speed measurement (F220). Diagnostic only; no score or gate reads it.
+PROFILE_KERNEL_SHARE = 0.5
 TIME_WAIT_S = 900
 NODE_GAP = 0.10
+#: A side's scored mean over its median kept span, above which `--time` warns that the run may be outlier-inflated.
+#: Diagnostic only: every sample is kept and the score is the mean (D3, D8); F213.
+UNSTABLE_RATIO = 1.05
 DOCS = ("AGENT_CONTRACT.md", "RULES.md")
 AGENT_FILES = {".claude", ".claude-plugin", "CLAUDE.md", "AGENTS.md", ".cursorrules", ".cursor"}
 WRAPPER = """#!/bin/sh
 # flybench: the agent's evaluation tool (see /job/TASK.md)
+# The brief tells the agent to put /job/repo on PYTHONPATH; keep the evaluator's own package ahead of any caller path,
+# so an exported PYTHONPATH cannot make `python -m flybench.agent` fail (F88).
+PYTHONPATH={root}${{PYTHONPATH:+:$PYTHONPATH}}
+export PYTHONPATH
 exec {python} -m flybench.agent --job {job} "$@"
 """
 
@@ -71,24 +95,193 @@ class AgentError(RuntimeError):
     pass
 
 
+#: The evaluator-only inputs a release stages for scoring: the held-out rows and the two seeds. They belong in the
+#: scoring container, never in the agent's. `flybench workspace` removes a copy staged inside `--dir` before it lays
+#: anything out, and refuses to start while a copy is readable outside it (for example the job daemon's
+#: `/opt/flybench-hidden` bind mount, whose source is the job workdir's `.flybench-hidden`).
+EVALUATOR_INPUTS = ("evaluator.seed", "hidden.seed", "hot-shapes.json")
+#: Where the launcher mounts the evaluator-only directory inside the container.
+EVALUATOR_MOUNT_ENV = "FLYBENCH_EVALUATOR_INPUTS"
+DEFAULT_EVALUATOR_MOUNT = "/opt/flybench-hidden"
+
+#: The repository note a job image writes for its own checkout/recovery workflow. A flybench workspace replaces it:
+#: this benchmark's submission is the `/job/repo` diff, not a recovered patch plus a pull request.
+REPOSITORY_NOTE = "REPOSITORY.md"
+#: The job image's repository-recipe receipts. `repository-environment.json` names the image's own checkout, its
+#: private per-job venv under /tmp and the flydsl wheel that venv has; `repository-smoke.json` is the image's
+#: smoke result for that environment, and `repository-environment-error.json` records a failed image bootstrap. A
+#: flybench workspace replaces the checkout with the task tree and pins its own FlyDSL, so none of them applies.
+REPOSITORY_ENVIRONMENT = ("repository-environment.json", "repository-smoke.json",
+                          "repository-environment-error.json")
+REPOSITORY_NOTE_TEXT = """# flybench workspace
+
+This is a flybench task workspace, not a repository pull-request job.
+
+- The submission is the diff of `/job/repo` against its first commit, printed by `/job/evaluate --diff` and scored
+  by `flybench evaluate`. There is no pull request to open, and scoring does not use the network.
+- `/job/TASK.md` has the task's shapes, bars, tolerance, timing and time limit; `/job/docs/AGENT_CONTRACT.md` has the
+  full workspace and scoring contract.
+- The job image's private repository environment and its venv are not this task's toolchain: the workspace's FlyDSL
+  is the task's pinned build, staged on `FLYBENCH_PYTHONPATH`.
+- Run the work through `/job/evaluate` (no flag: visible tests, then `--quick`).
+"""
+
+
+def _writable_tree(path: Path) -> None:
+    """Remove `path` even when a release staged it read-only (dirs 0555, files 0444), as the job harness does."""
+    for root, _, _ in os.walk(path):
+        os.chmod(root, 0o700)
+    shutil.rmtree(path)
+
+
+def _remove(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
+        path.unlink()
+    elif path.is_dir():
+        _writable_tree(path)
+
+
+def _staged_evaluator_inputs(job: Path) -> list[Path]:
+    """The evaluator-only paths a harness staged under the agent's `job` directory, if any.
+
+    The job workdir is bind-mounted at `/job`, so a copy there is readable by the agent whether it is named
+    `.flybench-hidden` or is the `hidden/` pool directory of an unpacked release payload (`<payload>/hidden/INDEX.json`).
+    """
+    found = [job / ".flybench-hidden"]
+    children = [job]
+    try:
+        children += [path for path in job.iterdir() if path.is_dir() and not path.is_symlink()]
+    except OSError:
+        pass
+    for parent in children:
+        found += [parent / name for name in EVALUATOR_INPUTS]
+        pools = parent / "hidden"
+        if pools.is_dir() and not pools.is_symlink() and (pools / "INDEX.json").is_file():
+            found.append(pools)
+    unique = {}
+    for path in found:
+        unique.setdefault(str(path), path)
+    paths = [path for path in unique.values() if path.is_symlink() or path.exists()]
+    # A parent (`.flybench-hidden`, a payload's `hidden/`) already takes its children with it.
+    return [path for path in paths
+            if not any(other != path and path.is_relative_to(other) for other in paths)]
+
+
+def evaluator_inputs_problem(job: Path) -> str | None:
+    """A readable evaluator-only input left after sealing, or None.
+
+    `job`'s own copies are removed first. A copy mounted from elsewhere (the default `/opt/flybench-hidden`, or
+    whatever `FLYBENCH_EVALUATOR_INPUTS` names) cannot be removed; the workspace then stops before an agent starts
+    rather than expose held-out rows or the seed pair to it.
+    """
+    left = [str(path) for path in _staged_evaluator_inputs(job)]
+    mount = Path(os.environ.get(EVALUATOR_MOUNT_ENV) or DEFAULT_EVALUATOR_MOUNT)
+    try:
+        if not mount.is_dir():
+            if mount.exists():
+                left.append(str(mount))
+        else:
+            left += [str(path) for path in mount.iterdir()
+                     if path.exists() and os.access(path, os.R_OK)]
+    except OSError:
+        pass
+    if not left:
+        return None
+    return ("evaluator-only inputs are readable from the agent's workspace: " + ", ".join(left) +
+            " (evaluator.seed, hidden.seed and the held-out rows belong in the scoring container; "
+            "this is the container's setup, not your code)")
+
+
+def seal_evaluator_inputs(job: Path) -> list[str]:
+    """Remove the evaluator-only inputs staged under `job`, and prove none is left readable.
+
+    A workspace is the agent's: the release stages the held-out pools and the seed pair for the scoring container,
+    which the contract runs fresh, not beside the agent. The copy under `job` is job-local (the launcher materialises
+    it for its `/opt/flybench-hidden` mount), so removing it also empties that mount.
+    """
+    seed_file = os.environ.get(evaluate.Secrets.SEED_FILE_ENV)
+    if seed_file:
+        mount = Path(os.environ.get(EVALUATOR_MOUNT_ENV) or DEFAULT_EVALUATOR_MOUNT)
+        try:
+            resolved = Path(seed_file).resolve()
+            inside = any(resolved.is_relative_to(root.resolve()) for root in (job, mount))
+        except OSError:
+            inside = False
+        if inside:
+            raise runner.RunnerError(f"{evaluate.Secrets.SEED_FILE_ENV} names {seed_file}, inside the agent's "
+                                     "workspace: a seed the candidate can read cannot be used for scoring")
+    removed = []
+    for path in _staged_evaluator_inputs(job):
+        try:
+            _remove(path)
+        except OSError:
+            continue
+        removed.append(str(path))
+    problem = evaluator_inputs_problem(job)
+    if problem:
+        raise runner.RunnerError(f"{problem}. Remove the mount, or run the evaluation in a fresh container.")
+    return removed
+
+
 # ---- the workspace -------------------------------------------------------------------------------------------------
+
+def seal_release_tree(job: Path) -> str | None:
+    """Make a release tree staged under `job` read-only, or None when the evaluator is not inside the workspace.
+
+    The release image installs `/opt/flybench/src` read-only already; a job that unpacks a payload under its own
+    writable workdir (for example `/job/rel/flybench`) does not. Best effort, because the agent has the same uid:
+    the catalog fingerprint below is the proof. Sealing keeps an ordinary edit from silently changing the bar the
+    local `--time` gate measures.
+    """
+    root = paths.root().resolve()
+    workspace = job.resolve()
+    if root == workspace or not root.is_relative_to(workspace):
+        return None
+    for directory, directories, files in os.walk(root, topdown=False):
+        for name in files:
+            item = Path(directory) / name
+            if item.is_symlink():
+                continue
+            with contextlib.suppress(OSError):
+                item.chmod(item.stat().st_mode & ~0o222)
+        for name in directories:
+            item = Path(directory) / name
+            if item.is_symlink():
+                continue
+            with contextlib.suppress(OSError):
+                item.chmod(item.stat().st_mode & ~0o222)
+    with contextlib.suppress(OSError):
+        root.chmod(root.stat().st_mode & ~0o222)
+    return str(root)
+
 
 def prepare(task: catalog.Task, job: Path, *, setup: runner.Setup | None = None,
             budget_s: int | None = None) -> dict:
     """Lay out the workspace for `task`."""
     part = task
     job.mkdir(parents=True, exist_ok=True)
+    sealed = seal_evaluator_inputs(job)
+    replaced_note = replace_repository_note(job)
+    removed_environment = remove_repository_environment(job)
     state = job / STATE
     state.mkdir(exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="flybench-workspace-"))
     try:
         setup = setup or runner.Setup(scratch=scratch)
+        problem = runner.external_environment_problem(part, replace(setup, scratch=scratch))
+        if problem:
+            raise runner.RunnerError(f"{problem}. This is the container's setup, not your code.")
         trees = runner.stage_trees(part, replace(setup, scratch=scratch))
         repo = job / "repo"
         if repo.exists():
             shutil.rmtree(repo)
         shutil.copytree(trees.base, repo, symlinks=True)
         strip_agent_files(repo)
+        flydsl_source = strip_flydsl_source(repo)
         base = runner.commit_tree(repo)
     finally:
         runner._writable(scratch)
@@ -120,14 +313,90 @@ def prepare(task: catalog.Task, job: Path, *, setup: runner.Setup | None = None,
     (job / "artifacts").mkdir(exist_ok=True)
     deadline = time.time() + budget_s if budget_s else None
     info = {"task": task.task_id, "base_commit": base, "created": time.time(),
-            "deadline": deadline, "flydsl": task.suite.flydsl}
+            "deadline": deadline, "flydsl": task.suite.flydsl,
+            "catalog": catalog.fingerprint(task)}
+    if sealed:
+        info["evaluator_inputs_removed"] = sealed
+    if flydsl_source:
+        info["flydsl_source_removed"] = flydsl_source
+    if replaced_note:
+        info["repository_note_replaced"] = replaced_note
+    if removed_environment:
+        info["repository_environment_removed"] = removed_environment
     (state / "workspace.json").write_text(json.dumps(info, indent=1) + "\n")
     (job / "TASK.md").write_text(brief.task_md(part, budget_s=budget_s))
     (job / "SUMMARY.md").write_text(brief.summary_md(part))
     tool = job / "evaluate"
-    tool.write_text(WRAPPER.format(python=paths.python(), job=job))
+    tool.write_text(WRAPPER.format(root=shlex.quote(str(paths.root().resolve())), python=paths.python(), job=job))
     tool.chmod(0o755)
+    catalog_sealed = seal_release_tree(job)
+    if catalog_sealed:
+        info["catalog_sealed"] = catalog_sealed
+        (state / "workspace.json").write_text(json.dumps(info, indent=1) + "\n")
     return info
+
+
+FLYDSL_SOURCE = "python"
+
+
+def strip_flydsl_source(repo: Path) -> list[str]:
+    """Remove FlyDSL's Python package source from the agent's tree (F114).
+
+    The workspace is a source checkout, not a build: `python/flydsl` has no `_mlir` extension. Job harnesses put
+    `/job/repo/python` on `PYTHONPATH` (the normal FlyDSL repository layout), so leaving it makes every `import flydsl`
+    load the unbuilt source and fail `ModuleNotFoundError: No module named 'flydsl._mlir'`, hiding the installed 0.5.5
+    wheel. The package source is not the task's kernel subtree; the brief and the agent contract point at the installed
+    build instead. A tree that already carries a built `_mlir` keeps its package.
+    """
+    package = repo / FLYDSL_SOURCE / "flydsl"
+    if not package.is_dir() or (package / "_mlir").exists():
+        return []
+    source = repo / FLYDSL_SOURCE
+    if source.is_symlink() or source.is_file():
+        source.unlink()
+    else:
+        shutil.rmtree(source)
+    return [FLYDSL_SOURCE]
+
+
+def replace_repository_note(job: Path) -> bool:
+    """Replace a job image's repository note under `job` with flybench's submission note (F141).
+
+    A job image prepares a pinned checkout and writes `/job/REPOSITORY.md` for its own workflow: use the repository
+    environment, save `recovery.patch`, open one regular PR to `origin`. That contradicts the flybench contract, whose
+    submission is the `/job/repo` diff (`/job/evaluate --diff`) scored in a fresh container with no network, so
+    `prepare` unlinks the harness note and writes flybench's own. Returns whether a note was there to replace.
+    """
+    path = job / REPOSITORY_NOTE
+    present = path.is_symlink() or path.exists()
+    try:
+        ours = present and path.is_file() and path.read_bytes() == REPOSITORY_NOTE_TEXT.encode()
+    except OSError:
+        ours = False
+    if present:
+        _remove(path)
+    path.write_text(REPOSITORY_NOTE_TEXT)
+    return present and not ours
+
+
+def remove_repository_environment(job: Path) -> list[str]:
+    """Remove the job image's repository-recipe receipts from the flybench workspace.
+
+    A job image prepares a FlyDSL checkout for its own workflow and writes `/job/repository-environment.json`: its
+    private per-job venv python, the flydsl wheel that venv carries and a smoke result under
+    `/job/repository-smoke.json`. A flybench task pins its own FlyDSL release (0.5.5), staged on
+    `FLYBENCH_PYTHONPATH`, and `/job/repo` is the task tree. An agent that follows the job image's receipt loads the
+    older package (job images have shipped 0.4.2.dev1) and can fail `ModuleNotFoundError: No module named
+    'flydsl._mlir'`. The receipts are not this benchmark's contract, so `prepare` unlinks them; the task brief and
+    `/job/docs/AGENT_CONTRACT.md` name the workspace's own toolchain. Returns the names removed.
+    """
+    removed = []
+    for name in REPOSITORY_ENVIRONMENT:
+        path = job / name
+        if path.is_symlink() or path.exists():
+            _remove(path)
+            removed.append(name)
+    return removed
 
 
 def strip_agent_files(repo: Path) -> list[str]:
@@ -143,13 +412,22 @@ def strip_agent_files(repo: Path) -> list[str]:
 
 def _workspace(job: Path) -> tuple[dict, catalog.Task]:
     info = json.loads((job / STATE / "workspace.json").read_text())
+    problem = catalog.workspace_problem(job, expected_root=paths.root())
+    if problem:
+        catalog.record_workspace_problem(job, problem)
+        raise AgentError(problem)
     task = catalog.load_task(info["task"])
     return info, task
 
 
 @contextlib.contextmanager
 def gpu_lock(job: Path, what: str, wait_s: float = 1800.0):
-    """One GPU command at a time in this workspace."""
+    """One GPU command at a time in this workspace.
+
+    The lock is the BSD `flock` on `gpu.lock`, released by the kernel when the holder exits, including after a
+    signal. The pid text is diagnostic: a line left by a killed process is stale but holds no lock, so it does not
+    block the next command and must not be removed by hand (removing the file would also let two holders in).
+    """
     path = job / STATE / "gpu.lock"
     with open(path, "a+") as handle:
         started = time.monotonic()
@@ -184,10 +462,38 @@ def _new_files(tree: Path, task: catalog.Task) -> set[str]:
             and (tree / path).is_file()}
 
 
-def patch_of(job: Path, info: dict) -> bytes:
+def submission(job: Path, info: dict, task: catalog.Task | None = None) -> deliverable.Verdict:
+    """The submission: the `/job/repo` diff with every entry no evaluation takes stripped.
+
+    The evaluator already drops entries outside the task's kernel subtree, binary/symlink entries, locked test files
+    and a single file over 1 MiB (`deliverable.locked`). The agent's submission and `candidate.patch` are that same
+    patch, so profiler output left in the repo never travels with it (F267). `candidate.patch` carries exactly the
+    returned `Verdict.patch`; an empty result means no applicable change (`unchanged`).
+    """
+    task = task or catalog.load_task(info["task"])
+    rules = deliverable.locked(task.visible_tests, "tests/", task.subtree)
     out = job / STATE / "candidate.patch"
     with tempfile.TemporaryDirectory() as temporary:
-        return deliverable.capture(job / "repo", info["base_commit"], out, index=Path(temporary) / "index")
+        return deliverable.submission(job / "repo", info["base_commit"], out, rules,
+                                      index=Path(temporary) / "index")
+
+
+def patch_of(job: Path, info: dict, task: catalog.Task | None = None) -> bytes:
+    """The submission diff's bytes (see `submission`)."""
+    return submission(job, info, task).patch
+
+
+def dropped_warning(verdict: deliverable.Verdict, task: catalog.Task) -> str | None:
+    """Name the entries the submission dropped, so an agent knows an out-of-subtree edit or a profiler dump is not
+    part of the patch. Diagnostic only; never a gate."""
+    dropped = verdict.stripped_list()
+    if not dropped:
+        return None
+    shown = ", ".join(f"{item['path']} ({item['reason']})" for item in dropped[:5])
+    more = f" and {len(dropped) - 5} more" if len(dropped) > 5 else ""
+    roots = ", ".join(f"`{root}`" for root in task.subtree) or "the task's kernel subtree"
+    return (f"[diff] WARNING: dropped {len(dropped)} entr{'y' if len(dropped) == 1 else 'ies'} from the submission "
+            f"(edit only under {roots}; profiler output belongs under /tmp): {shown}{more}")
 
 
 # ---- correctness: --quick -------------------------------------------------------------------------------------------
@@ -320,6 +626,7 @@ def _runs(job: Path) -> list[Path]:
 
 def time_child(job: Path, rundir: Path) -> int:
     """The detached --time run: the evaluator's Runner on the agent's diff, tests off."""
+    record_time_child(rundir)
     request = json.loads((rundir / "request.json").read_text())
     info, task = _workspace(job)
     part = time_subset(task, request["shapes"], request["pairs"])
@@ -327,7 +634,7 @@ def time_child(job: Path, rundir: Path) -> int:
     scratch = Path(tempfile.mkdtemp(prefix="flybench-time-"))
     log = open(rundir / "log.txt", "a")
     try:
-        setup = runner.Setup(scratch=scratch, tests=False)
+        setup = runner.Setup(scratch=scratch, tests=False, diagnostic=True)
         the_runner = runner.Runner(part, setup)
         with gpu_lock(job, f"--time run {rundir.name}"):
             started = time.monotonic()
@@ -340,8 +647,50 @@ def time_child(job: Path, rundir: Path) -> int:
         return 1
     finally:
         log.close()
+        runner.pack_logs(scratch, rundir / "logs.tar.gz")
         runner._writable(scratch)
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+#: Where a detached --time run records the process that owns it (`time_child_running`).
+TIME_CHILD = "child.json"
+
+
+def _proc_stat(pid: int) -> tuple[str, str] | None:
+    """A process's state and start time from `/proc/<pid>/stat`, or None once it has exited and been reaped."""
+    try:
+        # The comm field may contain spaces and parentheses; fields after its closing ')' start with the state.
+        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return fields[0], fields[19]
+    except (OSError, IndexError):
+        return None
+
+
+def record_time_child(rundir: Path, pid: int | None = None) -> None:
+    """Record the detached --time process in `rundir`, with its start time so a reused pid is not mistaken for it."""
+    pid = os.getpid() if pid is None else pid
+    found = _proc_stat(pid)
+    record = {"pid": pid, "start_ticks": found[1] if found else None}
+    temporary = rundir / f"{TIME_CHILD}.tmp"
+    temporary.write_text(json.dumps(record) + "\n")
+    temporary.replace(rundir / TIME_CHILD)
+
+
+def time_child_running(rundir: Path) -> bool | None:
+    """Whether the process that owns `rundir` is still alive, or None when the run predates this record."""
+    try:
+        record = json.loads((rundir / TIME_CHILD).read_text())
+        pid = int(record["pid"])
+        start_ticks = record.get("start_ticks")
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+    found = _proc_stat(pid)
+    if found is None:
+        return False
+    state, actual_ticks = found
+    if state in {"Z", "X", "x"}:
+        return False
+    return not start_ticks or str(start_ticks) == actual_ticks
 
 
 def start_time(job: Path, shapes: Sequence[str], pairs: int | None) -> Path:
@@ -352,13 +701,19 @@ def start_time(job: Path, shapes: Sequence[str], pairs: int | None) -> Path:
     runs = _runs(job)
     rundir = root / str(int(runs[-1].name) + 1 if runs else 1)
     rundir.mkdir()
-    patch = patch_of(job, info)
+    verdict = submission(job, info, task)
+    patch = verdict.patch
     (rundir / "candidate.patch").write_bytes(patch)
+    warning = dropped_warning(verdict, task)
+    if warning:
+        print(warning, file=sys.stderr)
     (rundir / "request.json").write_text(json.dumps({"shapes": list(shapes), "pairs": pairs}) + "\n")
     with open(rundir / "log.txt", "w") as log:
-        subprocess.Popen([paths.python(), "-m", "flybench.agent", "--job", str(job), "--time-child", str(rundir)],
-                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-                         env={**os.environ, "PYTHONPATH": str(paths.root())})
+        child = subprocess.Popen(
+            [paths.python(), "-m", "flybench.agent", "--job", str(job), "--time-child", str(rundir)],
+            stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            env={**os.environ, "PYTHONPATH": str(paths.root())})
+    record_time_child(rundir, child.pid)
     return rundir
 
 
@@ -374,8 +729,14 @@ def history(job: Path, say: Callable[[str], None] = print) -> int:
         request = json.loads((rundir / "request.json").read_text()) if (rundir / "request.json").is_file() else {}
         patch = (rundir / "candidate.patch").read_bytes() if (rundir / "candidate.patch").is_file() else b""
         result = json.loads((rundir / "result.json").read_text()) if (rundir / "result.json").is_file() else None
-        state = "running" if result is None and not (rundir / "summary.txt").is_file() else (
-            result.get("verdict") if result else "failed")
+        if result is not None:
+            state = result.get("verdict")
+        elif (rundir / "summary.txt").is_file():
+            state = "failed"
+        elif time_child_running(rundir) is False:
+            state = "failed (process exited before summary)"
+        else:
+            state = "running"
         speedup = _speedup((result or {}).get("speedup"))
         say(f"run {rundir.name}: diff {hashlib.sha256(patch).hexdigest()[:10]} ({len(patch)} B), "
             f"{len(request.get('shapes') or []) or 'all'} shape(s), {request.get('pairs')} pairs: {state}, "
@@ -383,10 +744,62 @@ def history(job: Path, say: Callable[[str], None] = print) -> int:
     return 0
 
 
+def last_timed_run(job: Path) -> tuple[Path, dict] | None:
+    """The most recent `--time` run that measured a tree, and its `result.json` (F244).
+
+    A run directory keeps the patch it timed (`candidate.patch`) and the evaluator's result (`result.json`), so the
+    record cannot drift from the run. A failed diagnostic run measured nothing; an earlier completed run is the patch
+    a quoted geomean belongs to.
+    """
+    for rundir in reversed(_runs(job)):
+        try:
+            result = json.loads((rundir / "result.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if (result.get("speedup") or {}).get("geomean") is not None or result.get("verdict") == "unchanged":
+            return rundir, result
+    return None
+
+
+def stale_time_warning(job: Path, info: dict) -> str | None:
+    """One line when the current tree is not the one the last completed `--time` run measured (F244).
+
+    Diagnostic only: it never gates or reverts (owner decision 24). Naming both patches stops a number quoted from
+    `--time` from silently describing an earlier tree; the fix is to re-run `--time` on the current tree.
+    """
+    import hashlib
+
+    try:
+        found = last_timed_run(job)
+        if found is None:
+            return None
+        rundir, result = found
+        timed = result.get("patch_sha256")
+        if not timed and (rundir / "candidate.patch").is_file():
+            timed = hashlib.sha256((rundir / "candidate.patch").read_bytes()).hexdigest()
+        if not timed:
+            return None
+        current = hashlib.sha256(patch_of(job, info)).hexdigest()
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return None
+    if current == timed:
+        return None
+    geomean = (result.get("speedup") or {}).get("geomean")
+    if geomean is None and result.get("verdict") == "unchanged":
+        geomean = 1.0
+    measured = f"{float(geomean):.3f}x" if geomean is not None else "-"
+    return (f"[time] WARNING: last --time measured patch {timed[:8]} (geomean {measured}); current tree "
+            f"{current[:8]} is not timed -- re-run --time before quoting the result")
+
+
 def wait_time(rundir: Path, seconds: float, say: Callable[[str], None] = print) -> int:
     started = time.monotonic()
     last = 0.0
     while not (rundir / "summary.txt").is_file():
+        if time_child_running(rundir) is False:
+            say(f"[time] run {rundir.name} is no longer running: its process exited without writing a summary "
+                f"(a killed command cannot be resumed; start a new run with `/job/evaluate --time`)")
+            return 1
         if time.monotonic() - started > seconds:
             say(f"[time] run {rundir.name} is still running after {seconds:.0f} s; `/job/evaluate --wait` attaches "
                 f"to it again")
@@ -412,29 +825,61 @@ def render(task: catalog.Task, receipt: score.Receipt, wall_s: float) -> str:
              f"A diagnostic, not a score: no visible tests."]
     if receipt.verdict != "scored":
         lines.append(f"[time] verdict: {receipt.verdict}: {receipt.reason}")
-        return "\n".join(lines)
+        if not receipt.per_shape:
+            return "\n".join(lines)
     lines.append(f"{'shape':<6} {'bar_us':>9} {'bar':<24} {'yours_us':>9}  {'bar/yours':>9}")
-    off = []
+    slower, faster, unstable = [], [], []
     for row in receipt.per_shape:
         times = row.get("t_us") or {}
         side = row.get("bar_side")
-        label = brief.side_label(task, row["shape"], side) if side else f"unjudged: {row.get('unjudged_reason')}"
+        label = (brief.side_label(task, row["shape"], side) if side else
+                 f"no bar: {row.get('unjudged_reason') or row.get('unjudged') or 'unjudged'}")
         speedup = row.get("speedup")
-        lines.append(f"{row['shape']:<6} {times.get(side, float('nan')) if side else float('nan'):>9.2f} "
+        here = times.get(side) if side else None
+        lines.append(f"{row['shape']:<6} {f'{here:.2f}' if here is not None else '-':>9} "
                      f"{label[:24]:<24} {times.get('candidate', float('nan')):>9.2f}  "
                      f"{(f'{speedup:.3f}' if speedup else '-'):>9}")
         ref = (reference.get(row["shape"]) or {}).get("bar_us")
-        here = times.get(side) if side else None
         if ref and here and abs(here / ref - 1.0) > NODE_GAP:
-            off.append(f"{row['shape']} {here:.2f} vs {ref:.2f} us")
-    noise = brief.noise(task)
-    lines.append(f"[time] these shapes: geometric mean of bar/yours {_speedup(receipt.speedup)}"
-                 + (f" (the bar against itself reads {noise:.2%} from 1: a result within that is no gain)"
-                    if noise is not None else "") + ". Not a score: scoring times every timed shape.")
-    if off:
-        lines.append(f"[time] NODE CHECK: the bars run away from their reference times here on "
-                     f"{len(off)} shape(s) ({'; '.join(off[:6])}); this GPU may be contended or throttled, so treat "
-                     f"ratios as provisional")
+            (slower if here > ref else faster).append(f"{row['shape']} {here:.2f} vs {ref:.2f} us")
+        for name, ratio in (row.get("mean_over_median") or {}).items():
+            if ratio is not None and float(ratio) > UNSTABLE_RATIO:
+                unstable.append(f"{row['shape']} {name} mean/median {float(ratio):.2f}x")
+    if receipt.verdict == "scored":
+        noise = brief.noise(task)
+        worst = brief.worst_shape(task)
+        lines.append(f"[time] these shapes: geometric mean of bar/yours {_speedup(receipt.speedup)}"
+                     + (f" (the bar against itself reads {noise:.2%} from 1"
+                        + (f" on {worst[0]}" if worst else "") + ": a result within that is no win or regression)"
+                        if noise is not None else "") + ". Not a score: scoring times every timed shape.")
+    else:
+        no_bar = [row for row in receipt.per_shape if not row.get("bar_side")]
+        if no_bar:
+            lines.append(f"[time] unscorable: no bar for {len(no_bar)} of {len(receipt.per_shape)} shape(s); "
+                         f"the candidate's times above are a diagnostic and the official score stays unscorable "
+                         f"(no score over fewer shapes).")
+        else:
+            lines.append(f"[time] unscorable: {receipt.reason}")
+    if slower:
+        # The bar is timed live on this node. Slower than the release run's reference (times.json) can be real
+        # contention or throttling, so the ratio above is provisional until a re-run on a quiet card.
+        lines.append(f"[time] NODE CHECK: the bar runs slower here than its published reference on "
+                     f"{len(slower)} shape(s) ({'; '.join(slower[:6])}); this GPU may be contended or throttled, so "
+                     f"treat ratios as provisional and re-run before deciding")
+    if faster:
+        # The other direction is not contention: the bar ran faster than the release run's reference, so that
+        # reference is stale for this task. The bar is timed live in every run; the ratio above still stands.
+        lines.append(f"[time] STALE REFERENCE: the bar runs faster here than its published reference on "
+                     f"{len(faster)} shape(s) ({'; '.join(faster[:6])}); the release run's bar time does not reproduce on "
+                     f"this GPU, but the bar is timed live in every run, so the ratios above stand and "
+                     f"no re-run is needed")
+    if unstable:
+        # F213: the score is the mean over every kept sample (D3, D8), so one slow sample (a clock or contention
+        # excursion) can move it far above the median. This warning is a diagnostic, not a gate.
+        lines.append(f"[time] UNSTABLE: the scored mean is more than {UNSTABLE_RATIO:.2f}x the median kept span on "
+                     f"{len(unstable)} side(s) ({'; '.join(unstable[:6])}); every sample is kept and the score is the "
+                     f"mean, so a single slow sample can inflate the ratio above -- re-run on a quiet card before "
+                     f"deciding")
     return "\n".join(lines)
 
 
@@ -472,6 +917,47 @@ def call_windows(found, harness=()):
     generated = set(harness)
     return [window for position, window in enumerate(found)
             if position >= attribution.FENCES and position not in generated]
+
+
+@dataclass(frozen=True)
+class CallTime:
+    """One call window's span (D5: the call's time, host gaps included) and the sum of its kernels' times."""
+    span_us: float
+    kernel_us: float
+
+
+def call_times(trace: attribution.Trace, windows: Sequence[attribution.Window]) -> list[CallTime]:
+    """Per call window, its span and the sum of its kernel dispatches (F220).
+
+    The span is the whole window, opening marker's end to closing marker's start, so host time between the call's
+    kernels is inside it; the kernel sum is what the profile's per-kernel table adds up. A call whose kernels are
+    a small fraction of its span is host-bound, and the profile must say so rather than let the kernel table read as
+    the call's speed.
+    """
+    out = []
+    for window in windows:
+        kernel_ns = sum(item.end_ns - item.start_ns for item in trace.dispatches
+                        if item.kind == "kernel" and evaluate.MARKER not in item.name
+                        and window.begin_ns <= item.start_ns and item.end_ns <= window.end_ns)
+        out.append(CallTime(span_us=(window.end_ns - window.begin_ns) / 1000, kernel_us=kernel_ns / 1000))
+    return out
+
+
+def render_call_times(times: Sequence[CallTime]) -> list[str]:
+    """The `--profile` call-time line, and the host-bound warning when the kernel sum is under PROFILE_KERNEL_SHARE."""
+    if not times:
+        return ["[profile] no complete call window in the trace: the call time is unknown"]
+    span_us = statistics.median(item.span_us for item in times)
+    worst_us = max(item.span_us for item in times)
+    kernel_us = statistics.median(item.kernel_us for item in times)
+    share = kernel_us / span_us if span_us > 0 else 1.0
+    lines = [f"[profile] call time: median {span_us:.2f} us, worst {worst_us:.2f} us; kernel sum: median "
+             f"{kernel_us:.2f} us ({share:.2%} of the call)"]
+    if share < PROFILE_KERNEL_SHARE:
+        lines.append("[profile] WARNING: host time between kernels dominates (the kernel sum is "
+                     f"{share:.2%} of the call time); --profile reports kernel time only and is not a speed "
+                     "measurement -- use --time for the scored call time")
+    return lines
 
 
 def profile(job: Path, shape: str, say: Callable[[str], None] = print) -> int:
@@ -512,8 +998,9 @@ def profile(job: Path, shape: str, say: Callable[[str], None] = print) -> int:
         say(f"[profile] the run failed: {str(exc)[:600]}")
         return 1
     finally:
-        with contextlib.suppress(Exception):
-            oracle and oracle.close()
+        for stop in (getattr(worker, "stop", None), getattr(oracle, "close", None)):
+            with contextlib.suppress(Exception):
+                stop and stop()
         shutil.rmtree(scratch, ignore_errors=True)
     per_kernel: dict[str, list[float]] = {}
     found, _ = attribution.windows(trace, evaluate.MARKER)
@@ -523,10 +1010,13 @@ def profile(job: Path, shape: str, say: Callable[[str], None] = print) -> int:
             continue
         if any(window.begin_ns <= item.start_ns and item.end_ns <= window.end_ns for window in calls):
             per_kernel.setdefault(item.name, []).append((item.end_ns - item.start_ns) / 1000)
-    say(f"[profile] {shape} ({_shape_text(table[shape])}): {PROFILE_CALLS} calls as `{task.exec_mode}` times them "
+    times = call_times(trace, calls)
+    say(f"[profile] {shape} ({_shape_text(table[shape])}): {len(calls)} calls as `{task.exec_mode}` times them "
         f"(kernels inside the calls only), "
         f"outputs "
         + ("correct" if ok else "WRONG (see --quick)"))
+    for line in render_call_times(times):
+        say(line)
     say(f"{'kernel':<60} {'calls':>5} {'median_us':>10}")
     for name, values in sorted(per_kernel.items(), key=lambda kv: -statistics.median(kv[1])):
         say(f"{name[:60]:<60} {len(values):>5} {statistics.median(values):>10.2f}")
@@ -550,7 +1040,10 @@ def profile(job: Path, shape: str, say: Callable[[str], None] = print) -> int:
     else:
         say("[profile] no ISA dump was written (FLYDSL_DEBUG_DUMP_ASM); this tool compiles with the cache off, so a "
             "missing dump means the kernel was not compiled through FlyDSL's JIT")
-    (out / "profile.json").write_text(json.dumps({"shape": shape, "kernels": {k: v for k, v in per_kernel.items()},
+    (out / "profile.json").write_text(json.dumps({"shape": shape,
+                                                  "calls": [{"span_us": item.span_us, "kernel_us": item.kernel_us}
+                                                            for item in times],
+                                                  "kernels": {k: v for k, v in per_kernel.items()},
                                                   "isa": stats_rows}, indent=1) + "\n")
     say(f"[profile] trace, ISA (.s) and profile.json under {out}")
     return 0 if ok else 1
@@ -581,8 +1074,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return time_child(job, args.time_child)
     try:
         info, task = _workspace(job)
+        # F244: a --time result describes the tree it timed, not the current one. Warn on every command where the
+        # agent may read or quote that result; the warning is a diagnostic and never changes the command's outcome.
+        if not (args.time or args.wait is not None or args.profile):
+            warning = stale_time_warning(job, info)
+            if warning:
+                print(warning, file=sys.stderr if args.diff else sys.stdout)
         if args.diff:
-            sys.stdout.buffer.write(patch_of(job, info))
+            verdict = submission(job, info, task)
+            sys.stdout.buffer.write(verdict.patch)
+            warning = dropped_warning(verdict, task)
+            if warning:
+                print(warning, file=sys.stderr)
             return 0
         if args.history:
             return history(job)
@@ -610,20 +1113,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return profile(job, args.shape[0])
         seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
         with gpu_lock(job, "check"):
-            tests_ok = True
             if not args.quick:
                 with tempfile.TemporaryDirectory() as scratch:
                     tests = runner.run_visible_tests(task, runner.Setup(scratch=Path(scratch)), job / "repo")
                 expected = task.tests_expect
                 print(f"[tests] {tests} (the task expects {expected})")
-                tests_ok = {k: tests.get(k) for k in ("passed", "skipped")} == expected and not tests.get("failed")
-                if not tests_ok:
-                    print("[tests] VERDICT: the visible tests fail on this tree; the evaluator would refuse it")
+                if {k: tests.get(k) for k in ("passed", "skipped")} != expected or tests.get("failed"):
+                    # D1/F13: the visible tests are the task's self-test. They are reported in the receipt and,
+                    # as an advisory, in result.json; the official score checks the timed shapes only, so a
+                    # failed self-test is never a refusal.
+                    print("[tests] advisory: the visible self-test failed on this tree; it never gates the official "
+                          "score, which checks the timed shapes")
             table = quick_table(task, args.shape)
             summary = check(task, job / "repo", table, seed, repeat=args.repeat)
         out = job / "artifacts" / "quick.json"
         out.write_text(json.dumps(summary, indent=1, sort_keys=True, default=str) + "\n")
-        return 1 if summary["failed"] or not tests_ok else 0
+        return 1 if summary["failed"] else 0
     except (AgentError, catalog.CatalogError, runner.RunnerError) as exc:
         print(f"/job/evaluate: {exc}", file=sys.stderr)
         return 2

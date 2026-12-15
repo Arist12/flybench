@@ -17,7 +17,6 @@ _SPEC = importlib.util.spec_from_file_location("flybench_task_topk", Path(__file
 task = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(task)
 
-DISTRIBUTIONS = ("structured", "normal", "sparse")
 SHAPES = [
     {'R': 5, 'W': 16384, 'K': 2048, 'E': 2, 'V': 2, 'B': 1, 'L': 16384, 'dtype': 'f32'},
     {'R': 6, 'W': 131072, 'K': 2048, 'E': 2, 'V': 1, 'B': 1, 'L': 17640, 'dtype': 'f32'},
@@ -36,7 +35,7 @@ def _name(shape):
 def test_the_selection_is_exact(index):
     shape = SHAPES[index]
     device = torch.device("cuda")
-    inputs = task.make_inputs(shape, DISTRIBUTIONS[index % len(DISTRIBUTIONS)], 1000 + index, device)
+    inputs = task.make_inputs(shape, 1000 + index, device)
     outputs = {name: torch.full(dims, -7, dtype=dtype, device=device)
                for name, (dims, dtype) in task.output_specs(shape).items()}
     reference = task.reference(inputs, shape)  # before the call, from the inputs as drawn

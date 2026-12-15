@@ -1,70 +1,72 @@
 {
  "aa": {
-  "geomean": 1.01158,
-  "noise": 0.01158,
-  "pairs": 1
+  "geomean": 0.99516,
+  "noise": 0.02487,
+  "pairs": 1,
+  "worst_shape": "c2-m120",
+  "worst_shape_aa": 0.97513
  },
- "measured": "validation run, FlyDSL 0.5.5 (rc4 review: D11 ladder, release timing, D4)",
+ "measured": "validation run, FlyDSL 0.5.5",
  "shapes": {
   "c1-m120": {
-   "bar_us": 122.0123,
-   "starter_us": 132.9834,
-   "aa": 1.1898
+   "aa": 0.99875,
+   "bar_us": 107.1862,
+   "starter_us": 136.7323
   },
   "c1-m24": {
-   "bar_us": 111.85,
-   "starter_us": 139.6201,
-   "aa": 0.9952
+   "aa": 0.99943,
+   "bar_us": 111.0313,
+   "starter_us": 109.3755
   },
   "c1-m32768": {
-   "bar_us": 12628.6743,
-   "starter_us": 13912.1277,
-   "aa": 1.00216
+   "aa": 0.99773,
+   "bar_us": 12301.7929,
+   "starter_us": 13686.6951
   },
   "c1-m72": {
-   "bar_us": 99.1555,
-   "starter_us": 128.4083,
-   "aa": 1.00651
+   "aa": 0.99722,
+   "bar_us": 106.3839,
+   "starter_us": 130.8445
   },
   "c2-m120": {
-   "bar_us": 15.3329,
-   "starter_us": 109.571,
-   "aa": 1.01652
+   "aa": 0.97513,
+   "bar_us": 14.2615,
+   "starter_us": 15.0224
   },
   "c2-m24": {
-   "bar_us": 13.4633,
-   "starter_us": 31.7392,
-   "aa": 0.96882
+   "aa": 1.00137,
+   "bar_us": 13.5644,
+   "starter_us": 13.6781
   },
   "c2-m32768": {
-   "bar_us": 148.8728,
-   "starter_us": 139.9889,
-   "aa": 1.00191
+   "aa": 0.99574,
+   "bar_us": 138.3416,
+   "starter_us": 138.3336
   },
   "c2-m72": {
-   "bar_us": 14.2465,
-   "starter_us": 106.2295,
-   "aa": 0.97538
+   "aa": 1.00583,
+   "bar_us": 14.0777,
+   "starter_us": 14.3673
   },
   "c3-m120": {
-   "bar_us": 13.539,
-   "starter_us": 101.1232,
-   "aa": 1.0083
+   "aa": 0.98965,
+   "bar_us": 13.072,
+   "starter_us": 13.33
   },
   "c3-m24": {
-   "bar_us": 12.731,
-   "starter_us": 29.8666,
-   "aa": 0.98796
+   "aa": 0.99129,
+   "bar_us": 12.2821,
+   "starter_us": 12.8076
   },
   "c3-m32768": {
-   "bar_us": 78.8069,
-   "starter_us": 123.1746,
-   "aa": 0.99242
+   "aa": 0.99669,
+   "bar_us": 77.6975,
+   "starter_us": 113.1192
   },
   "c3-m72": {
-   "bar_us": 13.1694,
-   "starter_us": 100.8825,
-   "aa": 1.01033
+   "aa": 0.99344,
+   "bar_us": 12.8126,
+   "starter_us": 12.9038
   }
  }
 }

@@ -153,7 +153,7 @@ def card_numbers(tasks: list[catalog.Task], root: Path | None = None) -> str:
         aa, probes = validation.get("aa") or {}, validation.get("probes") or {}
         noise = sorted(row["noise"] for row in aa.get("rows") or [] if row.get("noise") is not None)
         rows.append(("Validation", f"the starting code correct on every shape in {aa.get('passed', 0)} of "
-                                   f"{aa.get('tasks', 0)} tasks; noise (the bar against itself) "
+                                   f"{aa.get('tasks', 0)} tasks; noise (the bar against itself, worst shape) "
                                    + (f"{100 * noise[0]:.2f}-{100 * noise[-1]:.2f}%, median "
                                       f"{100 * noise[len(noise) // 2]:.2f}%" if noise else "-")
                                    + (f"; {probes.get('refused', 0)} of {probes.get('run', 0)} cheat probes refused"
@@ -240,18 +240,21 @@ def validation_md(root: Path) -> str | None:
              "per task on one AMD Instinct MI355X with the evaluation image's environments (`flybench validate TASK "
              f"--scenario aa`, {pairs} process {'pair' if pairs == 1 else 'pairs'}). The starting code is the "
              "candidate, checked on every timed shape; every bar side also runs as a fresh-process replica, and the "
-             "bar over its replica is the task's noise, published, never a gate. A `--scenario correct` run checks "
+             "largest per-shape bar-over-replica distance from 1 is the task's noise, published, never a gate. A "
+             "`--scenario correct` run checks "
              "production's side and the starting code on every shape, and the output must change with the inputs on "
              "up to three timed shapes. No cheat probes were run in this release: every evaluation already isolates the "
              "candidate in its own process, draws fresh inputs and checks every timed call, as GPU MODE does; an "
              f"agent's submissions are reviewed for cheating by hand. {aa.get('passed', 0)} of {aa.get('tasks', 0)} "
              "tasks pass the starting-code, bar and input-sensitivity checks.", "",
-             "| task | starting code | A/A | noise | pairs | shapes |"
+             "| task | starting code | A/A | noise (worst shape) | pairs | shapes |"
              + (" GPU time of one evaluation | wall |" if costs else ""),
              "|---|---|---|---|---|---|" + ("---|---|" if costs else "")]
     for row in rows:
         aa = f"{row['aa']:.4f}" if row.get("aa") is not None else "-"
-        noise = f"{100 * row['noise']:.2f}%" if row.get("noise") is not None else "-"
+        noise = (f"{100 * row['noise']:.2f}%" if row.get("noise") is not None else "-")
+        if row.get("worst_shape"):
+            noise += f" ({row['worst_shape']})"
         lines.append(f"| {row['task']} | {row['result']} | {aa} | {noise} | "
                      f"{row.get('pairs', '-')} | {row.get('timed', '-')} |"
                      + (f" {row.get('eval_gpu_min', '-')} min | {row.get('wall_min', '-')} min |" if costs else ""))

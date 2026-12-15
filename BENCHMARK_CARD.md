@@ -19,7 +19,7 @@ faster of production's kernel and the starting code on that shape.
 | Bars | production's kernel 349 (FlyDSL 80, hipBLASLt 73, CK 69, HIP 65, Triton 56, asm 6); FlyDSL starting code 205 |
 | Shapes left out | 44 (reasons under Data) |
 | FlyDSL | 0.5.5 |
-| Validation | the starting code correct on every shape in 76 of 76 tasks; noise (the bar against itself) 0.00-4.11%, median 0.49%; no cheat probes run, as in GPU MODE |
+| Validation | the starting code correct on every shape in 76 of 76 tasks; noise (the bar against itself, worst shape) 0.06-14.30%, median 1.79%; no cheat probes run, as in GPU MODE |
 <!-- /generated:card -->
 
 ## Why flybench
@@ -107,15 +107,17 @@ Shapes a task leaves out, by reason (the full reason is on the task page):
 ## Metrics
 
 Per shape, the bar's time over the candidate's, each side's time the mean span of its timed calls. Task score: the
-geometric mean over every shape where the submission passes every check, else 1.0. Each task's noise, the bar timed
-against itself, is published beside it. Suite (`flybench aggregate`): the geometric mean of the task scores and the
+geometric mean over every shape where the submission passes every check, else 1.0. Each task's noise, the worst
+per-shape distance between the bar and itself, is published beside it; the per-shape deviations must not cancel in the
+task's geometric mean. Suite (`flybench aggregate`): the geometric mean of the task scores and the
 number of tasks whose score clears their noise. `result.json` holds the verdict, the score and per shape the
 candidate's and the bar's times, who sets the bar and the speedup; `receipt.json` the full audit log.
 
 ## Validation
 
 Per task, one run with the starting code as the candidate (`flybench validate TASK --scenario aa --pairs 1`): it must
-be correct on every shape, and the bar timed against itself gives the published noise. A second run (`--scenario
+be correct on every shape, and the largest per-shape distance between the bar and its fresh-process replica gives the
+published noise. A second run (`--scenario
 correct`) checks production's kernel and the starting code on every shape at the task's tolerance, and the output must
 change with the inputs (two seeds, up to three shapes). No cheat probes are run for the release: every evaluation
 already isolates the candidate, draws fresh inputs and checks every call, as GPU MODE does; cheating by an agent is

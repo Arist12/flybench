@@ -94,8 +94,11 @@ UNISOLATED = ("unofficial: the candidate's processes shared the evaluator's uid 
 
 
 #: The advisories `result.json` carries beside the score (never gates); the receipt keeps the rest (`code_objects`,
-#: `host_us`, ...).
-ADVISORIES = ("compile_s",)
+#: `host_us`, ...). `visible_tests` is the task's self-test (`{"passed", "failed", "skipped"}`, D1): it is reported
+#: for review and never part of a verdict. `stripped` is each entry the submitted patch carried that no evaluation
+#: takes (outside the task's kernel subtree, binary, symlink, locked test file or over 1 MiB), with its reason: the
+#: evaluator drops it (D12), and the official result names it instead of staying silent (F267).
+ADVISORIES = ("compile_s", "visible_tests", "stripped")
 
 
 def bar_label(row: dict, bars: dict | None = None) -> str | None:
@@ -110,10 +113,25 @@ def bar_label(row: dict, bars: dict | None = None) -> str | None:
 
 def result(receipt: Receipt, *, task_info: dict | None = None) -> dict:
     """The compact, analysis-ready view of a receipt: the verdict and score, the task's published noise where
-    `task_info` carries it (its A/A reading: a score within it is no improvement, RULES D3), the advisories (compile
-    time and extra device memory), and one row per timed shape with the candidate's and the bar's times, who sets the
-    bar (`bar_side`: the bars entry's `set_by`; `launch_from` for a launch bar) and the speedup (the bar's time over the
-    candidate's: above 1 the candidate is faster)."""
+    `task_info` carries it (the worst per-shape A/A distance: a score within it is no improvement, RULES D3), the
+    advisories (compile time, extra device memory, the visible self-test and the patch entries the evaluator dropped),
+    `failed_checks` where a check failed
+    (each call's worst error over its bound, where the comparison counts them the element fraction outside the bound,
+    and the oracle child's diagnostic where it aborted on the output), `bar_unavailable` where a bar side's prepare
+    failed twice at the process level (both attempts' prepare command and child log tail) or a launch bar's trace
+    failed attribution (side, shapes and the offending call; the run is `unscorable`, never the candidate's),
+    `prepare_failure` for the candidate's own build process, `evaluator_failure` where the evaluator itself failed
+    outside the per-call handling (the same reason, plus the side, command, child exit, traceback and the child's log
+    tail where the exception carried them), and one row per timed shape with
+    the candidate's and the bar's times, who sets the bar (`bar_side`: the bars entry's `set_by`; `launch_from` for a
+    launch bar) and the speedup (the bar's time over the candidate's: above 1 the candidate is faster);
+    `median_us` and `mean_over_median` are the per-side diagnostics beside that mean (F213: the score is the mean,
+    D3/D8, so a single slow sample can inflate it and the median shows it); `samples` is the number of kept spans
+    behind each side's mean, per process pair (F260: a bar side may stop at the GPU MODE loop's three-call minimum;
+    F264: so may the candidate side, so the count is the only record that a shape's speedup rests on three spans).
+    A failed check's entry keeps the oracle
+    child's diagnostic where the child aborted, and a run-level worker timeout keeps the call and the child's log
+    tail there too."""
     shapes = []
     for row in receipt.per_shape or []:
         times = row.get("t_us") or {}
@@ -127,9 +145,16 @@ def result(receipt: Receipt, *, task_info: dict | None = None) -> dict:
             "bar_side": bar_label(row, receipt.bars),
             **({"launch_from": launch_from} if bar_side and launch_from else {}),
             "speedup": row.get("speedup"),
+            **({"median_us": row["median_us"]} if row.get("median_us") else {}),
+            **({"mean_over_median": row["mean_over_median"]} if row.get("mean_over_median") else {}),
+            **({"samples": row["samples"]} if row.get("samples") else {}),
             **({"unjudged": row.get("unjudged_reason") or row.get("unjudged")} if row.get("unjudged") else {}),
         })
     checks = receipt.checks or {}
+    failed = checks.get("failed_checks") or {}
+    prepare = checks.get("prepare_failure") or {}
+    bar_unavailable = checks.get("bar_unavailable") or {}
+    evaluator_failure = checks.get("evaluator_failure") or {}
     return {
         "schema": RESULT_SCHEMA,
         "task": receipt.task,
@@ -142,7 +167,12 @@ def result(receipt: Receipt, *, task_info: dict | None = None) -> dict:
         "task_score": receipt.task_score,
         "speedup": receipt.speedup,
         "reason": receipt.reason,
-        "advisories": {key: checks[key] for key in ADVISORIES if key in checks},
+        # An empty list (`stripped`) is not an advisory; every non-empty advisory is reported.
+        "advisories": {key: checks[key] for key in ADVISORIES if checks.get(key)},
+        **({"failed_checks": failed} if failed.get("count") else {}),
+        **({"bar_unavailable": bar_unavailable} if bar_unavailable else {}),
+        **({"prepare_failure": prepare} if prepare else {}),
+        **({"evaluator_failure": evaluator_failure} if evaluator_failure else {}),
         "patch_sha256": receipt.patch_sha256,
         "shapes": shapes,
     }
@@ -167,8 +197,8 @@ def load(path: Path) -> Receipt:
 
 def aggregate(receipts: Iterable[Receipt], tasks: Sequence[str], noise: dict[str, float] | None = None) -> dict:
     """The suite summary over `tasks`: the geometric mean of the task scores (a missing receipt scores 1.0) and the
-    tasks whose score clears their published noise (`above_noise`: score > 1 + the task's A/A reading, `noise`, RULES
-    D3). A task whose baseline broke or whose evaluation was unscorable is out of N and listed, and the summary says
+    tasks whose score clears their published noise (`above_noise`: score > 1 + the task's worst per-shape A/A
+    distance, `noise`, RULES D3). A task whose baseline broke or whose evaluation was unscorable is out of N and listed, and the summary says
     it is incomplete."""
     by_task: dict[str, Receipt] = {}
     for receipt in receipts:

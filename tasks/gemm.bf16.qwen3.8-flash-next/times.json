@@ -1,63 +1,67 @@
 {
  "aa": {
-  "geomean": 0.99657,
-  "noise": 0.00343,
-  "pairs": 1
+  "geomean": 0.99438,
+  "noise": 0.02412,
+  "pairs": 1,
+  "worst_shape": "c3-m4",
+  "worst_shape_aa": 0.97588
  },
- "measured": "validation run, FlyDSL 0.5.5 (rc4 review: D11 ladder, release timing, D4)",
+ "measured": "validation run, FlyDSL 0.5.5",
  "shapes": {
   "c1-m320": {
-   "bar_us": 509.4865,
-   "starter_us": 590.818,
-   "aa": 1.00285
+   "aa": 0.99853,
+   "bar_us": 507.8698,
+   "starter_us": 591.8167
   },
   "c1-m4": {
-   "bar_us": 218.8316,
-   "starter_us": 218.6131,
-   "aa": 1.00037
+   "aa": 0.9979,
+   "bar_us": 216.9924,
+   "starter_us": 217.7578
   },
   "c1-m48": {
-   "bar_us": 229.9917,
-   "starter_us": 285.2361,
-   "aa": 1.00185
+   "aa": 0.9982,
+   "bar_us": 226.9387,
+   "starter_us": 283.6025
   },
   "c2-m16384": {
-   "bar_us": 174.8743,
-   "starter_us": 191.3228,
-   "aa": 0.99659
+   "aa": 1.00055,
+   "bar_us": 175.3873,
+   "starter_us": 200.0908
   },
   "c2-m320": {
-   "bar_us": 54.4609,
-   "starter_us": 62.0581,
-   "aa": 0.99272
+   "aa": 1.00214,
+   "bar_us": 54.456,
+   "starter_us": 61.2108
   },
   "c2-m4": {
-   "bar_us": 19.7337,
-   "starter_us": 19.3717,
-   "aa": 0.99334
+   "aa": 0.99491,
+   "bar_us": 19.4179,
+   "starter_us": 19.3733
   },
   "c2-m48": {
-   "bar_us": 23.1979,
-   "starter_us": 23.0335,
-   "aa": 0.99732
+   "aa": 0.99124,
+   "bar_us": 22.8851,
+   "starter_us": 22.8154
   },
   "c3-m16384": {
-   "bar_us": 617.2357,
-   "starter_us": 617.2357
+   "aa": 1.00091,
+   "bar_us": 616.974,
+   "starter_us": 616.5194
   },
   "c3-m320": {
-   "bar_us": 62.409,
-   "starter_us": 62.409
+   "aa": 0.99172,
+   "bar_us": 61.5117,
+   "starter_us": 61.6793
   },
   "c3-m4": {
-   "bar_us": 21.1632,
-   "starter_us": 21.4908,
-   "aa": 0.98441
+   "aa": 0.97588,
+   "bar_us": 20.8084,
+   "starter_us": 21.1953
   },
   "c3-m48": {
-   "bar_us": 23.3154,
-   "starter_us": 25.1294,
-   "aa": 0.99983
+   "aa": 0.98648,
+   "bar_us": 22.8872,
+   "starter_us": 22.8793
   }
  }
 }

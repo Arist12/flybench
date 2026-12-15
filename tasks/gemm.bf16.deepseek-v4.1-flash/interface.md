@@ -22,7 +22,10 @@ user_kwargs={}, stream=None, layout="nt", out_dtype=None)` computes
   any tile; nothing outside the `M x N` elements of `out` may be written. These
   are the bench's calls: every timed shape.
 - `user_kwargs` names a launch (block sizes, stages, waves, split-K, k-waves,
-  half-tile interleave). The bench passes the small-M launch (`block_m` 64,
+  half-tile interleave). On a shape whose bar is production's launch on this
+  kernel (the brief's bar column says `flydsl`), the bench passes production's
+  aiter tuned launch: that is the starting point, so copying production's row
+  is not a gain. Elsewhere it passes the small-M launch (`block_m` 64,
   `block_n` 64, `block_k` 64, 5 stages, 2 x 2 waves, no half-tile interleave)
   for `M <= 64` and for every fp32 `out`, and `{}` otherwise. The task's visible
   test is the agent's self-test (reported in receipts, never a gate); it names launches
@@ -36,7 +39,7 @@ user_kwargs={}, stream=None, layout="nt", out_dtype=None)` computes
 - Error bound per element: `|out - ref| <= rtol * |ref| + atol * scale`, where `ref` is the fp32
   product of the exact inputs and `scale = sqrt(sum_k (a_mk * b_nk)^2)` is the element's own RMS scale;
   rtol and atol are the task's family `tolerance` in `task.json`. The inputs are standard-normal draws.
-  Split-K and slice-K configurations that add bf16 or fp16 partial sums (`split_k` x `k_waves` > 1) are
-  outside this contract.
+  Production's tuned launch uses split-K on some shapes; the bar and the starting code both pass this
+  bound at the task's tolerance (D11).
 - GPU work must be FlyDSL kernels; allocation is allowed, compute through torch
   or other libraries is not.

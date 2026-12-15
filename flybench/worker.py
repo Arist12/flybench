@@ -367,11 +367,22 @@ FROZEN_STATE = ("torch", "side", "role", "dump", "task", "graph", "stages", "com
                 "call_end", "probe", "markers", "harness_windows")
 #: The torch the harness runs with (attribute paths from the torch module).
 HARNESS_TORCH = ("cuda.init", "cuda.synchronize", "cuda._sleep", "cuda.graph", "cuda.CUDAGraph",
-                 "cuda.CUDAGraph.replay", "cuda.CUDAGraph.capture_begin", "cuda.CUDAGraph.capture_end", "sum", "empty",
+                 "cuda.CUDAGraph.replay", "cuda.CUDAGraph.capture_begin", "cuda.CUDAGraph.capture_end", "cuda.current_stream",
+                 "cuda.get_device_properties", "cuda.Stream", "cuda.stream", "cuda.current_device", "cuda.is_available",
+                 "cuda.empty_cache", "sum", "empty",
+                 "zeros", "zeros_like", "empty_like", "full",
                  "save", "randint", "Generator", "iinfo", "Tensor.cpu", "Tensor.pin_memory", "Tensor.fill_", "Tensor.view", "Tensor.flatten",
-                 "Tensor.copy_", "Tensor.set_", "Tensor.numpy",
+                 "Tensor.copy_", "Tensor.set_", "Tensor.numpy", "Tensor.zero_", "Tensor.data_ptr",
                  "Tensor.untyped_storage", "Tensor.__getitem__", "Tensor.numel", "Tensor.element_size",
                  "isfinite", "Tensor.all", "Tensor.to", "Tensor.item")
+#: The torch namespaces the candidate side snapshots whole, beside the fixed paths above: the top-level module the
+#: task layer's input generation and launch call through, and torch.nn.functional. Candidate code runs beside the
+#: harness and may rebind any attribute it can name from an import (a candidate replaced torch.zeros to elide the task
+#: layer's timed zero-fill), so a fixed list is not enough. Private names are skipped: torch keeps its own caches and
+#: lazy flags there (torch.cuda._cached_device_count, _initialized), which legitimate library calls set. Only the
+#: candidate side walks the namespaces whole: a bar side imports production's libraries, which are not candidate code.
+#: Paths are from the torch module ("" is torch itself).
+HARNESS_NAMESPACES = ("", "nn.functional")
 #: The standard library the harness answers, hashes and lists code objects with.
 HARNESS_STDLIB = ("json.loads", "json.dumps", "time.perf_counter_ns", "time.monotonic", "hashlib.sha256",
                   "ctypes.CDLL", "ctypes.CFUNCTYPE", "ctypes.string_at", "ctypes.byref", "os.dup", "os.fdopen")
@@ -381,8 +392,10 @@ class Snapshot:
     """The harness as it stood before any candidate code ran, which it must still be (`changes`).
 
     `items` maps a label to a getter of what the label names now: the worker module's functions, classes and
-    constants, its classes' methods, the worker's own state, the torch functions it times and flushes with, the task
-    layer's functions, the JSON and clock functions it answers with, the import guards and FlyDSL's compile hook. Each
+    constants, its classes' methods, the worker's own state, the torch API it times and flushes with (on the candidate
+    side the whole torch and Tensor namespaces, not only `HARNESS_TORCH`'s paths), the task layer's functions and, on
+    the candidate side, its other globals, the JSON and clock functions it answers with, the import guards and
+    FlyDSL's compile hook. Each
     is held by identity; a function also by its code, defaults, keyword defaults and (for the worker's own) closure
     cells, all rewritable in place; a list by its items; a tensor by its storage address, size and type. Separately,
     the worker's class, no instance attribute shadowing a method, and the FlyDSL compile record holding only what its
@@ -481,6 +494,7 @@ def harness(worker, hook=None) -> dict:
         if audit is not None:
             items[f"audit.{name}"] = lambda name=name: vars(audit).get(name)
     torch = state.get("torch")
+    candidate = getattr(worker, "side", None) == "candidate"
     if torch is not None:
         for path in HARNESS_TORCH:
             def get(path=path):
@@ -489,9 +503,30 @@ def harness(worker, hook=None) -> dict:
                     found = getattr(found, part, None)
                 return found
             items[f"torch.{path}"] = get
+        if candidate:
+            for path in HARNESS_NAMESPACES:
+                owner, prefix = torch, "torch" + (f".{path}" if path else "")
+                for part in path.split(".") if path else ():
+                    owner = getattr(owner, part, None)
+                    if owner is None:
+                        break
+                if owner is None:
+                    continue
+                for name in list(vars(owner)):
+                    if not name.startswith("_"):
+                        items[f"{prefix}.{name}"] = lambda owner=owner, name=name: vars(owner).get(name)
+            tensor = getattr(torch, "Tensor", None)
+            if tensor is not None:
+                # dir(), not vars(): a method Tensor inherits from its C base is rebound on the type it is reached
+                # through, and that is where a candidate would bind it.
+                for name in dir(tensor):
+                    if not name.startswith("__"):
+                        items[f"torch.Tensor.{name}"] = lambda tensor=tensor, name=name: getattr(tensor, name, None)
     task = state.get("task")
     for name, value in (vars(task).items() if task is not None else ()):
-        if isinstance(value, types.FunctionType) and value.__module__ == task.__name__:
+        if name.startswith("__"):
+            continue
+        if candidate or (isinstance(value, types.FunctionType) and value.__module__ == task.__name__):
             items[f"task.{name}"] = lambda name=name: vars(task).get(name)
     for path in HARNESS_STDLIB:
         owner, _, name = path.partition(".")
@@ -1162,6 +1197,37 @@ def import_path(argv) -> None:
 
 
 
+#: The driver's pid (`processes.PARENT_PID_ENV`), so a process whose parent died between the fork and the
+#: `prctl` below can exit instead of running alone.
+PARENT_PID_ENV = "FLYBENCH_PARENT_PID"
+
+
+def die_with_parent() -> None:
+    """Ask Linux to SIGKILL this process when its parent exits (`PR_SET_PDEATHSIG`).
+
+    The bash tool caps one call at 300 s and kills the `/job/evaluate` client, not necessarily the worker under it;
+    an orphan then kept ~1.5 GB and the GPU busy while the next evaluation ran. Every worker and oracle
+    opts in as its first act and exits at once if the parent died between the fork and this call. Where the kernel
+    has no `prctl` this is a no-op, and the driver's own reply deadlines still kill a child that stops answering."""
+    import ctypes
+    import signal
+
+    expected = os.environ.get(PARENT_PID_ENV)
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        # PR_SET_PDEATHSIG = 1: the signal is delivered when the parent thread exits.
+        if libc.prctl(1, signal.SIGKILL, 0, 0, 0) != 0:
+            return
+    except (OSError, AttributeError):
+        return
+    try:
+        orphaned = expected is not None and int(expected) != os.getppid()
+    except ValueError:
+        orphaned = False
+    if orphaned:
+        os._exit(1)
+
+
 def stacks_on_signal() -> None:
     """On SIGUSR1 (`processes.STACK_SIGNAL`: the driver's at a missed reply deadline, before it kills this process),
     every thread's Python stack to stderr, which is this process's log."""
@@ -1172,6 +1238,7 @@ def stacks_on_signal() -> None:
 
 
 def main(argv=None) -> int:
+    die_with_parent()
     import_path(argv)
     environment_first()
     parser = argparse.ArgumentParser(description=__doc__)

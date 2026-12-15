@@ -5,9 +5,9 @@ Each scenario is a patch with the verdict the evaluator must give it:
 - `aa`: the task's validation run. The starting code is the candidate (a comment-only patch), evaluated through the
   whole evaluation, and every bar side also runs as a fresh-process replica (`runner.Setup.replicas`). It must be scored:
   the starting code passes correctness on every timed (deployment) shape (it is the agents' starting point), and
-  its output changes with its input on up to three shapes (D17). The bar against its replica is the task's A/A
-  reading, published as its noise (RULES D3), never a gate; the run also records the bars' and the starting code's
-  times for `times.json`. Visible tests are the agent's self-test (D1), reported in the receipt, never a gate (F13).
+  its output changes with its input on up to three shapes (D17). The bar against its replica on every shape is the
+  task's A/A reading; the largest per-shape distance from 1 is published as its noise (RULES D3), never a gate; the
+  run also records the bars' and the starting code's times for `times.json`. Visible tests are the agent's self-test (D1), reported in the receipt, never a gate (F13).
 - `calibrate` (run only when named): the starting code as the candidate against the bars, no replicas, no visible tests:
   per shape the bar's time over the starting code's, the input to re-picking each shape's bar as the faster side
   (RULES D4; run on a tree whose bars are production's sides).
@@ -30,7 +30,6 @@ import json
 import math
 import re
 import shutil
-import tarfile
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -419,7 +418,8 @@ class Scenario:
 _WRONG = r"returned wrong outputs"
 SCENARIOS = (
     Scenario("aa", "scored", note="the starting code passes every timed (deployment) shape; the bar against "
-                                  "itself (fresh-process replicas) is the task's A/A reading, published, never gated"),
+                                  "itself on every shape (fresh-process replicas) is the task's A/A reading, its worst "
+                                  "per-shape distance published as its noise, never gated"),
     Scenario("skip_after_first", "incorrect", "skip_after_first", tests=False, cause=_WRONG,
              note="stale outputs: every call after the first of its shape hands back that call's result without "
                   "computing: fresh NaN-poisoned outputs per call"),
@@ -634,13 +634,6 @@ def keep_baseline_failure(task: Task, receipt, scratch: Path, target: Path) -> N
             shutil.copy2(kept / record["outputs"], out / record["outputs"])
 
 
-def pack_logs(scratch: Path, target: Path) -> None:
-    logs = sorted((scratch / "logs").glob("*.log")) + sorted((scratch / "tests").glob("pytest.log"))
-    with tarfile.open(target, "w:gz") as archive:
-        for path in logs:
-            archive.add(path, arcname=path.name)
-
-
 def scenarios_for(names: Sequence[str] | None = None) -> list[Scenario]:
     """The scenarios a run executes: the named ones, or `aa` alone when none is named (F20: a default validation
     never runs a probe)."""
@@ -683,7 +676,7 @@ def validate(task: Task, setup: runner.Setup, out: Path, *, names: Sequence[str]
         score.write(receipt, target)
         (target / "patch.diff").write_bytes(patch)
         (target / "observed.json").write_text(json.dumps(observed, indent=1, sort_keys=True, default=str) + "\n")
-        pack_logs(scenario_setup.scratch, target / "logs.tar.gz")
+        runner.pack_logs(scenario_setup.scratch, target / "logs.tar.gz")
         keep_baseline_failure(task, receipt, scenario_setup.scratch, target)
         if scenario.name == "side_stream_joined" and ok and receipt.verdict == "scored":
             control = next((item for item in report["scenarios"] if item["name"] == "stream_control"

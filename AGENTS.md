@@ -27,11 +27,12 @@ For agents (and people) who maintain this benchmark. The rules every task, bar a
   tree whose bars are production's sides run `flybench validate TASK --scenario calibrate --out DIR` (the starting code
   against production on every shape). Per shape the starting code becomes the bar where the row's `speedup`
   (production's time over the starting code's) is above 1.00. A new pin is a new version.
-- **Validate a task** (one GPU, the release image, the evaluator as root): `flybench validate TASK --scenario aa
-  --pairs 1 --out DIR` (the starting code must be correct on every shape; the bar against itself is the task's
-  published noise, never a gate) and `flybench validate TASK --scenario correct --out DIR` (production's kernel and the
-  starting code correct on every shape, and the output changes with the inputs). Cheat probes run only when named with
-  `--scenario`; the release does not run them.
+- **Validate a task** (one GPU, the release image, the evaluator as root): `flybench selftest TASK` (the task's own
+  visible tests, installed beside its task layer as the evaluator runs them, must pass and match the declared
+  `tests.expect` count), `flybench validate TASK --scenario aa --pairs 1 --out DIR` (the starting code must be correct
+  on every shape; the bar against itself is the task's published noise, never a gate) and `flybench validate TASK
+  --scenario correct --out DIR` (production's kernel and the starting code correct on every shape, and the output
+  changes with the inputs). Cheat probes run only when named with `--scenario`; the release does not run them.
 - **Freeze:** `flybench freeze TASK DIR/aa/receipt.json --write` writes `times.json` (never edit it by hand); record
   each task's row in `docs/validation.json`, then `flybench report --write` regenerates `docs/CATALOG.md`,
   `docs/VALIDATION.md`, `docs/OPPORTUNITIES.md`, the figures and the blocks of README.md and BENCHMARK_CARD.md between

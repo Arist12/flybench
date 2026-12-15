@@ -1,8 +1,8 @@
 """Visible semantics test for the sparse bf16 MLA prefill task (FlyDSL tree; no aiter needed).
 
 Checks what the interface promises on Hy4-flash geometries: CSR index lists scattered over a bf16 pool, a per-head
-attention sink, 4 and 8 heads, 512- and 2,048-wide index lists, rows whose list is shorter than the width, and a NaN
-cache row no index names, against an fp64 reference.
+attention sink, 4 and 8 heads, 512- and 2,048-wide index lists, rows whose list is shorter than the width, rows whose
+top-k of a longer causal context is non-contiguous, and a NaN cache row no index names, against an fp64 reference.
 """
 
 import pytest
@@ -13,17 +13,17 @@ from kernels.attention.mla_sparse_bf16_prefill import mla_sparse_bf16_prefill
 SCALE = 1.0 / 16
 RTOL, ATOL = 2 ** -6, 2 ** -8
 # (rows, heads, index width, pool rows)
-CASES = [(64, 8, 512, 4096), (128, 4, 2048, 8192)]
+CASES = [(64, 8, 512, 4096), (128, 4, 2048, 8192), (512, 4, 128, 4096)]
 
 
 def _csr(rows, width, pool, device):
-    """Row t's list: a random subset of the positions 1 .. t + 1 (slot 0 is the pool's NaN row)."""
+    """Row t's list: a random subset of the positions 1 .. t + 1 (slot 0 is the pool's NaN row); once a row has more
+    than `width` earlier positions its subset is scattered, as production's DSA top-k indices are."""
     gen = torch.Generator().manual_seed(rows * 31 + width)
     lists, lengths = [], []
     for t in range(rows):
         n = min(t + 1, width)
-        start = int(torch.randint(0, t + 2 - n, (1,), generator=gen))
-        lists.append(1 + start + torch.randperm(n, generator=gen))
+        lists.append(1 + torch.randperm(t + 1, generator=gen)[:n])
         lengths.append(n)
     indptr = torch.zeros(rows + 1, dtype=torch.int32, device=device)
     indptr[1:] = torch.tensor(lengths, dtype=torch.int32, device=device).cumsum(0)

@@ -56,7 +56,45 @@ def test_freeze_records_production_times_and_never_picks_a_side(tmp_path):
     times = json.loads((task.directory / "times.json").read_text())["shapes"]
     assert times["v0"] == {"bar_us": 6.0, "starter_us": 10.0, "aa": round(6.0 / 6.1, 5)}
     record = json.loads((task.directory / "times.json").read_text())["aa"]
-    assert record == {"geomean": round(aa, 5), "noise": round(1 - aa, 5), "pairs": 2} and brief.noise(task) == record["noise"]
+    worst = round(6.0 / 6.1, 5)
+    assert record == {"geomean": round(aa, 5), "noise": round(1 - worst, 5), "pairs": 2,
+                      "worst_shape": "v0", "worst_shape_aa": worst}
+    assert brief.noise(task) == record["noise"] and brief.worst_shape(task) == ("v0", worst)
+
+
+def test_the_noise_is_the_worst_shape_not_the_geomean_that_hides_it(tmp_path):
+    """F64: a task whose shape readings differ in opposite directions has a geomean near 1 but a rerun spread of
+    several percent; publishing the geomean's distance would call a shape inside that spread a win."""
+    import json
+
+    from flybench import brief, freeze, score
+
+    task = write_task(tmp_path)
+    rows = [{"shape": "v0", "kind": "timed", "bar_side": "production", "aa": 1.10,
+             "t_us": {"production": 10.0, "production_replica": 9.0909, "candidate": 20.0}},
+            {"shape": "v1", "kind": "timed", "bar_side": "production", "aa": 0.90,
+             "t_us": {"production": 9.0, "production_replica": 10.0, "candidate": 18.0}}]
+    receipt = score.Receipt(task=task.task_id, verdict="scored", reason="", patch_sha256="0", per_shape=rows,
+                            speedup={"geomean": 1.0, "shapes": 2, "pairs": 1, "aa": 0.994987})
+    score.write(receipt, tmp_path / "aa")
+    out = freeze.freeze(task, tmp_path / "aa" / "receipt.json", write=True)
+    record = json.loads((task.directory / "times.json").read_text())["aa"]
+    assert record["noise"] == 0.1 and record["worst_shape"] in ("v0", "v1")
+    assert out["noise"] == 0.1 and brief.noise(task) == pytest.approx(0.1)
+
+
+def test_brief_noise_never_uses_a_stale_geomean_value(tmp_path):
+    """A times.json written before F64 still carries the old geomean distance; the brief must read the worst shape."""
+    import json
+
+    from flybench import brief
+
+    task = write_task(tmp_path)
+    (task.directory / "times.json").write_text(json.dumps({
+        "aa": {"geomean": 1.0, "noise": 0.001, "pairs": 1},
+        "shapes": {shape: {"bar_us": 1.0, "aa": 1.06 if shape == "v0" else 1.0} for shape in task.timed_shapes}}))
+    assert brief.noise(task) == pytest.approx(0.06)
+    assert brief.worst_shape(task) == ("v0", 1.06)
 
 
 def test_the_tamper_probes_meet_the_drivers_checks():

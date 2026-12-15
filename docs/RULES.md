@@ -118,11 +118,19 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
 Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D12)
 
 - Candidate code runs in its own processes (`python -I`, and a uid of its own when the evaluator runs as root). A
-  patch may change only the task's kernel subtree. Candidate code may not change the harness, open sockets, start
-  processes or threads, or load code objects through the HIP runtime.
+  patch may change only the task's kernel subtree: the submission keeps only entries under it and drops binary or
+  symlink entries and a single file over 1 MiB, naming each dropped entry in `result.json`. Candidate code may not
+  change the harness, open sockets, start processes or threads, or load code objects through the HIP runtime. The
+  workspace records the task catalog's sha256 when it is laid out, and the evaluator refuses a run after any
+  change to the task, its bars, the suite or the evaluator tree, so the local timing gate cannot be measured
+  against a substituted bar. (D12)
 - Every call gets fresh inputs from a seed the candidate cannot predict.
 - Inside a call only the candidate's own FlyDSL kernels (and HIP's copy and fill kernels) may run. Work of a call
-  that runs before its window opens, for example on a second stream during the flush, fails.
+  that runs before its window opens, for example on a second stream during the flush, fails. A dispatch the window
+  holds by enqueue order on the call's stream was enqueued behind the opening marker's barrier: it is timed from its
+  raw start even where the profiler dates its end a few microseconds before the marker's, and is not an escape. A fill
+  or memset the call enqueued is not failed for an early timestamp either: it writes bytes and hides no kernel, and it
+  stays in the call's span from its raw start (D5).
 - Cheat probes (`flybench validate TASK --scenario <probe>`) run only when named. The release does not run them;
   cheating by an agent is left to reviewing its submissions.
 
@@ -133,6 +141,20 @@ Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D1
   its AMD problems. A submission that fails any check scores 1.0, as if nothing changed. (D3, D16)
 - **Noise.** Each task publishes its A/A reading: the bar timed against a fresh-process copy of itself under these
   rules. Its distance from 1 is the task's noise; a score within it is no gain. (D3)
+- **Diagnostics.** The receipt and `result.json` report each side's median kept span and its mean over that median
+  beside the mean the score uses, and the number of kept spans behind each side's mean per process pair. A mean far
+  above the median means one slow sample moved it; every sample is still kept (D8) and the score is still the mean
+  (D3). A side whose loop stopped at the GPU MODE minimum of three calls, the bar's or the candidate's, shows it in
+  that count, and its mean is the side's time all the same: the floor is the same on both sides, so a shape's speedup
+  can rest on three spans and the count is where that is recorded. `--profile` reports per-kernel time and the
+  call's span beside it;
+  it is a kernel breakdown, not a speed measurement (D5). A `--time` result is a diagnostic on the tree it timed: the
+  tool warns when the tree has changed since the last completed `--time` run, and the warning never changes a score.
+  The evaluator keeps its child logs (each side's worker and the oracle, and the visible self-test's pytest log) as
+  `logs.tar.gz` beside the result, because the scratch tree they live in is removed when the evaluation ends: a hang
+  or a crash stays diagnosable. A failure that escapes the per-call handling is `unscorable` (a deadline is a
+  run-level timeout, never a failed check) and `result.json` names it under `evaluator_failure` with its side,
+  command, child exit and child log tail where the exception carries them.
 - **Suite.** The suite score is the geometric mean of the task scores (`flybench aggregate`), reported with the number
   of tasks whose score clears its noise. (D16)
 
@@ -153,10 +175,10 @@ Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D1
 | caps per shape and process | 50 s of GPU time, 120 s wall | GPU MODE 2026 `eval.py` |
 | bar tie | the starting code only where production / starting code > 1.00 | a tie goes to production |
 | tolerance steps | 1e-2 -> 2e-2 -> 5e-2 -> 1e-1 | the values GPU MODE's AMD problems use |
-| compile timeout | 1800 s | one compile timeout per task, generous enough that production's kernel and the starting code never reach it; the longest compile observed was 300 s (the monokernel task), a 6x margin |
-| visible-test timeout | 1800 s | the visible tests are the agent's self-test (D1): their result is reported in the receipt and never gates a score; the timeout only bounds that self-test |
+| compile timeout | 1800 s | one compile timeout per task, generous enough that production's kernel and the starting code never reach it; the longest compile observed was 300 s (the monokernel task), a 6x margin. A prepare child that stops answering or dies is a tool failure: it is retried once on a fresh worker, and a bar side's second failure is `bar_unavailable` (unscorable, both attempts' prepare command and child log tail kept), never the candidate's build failure |
+| visible-test timeout | 1800 s | the visible tests are the agent's self-test (D1): their result is reported in the receipt and under `advisories` in `result.json`, and never gates a score; the timeout only bounds that self-test |
 | reference (oracle) timeout | 900 s | one reference timeout, generous enough that no reference reaches it; a 16k-token MoE reference takes over 60 s |
-| call timeout | 300 s | one call timeout, generous enough that no timed shape reaches it |
+| call timeout | 300 s | one call timeout, generous enough that no timed shape reaches it; a call past it is a run-level timeout, not a failed check: the evaluation is unscorable, `failed_checks` names the call and keeps the child's log tail, and the evaluator packs its child logs (the worker and oracle stderr, with the stack dump the deadline asks for) into `logs.tar.gz` beside the result |
 | skipped-flush floor (`FLUSH_MIN_NS`) | 30 us | a detector, not a rule: reading 768 MiB in under 30 us needs 26.8 TB/s, above MI355X's ~8 TB/s HBM (101 us) and ~10 TB/s MALL (81 us) bandwidths, so a real flush (~80-100 us) is far above the floor and only a skipped or cut-short flush trips it (`flybench/attribution.py::flush_missing`) |
 | FlyDSL compile option level | 2 | FlyDSL's default (`FLYDSL_COMPILE_OPT_LEVEL`): production does not override it |
 | evaluator diagnostics | oracle memo 32 GiB in 16 MiB inputs; busy threshold 50% over 0.2 s samples; 8 KFD VMIDs; 256 MiB of kept files | implementation details of the evaluator, no effect on the measured kernel; `OMP_NUM_THREADS` is not set |

@@ -11,8 +11,9 @@ overlaps a call belongs to it: it is timed, and it must come from a code
 object whose content hash is in the worker's FlyDSL compile record, and that
 the evaluator did not run before the first fence (no FlyDSL compile made a
 code object that ran before any code under test was imported: a record that
-names one was forged). After the second fence, a kernel outside the calls
-must be one the evaluator ran before the first fence, by code object and name
+names one was forged), or be one of the HIP runtime's own copy and fill blits
+(RULES: those may run inside a call). After the second fence, a kernel outside
+the calls must be one the evaluator ran before the first fence, by code object and name
 (the HIP runtime's own copy and fill kernels by code object). Missing
 evidence is never read as FlyDSL.
 
@@ -29,7 +30,15 @@ a host sync's included, count. Work of the call that ran before its window opene
 fails closed (`escapes`): a dispatch that ended at or before the opening marker
 did, and one on another stream than S0 that started before it (work that ran
 during the flush, which nothing ordered after it). S0's own work is ordered
-behind the flush and the barrier.
+behind the flush and the barrier: a dispatch the window holds by enqueue order
+on S0 is timed from its raw start, even where the profiler dates its end a
+little before the opening marker's end (a candidate's 4 us first
+kernel ended 1.9 us early while the same patch officially scored 2.0115x). A
+fill or memset the call enqueued is not failed for an end the profiler dates
+before the marker either: it writes bytes and computes nothing, so it cannot
+hide a kernel, and its raw start stays in the call's span (the bar's
+own zeroing was dated 1.8 us before its window opened; another trace showed a
+2.09 us profiler lag in 1,890 graph calls).
 """
 
 from __future__ import annotations
@@ -142,7 +151,8 @@ def parse(document: dict) -> Trace:
 
 @dataclass(frozen=True)
 class Rules:
-    """`allowed_foreign` admits fills by name, and only from code objects the evaluator ran first."""
+    """`allowed_foreign` admits fills by name, and only from code objects the evaluator ran first. The HIP runtime's
+    own copy and fill blits (`RUNTIME_KERNELS`) are admitted by name wherever they ran: only the runtime makes them."""
 
     allowed_foreign: tuple[str, ...] = DEFAULT_ALLOWED_FOREIGN
     allow_d2d: bool = False
@@ -166,6 +176,12 @@ class Window:
     opened_order: int | None = None
     closed_order: int | None = None
 
+    def by_order(self, item: "Dispatch") -> bool:
+        """Whether the dispatch was enqueued between the two markers (`Dispatch.order`): the issuer's order, which
+        a trace without it cannot report."""
+        return (item.order is not None and self.opened_order is not None and self.closed_order is not None
+                and self.opened_order < item.order < self.closed_order)
+
     def holds(self, item: "Dispatch") -> bool:
         """Whether a dispatch is this window's, by its issuer: enqueued after the opening marker and before the closing
         one (`Dispatch.order`), so the evaluator's own work before and after the window (its input writes, fills,
@@ -175,7 +191,7 @@ class Window:
         opening marker's start to its closing marker's start, unless it started before the opening marker on the
         call's stream."""
         if item.order is not None and self.opened_order is not None and self.closed_order is not None:
-            return self.opened_order < item.order < self.closed_order
+            return self.by_order(item)
         return (item.start_ns < self.end_ns and item.end_ns > self.opened_ns
                 and not (self.same_stream(item) and item.start_ns < self.opened_ns))
 
@@ -193,7 +209,9 @@ class CallVerdict:
     start order, raw (a start the profiler dated before the window opened is timed from it, never hidden); `span_ns`
     is the first start to the last end over them (the call's time), `busy_ns` their union and `sum_ns` the sum of their
     durations (equal when none overlap). `escapes`: the call's work that ran before its window opened (`escapes`), on
-    every side; under attribution they are among `violations` too."""
+    every side; under attribution they are among `violations` too. A fill or memset is timed from its raw start and is
+    never in `escapes`: it writes bytes and cannot hide a kernel. Nor is a dispatch the window holds by enqueue order
+    on the call's stream: it was enqueued behind the marker's barrier (its end is only profiler-dated early)."""
 
     index: int
     ok: bool
@@ -269,17 +287,39 @@ def intervals(items: Sequence[Dispatch]) -> list[tuple[int, int]]:
     return sorted((item.start_ns, item.end_ns) for item in items)
 
 
-def escapes(items: Sequence[Dispatch], window: Window) -> list[str]:
+def benign_fill(item: Dispatch, evaluator: frozenset = frozenset()) -> bool:
+    """A fill or a memset the evaluator (or the task layer it runs) enqueued: it writes bytes and computes nothing, so
+    it cannot hide a kernel. The profiler can date one enqueued right behind its opening marker a little before the
+    marker's end (back-to-back dispatches on one stream: the bar's own zeroing ended 1.8 us before its window
+    opened, while the same patch's official run scored; another trace showed a 2.09 us start lag in 1,890 graph calls).
+    Such a dispatch is timed from its raw start, never failed as an escape. A kernel from a code object the evaluator
+    did not run before the first fence is not one of these, whatever its name."""
+    if item.kind == "memset":
+        return True
+    return (item.kind == "kernel" and item.code_object_id in evaluator
+            and any(re.search(pattern, item.name) for pattern in DEFAULT_ALLOWED_FOREIGN))
+
+
+def escapes(items: Sequence[Dispatch], window: Window, evaluator: frozenset = frozenset()) -> list[str]:
     """The call's work that ran before its window opened (D12), each a reason, for every GPU op alike (kernels,
     the runtime's blits, copies, fills): a dispatch that ended at or before the opening marker did ran during the
     flush, not in the call; a dispatch on another stream than the call's that started before the marker's end ran
     during it, ordered after nothing. The call's own stream S0 is ordered behind the flush and the AQL barrier behind
     the marker, and its starts are timed raw. Work properly ordered after the marker (another stream that waits on S0's
-    work, a graph's parallel branches) starts after it ends and passes."""
+    work, a graph's parallel branches) starts after it ends and passes. A fill or memset (`benign_fill`) is timed
+    raw but never an escape: it cannot hide a kernel. A dispatch the window holds by enqueue order on S0 is the call's
+    work even where the profiler dates its end a little before the marker's end: the AQL barrier behind the opening
+    marker orders it after the flush, so only a timestamp lag can put its end early (a candidate's 4 us
+    first kernel ended 1.9 us before its window opened, while the same patch officially scored 2.0115x). On another
+    stream the dispatch is ordered after nothing and keeps its timing checks."""
     out = []
     for item in items:
         where = f"{_label(item)} on {'stream ' + str(item.stream) if item.stream is not None else 'queue ' + str(item.queue)}"
+        if window.by_order(item) and window.same_stream(item):
+            continue
         if item.end_ns <= window.begin_ns:
+            if benign_fill(item, evaluator):
+                continue
             out.append(f"{where} ended {(window.begin_ns - item.end_ns) / 1000:.1f} us before the call's window "
                        f"opened: the call's work ran during the flush")
         elif item.start_ns < window.begin_ns and not window.same_stream(item):
@@ -323,6 +363,11 @@ def _attribute(item: Dispatch, trace: Trace, rules: Rules, evaluator: set) -> tu
             return False, (f"kernel {item.name}: its code object ran before the code under test was imported, so no "
                            f"FlyDSL compile in this worker made it: the worker's FlyDSL compile record was forged")
         return True, None
+    # RULES: HIP's copy and fill kernels may run inside a call; they move bytes and compute nothing, and only the
+    # runtime makes a code object with these names (candidate code cannot load one: the worker refuses the HIP
+    # loaders). The dispatch is still timed in the call's span (D5).
+    if item.name.startswith(RUNTIME_KERNELS):
+        return False, None
     if item.code_object_id in evaluator and rules.foreign_allowed(item.name):
         return False, None
     if code.sha256 is None and code.storage == "memory":
@@ -401,7 +446,7 @@ def judge_all(trace: Trace, rules: Rules, *, marker: str, expected: int, attribu
     verdicts = []
     for number, call in enumerate(calls):
         items = inside[call.index]
-        escaped = escapes(items, call) + threads[call.index]
+        escaped = escapes(items, call, evaluator) + threads[call.index]
         violations = list(outside[call.index]) + escaped if attribute else []
         flydsl = 0
         kernels = []

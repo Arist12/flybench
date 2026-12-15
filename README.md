@@ -34,8 +34,9 @@ upstream pull request.
 - **Task score**: the geometric mean of the speedups over every shape, all weighted equally, as GPU MODE ranks its AMD
   problems. The suite score is the geometric mean of the task scores.
 - **Correctness**: one wrong output on any checked call fails the submission, which then scores 1.0, as if unchanged.
-- **Noise**: each task publishes its bar timed against itself ([per task](docs/VALIDATION.md)); a score within that
-  distance of 1 is no gain.
+- **Noise**: each task publishes its bar timed against itself on every shape ([per task](docs/VALIDATION.md)); the
+  worst shape's distance from 1 is the task's noise, so a shape-level win or regression inside the rerun spread is not
+  called.
 
 ## Correctness and timing
 

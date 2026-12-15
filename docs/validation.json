@@ -8,65 +8,81 @@
     "task": "add-rmsnorm.bf16.glm-5.3",
     "timed": 4,
     "aa": 0.98814,
-    "noise": 0.01186,
+    "noise": 0.04088,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m120",
+    "worst_shape_noise": 0.04088
    },
    {
     "task": "add-rmsnorm.bf16.kimi-k3.1-pro",
     "timed": 4,
     "aa": 1.04114,
-    "noise": 0.04114,
+    "noise": 0.14298,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m256",
+    "worst_shape_noise": 0.14298
    },
    {
     "task": "add-rmsnorm.bf16.mimo-v2.6-flash",
     "timed": 4,
     "aa": 1.00607,
-    "noise": 0.00607,
+    "noise": 0.0179,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m512",
+    "worst_shape_noise": 0.0179
    },
    {
     "task": "bmm.bf16.hy4-flash",
     "timed": 12,
     "aa": 1.00636,
-    "noise": 0.00636,
+    "noise": 0.06374,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m24",
+    "worst_shape_noise": 0.06374
    },
    {
     "task": "bmm.mxfp8.deepseek-v4.1-flash",
     "timed": 12,
     "aa": 1.00122,
-    "noise": 0.00122,
+    "noise": 0.0316,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c3-m16384",
+    "worst_shape_noise": 0.0316
    },
    {
     "task": "gated-rmsnorm.bf16.glm-5.3-flash",
     "timed": 4,
-    "aa": 1.00766,
-    "noise": 0.00766,
+    "aa": 1.00405,
+    "noise": 0.01384,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m8192",
+    "worst_shape_noise": 0.01384
    },
    {
     "task": "gated-rmsnorm.bf16.muse-spark-open",
     "timed": 4,
-    "aa": 1.01497,
-    "noise": 0.01497,
-    "pairs": 1,
-    "result": "pass"
+    "aa": 0.98731,
+    "noise": 0.02343,
+    "pairs": 3,
+    "result": "pass",
+    "worst_shape": "c1-m464",
+    "worst_shape_noise": 0.02343
    },
    {
     "task": "gdn.bf16.decode.qwen3.8-flash-next",
     "timed": 3,
-    "aa": 1.00022,
-    "noise": 0.00022,
+    "aa": 1.0043,
+    "noise": 0.00892,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m48",
+    "worst_shape_noise": 0.00892
    },
    {
     "task": "gdn.bf16.prefill.qwen3.8-flash-next",
@@ -74,311 +90,389 @@
     "aa": 0.99865,
     "noise": 0.00135,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m16384",
+    "worst_shape_noise": 0.00135
    },
    {
     "task": "gemm.bf16.deepseek-v4.1-flash",
     "timed": 8,
-    "aa": 0.98789,
-    "noise": 0.01211,
+    "aa": 1.00468,
+    "noise": 0.02209,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c2-m1536",
+    "worst_shape_noise": 0.02209
    },
    {
     "task": "gemm.bf16.glm-5.3",
     "timed": 12,
-    "aa": 1.01158,
-    "noise": 0.01158,
+    "aa": 0.99516,
+    "noise": 0.02487,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c2-m120",
+    "worst_shape_noise": 0.02487
    },
    {
     "task": "gemm.bf16.glm-5.3-flash",
     "timed": 4,
     "aa": 1.00342,
-    "noise": 0.00342,
+    "noise": 0.03915,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m6",
+    "worst_shape_noise": 0.03915
    },
    {
     "task": "gemm.bf16.hy4-flash",
     "timed": 56,
-    "aa": 1.00955,
-    "noise": 0.00955,
+    "aa": 1.00784,
+    "noise": 0.10551,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c2-m8192",
+    "worst_shape_noise": 0.10551
    },
    {
     "task": "gemm.bf16.kimi-k3.1-pro",
     "timed": 51,
     "aa": 0.99508,
-    "noise": 0.00492,
+    "noise": 0.0465,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c13-m64",
+    "worst_shape_noise": 0.0465
    },
    {
     "task": "gemm.bf16.mimo-v2.6-flash",
     "timed": 4,
-    "aa": 1.01758,
-    "noise": 0.01758,
+    "aa": 1.00709,
+    "noise": 0.02734,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m1",
+    "worst_shape_noise": 0.02734
    },
    {
     "task": "gemm.bf16.qwen3.8-flash-next",
     "timed": 11,
-    "aa": 0.99657,
-    "noise": 0.00343,
+    "aa": 0.99438,
+    "noise": 0.02412,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c3-m4",
+    "worst_shape_noise": 0.02412
    },
    {
     "task": "gemm.fp8-b128.glm-5.3",
     "timed": 28,
     "aa": 0.99946,
-    "noise": 0.00054,
+    "noise": 0.06523,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c2-m24",
+    "worst_shape_noise": 0.06523
    },
    {
     "task": "gemm.fp8-b128.glm-5.3-flash",
     "timed": 36,
     "aa": 1.00835,
-    "noise": 0.00835,
+    "noise": 0.09061,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c3-m288",
+    "worst_shape_noise": 0.09061
    },
    {
     "task": "gemm.fp8-b128.mimo-v2.6-flash",
     "timed": 4,
     "aa": 0.99569,
-    "noise": 0.00431,
+    "noise": 0.007,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m1",
+    "worst_shape_noise": 0.007
    },
    {
     "task": "gemm.fp8-b128.qwen3.8-flash-next",
     "timed": 16,
     "aa": 1.00038,
-    "noise": 0.00038,
+    "noise": 0.01842,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c4-m48",
+    "worst_shape_noise": 0.01842
    },
    {
     "task": "gemm.mxfp8.deepseek-v4.1-flash",
     "timed": 20,
     "aa": 1.00305,
-    "noise": 0.00305,
+    "noise": 0.02557,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c4-m16384",
+    "worst_shape_noise": 0.02557
    },
    {
     "task": "gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash",
     "timed": 6,
     "aa": 0.97994,
-    "noise": 0.02006,
+    "noise": 0.03834,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-b1-kv0",
+    "worst_shape_noise": 0.03834
    },
    {
     "task": "gqa-blocksparse.bf16-nvfp4.prefill.minimax-m3.1-flash",
     "timed": 2,
     "aa": 0.99944,
-    "noise": 0.00056,
+    "noise": 0.00185,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-chunk16384-pf1",
+    "worst_shape_noise": 0.00185
    },
    {
     "task": "gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next",
     "timed": 4,
     "aa": 1.00998,
-    "noise": 0.00998,
+    "noise": 0.01545,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-b1-kv0",
+    "worst_shape_noise": 0.01545
    },
    {
     "task": "gqa-sparse.bf16-fp8.prefill.qwen3.8-flash-next",
     "timed": 2,
     "aa": 1.00063,
-    "noise": 0.00063,
+    "noise": 0.0011,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-chunk16384-pf0",
+    "worst_shape_noise": 0.0011
    },
    {
     "task": "gqa.bf16-fp8.prefill.muse-spark-open",
     "timed": 2,
     "aa": 1.00021,
-    "noise": 0.00021,
+    "noise": 0.00063,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-chunk16384-pf0",
+    "worst_shape_noise": 0.00063
    },
    {
     "task": "hc-mix.bf16.qwen3.8-flash-next",
     "timed": 2,
     "aa": 1.01082,
-    "noise": 0.01082,
+    "noise": 0.02414,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m48",
+    "worst_shape_noise": 0.02414
    },
    {
     "task": "indexer.bf16.decode.hy4-flash",
     "timed": 4,
     "aa": 0.98905,
-    "noise": 0.01095,
+    "noise": 0.01546,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m6",
+    "worst_shape_noise": 0.01546
    },
    {
     "task": "indexer.bf16.decode.qwen3.8-flash-next",
     "timed": 3,
     "aa": 0.99978,
-    "noise": 0.00022,
+    "noise": 0.01021,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m48",
+    "worst_shape_noise": 0.01021
    },
    {
     "task": "indexer.bf16.prefill.qwen3.8-flash-next",
     "timed": 4,
     "aa": 0.99536,
-    "noise": 0.00464,
+    "noise": 0.01104,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m4",
+    "worst_shape_noise": 0.01104
    },
    {
     "task": "indexer.fp8.prefill.glm-5.3",
     "timed": 4,
     "aa": 0.99663,
-    "noise": 0.00337,
+    "noise": 0.01452,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m32768",
+    "worst_shape_noise": 0.01452
    },
    {
     "task": "indexer.fp8.prefill.glm-5.3-flash",
     "timed": 4,
     "aa": 0.99685,
-    "noise": 0.00315,
+    "noise": 0.00867,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m96",
+    "worst_shape_noise": 0.00867
    },
    {
     "task": "indexer.fp8.prefill.kimi-k3.1-pro",
     "timed": 4,
     "aa": 1.00206,
-    "noise": 0.00206,
+    "noise": 0.00636,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m64",
+    "worst_shape_noise": 0.00636
    },
    {
     "task": "kda.bf16.decode.glm-5.3-flash",
     "timed": 3,
-    "aa": 0.99734,
-    "noise": 0.00266,
+    "aa": 0.99926,
+    "noise": 0.02736,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m96",
+    "worst_shape_noise": 0.02736
    },
    {
     "task": "mhc.bf16.prefill.deepseek-v4.1-flash",
     "timed": 4,
     "aa": 1.00141,
-    "noise": 0.00141,
+    "noise": 0.00319,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m3072",
+    "worst_shape_noise": 0.00319
    },
    {
     "task": "mla-sparse-swa.bf16-fp8-b64.decode.deepseek-v4.1-flash",
     "timed": 6,
     "aa": 0.97224,
-    "noise": 0.02776,
+    "noise": 0.03152,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-b1024-kv0",
+    "worst_shape_noise": 0.03152
    },
    {
     "task": "mla-sparse-swa.bf16-fp8-b64.prefill.deepseek-v4.1-flash",
     "timed": 2,
     "aa": 1.00079,
-    "noise": 0.00079,
+    "noise": 0.00285,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-chunk16384-pf1",
+    "worst_shape_noise": 0.00285
    },
    {
     "task": "mla-sparse.bf16-fp8-b128.decode.kimi-k3.1-pro",
     "timed": 6,
     "aa": 1.00142,
-    "noise": 0.00142,
+    "noise": 0.00444,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-b48-kv1",
+    "worst_shape_noise": 0.00444
    },
    {
     "task": "mla-sparse.bf16-fp8-b128.prefill.kimi-k3.1-pro",
     "timed": 2,
     "aa": 0.9989,
-    "noise": 0.0011,
+    "noise": 0.00167,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-chunk16384-pf1",
+    "worst_shape_noise": 0.00167
    },
    {
     "task": "mla-sparse.bf16.decode.hy4-flash",
     "timed": 12,
     "aa": 0.98156,
-    "noise": 0.01844,
+    "noise": 0.05581,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c2_m6_kv1",
+    "worst_shape_noise": 0.05581
    },
    {
     "task": "mla-sparse.bf16.prefill.hy4-flash",
     "timed": 4,
-    "aa": 1.00366,
-    "noise": 0.00366,
+    "aa": 1.00049,
+    "noise": 0.00186,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c2-m3328-pf4864",
+    "worst_shape_noise": 0.00186
    },
    {
     "task": "mla-sparse.fp8.decode.glm-5.3",
     "timed": 6,
     "aa": 0.98312,
-    "noise": 0.01688,
+    "noise": 0.02952,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-b4-kv1",
+    "worst_shape_noise": 0.02952
    },
    {
     "task": "mla-sparse.fp8.decode.glm-5.3-flash",
     "timed": 6,
     "aa": 0.99492,
-    "noise": 0.00508,
+    "noise": 0.01414,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-b1-kv1",
+    "worst_shape_noise": 0.01414
    },
    {
     "task": "mla-sparse.fp8.prefill.glm-5.3",
     "timed": 2,
     "aa": 1.00036,
-    "noise": 0.00036,
+    "noise": 0.00135,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-chunk32768-pf0",
+    "worst_shape_noise": 0.00135
    },
    {
     "task": "mla-sparse.fp8.prefill.glm-5.3-flash",
     "timed": 2,
     "aa": 1.00514,
-    "noise": 0.00514,
+    "noise": 0.00996,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-chunk8192-pf1",
+    "worst_shape_noise": 0.00996
    },
    {
     "task": "moe-gemm2.a4w4.glm-5.3",
     "timed": 4,
     "aa": 0.97522,
-    "noise": 0.02478,
+    "noise": 0.07376,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m24",
+    "worst_shape_noise": 0.07376
    },
    {
     "task": "moe-gemm2.a8w4.deepseek-v4.1-flash",
     "timed": 4,
     "aa": 1.0022,
-    "noise": 0.0022,
+    "noise": 0.00597,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m3072",
+    "worst_shape_noise": 0.00597
    },
    {
     "task": "moe-gemm2.a8w4.kimi-k3.1-pro",
@@ -386,119 +480,149 @@
     "aa": 1.00897,
     "noise": 0.00897,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-decode-ep1-m64",
+    "worst_shape_noise": 0.00897
    },
    {
     "task": "moe-reduce.bf16.deepseek-v4.1-flash",
     "timed": 4,
     "aa": 0.98088,
-    "noise": 0.01912,
+    "noise": 0.05545,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m16384",
+    "worst_shape_noise": 0.05545
    },
    {
     "task": "moe-stage1.a4w4.glm-5.3",
     "timed": 9,
     "aa": 0.99998,
-    "noise": 2e-05,
+    "noise": 0.01313,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c3-m120",
+    "worst_shape_noise": 0.01313
    },
    {
     "task": "moe-stage1.a4w4.muse-spark-open",
     "timed": 4,
     "aa": 0.96815,
-    "noise": 0.03185,
+    "noise": 0.12764,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m224",
+    "worst_shape_noise": 0.12764
    },
    {
     "task": "moe-stage1.a4w4.qwen3.8-flash-next",
     "timed": 4,
     "aa": 1.0082,
-    "noise": 0.0082,
+    "noise": 0.03064,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m16384",
+    "worst_shape_noise": 0.03064
    },
    {
     "task": "moe-stage2.a4w4.glm-5.3",
     "timed": 4,
     "aa": 0.99993,
-    "noise": 7e-05,
+    "noise": 0.00425,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m120",
+    "worst_shape_noise": 0.00425
    },
    {
     "task": "moe-stage2.a4w4.minimax-m3.1-flash",
     "timed": 4,
     "aa": 0.98178,
-    "noise": 0.01822,
+    "noise": 0.04415,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m256",
+    "worst_shape_noise": 0.04415
    },
    {
     "task": "moe-stage2.a4w4.muse-spark-open",
     "timed": 8,
     "aa": 0.99609,
-    "noise": 0.00391,
+    "noise": 0.05963,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m16384",
+    "worst_shape_noise": 0.05963
    },
    {
     "task": "moe-stage2.a4w4.qwen3.8-flash-next",
     "timed": 4,
     "aa": 0.99423,
-    "noise": 0.00577,
+    "noise": 0.02399,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m4",
+    "worst_shape_noise": 0.02399
    },
    {
     "task": "moe.a16w16.hy4-flash",
     "timed": 4,
     "aa": 1.00105,
-    "noise": 0.00105,
+    "noise": 0.00849,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m12",
+    "worst_shape_noise": 0.00849
    },
    {
     "task": "moe.a16w4.minimax-m3.1-flash",
     "timed": 4,
     "aa": 1.00536,
-    "noise": 0.00536,
+    "noise": 0.01689,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m8",
+    "worst_shape_noise": 0.01689
    },
    {
     "task": "moe.a16w4.muse-spark-open",
     "timed": 4,
-    "aa": 0.98627,
-    "noise": 0.01373,
-    "pairs": 1,
-    "result": "pass"
+    "aa": 1.00152,
+    "noise": 0.00565,
+    "pairs": 3,
+    "result": "pass",
+    "worst_shape": "c1-m464",
+    "worst_shape_noise": 0.00565
    },
    {
     "task": "moe.a8w4.mimo-v2.6-flash",
     "timed": 4,
     "aa": 1.00536,
-    "noise": 0.00536,
+    "noise": 0.01699,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m16384",
+    "worst_shape_noise": 0.01699
    },
    {
     "task": "paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open",
     "timed": 6,
     "aa": 1.00235,
-    "noise": 0.00235,
+    "noise": 0.00721,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-b288-kv1",
+    "worst_shape_noise": 0.00721
    },
    {
     "task": "rmsnorm-fp8group.bf16.mimo-v2.6-flash",
     "timed": 4,
     "aa": 0.98482,
-    "noise": 0.01518,
+    "noise": 0.05056,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m1",
+    "worst_shape_noise": 0.05056
    },
    {
     "task": "rmsnorm.bf16.deepseek-v4.1-flash",
@@ -506,111 +630,139 @@
     "aa": 1.01456,
     "noise": 0.01456,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m16384",
+    "worst_shape_noise": 0.01456
    },
    {
     "task": "rmsnorm.bf16.glm-5.3",
     "timed": 4,
     "aa": 0.9736,
-    "noise": 0.0264,
+    "noise": 0.05058,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m72",
+    "worst_shape_noise": 0.05058
    },
    {
     "task": "rmsnorm.bf16.glm-5.3-flash",
     "timed": 12,
     "aa": 1.00185,
-    "noise": 0.00185,
+    "noise": 0.0544,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m8192",
+    "worst_shape_noise": 0.0544
    },
    {
     "task": "rmsnorm.bf16.hy4-flash",
     "timed": 4,
     "aa": 0.99941,
-    "noise": 0.00059,
+    "noise": 0.00586,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m8192",
+    "worst_shape_noise": 0.00586
    },
    {
     "task": "rmsnorm.bf16.kimi-k3.1-pro",
     "timed": 12,
     "aa": 0.99931,
-    "noise": 0.00069,
+    "noise": 0.02302,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c2-m1536",
+    "worst_shape_noise": 0.02302
    },
    {
     "task": "rmsnorm.bf16.qwen3.8-flash-next",
     "timed": 4,
     "aa": 0.99468,
-    "noise": 0.00532,
+    "noise": 0.01285,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m4",
+    "worst_shape_noise": 0.01285
    },
    {
     "task": "topk-kpool.f32.glm-5.3-flash",
     "timed": 14,
     "aa": 1.0114,
-    "noise": 0.0114,
+    "noise": 0.07192,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "p6",
+    "worst_shape_noise": 0.07192
    },
    {
     "task": "topk.f32.decode.deepseek-v4.1-flash",
     "timed": 4,
-    "aa": 1.00319,
-    "noise": 0.00319,
+    "aa": 1.00098,
+    "noise": 0.00258,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m3072",
+    "worst_shape_noise": 0.00258
    },
    {
     "task": "topk.f32.decode.glm-5.3",
     "timed": 3,
     "aa": 0.9953,
-    "noise": 0.0047,
+    "noise": 0.02288,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m24",
+    "worst_shape_noise": 0.02288
    },
    {
     "task": "topk.f32.decode.kimi-k3.1-pro",
     "timed": 4,
     "aa": 1.0038,
-    "noise": 0.0038,
+    "noise": 0.00749,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m64",
+    "worst_shape_noise": 0.00749
    },
    {
     "task": "topk.f32.hy4-flash",
     "timed": 4,
     "aa": 1.01851,
-    "noise": 0.01851,
+    "noise": 0.04247,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m6",
+    "worst_shape_noise": 0.04247
    },
    {
     "task": "topk.f32.prefill.deepseek-v4.1-flash",
     "timed": 4,
     "aa": 0.97001,
-    "noise": 0.02999,
+    "noise": 0.07399,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m6144",
+    "worst_shape_noise": 0.07399
    },
    {
     "task": "topk.f32.prefill.glm-5.3",
     "timed": 4,
     "aa": 0.996,
-    "noise": 0.004,
+    "noise": 0.01087,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m32768",
+    "worst_shape_noise": 0.01087
    },
    {
     "task": "topk.f32.prefill.kimi-k3.1-pro",
     "timed": 4,
     "aa": 0.99965,
-    "noise": 0.00035,
+    "noise": 0.01338,
     "pairs": 1,
-    "result": "pass"
+    "result": "pass",
+    "worst_shape": "c1-m64",
+    "worst_shape_noise": 0.01338
    }
   ]
  },

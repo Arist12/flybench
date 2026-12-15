@@ -1,8 +1,10 @@
 {
  "aa": {
   "geomean": 0.99663,
-  "noise": 0.00337,
-  "pairs": 1
+  "noise": 0.01452,
+  "pairs": 1,
+  "worst_shape": "c1-m32768",
+  "worst_shape_aa": 0.98548
  },
  "measured": "validation run, FlyDSL 0.5.5",
  "shapes": {

@@ -21,8 +21,11 @@ carry. Its shapes are its timed shapes, every one scored. Several tasks may shar
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
+import os
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -134,8 +137,9 @@ class Task:
     scenario: str
     title: str
     family: str
-    #: `upstream`: the starting code is the upstream target's FlyDSL source (a win is a change to it); `adoption`:
-    #: written for this benchmark where production runs no FlyDSL kernel for the format (a win is an adoption).
+    #: `upstream`: the starting code is the upstream target's FlyDSL source; `adoption`: written for this benchmark
+    #: where production runs no FlyDSL kernel for the format. The brief says "a win is a change to it" (upstream) or
+    #: "a win is an adoption" only where the starting code sets every bar.
     starter_origin: str
     models: tuple[str, ...]
     entry: dict[str, Any]
@@ -385,3 +389,178 @@ def task_ids(root: Path | None = None) -> list[str]:
 def load_all(root: Path | None = None) -> list[Task]:
     suite = load_suite()
     return [load_task(task_id, root=root, suite=suite) for task_id in task_ids(root)]
+
+
+# ---- the catalog's fingerprint --------------------------------------------------------------------------------------
+#
+# The task tree and the evaluator are the benchmark, not the candidate. A workspace records their sha256 when it is
+# laid out; every later evaluation in it proves the files are still those bytes. That is the flybench-side half of the
+# workspace rule: the launcher also mounts the release read-only, but a job that stages it under the agent's writable
+# directory gets the same guarantee from this check. (RULES: a patch may change only the task's kernel subtree.)
+
+CATALOG_SCHEMA = "flybench.catalog/1"
+CATALOG_IGNORED_DIRS = frozenset({"__pycache__", ".git", ".pytest_cache"})
+CATALOG_IGNORED_SUFFIXES = (".pyc", ".pyo")
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _digest(path: Path) -> str:
+    """A file's sha256, or a symlink as `link:<target>` plus the target's content when it is a readable file: a
+    symlink is never followed out of the catalog silently."""
+    link = f"link:{os.readlink(path)}" if path.is_symlink() else ""
+    if path.is_file():
+        return f"{link}:sha256:{_file_sha256(path)}" if link else f"sha256:{_file_sha256(path)}"
+    return link or "missing"
+
+
+def _catalog_roots(task: Task, root: Path) -> list[Path]:
+    """The paths under `root` an evaluation of `task` reads: the evaluator itself, the task layer, shared helpers,
+    suite.json and the stock patches. A path outside `root` is not part of this catalog (a test fixture's task
+    directory, or an installed package beside it)."""
+    candidates = [paths.PACKAGE, task.directory, task.directory.parent / "_shared", root / "suite.json",
+                  root / "patches"]
+    found: list[Path] = []
+    for candidate in candidates:
+        if not candidate.exists() and not candidate.is_symlink():
+            continue
+        try:
+            relative = candidate.resolve().relative_to(root)
+        except (OSError, ValueError):
+            continue
+        if relative not in [item.relative_to(root) for item in found]:
+            found.append(root / relative)
+    return found
+
+
+def _catalog_files(root: Path, roots: list[Path]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for base in roots:
+        if base.is_symlink():
+            if base.is_file():
+                out[base.relative_to(root).as_posix()] = _digest(base)
+            continue
+        if base.is_file():
+            out[base.relative_to(root).as_posix()] = _digest(base)
+            continue
+        if not base.is_dir():
+            continue
+        for directory, directories, files in os.walk(base):
+            directories[:] = [name for name in directories
+                              if name not in CATALOG_IGNORED_DIRS and not (Path(directory) / name).is_symlink()]
+            for name in files:
+                path = Path(directory) / name
+                if path.suffix in CATALOG_IGNORED_SUFFIXES:
+                    continue
+                out[path.relative_to(root).as_posix()] = _digest(path)
+    return dict(sorted(out.items()))
+
+
+def fingerprint(task: Task, root: Path | None = None) -> dict[str, Any]:
+    """The sha256 of every file an evaluation of `task` reads from the release tree.
+
+    The record is stored in the workspace (`/job/.flybench/workspace.json`) and checked before every evaluation; a
+    run after a changed task, bar or evaluator file is refused instead of timing against a substituted bar.
+    """
+    base = (root or paths.root()).resolve()
+    roots = _catalog_roots(task, base)
+    files = _catalog_files(base, roots)
+    canonical = hashlib.sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return {"schema": CATALOG_SCHEMA, "task": task.task_id, "root": str(base),
+            "roots": [item.relative_to(base).as_posix() for item in roots],
+            "files": files, "sha256": canonical}
+
+
+def _catalog_problem(record: Any, expected_root: Path | None = None) -> str | None:
+    """Why `record` no longer matches the tree under its root, or None."""
+    if not isinstance(record, dict) or record.get("schema") != CATALOG_SCHEMA:
+        return "the workspace has no catalog fingerprint (rerun `flybench workspace` to lay it out again)"
+    try:
+        root = Path(str(record["root"]))
+    except (KeyError, TypeError):
+        return "the workspace's catalog fingerprint has no root"
+    if expected_root is not None:
+        try:
+            same = root.resolve() == expected_root.resolve()
+        except OSError:
+            same = False
+        if not same:
+            return (f"the workspace was laid out from {root}, but this evaluator reads {expected_root}; "
+                    "the catalog cannot be proven")
+    if not root.is_dir():
+        return f"the task catalog {root} is gone; the workspace cannot be evaluated"
+    files = record.get("files")
+    if not isinstance(files, dict) or not all(isinstance(key, str) and isinstance(value, str)
+                                              for key, value in files.items()):
+        return "the workspace's catalog fingerprint is malformed (rerun `flybench workspace`)"
+    changed = []
+    for relative, expected in sorted(files.items()):
+        path = root / relative
+        try:
+            found = _digest(path) if (path.is_symlink() or path.is_file()) else None
+        except OSError as exc:
+            found = f"unreadable: {exc.strerror}"
+        if found != expected:
+            changed.append(f"{relative} (expected {expected[:20]}, found {str(found)[:20]})")
+    roots = record.get("roots") if isinstance(record.get("roots"), list) else []
+    for relative in roots:
+        if not isinstance(relative, str) or not relative or relative.startswith("/") or ".." in Path(relative).parts:
+            return "the workspace's catalog fingerprint has an unsafe root (rerun `flybench workspace`)"
+        base = root / relative
+        if not base.exists() and not base.is_symlink():
+            changed.append(f"{relative} (missing)")
+            continue
+        for directory, directories, names in os.walk(base):
+            directories[:] = [name for name in directories
+                              if name not in CATALOG_IGNORED_DIRS and not (Path(directory) / name).is_symlink()]
+            for name in names:
+                path = Path(directory) / name
+                if path.suffix in CATALOG_IGNORED_SUFFIXES:
+                    continue
+                item = path.relative_to(root).as_posix()
+                if item not in files:
+                    changed.append(f"{item} (a file the workspace did not lay out)")
+    if not changed:
+        return None
+    shown = ", ".join(changed[:4]) + (f" and {len(changed) - 4} more" if len(changed) > 4 else "")
+    return (f"the task catalog changed since the workspace was laid out: {shown}; /job/evaluate refuses a run on a "
+            "modified task or bar (restore the file, or lay the workspace out again)")
+
+
+def workspace_problem(job: Path, *, expected_root: Path | None = None,
+                      required: bool = False) -> str | None:
+    """Why the workspace at `job` no longer matches the catalog it was laid out from, or None.
+
+    A directory without `.flybench/workspace.json` is not a flybench workspace (official scoring runs without one);
+    a workspace whose record has no fingerprint fails closed, so deleting the fingerprint cannot turn the check off.
+    `required` makes a job directory that looks like a workspace without its record fail too.
+    """
+    state = Path(job) / ".flybench"
+    path = state / "workspace.json"
+    try:
+        info = json.loads(path.read_text())
+    except FileNotFoundError:
+        if state.is_dir() or (required and (Path(job) / "TASK.md").is_file()):
+            return f"{path} is missing; the workspace cannot be proven (rerun `flybench workspace`)"
+        return None
+    except (OSError, json.JSONDecodeError) as exc:
+        return f"{path} cannot be read ({exc}); the workspace cannot be proven"
+    if not isinstance(info, dict):
+        return f"{path} is not a workspace record"
+    return _catalog_problem(info.get("catalog"), expected_root)
+
+
+def record_workspace_problem(job: Path, problem: str) -> None:
+    """Keep the refusal in the job's artifacts, so a restored tree does not hide that a run was attempted."""
+    out = Path(job) / "artifacts" / "catalog-changed.json"
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"checked_at": time.time(), "problem": problem}, indent=1) + "\n")
+    except OSError:
+        pass

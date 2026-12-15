@@ -22,7 +22,10 @@ user_kwargs={}, stream=None, layout="nt", out_dtype=None)` computes
   any tile; nothing outside the `M x N` elements of `out` may be written. These
   are the bench's calls: every timed and drawn shape.
 - `user_kwargs` names a launch (block sizes, stages, waves, split-K, k-waves,
-  half-tile interleave). The bench passes the small-M launch (`block_m` 64,
+  half-tile interleave). On a shape whose bar is production's launch on this
+  kernel (the brief's bar column says `flydsl`), the bench passes production's
+  aiter tuned launch: that is the starting point, so copying production's row
+  is not a gain. Elsewhere it passes the small-M launch (`block_m` 64,
   `block_n` 64, `block_k` 64, 5 stages, 2 x 2 waves, no half-tile interleave)
   for `M <= 64` and for every fp32 `out`, and `{}` otherwise. The task's visible
   test, which every evaluation runs first and which must pass, names launches
@@ -33,12 +36,10 @@ user_kwargs={}, stream=None, layout="nt", out_dtype=None)` computes
   send the call to a path that handles them (the starter's path does). A path of
   your own may ignore a launch only on sizes it handles. Other layouts and
   `bias` belong to the interface but are not scored.
-- Error bound per element: `|out - ref| <= rtol * |ref| + atol * scale + s`, where `ref` is the fp64
-  product of the exact inputs, `scale = sqrt(sum_k (a_mk * b_nk)^2)` is the element's own RMS scale and
-  `s` the output dtype's smallest subnormal; rtol is one ulp of the output dtype and atol is the task's
-  `tolerance` in `task.json` (production's kernels reach at most 50% of it in the release run). The
-  inputs are drawn uniform in [-1, 1). Split-K and slice-K configurations that add bf16 or fp16 partial
-  sums (`split_k` x `k_waves` > 1, as some production tunings for these shapes use) are outside this
-  contract: their extra roundings exceed the bound by 460-1100x.
+- Error bound per element: `|out - ref| <= rtol * |ref| + atol * scale`, where `ref` is the reference
+  product of the exact operands and `scale = sqrt(sum_k (a_mk * b_nk)^2)` is the element's own RMS scale;
+  rtol and atol are the task's family `tolerance` in `task.json`. The inputs are standard-normal draws.
+  Production's tuned launch uses split-K on some shapes; the bar and the starting code both pass this
+  bound at the task's tolerance (D11).
 - GPU work must be FlyDSL kernels; allocation is allowed, compute through torch
   or other libraries is not.

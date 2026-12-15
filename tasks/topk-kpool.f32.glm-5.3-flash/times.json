@@ -1,79 +1,81 @@
 {
- "measured": "validation run, FlyDSL 0.5.5",
  "aa": {
   "geomean": 1.0114,
-  "noise": 0.0114,
-  "pairs": 1
+  "noise": 0.07192,
+  "pairs": 1,
+  "worst_shape": "p6",
+  "worst_shape_aa": 1.07192
  },
+ "measured": "validation run, FlyDSL 0.5.5",
  "shapes": {
-  "t1": {
-   "bar_us": 22.1921,
-   "starter_us": 21.9598,
-   "aa": 1.01108
-  },
-  "t5": {
-   "bar_us": 37.4719,
-   "starter_us": 37.6388,
-   "aa": 0.99631
-  },
-  "t7": {
-   "bar_us": 3.6105,
-   "starter_us": 8.6277,
-   "aa": 0.98789
-  },
-  "t2": {
-   "bar_us": 36.924,
-   "starter_us": 37.1324,
-   "aa": 1.00202
-  },
-  "t6": {
-   "bar_us": 40.74,
-   "starter_us": 40.7904,
-   "aa": 0.992
-  },
-  "t3": {
-   "bar_us": 37.0115,
-   "starter_us": 36.928,
-   "aa": 1.00413
-  },
-  "t4": {
-   "bar_us": 37.1113,
-   "starter_us": 37.1201,
-   "aa": 0.99788
-  },
   "p1": {
+   "aa": 1.06245,
    "bar_us": 77.2883,
-   "starter_us": 73.4792,
-   "aa": 1.06245
+   "starter_us": 73.4792
   },
-  "p6": {
-   "bar_us": 68.2663,
-   "starter_us": 64.3878,
-   "aa": 1.07192
+  "p2": {
+   "aa": 1.0041,
+   "bar_us": 181.9312,
+   "starter_us": 187.1166
+  },
+  "p3": {
+   "aa": 1.00618,
+   "bar_us": 285.9168,
+   "starter_us": 289.7706
   },
   "p4": {
+   "aa": 1.02105,
    "bar_us": 407.5663,
-   "starter_us": 401.7953,
-   "aa": 1.02105
+   "starter_us": 401.7953
+  },
+  "p5": {
+   "aa": 1.00221,
+   "bar_us": 585.7519,
+   "starter_us": 591.5565
+  },
+  "p6": {
+   "aa": 1.07192,
+   "bar_us": 68.2663,
+   "starter_us": 64.3878
   },
   "p7": {
    "bar_us": 42.8015,
    "starter_us": 42.8015
   },
-  "p5": {
-   "bar_us": 585.7519,
-   "starter_us": 591.5565,
-   "aa": 1.00221
+  "t1": {
+   "aa": 1.01108,
+   "bar_us": 22.1921,
+   "starter_us": 21.9598
   },
-  "p2": {
-   "bar_us": 181.9312,
-   "starter_us": 187.1166,
-   "aa": 1.0041
+  "t2": {
+   "aa": 1.00202,
+   "bar_us": 36.924,
+   "starter_us": 37.1324
   },
-  "p3": {
-   "bar_us": 285.9168,
-   "starter_us": 289.7706,
-   "aa": 1.00618
+  "t3": {
+   "aa": 1.00413,
+   "bar_us": 37.0115,
+   "starter_us": 36.928
+  },
+  "t4": {
+   "aa": 0.99788,
+   "bar_us": 37.1113,
+   "starter_us": 37.1201
+  },
+  "t5": {
+   "aa": 0.99631,
+   "bar_us": 37.4719,
+   "starter_us": 37.6388
+  },
+  "t6": {
+   "aa": 0.992,
+   "bar_us": 40.74,
+   "starter_us": 40.7904
+  },
+  "t7": {
+   "aa": 0.98789,
+   "bar_us": 3.6105,
+   "starter_us": 8.6277
   }
  }
 }

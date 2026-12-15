@@ -36,6 +36,194 @@ def test_a_task_with_production_launches_takes_them_in_prepare():
         assert not launches or "launch" in names, task.task_id
 
 
+def test_same_code_covers_the_starting_codes_own_launch():
+    """The starting code's default launch is production's launch where production dispatches the task's own kernel,
+    so the unchanged starting code as the candidate is the same code as such a bar (F68)."""
+    assert bars.same_code({"bar": {"side": "launch"}, "launch_from": "starter", "launch": {}})
+    assert bars.same_code({"bar": {"side": "launch"}, "launch_from": "production", "launch": {"block_m": 32}})
+    assert not bars.same_code({"bar": {"side": "external"}, "launch_from": "production", "launch": {}})
+    assert not bars.same_code(None)
+
+
+def test_a_tuned_gemm_starter_starts_from_the_production_launch():
+    """F68: where a shape's bar is production's launch on the task's own kernel, the starting code starts from that
+    row, so a submission that only copies production's row is no gain."""
+    found = 0
+    for task in catalog.load_all():
+        table = bars.load(task)
+        production = {shape: dict(entry["launch"]) for shape, entry in table.entries.items()
+                      if (entry.get("bar") or {}).get("side") == "launch"
+                      and entry.get("launch_from") == "production" and entry.get("launch")}
+        tree = ast.parse((task.directory / "task.py").read_text())
+        assign = next((node for node in tree.body if isinstance(node, ast.Assign)
+                       and any(isinstance(target, ast.Name) and target.id == "PRODUCTION_LAUNCH"
+                               for target in node.targets)), None)
+        if assign is None:
+            continue
+        rows = {tuple(key): value for key, value in ast.literal_eval(assign.value).items()}
+        for shape, launch in production.items():
+            params = task.params(shape)
+            key = (int(params["M"]), int(params["N"]), int(params["K"]))
+            assert rows.get(key) == launch, f"{task.task_id}.{shape}: the starter launch is not production's"
+            found += 1
+    assert found >= 16  # the shapes whose bar is production's launch across the tuned-GEMM tasks
+
+
+def _external_bar(library="triton"):
+    return {"bar": {"side": "external", "set_by": "production kernel", "library": library},
+            "external": {"callable": "external_toy", "library": library,
+                         "environment": {"name": "toy-env", "manifest": "0" * 64}}}
+
+
+STARTER_BAR = {"bar": {"side": "launch", "set_by": "starting code", "library": "flydsl"},
+               "launch": {}, "launch_from": "starter"}
+
+
+def _brief_times(task, rows):
+    (task.directory / "times.json").write_text(json.dumps({"shapes": rows}))
+
+
+def test_an_adoption_brief_names_production_as_the_bar_where_production_sets_it(tmp_path):
+    """F90: 'a win is an adoption' is chosen from starter_origin, so an adoption task whose bar is production's
+    kernel hides that the starting code is 25x off the bar (mla-sparse-swa prefill: 659 us triton vs 16,758 us)."""
+    task = write_task(tmp_path, task_json(starter_origin="adoption"),
+                      bars={"v0": _external_bar(), "v1": _external_bar()})
+    _brief_times(task, {"v0": {"bar_us": 4.0, "starter_us": 100.0},
+                        "v1": {"bar_us": 5.0, "starter_us": 125.0}})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (adoption):"))
+    assert "a win is an adoption" not in line
+    assert "Production's triton kernel is the bar at 4.00-5.00 us; the starting code is 25.00x slower" in line
+    assert "so a win means beating production" in line
+    assert "a win is an adoption" not in brief.summary_md(task)
+
+
+def test_an_adoption_brief_keeps_a_win_is_an_adoption_where_the_starter_sets_the_bar(tmp_path):
+    task = write_task(tmp_path, task_json(starter_origin="adoption"),
+                      bars={"v0": STARTER_BAR, "v1": STARTER_BAR})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (adoption):"))
+    assert line.endswith("; a win is an adoption.") and "production's" not in line
+
+
+def test_a_mixed_adoption_brief_names_both_bar_sides(tmp_path):
+    task = write_task(tmp_path, task_json(starter_origin="adoption"),
+                      bars={"v0": STARTER_BAR, "v1": _external_bar("hip")})
+    _brief_times(task, {"v0": {"bar_us": 8.0, "starter_us": 8.0},
+                        "v1": {"bar_us": 5.0, "starter_us": 100.0}})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (adoption):"))
+    assert "Production's hip kernel is the bar at 5.00 us on v1; the starting code is 20.00x slower there" in line
+    assert "The starting code sets the bar on the other timed shape" in line
+    assert "a win is an adoption" not in line
+
+
+def test_an_upstream_brief_names_production_as_the_bar_where_production_sets_it(tmp_path):
+    """F200: the upstream sentence is chosen from starter_origin alone, so topk.f32.decode.deepseek-v4.1-flash said
+    'a win is a change to it' while production's hip kernel set all four bars 1.23-1.28x above the starting code;
+    one run read its 0.894x as a ~13% win (official 0.8766)."""
+    task = write_task(tmp_path, task_json(starter_origin="upstream"),
+                      bars={"v0": _external_bar("hip"), "v1": _external_bar("hip")})
+    _brief_times(task, {"v0": {"bar_us": 165.1049, "starter_us": 210.651},
+                        "v1": {"bar_us": 619.4171, "starter_us": 763.3399}})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (upstream):"))
+    assert "a win is a change to it" not in line
+    assert "Production's hip kernel is the bar at 165-619 us; the starting code is 1.23-1.28x slower" in line
+    assert "so a win means beating production" in line
+    assert "a win is a change to it" not in brief.summary_md(task)
+
+
+def test_an_upstream_brief_keeps_a_win_is_a_change_to_it_where_the_starter_sets_the_bar(tmp_path):
+    task = write_task(tmp_path, task_json(starter_origin="upstream"),
+                      bars={"v0": STARTER_BAR, "v1": STARTER_BAR})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (upstream):"))
+    assert line.endswith("; a win is a change to it.") and "production's" not in line
+
+
+def test_a_mixed_upstream_brief_names_both_bar_sides(tmp_path):
+    task = write_task(tmp_path, task_json(starter_origin="upstream"),
+                      bars={"v0": STARTER_BAR, "v1": _external_bar("hip")})
+    _brief_times(task, {"v0": {"bar_us": 8.0, "starter_us": 8.0},
+                        "v1": {"bar_us": 5.0, "starter_us": 100.0}})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (upstream):"))
+    assert "Production's hip kernel is the bar at 5.00 us on v1; the starting code is 20.00x slower there" in line
+    assert "The starting code sets the bar on the other timed shape" in line
+    assert "a win means beating production there and the starting code elsewhere" in line
+    assert "a win is a change to it" not in line
+
+
+def test_every_shipped_brief_agrees_with_its_bars():
+    wins = {"upstream": "a win is a change to it", "adoption": "a win is an adoption"}
+    for task in catalog.load_all():
+        table = bars.load(task)
+        external = [shape for shape, entry in table.entries.items()
+                    if (entry.get("bar") or {}).get("side") == "external"]
+        text = brief.task_md(task)
+        line = next(item for item in text.splitlines()
+                    if item.startswith(f"Starting code ({task.starter_origin}):"))
+        win = wins[task.starter_origin]
+        assert (win in line) == (not external), task.task_id
+        assert (win in brief.summary_md(task)) == (not external), task.task_id
+        if external:
+            assert "so a win means beating production" in line, task.task_id
+
+
+def test_a_brief_says_the_table_dims_are_raw_and_shows_the_task_layers_call(tmp_path):
+    """F150: task.json carries production's raw shape values while task.py::problem() may align them for the call."""
+    raw = task_json()
+    raw["shapes"]["visible"].append({"id": "v3", "M": 7, "N": 33, "dtype": "bf16"})
+    raw["shapes"]["timed"] = ["v0", "v1", "v3"]
+    task = write_task(tmp_path, raw)
+    (task.directory / "task.py").write_text(
+        'def problem(shape):\n'
+        '    """(M, N, K) as the kernel runs them."""\n'
+        '    return int(shape["M"]), -(-int(shape["N"]) // 8) * 8, int(shape.get("K", 1))\n')
+    task = catalog.load_task(task.task_id, root=tmp_path / "tasks", suite=task.suite)
+    calls = brief.call_dims(task)
+    assert calls == {"v3": {"N": 40}}, calls
+    text = brief.task_md(task)
+    assert "Dims are production's raw shape values." in text
+    assert "`problem(shape)` in `/job/bench/task.py` defines the call" in text
+    assert "can round, cap or reinterpret them" in text
+    assert "|M|N|call|" in text and "|v3|7|33|N=40|" in text
+    assert "The bar times above are for that call." in text
+    assert "| call |" in brief.summary_md(task)
+    assert "Dims are production's raw shape values." in brief.summary_md(task)
+
+
+def test_a_task_layer_without_problem_gets_no_dims_note(tmp_path):
+    task = write_task(tmp_path)   # the fixture's task.py is a comment: the table's dims are the call's
+    assert brief.call_dims(task) == {}
+    assert "Dims are production's raw shape values." not in brief.task_md(task)
+    assert "Dims are production's raw shape values." not in brief.summary_md(task)
+
+
+def test_every_shipped_task_with_a_problem_function_states_its_raw_dims():
+    for task in catalog.load_all():
+        has_problem = "\ndef problem(" in "\n" + (task.directory / "task.py").read_text()
+        text = brief.task_md(task)
+        assert ("Dims are production's raw shape values." in text) == has_problem, task.task_id
+
+
+def test_a_dict_problem_shows_the_dims_it_stores_under_the_tables_names():
+    task = catalog.load_task("indexer.bf16.prefill.qwen3.8-flash-next")
+    calls = brief.call_dims(task)
+    assert calls["c1-m4"] == {"n": 4, "pool": 45760}, calls
+    assert calls["c1-m16384"] == {"pool": 45760}, calls
+    assert "n=4 pool=45760" in brief.task_md(task)
+
+
+def test_the_known_aligned_gemm_shapes_show_their_call_dims():
+    """F150's evidence: hy4 c12 N 4 -> 8, mxfp8 c5 K 288 -> 512, fp8-b128 c4 K 128 -> 256; 4 timed shapes each."""
+    for task_id, prefix, dim, value, count in (
+            ("gemm.bf16.hy4-flash", "c12-m", "N", 8, 4),
+            ("gemm.mxfp8.deepseek-v4.1-flash", "c5-m", "K", 512, 4),
+            ("gemm.fp8-b128.glm-5.3-flash", "c4-m", "K", 256, 4)):
+        task = catalog.load_task(task_id)
+        calls = brief.call_dims(task)
+        assert len(calls) == count, (task_id, calls)
+        assert all(shape.startswith(prefix) and changes == {dim: value} for shape, changes in calls.items()), task_id
+        text = brief.task_md(task)
+        assert f"{dim}={value}" in text, task_id
+
+
 def test_a_task_id_names_op_format_and_scenario(tmp_path):
     with pytest.raises(catalog.CatalogError, match="<op>.<format>.<scenario>"):
         write_task(tmp_path, task_json(id="norm.toy"))
@@ -198,3 +386,88 @@ def test_the_warmup_is_one_call_per_shape_and_process_for_every_task(tmp_path):
     with pytest.raises(catalog.CatalogError, match="allowlist"):
         write_task(tmp_path, raw)
     assert write_task(tmp_path / "ok").settings["timing"]["warmup_calls"] == 1
+
+
+def test_no_release_visible_test_uses_a_stale_task_api():
+    from flybench import cli, paths
+
+    assert cli.visible_test_problems(paths.root(), catalog.load_all()) == []
+
+
+def test_the_release_check_refuses_a_visible_test_with_a_stale_task_api(tmp_path):
+    from flybench import cli
+
+    raw = task_json()
+    raw["tests"]["own"] = {"file": "visible_test.py", "helper": "flybench_task_toy.py"}
+    task = write_task(tmp_path, raw)
+    task.task_py.write_text("def make_inputs(shape, seed, device):\n"
+                            "    return {}\n\n\n"
+                            "def check(name, got, ref, tolerance, inputs, shape):\n"
+                            "    return {'ok': True}\n")
+    test = task.directory / "visible_test.py"
+    test.write_text("import flybench_task_toy as task\n\n\n"
+                    "def test_the_op():\n"
+                    "    inputs = task.make_inputs({'M': 1}, 'normal', 7, 'cuda')\n"
+                    "    assert task.missing(inputs)\n")
+    problems = cli.visible_test_problems(tmp_path, [task])
+    assert any("calls task.make_inputs with 4 arguments" in item for item in problems), problems
+    assert any("uses task.missing, which" in item for item in problems), problems
+    test.write_text("import flybench_task_toy as task\n\n\n"
+                    "def test_the_op():\n"
+                    "    inputs = task.make_inputs({'M': 1}, 7, 'cuda')\n"
+                    "    assert task.check('out', None, None, None, inputs, {'M': 1})\n")
+    assert cli.visible_test_problems(tmp_path, [task]) == []
+
+
+def test_the_selftest_command_checks_the_declared_visible_test_counts(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    from flybench import cli, runner
+
+    task = write_task(tmp_path)
+    monkeypatch.setattr(cli.catalog, "load_task", lambda name: task)
+    monkeypatch.setattr(cli.tempfile, "mkdtemp", lambda prefix="": str(tmp_path / "scratch"))
+    monkeypatch.setattr(runner, "stage_trees", lambda part, setup: SimpleNamespace(candidate=tmp_path))
+    monkeypatch.setattr(runner, "_writable", lambda path: None)
+    monkeypatch.setattr(runner, "run_visible_tests", lambda part, setup, tree: {"passed": 1, "failed": 0, "skipped": 0})
+    assert cli.main(["selftest", task.task_id]) == 0
+    assert '"ok": true' in capsys.readouterr().out
+
+    def failing(part, setup, tree):
+        (setup.scratch / "tests").mkdir(parents=True, exist_ok=True)
+        (setup.scratch / "tests" / "pytest.log").write_text("E   assert 1 == 2\n")
+        return {"passed": 0, "failed": 1, "skipped": 0}
+
+    monkeypatch.setattr(runner, "run_visible_tests", failing)
+    assert cli.main(["selftest", task.task_id]) == 1
+    assert "E   assert 1 == 2" in capsys.readouterr().out
+
+
+def test_an_evaluation_keeps_the_evaluator_logs_beside_the_result(tmp_path, monkeypatch):
+    """F: `flybench evaluate` removes its scratch tree but keeps the children's logs as `logs.tar.gz` in `--out`, so
+    an official scorer that copies the result directory keeps the stacks a no-reply timeout dumped."""
+    import tarfile
+
+    from flybench import cli, runner, sandbox, score
+
+    task = write_task(tmp_path)
+    monkeypatch.setenv("FLYBENCH_ROOT", str(tmp_path))
+    monkeypatch.setattr(sandbox, "gpu_access_problem", lambda *a, **k: None)
+    monkeypatch.setattr(sandbox, "space_problem", lambda *a, **k: None)
+
+    def failed_evaluation(task, setup, patch):
+        (setup.scratch / "logs").mkdir(parents=True, exist_ok=True)
+        (setup.scratch / "logs" / "external-0.log").write_text("worker stderr with stacks\n")
+        return score.Receipt(task=task.task_id, verdict="unscorable", official=True,
+                             reason="evaluator: ProcessError: run: no reply within 360s",
+                             patch_sha256="0" * 64), {}
+
+    monkeypatch.setattr(runner, "evaluate_task", failed_evaluation)
+    patch = tmp_path / "p.patch"
+    patch.write_text("patch\n")
+    out = tmp_path / "out"
+    assert cli.main(["evaluate", task.task_id, "--patch", str(patch), "--out", str(out)]) == 0
+    assert not (out / "scratch").exists()
+    with tarfile.open(out / "logs.tar.gz") as archive:
+        assert archive.getnames() == ["external-0.log"]
+        assert b"worker stderr with stacks" in archive.extractfile("external-0.log").read()

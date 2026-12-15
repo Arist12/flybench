@@ -235,7 +235,7 @@ def check(name, got, ref, tolerance, inputs, shape):
             if first is None:
                 first = (r0 + ri, int(over[ri].nonzero()[0]))
             bad += count
-        ratio = diff[r0:r1] / limit.clamp_min(torch.finfo(torch.float64).tiny)
+        ratio = diff / limit.clamp_min(torch.finfo(torch.float64).tiny)
         worst = max(worst, float(ratio.max()))
     if bad:
         return {"ok": False, "reason": f"{bad} of {rows * width} elements outside the bound; first at row "

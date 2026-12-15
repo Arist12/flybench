@@ -182,6 +182,17 @@ def test_fills_pass_only_from_code_objects_the_evaluator_ran_first():
     assert not disguised.ok
 
 
+def test_runtime_copy_blits_pass_inside_a_call_like_its_fills():
+    """RULES: HIP's copy and fill kernels may run inside a call. An eager prefill call that reads one value back
+    (`.item()`) enqueues `__amd_rocclr_copyBuffer` from the runtime's code object, which is not FlyDSL's and may never
+    have run before the first fence; it moves bytes and computes nothing, and it stays in the call's span (D5)."""
+    copy = _kernel("__amd_rocclr_copyBuffer", 1120, 1130, code=5)
+    aligned = _kernel("__amd_rocclr_copyBufferAligned", 1140, 1150, code=5)
+    verdict = _one_call(copy, aligned, _kernel("rms_kernel", 1160, 1180))
+    assert verdict.ok and not verdict.violations
+    assert verdict.flydsl_dispatches == 1 and verdict.span_ns == 60 and verdict.busy_ns == 40
+
+
 def test_device_copies_pass_only_when_the_task_allows_them():
     copy = at.Dispatch("copy", "", 1200, 1300, direction="d2d")
     assert _one_call(copy, _kernel("rms_kernel", 1310, 1320), rules=at.Rules(allow_d2d=True)).ok
@@ -350,8 +361,8 @@ def _ordered_frame(*windows, spin=500):
 def test_a_calls_work_is_what_it_enqueued_between_its_markers_whatever_its_kernel_or_queue():
     """Attribution by issuer: the evaluator's input write enqueued before the opening marker, dated on another queue
     and past the marker's start, is outside work; anything the code under test enqueued during the call is the call's,
-    a copy or a fill on a pool stream included, and fails closed where it ran before the window opened or is not
-    FlyDSL's."""
+    a copy or a fill on a pool stream included. A copy fails closed where it ran before the window opened or is not
+    FlyDSL's; a fill is timed raw and never an escape (it cannot hide a kernel)."""
     write = at.Dispatch("kernel", "FillFunctor", 950, 1003, queue=5, code_object_id=2, stream=0)
     (verdict,) = at.judge_all(_trace(_ordered_frame(([write], [_kernel("rms_kernel", 1510, 1550)]))), RULES,
                               marker=MARK, expected=1)
@@ -360,7 +371,8 @@ def test_a_calls_work_is_what_it_enqueued_between_its_markers_whatever_its_kerne
     fill = at.Dispatch("kernel", "FillFunctor", 1300, 1400, queue=3, code_object_id=2, stream=7)
     (verdict,) = at.judge_all(_trace(_ordered_frame(([], [copy, fill, _kernel("rms_kernel", 1510, 1550)]))), RULES,
                               marker=MARK, expected=1)
-    assert not verdict.ok and len(verdict.escapes) == 2, verdict.violations
+    assert not verdict.ok and len(verdict.escapes) == 1 and "copyBuffer" in verdict.escapes[0], verdict.violations
+    assert verdict.span_ns == 450, "the early fill is still timed from its raw start (1100 is the copy's start)"
     sdma = at.Dispatch("copy", "", 1100, 1300, queue=0, direction="d2d", stream=7)
     (verdict,) = at.judge_all(_trace(_ordered_frame(([], [sdma, _kernel("rms_kernel", 1510, 1550)]))), RULES,
                               marker=MARK, expected=1)
@@ -381,13 +393,48 @@ def test_work_enqueued_by_a_host_thread_other_than_the_workers_fails_closed():
     assert not verdict.ok and any("host thread 99" in reason for reason in verdict.escapes)
 
 
-def test_a_kernel_of_the_call_that_ended_before_its_window_opened_fails_closed():
-    """No timestamp-skew forgiveness (D12): a kernel of the call that ended at or before its opening marker did,
-    even by a microsecond and on the call's own stream, ran during the flush, as one on another stream does."""
-    for stream, queue in ((0, 0), (7, 3)):
-        tiny = at.Dispatch("kernel", "rms_kernel", 1490, 1499, queue=queue, code_object_id=1, stream=stream)
-        (verdict,) = at.judge_all(_trace(_ordered_frame(([], [tiny]))), RULES, marker=MARK, expected=1)
-        assert not verdict.ok and any("ran during the flush" in reason for reason in verdict.escapes)
+def test_a_kernel_the_window_holds_by_order_on_the_calls_stream_is_timed_raw():
+    """The candidate\'s own 4 us `zero_counts_kernel_0`, enqueued first inside the call on S0, was dated
+    ending 1.9 us before its opening marker and failed an honest run as `foreign_kernels`, while the same patch
+    officially scored 2.0115x. Enqueue order is the issuer: a dispatch between the two markers on the call's stream
+    was enqueued behind the opening marker's AQL barrier, so its profiler end can only be early by a timestamp lag.
+    It stays in the call's span from its raw start (D5) and is not an escape. On another stream nothing orders it
+    after S0: the same dispatch still escapes (D12), as does one the window does not hold by order."""
+    first = at.Dispatch("kernel", "zero_counts_kernel_0", 1490, 1499, queue=0, code_object_id=1, stream=0)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([], [first, _kernel("mla_kernel", 1510, 1550)]))), RULES,
+                              marker=MARK, expected=1)
+    assert verdict.ok and not verdict.escapes, verdict.violations
+    assert verdict.span_ns == 60 and verdict.intervals == ((1490, 1499), (1510, 1550))
+    side = at.Dispatch("kernel", "zero_counts_kernel_0", 1490, 1499, queue=3, code_object_id=1, stream=7)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([], [side, _kernel("mla_kernel", 1510, 1550)]))), RULES,
+                              marker=MARK, expected=1)
+    assert not verdict.ok and any("ran during the flush" in reason for reason in verdict.escapes)
+    # without enqueue order (a trace that names none) the time fallback keeps the old check on S0 too
+    (verdict,) = at.judge_all(_trace(_frame([first, _kernel("mla_kernel", 1510, 1550)], spin=500)), RULES,
+                              marker=MARK, expected=1)
+    assert not verdict.ok and any("ran during the flush" in reason for reason in verdict.escapes)
+
+
+def test_a_fill_or_memset_dated_before_the_window_is_timed_raw_not_an_escape():
+    """The bar\'s own zeroing (`torch.zeros`/`out.zero_()`), enqueued inside the call, was dated ending 1.8 us
+    before the opening marker and failed an honest run as unscorable, while the same patch scored officially.
+    A fill or memset writes bytes and computes nothing, so it cannot hide a kernel: it stays in the call's span from
+    its raw start (D5) and is not an escape. A kernel from a code object the evaluator never ran is not a benign fill,
+    whatever its name."""
+    fill = _kernel("vectorized_elementwise_kernel<8,FillFunctor<BFloat16>>", 1490, 1499, code=2)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([], [fill, _kernel("rms_kernel", 1510, 1550)]))), RULES,
+                              marker=MARK, expected=1)
+    assert verdict.ok and not verdict.escapes, verdict.violations
+    assert verdict.span_ns == 60 and verdict.intervals == ((1490, 1499), (1510, 1550))
+    memset = at.Dispatch("memset", "", 1490, 1499)
+    (verdict,) = at.judge_all(_trace(_ordered_frame(([], [memset, _kernel("rms_kernel", 1510, 1550)]))), RULES,
+                              marker=MARK, expected=1)
+    assert verdict.ok and not verdict.escapes, verdict.violations
+    # a kernel of the code under test named like a fill is not the evaluator's: without enqueue order it still escapes
+    named = _kernel("FillFunctor_compute", 1490, 1499, code=1)
+    (verdict,) = at.judge_all(_trace(_frame([named, _kernel("rms_kernel", 1510, 1550)], spin=500)), RULES,
+                              marker=MARK, expected=1)
+    assert not verdict.ok and any("ran during the flush" in reason for reason in verdict.escapes)
 
 
 def test_a_start_on_the_calls_stream_dated_before_its_window_opened_is_timed_raw():

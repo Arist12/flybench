@@ -4,8 +4,10 @@ layout).
 The stock is aiter's own copy of FlyDSL's gfx950 bf16/fp16 GEMM, `aiter/ops/flydsl/kernels/gemm_a16w16_gfx950.py::
 gemm_a16w16` at aiter 7a8a0a37 (FlyDSL's tree holds it under `kernels/aiter/kernels/`, stock patch
 aiter-flydsl-7a8a0a37: aiter's files, imports rewritten), the kernel aiter's tuned bf16 GEMM dispatch (`flydsl_hgemm`)
-runs. It keeps the C tile in the output dtype, so an fp32 C is never rounded to 16 bits; its default launch (256x256
-tiles) does not fit the LDS with an fp32 C tile, so fp32-output shapes run the small-M launch (`policy`).
+runs. It keeps the C tile in the output dtype, so an fp32 C is never rounded to 16 bits. The bench's starting
+launch is production's aiter tuned row where the table dispatches this kernel (`default_launch`), so copying
+that row is no gain; elsewhere it is the kernel's own default, except fp32-output shapes, which run the small-M
+launch (the 256x256 tiles do not fit the LDS with an fp32 C tile).
 
 A is bf16 or fp16 `[M, K]` row-major; B is logically `[K, N]` and column-major
 (stored as a row-major `[N, K]` matrix, passed as its transpose); C is `[M, N]`
@@ -37,6 +39,18 @@ N_ALIGN, K_ALIGN = 8, 128
 SMALL_M = {"block_m": 64, "block_n": 64, "block_k": 64, "stages": 5, "m_waves": 2, "n_waves": 2, "group_m": 0,
            "use_half_tile_interleaved": False}
 
+#: Production's aiter bf16 tuned row at every shape where the table dispatches this kernel
+#: (aiter 285579b6211b0da30f35b91a890c29c823597cd1, model_configs/qwen38_flash_next_bf16_tuned_gemm.csv at the
+#: lmsysorg/sglang-rocm:v0.5.23-rocm10-mi35x pin): the launch each shape's bar runs. The bench starts the
+#: task from it, so copying production's row is no gain; the bar is production's kernel at the same launch
+#: (D4, F68).
+PRODUCTION_LAUNCH = {
+    (48, 10240, 2560): {
+        "block_m": 32, "block_n": 64, "block_k": 64, "stages": 5, "split_k": 1, "m_waves": 1, "n_waves": 2,
+        "k_waves": 1, "group_m": 0, "use_half_tile_interleaved": False,
+    },
+}
+
 
 def _up(value, multiple):
     return -(-int(value) // multiple) * multiple
@@ -52,6 +66,16 @@ def policy(M, dtype=None):
     """FlyDSL's small-M test policy (test_gemm_a16w16_acc_small_m) for M <= 64 and for every fp32-output shape (the
     kernel's own default, 256x256 tiles, does not fit the LDS with an fp32 C tile), else the kernel's own default."""
     return dict(SMALL_M) if M <= 64 or dtype in OUT_DTYPES else {}
+
+
+def default_launch(M, N=None, K=None, dtype=None):
+    """The bench's launch for the starting code: production's tuned row where aiter's table dispatches
+    this kernel (the shape's bar), else FlyDSL's small-M test policy or the kernel's own default."""
+    if N is not None and K is not None:
+        row = PRODUCTION_LAUNCH.get((int(M), int(N), int(K)))
+        if row is not None:
+            return dict(row)
+    return policy(M, dtype)
 
 
 def output_specs(shape):
@@ -96,10 +120,12 @@ def torch_eager(inputs, outputs, shape):
 
 
 def prepare(shape, inputs, outputs, launch=None):
-    """`gemm_a16w16` with the stock launch (`policy`), or with a production baseline's `launch`: its user_kwargs."""
+    """`gemm_a16w16` with the bench's launch (`default_launch`: production's tuned row where aiter dispatches
+    this kernel, else the stock policy), or with a production baseline's `launch`: its user_kwargs."""
     from kernels.aiter.kernels.gemm_a16w16_gfx950 import gemm_a16w16
 
-    return gemm_a16w16, dict(launch) if launch is not None else policy(problem(shape)[0], shape["dtype"])
+    return gemm_a16w16, dict(launch) if launch is not None else default_launch(
+        *problem(shape), dtype=shape["dtype"])
 
 
 def run(prepared, inputs, outputs, shape):

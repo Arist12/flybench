@@ -1,110 +1,112 @@
 {
  "aa": {
   "geomean": 1.00305,
-  "noise": 0.00305,
-  "pairs": 1
+  "noise": 0.02557,
+  "pairs": 1,
+  "worst_shape": "c4-m16384",
+  "worst_shape_aa": 1.02557
  },
  "measured": "validation run, FlyDSL 0.5.5 (rc4 review: D11 ladder, release timing, D4)",
  "shapes": {
   "c1-m1536": {
+   "aa": 0.9911,
    "bar_us": 16.6446,
-   "starter_us": 21.1504,
-   "aa": 0.9911
+   "starter_us": 21.1504
   },
   "c1-m16384": {
+   "aa": 1.0036,
    "bar_us": 97.3733,
-   "starter_us": 97.0057,
-   "aa": 1.0036
+   "starter_us": 97.0057
   },
   "c1-m3072": {
+   "aa": 1.017,
    "bar_us": 24.5311,
-   "starter_us": 24.0447,
-   "aa": 1.017
+   "starter_us": 24.0447
   },
   "c1-m6144": {
+   "aa": 0.99574,
    "bar_us": 47.1601,
-   "starter_us": 46.4342,
-   "aa": 0.99574
+   "starter_us": 46.4342
   },
   "c2-m1536": {
+   "aa": 1.00002,
    "bar_us": 17.02,
-   "starter_us": 18.827,
-   "aa": 1.00002
+   "starter_us": 18.827
   },
   "c2-m16384": {
+   "aa": 1.01592,
    "bar_us": 102.5539,
-   "starter_us": 100.5867,
-   "aa": 1.01592
+   "starter_us": 100.5867
   },
   "c2-m3072": {
+   "aa": 1.01973,
    "bar_us": 22.837,
-   "starter_us": 21.9964,
-   "aa": 1.01973
+   "starter_us": 21.9964
   },
   "c2-m6144": {
+   "aa": 1.00446,
    "bar_us": 42.31,
-   "starter_us": 42.2562,
-   "aa": 1.00446
+   "starter_us": 42.2562
   },
   "c3-m1536": {
+   "aa": 0.99533,
    "bar_us": 54.2012,
-   "starter_us": 55.7417,
-   "aa": 0.99533
+   "starter_us": 55.7417
   },
   "c3-m16384": {
+   "aa": 0.98273,
    "bar_us": 62.528,
-   "starter_us": 61.7867,
-   "aa": 0.98273
+   "starter_us": 61.7867
   },
   "c3-m3072": {
+   "aa": 0.9942,
    "bar_us": 53.8557,
-   "starter_us": 56.1895,
-   "aa": 0.9942
+   "starter_us": 56.1895
   },
   "c3-m6144": {
+   "aa": 1.00052,
    "bar_us": 55.9497,
-   "starter_us": 57.6148,
-   "aa": 1.00052
+   "starter_us": 57.6148
   },
   "c4-m1536": {
+   "aa": 0.9949,
    "bar_us": 52.2202,
-   "starter_us": 57.1766,
-   "aa": 0.9949
+   "starter_us": 57.1766
   },
   "c4-m16384": {
+   "aa": 1.02557,
    "bar_us": 62.7446,
-   "starter_us": 62.66,
-   "aa": 1.02557
+   "starter_us": 62.66
   },
   "c4-m3072": {
+   "aa": 0.99827,
    "bar_us": 52.0095,
-   "starter_us": 57.1712,
-   "aa": 0.99827
+   "starter_us": 57.1712
   },
   "c4-m6144": {
+   "aa": 0.99579,
    "bar_us": 56.574,
-   "starter_us": 59.1784,
-   "aa": 0.99579
+   "starter_us": 59.1784
   },
   "c5-m1536": {
+   "aa": 0.99651,
    "bar_us": 10.6748,
-   "starter_us": 13.6933,
-   "aa": 0.99651
+   "starter_us": 13.6933
   },
   "c5-m16384": {
+   "aa": 0.99949,
    "bar_us": 73.7067,
-   "starter_us": 73.024,
-   "aa": 0.99949
+   "starter_us": 73.024
   },
   "c5-m3072": {
+   "aa": 1.012,
    "bar_us": 16.495,
-   "starter_us": 16.3546,
-   "aa": 1.012
+   "starter_us": 16.3546
   },
   "c5-m6144": {
+   "aa": 1.01936,
    "bar_us": 30.9722,
-   "starter_us": 30.9289,
-   "aa": 1.01936
+   "starter_us": 30.9289
   }
  }
 }

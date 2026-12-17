@@ -1,0 +1,50 @@
+{
+ "v0.4.2": {
+  "version": "0.4.2",
+  "tag": "v0.4.2",
+  "commit": "97677775dc0ea8fa8d8c47c6955d817915bd2e02",
+  "date": "2026-11-04",
+  "what": "last release before FlyDSL#1338; LLVM 941a04e6; before #1513/#1503/#1431",
+  "wheel": "0.4.2"
+ },
+ "v0.5.0": {
+  "version": "0.5.0",
+  "tag": "v0.5.0",
+  "commit": "226cde8d2a84bc2687c8d69587607fddf0c16f2f",
+  "date": "2026-11-06",
+  "what": "first release with #1338 (host-side trace per @flyc.jit call)",
+  "wheel": "0.5.0"
+ },
+ "v0.5.4": {
+  "version": "0.5.4",
+  "tag": "v0.5.4",
+  "commit": "9614720c254e0aadb77afe7cf00fb11eea700a41",
+  "date": "2026-11-23",
+  "what": "last release before #1513 (11-26), #1503 (11-27), #1431 LLVM bump (11-27)",
+  "wheel": "0.5.4"
+ },
+ "v0.5.5": {
+  "version": "0.5.5",
+  "tag": "v0.5.5",
+  "commit": "f9b9d2e9b5815496081c40c26cf87709c05f1018",
+  "date": "2026-11-28",
+  "what": "has #1431 LLVM e2ce52c8 (compile flags dropped; #1617 spills), #1513 and #1503 fixes; lacks #1502 (11-30) and #1579 (12-07)",
+  "wheel": "0.5.5"
+ },
+ "v0.6.0": {
+  "version": "0.6.0",
+  "tag": "v0.6.0",
+  "commit": "4b731f028904bddde98674080d710e089670a66b",
+  "wheel": "0.6.0",
+  "date": "2026-12-07",
+  "what": "latest FlyDSL release tag (PyPI 0.6.0)"
+ },
+ "main": {
+  "version": "main",
+  "tag": "main",
+  "commit": "6432469b78337df71e20b6c1220b16549c0313ec",
+  "wheel": "0.6.0.dev1126",
+  "date": "2026-12-16",
+  "what": "FlyDSL main at the Dec 17 run; wheel 0.6.0.dev1126 is PyPI's dev build of the commit before (5c46b75d3); the one commit in between (#1620) renames MLIR library files"
+ }
+}

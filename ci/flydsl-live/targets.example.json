@@ -1,0 +1,4 @@
+[
+  {"name": "nodeA-card6", "node": "gpu-node-a", "render": "/dev/dri/renderD176", "nx": "/usr/local/bin/remote-exec.sh", "env": {}, "work": "/var/tmp/fbci"},
+  {"name": "nodeB-card5", "render": "/dev/dri/renderD168", "node": "gpu-node-b", "nx": "/usr/local/bin/remote-exec-b.sh", "env": {"ALLOC": "12345"}, "work": "/var/tmp/fbci"}
+]

@@ -1,0 +1,921 @@
+{
+ "schema": "flydsl-ci.live-kernels/2",
+ "comment": "main+v0.6.0 sweep matrix; production shapes from flybench tasks (0.1.0 release image) + next dispatch/served records",
+ "jobs": [
+  {
+   "key": "fp8_8w_c1m16384",
+   "adapter": "gemm_fp8_8w",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/fp8_gemm_8wave.py",
+   "spec": {
+    "id": "c1-m16384",
+    "task": "gemm.fp8-b128.mimo-v2.6-flash",
+    "M": 16384,
+    "N": 3712,
+    "K": 4096,
+    "calls": 150,
+    "reps": 1,
+    "flush_mb": 256,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "production 8-wave FP8 GEMM (MiMo-V2.6, FlyDSL#1430 tail race)"
+   }
+  },
+  {
+   "key": "fp8_8w_k7168",
+   "adapter": "gemm_fp8_8w",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/fp8_gemm_8wave.py",
+   "spec": {
+    "id": "c15-m1536",
+    "task": "gemm.bf16.kimi-k3.1-pro",
+    "M": 1536,
+    "N": 1536,
+    "K": 7168,
+    "calls": 150,
+    "reps": 1,
+    "flush_mb": 256,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "Kimi-K3.1-Pro K=7168 fully unrolled 8-wave FP8"
+   }
+  },
+  {
+   "key": "fp8_8w_edge_m1",
+   "adapter": "gemm_fp8_8w",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/fp8_gemm_8wave.py",
+   "spec": {
+    "id": "c1-m1",
+    "task": "gemm.fp8-b128.mimo-v2.6-flash",
+    "M": 1,
+    "N": 3712,
+    "K": 4096,
+    "calls": 100,
+    "reps": 1,
+    "flush_mb": 256,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "edge: M=1 (decode) on Qwen3.8 fp8-b128 N/K"
+   }
+  },
+  {
+   "key": "fp8_4w_512x2112x7168",
+   "adapter": "gemm_fp8_4w",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/fp8_gemm_4wave.py",
+   "spec": {
+    "id": "4w-512x2112x7168",
+    "task": "gemm.fp8-rowscale-4wave",
+    "M": 512,
+    "N": 2112,
+    "K": 7168,
+    "tile_m": 64,
+    "tile_n": 64,
+    "calls": 100,
+    "reps": 1,
+    "flush_mb": 256,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "4-wave FP8 row-scale GEMM (kernel's own 4-wave shape, K=7168)"
+   }
+  },
+  {
+   "key": "mxfp8_c1m1536",
+   "adapter": "gemm_mxfp8_8w",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/mxfp8_gemm_8wave.py",
+   "spec": {
+    "id": "c1-m1536",
+    "calls": 100,
+    "reps": 1,
+    "flush_mb": 256,
+    "why": "DeepSeek-V4.1-Flash MXFP8 GEMM M=1536,N=4096,K=1280 (#1338 host time)"
+   }
+  },
+  {
+   "key": "mxfp8_c3m1536",
+   "adapter": "gemm_mxfp8_8w",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/mxfp8_gemm_8wave.py",
+   "spec": {
+    "id": "c3-m1536",
+    "calls": 60,
+    "reps": 1,
+    "flush_mb": 256,
+    "why": "DeepSeek-V4.1-Flash MXFP8 K=5120 N=576 partial tile"
+   }
+  },
+  {
+   "key": "mxfp8_edge_m1",
+   "adapter": "gemm_mxfp8_8w",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/mxfp8_gemm_8wave.py",
+   "spec": {
+    "id": "edge-m1",
+    "calls": 60,
+    "reps": 1,
+    "flush_mb": 256,
+    "M_override": 1,
+    "why": "edge: M=1 on the DSv4.1 MXFP8 shape",
+    "M": 1,
+    "N": 448,
+    "K": 5120
+   }
+  },
+  {
+   "key": "bf16_hti64_hy4m8192",
+   "adapter": "gemm_a16w16_hti",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/gemm_a16w16_gfx950.py",
+   "spec": {
+    "id": "c3-m8192",
+    "task": "gemm.bf16.hy4-flash",
+    "launch": {
+     "block_m": 64,
+     "block_n": 64,
+     "block_k": 64,
+     "stages": 2,
+     "split_k": 1,
+     "m_waves": 2,
+     "n_waves": 2,
+     "k_waves": 1,
+     "group_m": 0,
+     "use_half_tile_interleaved": true
+    },
+    "calls": 400,
+    "reps": 1,
+    "contention": "lds",
+    "flush_mb": 0,
+    "why": "gfx950 A16W16 HTI (FlyDSL#1502 race)"
+   }
+  },
+  {
+   "key": "bf16_default_c1m1536",
+   "adapter": "gemm_a16w16_hti",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/gemm_a16w16_gfx950.py",
+   "spec": {
+    "id": "c1-m1536",
+    "task": "gemm.bf16.deepseek-v4.1-flash",
+    "launch": {},
+    "calls": 80,
+    "reps": 1,
+    "flush_mb": 256,
+    "why": "DeepSeek-V4.1-Flash A16W16 default launch"
+   }
+  },
+  {
+   "key": "bf16_splitk5_dsv41",
+   "adapter": "gemm_a16w16_hti",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/gemm_a16w16_gfx950.py",
+   "spec": {
+    "id": "c2-m1536",
+    "task": "gemm.bf16.deepseek-v4.1-flash",
+    "launch": {
+     "block_m": 32,
+     "block_n": 32,
+     "block_k": 64,
+     "stages": 8,
+     "split_k": 5,
+     "m_waves": 2,
+     "n_waves": 1,
+     "k_waves": 1,
+     "group_m": 0,
+     "use_half_tile_interleaved": false
+    },
+    "calls": 100,
+    "reps": 1,
+    "flush_mb": 256,
+    "why": "edge: DSv4.1 production c2-m1536 N=32 K=5120 split_k=5"
+   }
+  },
+  {
+   "key": "bf16_edge_m1",
+   "adapter": "gemm_a16w16_hti",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/gemm_a16w16_gfx950.py",
+   "spec": {
+    "id": "edge-m1",
+    "launch": {},
+    "calls": 100,
+    "reps": 1,
+    "flush_mb": 256,
+    "M": 1,
+    "N": 4096,
+    "K": 5120,
+    "why": "edge: M=1 decode GEMM",
+    "task": "gemm.bf16.deepseek-v4.1-flash"
+   }
+  },
+  {
+   "key": "fp4_4w_2048",
+   "adapter": "gemm_fp4_4w",
+   "aiter": false,
+   "flydsl_file": "kernels/gemm/fp4_gemm_4wave.py",
+   "spec": {
+    "id": "2048x2048x2048",
+    "M": 2048,
+    "N": 2048,
+    "K": 2048,
+    "calls": 30,
+    "reps": 1,
+    "flush_mb": 256,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "MXFP4 4-wave GEMM (FlyDSL#1409 wrong-C report)"
+   }
+  },
+  {
+   "key": "attn_muse_pf0",
+   "adapter": "flash_attn_fp8",
+   "aiter": false,
+   "flydsl_file": "kernels/attention/flash_attn_fp8_gfx950.py",
+   "spec": {
+    "id": "c1-chunk16384-pf0",
+    "task": "gqa.bf16-fp8.prefill.muse-spark-open",
+    "B": 1,
+    "S": 16384,
+    "SKV": 16384,
+    "H": 32,
+    "HKV": 4,
+    "D": 64,
+    "causal": true,
+    "descale": true,
+    "calls": 60,
+    "reps": 10,
+    "contention": "hbm",
+    "flush_mb": 768,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "Muse Spark Open prefill attention"
+   }
+  },
+  {
+   "key": "attn_gqa16_d128",
+   "adapter": "flash_attn_fp8",
+   "aiter": false,
+   "flydsl_file": "kernels/attention/flash_attn_fp8_gfx950.py",
+   "spec": {
+    "id": "c1-chunk16384-pf0",
+    "task": "gqa-blocksparse.bf16-nvfp4.prefill.minimax-m3.1-flash",
+    "B": 1,
+    "S": 16384,
+    "SKV": 131072,
+    "H": 16,
+    "HKV": 1,
+    "D": 128,
+    "causal": true,
+    "descale": true,
+    "calls": 20,
+    "reps": 20,
+    "contention": "hbm",
+    "flush_mb": 768,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "MiniMax-M3.1-Flash prefill geometry, head_dim 128"
+   }
+  },
+  {
+   "key": "attn_qwen38_prefill",
+   "adapter": "flash_attn_fp8",
+   "aiter": false,
+   "flydsl_file": "kernels/attention/flash_attn_fp8_gfx950.py",
+   "spec": {
+    "id": "c1-chunk16384-pf0",
+    "task": "gqa-sparse.bf16-fp8.prefill.qwen3.8-flash-next",
+    "B": 1,
+    "S": 16384,
+    "SKV": 16384,
+    "H": 24,
+    "HKV": 12,
+    "D": 128,
+    "causal": true,
+    "descale": true,
+    "calls": 20,
+    "reps": 10,
+    "contention": "hbm",
+    "flush_mb": 768,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "Qwen3.8-Flash-Next prefill geometry (24 q / 12 kv heads, D=128)"
+   }
+  },
+  {
+   "key": "attn_repro_1503",
+   "adapter": "flash_attn_fp8",
+   "aiter": false,
+   "flydsl_file": "kernels/attention/flash_attn_fp8_gfx950.py",
+   "spec": {
+    "id": "repro-8x256x8192-h32-d128",
+    "task": "gqa.bf16-fp8.prefill.muse-spark-open",
+    "B": 8,
+    "S": 256,
+    "SKV": 8192,
+    "H": 32,
+    "HKV": 32,
+    "D": 128,
+    "causal": false,
+    "descale": true,
+    "calls": 100,
+    "reps": 10,
+    "contention": "hbm",
+    "flush_mb": 768,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "FlyDSL#1503 positive control (D=128 stagger race)"
+   }
+  },
+  {
+   "key": "attn_swa_dsv41_w128",
+   "adapter": "attn_swa",
+   "aiter": false,
+   "flydsl_file": "kernels/attention/swa_gfx950.py",
+   "spec": {
+    "id": "swa-dsv41-w128",
+    "B": 2,
+    "N": 4096,
+    "left": 128,
+    "right": 0,
+    "calls": 100,
+    "reps": 5,
+    "rtol": 0.1,
+    "atol": 0.1,
+    "why": "sliding-window GQA (DSv4.1 SWA W=128, B=2, N=4096)"
+   }
+  },
+  {
+   "key": "attn_rope_kimi",
+   "adapter": "attn_rope_cache",
+   "aiter": false,
+   "flydsl_file": "kernels/attention/fused_rope_cache_kernel.py",
+   "spec": {
+    "id": "rope-kimi",
+    "M": 256,
+    "D": 64,
+    "H": 16,
+    "HKV": 1,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "fused NeoX RoPE + paged KV write (Kimi/DSv4.1 MLA rope dim 64)"
+   }
+  },
+  {
+   "key": "attn_rope_d128",
+   "adapter": "attn_rope_cache",
+   "aiter": false,
+   "flydsl_file": "kernels/attention/fused_rope_cache_kernel.py",
+   "spec": {
+    "id": "rope-d128",
+    "M": 64,
+    "D": 128,
+    "H": 8,
+    "HKV": 1,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "fused RoPE D=128 edge (M=64)"
+   }
+  },
+  {
+   "key": "moe_s1_muse_c1m16384",
+   "adapter": "moe_mxfp_moe_gemm1",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/mxfp_moe/gemm1.py",
+   "spec": {
+    "id": "c1-m16384",
+    "task": "moe-stage1.a4w4.muse-spark-open",
+    "D_HIDDEN": 4096,
+    "D_INTER": 512,
+    "NE": 64,
+    "TOPK": 1,
+    "T": 16384,
+    "calls": 300,
+    "reps": 10,
+    "contention": "lds",
+    "why": "Muse Spark Open MoE stage-1 BM=128 (FlyDSL#1513 race)"
+   }
+  },
+  {
+   "key": "moe_s1_glm_c1m120",
+   "adapter": "moe_mxfp_moe_gemm1",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/mxfp_moe/gemm1.py",
+   "spec": {
+    "id": "c1-m120",
+    "task": "moe-stage1.a4w4.glm-5.3",
+    "D_HIDDEN": 6144,
+    "D_INTER": 1024,
+    "NE": 65,
+    "TOPK": 9,
+    "T": 120,
+    "calls": 300,
+    "reps": 10,
+    "contention": "lds",
+    "why": "GLM-5.3 MoE stage-1 (second production shape)"
+   }
+  },
+  {
+   "key": "moe_s1_qwen38_c1m16384",
+   "adapter": "moe_mxfp_moe_gemm1",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/mxfp_moe/gemm1.py",
+   "spec": {
+    "id": "c1-m16384",
+    "task": "moe-stage1.a4w4.qwen3.8-flash-next",
+    "D_HIDDEN": 2560,
+    "D_INTER": 768,
+    "NE": 513,
+    "TOPK": 11,
+    "T": 16384,
+    "calls": 200,
+    "reps": 10,
+    "contention": "lds",
+    "why": "Qwen3.8-Flash-Next MoE stage-1 BM=128 (E=513,K=2560,N=768,topk=11)"
+   }
+  },
+  {
+   "key": "moe_reduce_dsv41",
+   "adapter": "moe_reduce",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/moe_gemm_2stage/moe_reduce.py",
+   "spec": {
+    "id": "c1-m1536",
+    "task": "moe-reduce.bf16.deepseek-v4.1-flash",
+    "M": 1536,
+    "K": 6,
+    "N": 5120,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "DeepSeek-V4.1-Flash MoE top-k reduce (K=6,M=1536,N=5120)"
+   }
+  },
+  {
+   "key": "moe_sorting_kimi",
+   "adapter": "moe_sorting",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/moe_sorting_kernel.py",
+   "spec": {
+    "id": "c1-m64",
+    "task": "moe-gemm2.a8w4.kimi-k3.1-pro",
+    "M": 64,
+    "E": 896,
+    "K": 16,
+    "calls": 100,
+    "reps": 5,
+    "why": "Kimi-K3.1-Pro MoE routing sort (E=896, topk=16, T=64)"
+   }
+  },
+  {
+   "key": "moe_sorting_qwen38",
+   "adapter": "moe_sorting",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/moe_sorting_kernel.py",
+   "spec": {
+    "id": "c1-m320",
+    "task": "moe-stage1.a4w4.qwen3.8-flash-next",
+    "M": 320,
+    "E": 513,
+    "K": 11,
+    "calls": 100,
+    "reps": 5,
+    "why": "Qwen3.8-Flash-Next MoE routing sort (E=513, topk=11, T=320)"
+   }
+  },
+  {
+   "key": "topk_gating_e1024",
+   "adapter": "moe_topk_gating",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/topk_gating_softmax_kernel.py",
+   "spec": {
+    "id": "e1024-m256",
+    "task": "moe-gemm2.a8w4.kimi-k3.1-pro",
+    "M": 256,
+    "E": 1024,
+    "K": 16,
+    "dtype": "bf16",
+    "renormalize": true,
+    "calls": 100,
+    "reps": 1,
+    "why": "largest supported E=1024, topk=16 (kernel rejects production E=896/513: num_experts//VPT must be pow2<=64)"
+   }
+  },
+  {
+   "key": "topk_gating_e513_unsupported",
+   "adapter": "moe_topk_gating",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/topk_gating_softmax_kernel.py",
+   "spec": {
+    "id": "c1-m48",
+    "task": "moe-stage1.a4w4.qwen3.8-flash-next",
+    "M": 48,
+    "E": 513,
+    "K": 11,
+    "dtype": "bf16",
+    "renormalize": true,
+    "calls": 100,
+    "reps": 1,
+    "why": "production Qwen E=513, topk=11: expected compile rejection (dispatch gap)"
+   }
+  },
+  {
+   "key": "rmsnorm_kimi",
+   "adapter": "norm_rmsnorm",
+   "aiter": false,
+   "flydsl_file": "kernels/norm/rmsnorm_kernel.py",
+   "spec": {
+    "id": "c1-m1536",
+    "task": "rmsnorm.bf16.kimi-k3.1-pro",
+    "mode": "rmsnorm",
+    "M": 1536,
+    "N": 3584,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "Kimi-K3.1-Pro RMSNorm N=3584"
+   }
+  },
+  {
+   "key": "rmsnorm_dsv41",
+   "adapter": "norm_rmsnorm",
+   "aiter": false,
+   "flydsl_file": "kernels/norm/rmsnorm_kernel.py",
+   "spec": {
+    "id": "c1-m1536",
+    "task": "rmsnorm.bf16.deepseek-v4.1-flash",
+    "mode": "rmsnorm",
+    "M": 1536,
+    "N": 5120,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "DeepSeek-V4.1-Flash RMSNorm N=5120"
+   }
+  },
+  {
+   "key": "add_rmsnorm_kimi",
+   "adapter": "norm_rmsnorm",
+   "aiter": false,
+   "flydsl_file": "kernels/norm/rmsnorm_kernel.py",
+   "spec": {
+    "id": "c1-m1536",
+    "task": "add-rmsnorm.bf16.kimi-k3.1-pro",
+    "mode": "fused_add",
+    "M": 1536,
+    "N": 7168,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "Kimi-K3.1-Pro fused add+RMSNorm N=7168"
+   }
+  },
+  {
+   "key": "rmsnorm_dynquant_mimo",
+   "adapter": "norm_rmsnorm",
+   "aiter": false,
+   "flydsl_file": "kernels/norm/rmsnorm_kernel.py",
+   "spec": {
+    "id": "c1-m512",
+    "task": "rmsnorm-fp8group.bf16.mimo-v2.6-flash",
+    "mode": "dynamicquant",
+    "M": 512,
+    "N": 4096,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "quant family: RMSNorm dynamic-quant int8 N=4096"
+   }
+  },
+  {
+   "key": "rmsnorm_smoothquant_mimo",
+   "adapter": "norm_rmsnorm",
+   "aiter": false,
+   "flydsl_file": "kernels/norm/rmsnorm_kernel.py",
+   "spec": {
+    "id": "c1-m512",
+    "task": "rmsnorm-fp8group.bf16.mimo-v2.6-flash",
+    "mode": "smoothquant",
+    "M": 512,
+    "N": 4096,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "quant family: RMSNorm smoothquant int8 N=4096"
+   }
+  },
+  {
+   "key": "layernorm_bf16",
+   "adapter": "norm_layernorm",
+   "aiter": false,
+   "flydsl_file": "kernels/norm/layernorm_kernel.py",
+   "spec": {
+    "id": "c1-m1536",
+    "mode": "layernorm",
+    "M": 1536,
+    "N": 2560,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "LayerNorm bf16 N=2560 M=1536"
+   }
+  },
+  {
+   "key": "softmax_prefill",
+   "adapter": "norm_softmax",
+   "aiter": false,
+   "flydsl_file": "kernels/norm/softmax_kernel.py",
+   "spec": {
+    "id": "c1-m1024",
+    "M": 1024,
+    "N": 8192,
+    "dtype": "bf16",
+    "calls": 100,
+    "reps": 5,
+    "why": "row softmax bf16 M=1024 N=8192"
+   }
+  },
+  {
+   "key": "compiler_ag_gemm_mlir",
+   "adapter": "compiler_ag_gemm_mlir",
+   "aiter": false,
+   "flydsl_file": "mori ag_gemm MLIR",
+   "spec": {
+    "id": "ag_gemm_plain_gfx950",
+    "probe": true,
+    "mlir": "probes/ag_gemm_plain_gfx950.mlir",
+    "calls": 0,
+    "reps": 1,
+    "flush_mb": 0,
+    "why": "FlyDSL#1617 VGPR spill probe (compile-only)"
+   }
+  },
+  {
+   "key": "aiter_main_gemm_a16w16",
+   "adapter": "aiter_gemm_a16w16",
+   "aiter": "main",
+   "flydsl_file": "aiter/ops/flydsl/kernels/gemm_a16w16_gfx950.py",
+   "spec": {
+    "id": "c1-m1536",
+    "calls": 80,
+    "reps": 1,
+    "flush_mb": 256,
+    "why": "aiter main A16W16 at DeepSeek-V4.1-Flash c1-m1536 (N=16160,K=5120), production launch"
+   }
+  },
+  {
+   "key": "aiter_main_gemm_a8w8_blockscale",
+   "adapter": "aiter_gemm_a8w8_blockscale",
+   "aiter": "main",
+   "flydsl_file": "aiter/ops/flydsl/gemm_a8w8_blockscale.py",
+   "spec": {
+    "id": "c1-m16384",
+    "calls": 80,
+    "reps": 1,
+    "flush_mb": 256,
+    "why": "aiter main blockscale FP8 at MiMo c1-m16384 production shape"
+   }
+  },
+  {
+   "key": "aiter_main_gemm_a8w8_blockscale_smallm",
+   "adapter": "aiter_gemm_a8w8_blockscale",
+   "aiter": "main",
+   "flydsl_file": "aiter/ops/flydsl/gemm_a8w8_blockscale.py",
+   "spec": {
+    "id": "c1-m1",
+    "calls": 100,
+    "reps": 1,
+    "flush_mb": 256,
+    "why": "aiter main blockscale FP8 edge M=1 decode"
+   }
+  },
+  {
+   "key": "aiter_main_gemm_bpreshuffle8w",
+   "adapter": "aiter_main_gemm_bpreshuffle8w",
+   "aiter": true,
+   "flydsl_file": "aiter/ops/flydsl/gemm_a8w8_bpreshuffle_8wave.py",
+   "spec": {
+    "id": "c1-m512",
+    "task": "gemm.fp8-b128.mimo-v2.6-flash",
+    "M": 512,
+    "N": 3712,
+    "K": 4096,
+    "kernel_name": "flydsl_bpreshuffle_8w_256x256x128_F8_F8_B16_2x1",
+    "calls": 60,
+    "reps": 1,
+    "flush_mb": 256,
+    "why": "aiter main 8-wave a8w8 bpreshuffle GEMM at MiMo c1-m512 production shape"
+   }
+  },
+  {
+   "key": "aiter_main_qsa_s1",
+   "adapter": "aiter_main_qsa",
+   "aiter": true,
+   "flydsl_file": "aiter/ops/flydsl/qsa_sparse_decode.py",
+   "spec": {
+    "id": "qsa-b1-kv0",
+    "task": "gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next",
+    "M": 4,
+    "H": 24,
+    "HKV": 12,
+    "S": 4096,
+    "K": 2051,
+    "splits": 1,
+    "calls": 30,
+    "reps": 5,
+    "why": "aiter main QSA sparse decode, Qwen3.8 decode geometry, 1 split"
+   }
+  },
+  {
+   "key": "aiter_main_qsa_s4",
+   "adapter": "aiter_main_qsa",
+   "aiter": true,
+   "flydsl_file": "aiter/ops/flydsl/qsa_sparse_decode.py",
+   "spec": {
+    "id": "qsa-b12-kv0",
+    "task": "gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next",
+    "M": 48,
+    "H": 24,
+    "HKV": 12,
+    "S": 4096,
+    "K": 2051,
+    "splits": 4,
+    "calls": 20,
+    "reps": 5,
+    "why": "aiter main QSA sparse decode, 48 rows, max split=4"
+   }
+  },
+  {
+   "key": "aiter_main_mqa_logits_kimi",
+   "adapter": "aiter_main_mqa_logits",
+   "aiter": true,
+   "flydsl_file": "aiter/ops/flydsl/fp8_mqa_logits_kernels.py",
+   "spec": {
+    "id": "c1-m64",
+    "task": "indexer.fp8.prefill.kimi-k3.1-pro",
+    "M": 64,
+    "N": 16384,
+    "H32": 1,
+    "D": 128,
+    "T": 16384,
+    "calls": 30,
+    "reps": 1,
+    "why": "aiter main flydsl_fp8_mqa_logits at Kimi indexer c1-m64 geometry (N=16384 keys)"
+   }
+  },
+  {
+   "key": "aiter_main_topk_prefill",
+   "adapter": "aiter_main_topk_radix",
+   "aiter": true,
+   "flydsl_file": "aiter/ops/flydsl/topk/topk_per_row.py",
+   "spec": {
+    "id": "c1-m1536",
+    "task": "topk.f32.prefill.kimi-k3.1-pro",
+    "R": 1536,
+    "W": 16384,
+    "K": 2048,
+    "decode": false,
+    "calls": 20,
+    "reps": 1,
+    "why": "aiter main radix top-k one-block prefill (Kimi R=1536, W=16384, K=2048)"
+   }
+  },
+  {
+   "key": "aiter_main_topk_decode",
+   "adapter": "aiter_main_topk_radix",
+   "aiter": true,
+   "flydsl_file": "aiter/ops/flydsl/topk/topk_per_row.py",
+   "spec": {
+    "id": "c1-m64",
+    "task": "topk.f32.decode.kimi-k3.1-pro",
+    "R": 64,
+    "W": 16384,
+    "K": 2048,
+    "decode": true,
+    "calls": 20,
+    "reps": 1,
+    "why": "aiter main radix top-k one-block decode (Kimi R=64, K=2048)"
+   }
+  },
+  {
+   "key": "moe_gemm2_e2e_muse",
+   "adapter": "moe_gemm2_e2e",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/mxfp_moe/gemm2.py",
+   "spec": {
+    "id": "c1-m256",
+    "task": "moe-stage1.a4w4.muse-spark-open",
+    "T": 256,
+    "D_HIDDEN": 4096,
+    "D_INTER": 512,
+    "NE": 64,
+    "TOPK": 1,
+    "BM": 128,
+    "a_dtype": "fp4",
+    "calls": 20,
+    "reps": 1,
+    "contention": "lds",
+    "why": "fused a4w4 MoE stage1->stage2 (gemm2) end-to-end, Muse production dims (BM=128 reduce epilog)"
+   }
+  },
+  {
+   "key": "moe_gemm2_e2e_minimax",
+   "adapter": "moe_gemm2_e2e",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/mxfp_moe/gemm2.py",
+   "spec": {
+    "id": "c1-m64",
+    "task": "moe-stage2.a4w4.minimax-m3.1-flash",
+    "T": 64,
+    "D_HIDDEN": 6144,
+    "D_INTER": 768,
+    "NE": 128,
+    "TOPK": 4,
+    "BM": 64,
+    "a_dtype": "fp4",
+    "calls": 20,
+    "reps": 1,
+    "contention": "lds",
+    "why": "fused a4w4 MoE stage1->stage2 (gemm2) at MiniMax dims (BM=64 atomic epilog)"
+   }
+  },
+  {
+   "key": "moe_sorting_kimi_fix1466",
+   "adapter": "moe_sorting",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/moe_sorting_kernel.py",
+   "spec": {
+    "id": "c1-m64",
+    "task": "moe-gemm2.a8w4.kimi-k3.1-pro",
+    "M": 64,
+    "E": 896,
+    "K": 16,
+    "calls": 100,
+    "reps": 5,
+    "fix": "1466",
+    "why": "candidate fix verification: PR #1478 gpu.barrier() before cumsum overwrite (main)"
+   }
+  },
+  {
+   "key": "moe_sorting_qwen_fix1466",
+   "adapter": "moe_sorting",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/moe_sorting_kernel.py",
+   "spec": {
+    "id": "c1-m320",
+    "task": "moe-stage1.a4w4.qwen3.8-flash-next",
+    "M": 320,
+    "E": 513,
+    "K": 11,
+    "calls": 100,
+    "reps": 5,
+    "fix": "1466",
+    "why": "candidate fix verification: PR #1478 gpu.barrier() (main)"
+   }
+  },
+  {
+   "key": "moe_gemm2_e2e_muse_a8w4",
+   "adapter": "moe_gemm2_e2e",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/mxfp_moe/gemm2.py",
+   "spec": {
+    "id": "c1-m256",
+    "task": "moe-stage1.a4w4.muse-spark-open",
+    "T": 256,
+    "D_HIDDEN": 4096,
+    "D_INTER": 512,
+    "NE": 64,
+    "TOPK": 1,
+    "BM": 128,
+    "a_dtype": "fp8",
+    "calls": 20,
+    "reps": 1,
+    "contention": "lds",
+    "why": "a8w4 variant of the strict fused gemm2 e2e (test xfail says a8w4 broken)"
+   }
+  },
+  {
+   "key": "moe_gemm2_e2e_muse_bm32",
+   "adapter": "moe_gemm2_e2e",
+   "aiter": false,
+   "flydsl_file": "kernels/moe/mxfp_moe/gemm2.py",
+   "spec": {
+    "id": "c1-m256",
+    "task": "moe-stage1.a4w4.muse-spark-open",
+    "T": 256,
+    "D_HIDDEN": 4096,
+    "D_INTER": 512,
+    "NE": 64,
+    "TOPK": 1,
+    "BM": 32,
+    "a_dtype": "fp4",
+    "calls": 20,
+    "reps": 1,
+    "contention": "lds",
+    "why": "BM=32 atomic epilog variant (test xfail lists bm32_atomic as broken)"
+   }
+  }
+ ]
+}

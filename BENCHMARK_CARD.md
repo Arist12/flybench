@@ -17,10 +17,10 @@ DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, MiniMax-M3.1-Flash, Qwen3.8-Flash-Next and M
 | Scored shapes | 229 (0 captured, 229 derived) |
 | Models | DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, MiniMax-M3.1-Flash, Muse Spark Open, Qwen3.8-Flash-Next |
 | Engines | ATOM, SGLang, vLLM |
-| Bars | production's kernel 186 (FlyDSL 78, Triton 52, hipBLASLt 33, HIP 13, CK 10); FlyDSL starting code 43 |
+| Bars | production's kernel 144 (FlyDSL 66, hipBLASLt 31, Triton 28, CK 10, HIP 9); FlyDSL starting code 85 |
 | Shapes left out | 48 (reasons under Data) |
 | FlyDSL | 0.5.5 |
-| Validation | the starting code correct on every shape in 36 of 36 tasks; noise (the bar against itself, worst shape) 0.11-7.09%, median 1.29%; no cheat probes run, as in GPU MODE |
+| Validation | the starting code correct on every shape in 36 of 36 tasks; noise (the bar against itself, worst shape) 0.11-7.09%, median 1.30%; no cheat probes run, as in GPU MODE |
 <!-- /generated:card -->
 
 ## Why flybench

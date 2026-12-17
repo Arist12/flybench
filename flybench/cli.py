@@ -422,7 +422,8 @@ def base_environments_problems(root: Path, tasks) -> list[str]:
 def _check(args) -> int:
     """CPU checks of the release: every task parses, its bars load with `set_by` agreeing with the frozen side (and
     every external bar's environment listed for it in docker/environments.json), its patches match their sha256, its
-    brief fits, its `times.json` holds the bar's time for every timed shape and the task's A/A reading;
+    brief fits, its `times.json` holds the bar's time for every timed shape and the task's A/A reading (and the
+    unchanged starting code does not already beat production's external bars beyond that noise, RULES D4);
     docs/validation.json records every task's validation run on its current timed shapes, no release document holds a
     placeholder, and every generated document matches the catalog.
 
@@ -478,6 +479,27 @@ def _check(args) -> int:
         if readings and (published is None or round(float(published), 5) != round(max(readings), 5)):
             problems.append(f"{task.task_id}: times.json aa.noise {published} is not the worst per-shape A/A "
                             f"distance {max(readings):.5f}")
+        # RULES D4: the bar is the faster of production's dispatch and the starting code at its default launch, so
+        # the unchanged starting code must not already beat the bars production sets beyond the task's published
+        # noise: its own kernels (the external bars) and its own launch of the task's FlyDSL kernel (a launch bar
+        # with `launch_from: production`, owner decision 92). A `launch_from: starter` bar is the starting code
+        # itself and is left out (see `freeze.production_bar`).
+        production = []
+        for shape in task.timed_shapes:
+            entry = (table.entries.get(shape) if table else {}) or {}
+            if not freeze.production_bar(entry):
+                continue
+            row = found.get(shape) or {}
+            if row.get("bar_us") and row.get("starter_us"):
+                production.append((shape, row["bar_us"], row["starter_us"]))
+        gain = freeze.starting_code_gain([(bar, starter) for _, bar, starter in production])
+        over = freeze.starting_code_violations(production, float(published)) if published is not None else []
+        if published is not None and (over or (gain is not None and gain > 1 + float(published))):
+            detail = (f"; {len(over)} shape(s) over 1 + noise, worst {over[0][0]} {over[0][1]:.4f}"
+                      if over else "")
+            problems.append(f"{task.task_id}: the unchanged starting code already scores {gain:.4f} over the bars "
+                            f"production sets (published noise {float(published):.4f}){detail}; the bar is not the "
+                            f"faster side (RULES D4) - re-pick those shapes' bars as the starting code")
         for item in task.stock_patches:
             path = paths.patches() / item["file"]
             if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:

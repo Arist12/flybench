@@ -3,10 +3,10 @@
  "shapes": {
   "c1-b1-kv0": {
    "bar": {
-    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "set_by": "production kernel",
-    "side": "external"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_vllm_amdk_nvfp4",
@@ -22,11 +22,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 8.7157,
-    "production_us": 10.0239,
-    "run": "clean-release calibration"
+    "flydsl_us": 8.4753,
+    "production_us": 10.3972,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -58,10 +58,10 @@
   },
   "c1-b1-kv1": {
    "bar": {
-    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "set_by": "production kernel",
-    "side": "external"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_vllm_amdk_nvfp4",
@@ -77,11 +77,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 8.6549,
-    "production_us": 10.0856,
-    "run": "clean-release calibration"
+    "flydsl_us": 8.4648,
+    "production_us": 10.3733,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -113,10 +113,10 @@
   },
   "c1-b64-kv0": {
    "bar": {
-    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "set_by": "production kernel",
-    "side": "external"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_vllm_amdk_nvfp4",
@@ -132,11 +132,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 16.5251,
-    "production_us": 17.1709,
-    "run": "clean-release calibration"
+    "flydsl_us": 16.3332,
+    "production_us": 17.2652,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -168,10 +168,10 @@
   },
   "c1-b64-kv1": {
    "bar": {
-    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "set_by": "production kernel",
-    "side": "external"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_vllm_amdk_nvfp4",
@@ -187,11 +187,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 16.8775,
-    "production_us": 17.2986,
-    "run": "clean-release calibration"
+    "flydsl_us": 16.8483,
+    "production_us": 17.441,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -223,10 +223,10 @@
   },
   "c1-b8-kv0": {
    "bar": {
-    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "set_by": "production kernel",
-    "side": "external"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_vllm_amdk_nvfp4",
@@ -242,11 +242,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 10.0571,
-    "production_us": 11.7717,
-    "run": "clean-release calibration"
+    "flydsl_us": 9.8899,
+    "production_us": 11.4313,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -278,10 +278,10 @@
   },
   "c1-b8-kv1": {
    "bar": {
-    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "set_by": "production kernel",
-    "side": "external"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_vllm_amdk_nvfp4",
@@ -297,11 +297,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 10.1137,
-    "production_us": 11.8224,
-    "run": "clean-release calibration"
+    "flydsl_us": 9.8966,
+    "production_us": 11.4789,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",

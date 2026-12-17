@@ -6,24 +6,24 @@ Generated from `docs/validation.json` (`flybench report --write`): one validatio
 |---|---|---|---|---|---|
 | add-rmsnorm.bf16.kimi-k3.1-pro | pass | 1.0078 | 1.90% (c1-m1536) | 1 | 4 |
 | bmm.mxfp8.deepseek-v4.1-flash | pass | 0.9940 | 2.12% (c1-m6144) | 1 | 12 |
-| gated-rmsnorm.bf16.muse-spark-open | pass | 0.9983 | 0.62% (c1-m224) | 1 | 4 |
-| gdn.bf16.decode.qwen3.8-flash-next | pass | 0.9984 | 0.55% (c1-m48) | 1 | 3 |
-| gdn.bf16.prefill.qwen3.8-flash-next | pass | 1.0029 | 0.29% (c1-m16384) | 1 | 1 |
+| gated-rmsnorm.bf16.muse-spark-open | pass | 0.9811 | 3.18% (c1-m464) | 1 | 4 |
+| gdn.bf16.decode.qwen3.8-flash-next | pass | 1.0038 | 1.35% (c1-m4) | 1 | 3 |
+| gdn.bf16.prefill.qwen3.8-flash-next | pass | 1.0011 | 0.11% (c1-m16384) | 1 | 1 |
 | gemm.bf16.deepseek-v4.1-flash | pass | 0.9961 | 1.50% (c2-m1536) | 1 | 8 |
-| gemm.bf16.kimi-k3.1-pro | pass | 0.9957 | 3.12% (c21-m64) | 1 | 48 |
+| gemm.bf16.kimi-k3.1-pro | pass | 1.0051 | 3.37% (c21-m256) | 1 | 48 |
 | gemm.bf16.qwen3.8-flash-next | pass | 1.0005 | 2.26% (c3-m4) | 1 | 11 |
 | gemm.fp8-b128.qwen3.8-flash-next | pass | 0.9839 | 4.71% (c4-m4) | 1 | 16 |
-| gemm.mxfp8.deepseek-v4.1-flash | pass | 1.0114 | 2.93% (c5-m3072) | 1 | 16 |
-| gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash | pass | 1.0070 | 2.00% (c1-b1-kv0) | 1 | 6 |
+| gemm.mxfp8.deepseek-v4.1-flash | pass | 0.9954 | 2.30% (c1-m3072) | 1 | 16 |
+| gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash | pass | 0.9832 | 5.89% (c1-b8-kv0) | 1 | 6 |
 | gqa-blocksparse.bf16-nvfp4.prefill.minimax-m3.1-flash | pass | 0.9980 | 0.38% (c1-chunk16384-pf0) | 1 | 2 |
-| gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next | pass | 0.9994 | 0.39% (c1-b12-kv0) | 1 | 4 |
+| gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next | pass | 1.0033 | 0.49% (c1-b1-kv0) | 1 | 4 |
 | gqa-sparse.bf16-fp8.prefill.qwen3.8-flash-next | pass | 1.0004 | 0.16% (c1-chunk16384-pf0) | 1 | 2 |
 | gqa.bf16-fp8.prefill.muse-spark-open | pass | 0.9987 | 0.18% (c1-chunk16384-pf0) | 1 | 2 |
 | hc-mix.bf16.qwen3.8-flash-next | pass | 1.0003 | 0.21% (c1-m48) | 1 | 2 |
 | indexer.bf16.decode.qwen3.8-flash-next | pass | 0.9684 | 7.09% (c1-m4) | 1 | 3 |
-| indexer.bf16.prefill.qwen3.8-flash-next | pass | 0.9996 | 1.40% (c1-m16384) | 1 | 4 |
-| indexer.fp8.prefill.kimi-k3.1-pro | pass | 1.0058 | 2.04% (c1-m256) | 1 | 4 |
-| mhc.bf16.prefill.deepseek-v4.1-flash | pass | 1.0018 | 0.60% (c1-m1536) | 1 | 4 |
+| indexer.bf16.prefill.qwen3.8-flash-next | pass | 1.0010 | 0.66% (c1-m48) | 1 | 4 |
+| indexer.fp8.prefill.kimi-k3.1-pro | pass | 1.0003 | 0.51% (c1-m16384) | 1 | 4 |
+| mhc.bf16.prefill.deepseek-v4.1-flash | pass | 0.9930 | 1.41% (c1-m1536) | 1 | 4 |
 | mla-sparse-swa.bf16-fp8-b64.decode.deepseek-v4.1-flash | pass | 1.0177 | 2.63% (c1-b512-kv1) | 1 | 6 |
 | mla-sparse-swa.bf16-fp8-b64.prefill.deepseek-v4.1-flash | pass | 0.9992 | 0.21% (c1-chunk16384-pf0) | 1 | 2 |
 | mla-sparse.bf16-fp8-b128.decode.kimi-k3.1-pro | pass | 0.9975 | 0.87% (c1-b264-kv0) | 1 | 6 |
@@ -34,11 +34,11 @@ Generated from `docs/validation.json` (`flybench report --write`): one validatio
 | moe-stage2.a4w4.minimax-m3.1-flash | pass | 0.9922 | 1.56% (c1-m256) | 1 | 4 |
 | moe-stage2.a4w4.qwen3.8-flash-next | pass | 0.9978 | 1.29% (c1-m4) | 1 | 4 |
 | moe.a16w4.minimax-m3.1-flash | pass | 0.9965 | 0.81% (c1-m256) | 1 | 4 |
-| paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open | pass | 0.9976 | 0.75% (c1-b464-kv1) | 1 | 6 |
+| paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open | pass | 0.9970 | 0.94% (c1-b288-kv0) | 1 | 6 |
 | rmsnorm.bf16.deepseek-v4.1-flash | pass | 1.0145 | 2.23% (c1-m6144) | 1 | 4 |
 | rmsnorm.bf16.kimi-k3.1-pro | pass | 1.0079 | 5.92% (c2-m16384) | 1 | 12 |
 | topk.f32.decode.kimi-k3.1-pro | pass | 0.9995 | 0.24% (c1-m64) | 1 | 4 |
-| topk.f32.prefill.deepseek-v4.1-flash | pass | 1.0008 | 0.11% (c1-m16384) | 1 | 4 |
+| topk.f32.prefill.deepseek-v4.1-flash | pass | 0.9983 | 0.38% (c1-m1536) | 1 | 4 |
 | topk.f32.prefill.kimi-k3.1-pro | pass | 0.9818 | 6.45% (c1-m16384) | 1 | 4 |
 
 ## Bars

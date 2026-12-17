@@ -137,15 +137,28 @@ def _span(values: list[float], fmt) -> str:
 
 
 def _bar_times(task: Task, shapes: list[str]) -> tuple[str, str]:
-    """The bar's time range on `shapes` and the starting code's time over it there (`""` where times.json has none)."""
+    """The bar's time range on `shapes` and how the starting code's time compares with it there (`""` where
+    times.json has none): slower where every shape's starting code runs above the bar's time, faster where every one
+    runs below it, and as a fraction of the bar's time where they straddle it."""
     refs = reference_times(task)
     bars = [float(refs[shape]["bar_us"]) for shape in shapes
             if (refs.get(shape) or {}).get("bar_us") is not None]
     ratios = [float(refs[shape]["starter_us"]) / float(refs[shape]["bar_us"]) for shape in shapes
               if (refs.get(shape) or {}).get("starter_us") is not None
               and (refs.get(shape) or {}).get("bar_us") is not None]
-    return (f"{_span(bars, _us)} us" if bars else "",
-            f"{_span(ratios, lambda value: f'{value:.2f}')}x" if ratios else "")
+    span = f"{_span(ratios, lambda value: f'{value:.2f}')}x" if ratios else ""
+    # the direction is read from the same two-decimal numbers the phrase prints: a ratio of 1.001 is `1.00x` and
+    # must not be called "slower" (or 0.999 "faster") when the printed number is 1.00x
+    low, high = (round(min(ratios), 2), round(max(ratios), 2)) if ratios else (0.0, 0.0)
+    if not ratios:
+        phrase = ""
+    elif low > 1.0:
+        phrase = f"the starting code is {span} slower"
+    elif high < 1.0:
+        phrase = f"the starting code is {span} the bar's time (faster)"
+    else:
+        phrase = f"the starting code's time is {span} the bar's"
+    return (f"{_span(bars, _us)} us" if bars else "", phrase)
 
 
 #: How a 0.2.0 task's win reaches production: the starting code is production's kernel source, or a new kernel plus
@@ -204,11 +217,11 @@ def origin_sentence(task: Task) -> str:
     if n == total:
         where = "on every timed shape" if not bar_span else ""
         at = f" at {bar_span}" if bar_span else f" {where}"
-        check = f"; the starting code is {ratio_span} slower" if ratio_span else ""
+        check = f"; {ratio_span}" if ratio_span else ""
         return f"{lead}{who} is the bar{at}{check}, so a win means beating production"
     names = external[0] if n == 1 else ", ".join(external) if n <= 3 else f"{n} timed shapes (e.g. {external[0]})"
     at = f" at {bar_span} on {names}" if bar_span else f" on {names}"
-    check = f"; the starting code is {ratio_span} slower there" if ratio_span else ""
+    check = f"; {ratio_span} there" if ratio_span else ""
     other = "the other timed shape" if total - n == 1 else f"the other {total - n} timed shapes"
     return (f"{lead}{who} is the bar{at}{check}. The starting code sets the bar on {other}, so a win means "
             f"beating production there and the starting code elsewhere")

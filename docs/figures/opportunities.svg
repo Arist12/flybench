@@ -1,67 +1,139 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 428" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="The starting code against production's kernel on 31 shapes">
-<rect width="1000" height="428" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 768" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="The starting code against production's kernel on 73 shapes">
+<rect width="1000" height="768" fill="#ffffff"/>
 <circle cx="31" cy="26" r="7" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"/><text x="45" y="31" font-size="15" fill="#1f2328">production uses another library</text>
 <circle cx="330" cy="26" r="7" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"/><text x="344" y="31" font-size="15" fill="#1f2328">production uses an older FlyDSL copy or launch</text>
-<line x1="330.0" x2="330.0" y1="56" y2="380" stroke="#eaeef2"/><text x="330.0" y="398" font-size="15" fill="#6e7781" text-anchor="middle">1x</text>
-<line x1="504.6" x2="504.6" y1="56" y2="380" stroke="#eaeef2"/><text x="504.6" y="398" font-size="15" fill="#6e7781" text-anchor="middle">2x</text>
-<line x1="735.4" x2="735.4" y1="56" y2="380" stroke="#eaeef2"/><text x="735.4" y="398" font-size="15" fill="#6e7781" text-anchor="middle">5x</text>
-<line x1="910.0" x2="910.0" y1="56" y2="380" stroke="#eaeef2"/><text x="910.0" y="398" font-size="15" fill="#6e7781" text-anchor="middle">10x</text>
-<text x="316" y="83.0" font-size="16" fill="#1f2328" text-anchor="end">gemm.fp8-b128.qwen3.8-flash-next</text>
-<line x1="330.0" x2="778.8" y1="79.0" y2="79.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="500.8" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c3-m320: 1.97x (ck)</title></circle>
-<circle cx="530.9" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c1-m320: 2.22x (ck)</title></circle>
-<circle cx="682.3" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c4-m16384: 4.05x (triton)</title></circle>
-<circle cx="770.6" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c1-m16384: 5.75x (triton)</title></circle>
-<circle cx="778.4" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c2-m16384: 5.93x (triton)</title></circle>
-<circle cx="778.8" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c3-m16384: 5.94x (triton)</title></circle>
-<text x="790.8" y="83.0" font-size="15.5" font-weight="600" fill="#1f2328">5.9x</text>
-<text x="316" y="117.0" font-size="16" fill="#1f2328" text-anchor="end">rmsnorm.bf16.kimi-k3.1-pro</text>
-<line x1="330.0" x2="571.7" y1="113.0" y2="113.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="332.5" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c2-m64: 1.01x (-)</title></circle>
-<circle cx="335.0" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c1-m64: 1.02x (-)</title></circle>
-<circle cx="335.0" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c3-m1536: 1.02x (-)</title></circle>
-<circle cx="337.4" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c1-m1536: 1.03x (-)</title></circle>
-<circle cx="337.4" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c2-m256: 1.03x (-)</title></circle>
-<circle cx="337.4" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c3-m256: 1.03x (-)</title></circle>
-<circle cx="342.3" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c1-m256: 1.05x (-)</title></circle>
-<circle cx="540.9" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c3-m64: 2.31x (-)</title></circle>
-<circle cx="571.7" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c2-m1536: 2.61x (-)</title></circle>
-<text x="583.7" y="117.0" font-size="15.5" font-weight="600" fill="#1f2328">2.6x</text>
-<text x="316" y="151.0" font-size="16" fill="#1f2328" text-anchor="end">rmsnorm.bf16.deepseek-v4.1-flash</text>
-<line x1="330.0" x2="342.3" y1="147.0" y2="147.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="330.0" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.deepseek-v4.1-flash c1-m6144: 1.0x (-)</title></circle>
-<circle cx="337.4" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.deepseek-v4.1-flash c1-m1536: 1.03x (-)</title></circle>
-<circle cx="342.3" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.deepseek-v4.1-flash c1-m3072: 1.05x (-)</title></circle>
-<text x="354.3" y="151.0" font-size="15.5" font-weight="600" fill="#1f2328">1.05x</text>
-<text x="316" y="185.0" font-size="16" fill="#1f2328" text-anchor="end">moe-stage2.a4w4.minimax-m3.1-flash</text>
-<line x1="330.0" x2="339.9" y1="181.0" y2="181.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="332.5" cy="181.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.minimax-m3.1-flash c1-m16384: 1.01x (flydsl)</title></circle>
-<circle cx="337.4" cy="181.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.minimax-m3.1-flash c1-m256: 1.03x (flydsl)</title></circle>
-<circle cx="339.9" cy="181.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.minimax-m3.1-flash c1-m8: 1.04x (flydsl)</title></circle>
-<text x="351.9" y="185.0" font-size="15.5" font-weight="600" fill="#1f2328">1.04x</text>
-<text x="316" y="219.0" font-size="16" fill="#1f2328" text-anchor="end">gated-rmsnorm.bf16.muse-spark-open</text>
-<line x1="330.0" x2="335.0" y1="215.0" y2="215.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="330.0" cy="215.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gated-rmsnorm.bf16.muse-spark-open c1-m224: 1.0x (-)</title></circle>
-<circle cx="332.5" cy="215.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gated-rmsnorm.bf16.muse-spark-open c1-m288: 1.01x (-)</title></circle>
-<circle cx="335.0" cy="215.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gated-rmsnorm.bf16.muse-spark-open c1-m464: 1.02x (-)</title></circle>
-<text x="347.0" y="219.0" font-size="15.5" font-weight="600" fill="#1f2328">1.02x</text>
-<text x="316" y="253.0" font-size="16" fill="#1f2328" text-anchor="end">add-rmsnorm.bf16.kimi-k3.1-pro</text>
-<line x1="330.0" x2="332.5" y1="249.0" y2="249.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="332.5" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>add-rmsnorm.bf16.kimi-k3.1-pro c1-m1536: 1.01x (-)</title></circle>
-<text x="344.5" y="253.0" font-size="15.5" font-weight="600" fill="#1f2328">1.01x</text>
-<text x="316" y="287.0" font-size="16" fill="#1f2328" text-anchor="end">moe-stage2.a4w4.qwen3.8-flash-next</text>
-<line x1="330.0" x2="332.5" y1="283.0" y2="283.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="330.0" cy="283.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.qwen3.8-flash-next c1-m48: 1.0x (flydsl)</title></circle>
-<circle cx="330.0" cy="283.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.qwen3.8-flash-next c1-m16384: 1.0x (flydsl)</title></circle>
-<circle cx="332.5" cy="283.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.qwen3.8-flash-next c1-m320: 1.01x (flydsl)</title></circle>
-<text x="344.5" y="287.0" font-size="15.5" font-weight="600" fill="#1f2328">1.01x</text>
-<text x="316" y="321.0" font-size="16" fill="#1f2328" text-anchor="end">gemm.bf16.kimi-k3.1-pro</text>
-<line x1="330.0" x2="330.0" y1="317.0" y2="317.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="330.0" cy="317.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.bf16.kimi-k3.1-pro c18-m16384: 1.0x (asm)</title></circle>
-<text x="342.0" y="321.0" font-size="15.5" font-weight="600" fill="#1f2328">1.00x</text>
-<text x="316" y="355.0" font-size="16" fill="#1f2328" text-anchor="end">moe-stage1.a4w4.qwen3.8-flash-next</text>
-<line x1="330.0" x2="330.0" y1="351.0" y2="351.0" stroke="#d0d4da" stroke-width="2"/>
-<circle cx="330.0" cy="351.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage1.a4w4.qwen3.8-flash-next c1-m4: 1.0x (flydsl)</title></circle>
-<circle cx="330.0" cy="351.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage1.a4w4.qwen3.8-flash-next c1-m16384: 1.0x (flydsl)</title></circle>
-<text x="342.0" y="355.0" font-size="15.5" font-weight="600" fill="#1f2328">1.00x</text>
-<text x="620" y="419" font-size="15" fill="#6e7781" text-anchor="middle">speedup over production (log scale)</text></svg>
+<line x1="485.0" x2="485.0" y1="56" y2="720" stroke="#eaeef2"/><text x="485.0" y="738" font-size="15" fill="#6e7781" text-anchor="middle">1x</text>
+<line x1="612.9" x2="612.9" y1="56" y2="720" stroke="#eaeef2"/><text x="612.9" y="738" font-size="15" fill="#6e7781" text-anchor="middle">2x</text>
+<line x1="782.1" x2="782.1" y1="56" y2="720" stroke="#eaeef2"/><text x="782.1" y="738" font-size="15" fill="#6e7781" text-anchor="middle">5x</text>
+<line x1="910.0" x2="910.0" y1="56" y2="720" stroke="#eaeef2"/><text x="910.0" y="738" font-size="15" fill="#6e7781" text-anchor="middle">10x</text>
+<text x="471" y="83.0" font-size="16" fill="#1f2328" text-anchor="end">gemm.fp8-b128.qwen3.8-flash-next</text>
+<line x1="485.0" x2="813.9" y1="79.0" y2="79.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="610.1" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c3-m320: 1.97x (ck)</title></circle>
+<circle cx="632.2" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c1-m320: 2.22x (ck)</title></circle>
+<circle cx="743.2" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c4-m16384: 4.05x (triton)</title></circle>
+<circle cx="807.9" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c1-m16384: 5.75x (triton)</title></circle>
+<circle cx="813.5" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c2-m16384: 5.93x (triton)</title></circle>
+<circle cx="813.9" cy="79.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.fp8-b128.qwen3.8-flash-next c3-m16384: 5.94x (triton)</title></circle>
+<text x="825.9" y="83.0" font-size="15.5" font-weight="600" fill="#1f2328">5.9x</text>
+<text x="471" y="117.0" font-size="16" fill="#1f2328" text-anchor="end">indexer.bf16.prefill.qwen3.8-flash-next</text>
+<line x1="485.0" x2="772.2" y1="113.0" y2="113.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="585.1" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>indexer.bf16.prefill.qwen3.8-flash-next c1-m320: 1.72x (tilelang)</title></circle>
+<circle cx="615.7" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>indexer.bf16.prefill.qwen3.8-flash-next c1-m16384: 2.03x (tilelang)</title></circle>
+<circle cx="746.8" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>indexer.bf16.prefill.qwen3.8-flash-next c1-m48: 4.13x (tilelang)</title></circle>
+<circle cx="772.2" cy="113.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>indexer.bf16.prefill.qwen3.8-flash-next c1-m4: 4.74x (tilelang)</title></circle>
+<text x="784.2" y="117.0" font-size="15.5" font-weight="600" fill="#1f2328">4.7x</text>
+<text x="471" y="151.0" font-size="16" fill="#1f2328" text-anchor="end">rmsnorm.bf16.kimi-k3.1-pro</text>
+<line x1="485.0" x2="662.1" y1="147.0" y2="147.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="486.8" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c2-m64: 1.01x (-)</title></circle>
+<circle cx="488.7" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c1-m64: 1.02x (-)</title></circle>
+<circle cx="488.7" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c3-m1536: 1.02x (-)</title></circle>
+<circle cx="490.5" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c1-m1536: 1.03x (-)</title></circle>
+<circle cx="490.5" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c2-m256: 1.03x (-)</title></circle>
+<circle cx="490.5" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c3-m256: 1.03x (-)</title></circle>
+<circle cx="494.0" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c1-m256: 1.05x (-)</title></circle>
+<circle cx="639.5" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c3-m64: 2.31x (-)</title></circle>
+<circle cx="662.1" cy="147.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.kimi-k3.1-pro c2-m1536: 2.61x (-)</title></circle>
+<text x="674.1" y="151.0" font-size="15.5" font-weight="600" fill="#1f2328">2.6x</text>
+<text x="471" y="185.0" font-size="16" fill="#1f2328" text-anchor="end">gdn.bf16.prefill.qwen3.8-flash-next</text>
+<line x1="485.0" x2="659.2" y1="181.0" y2="181.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="659.2" cy="181.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gdn.bf16.prefill.qwen3.8-flash-next c1-m16384: 2.57x (triton)</title></circle>
+<text x="671.2" y="185.0" font-size="15.5" font-weight="600" fill="#1f2328">2.6x</text>
+<text x="471" y="219.0" font-size="16" fill="#1f2328" text-anchor="end">gated-rmsnorm.bf16.muse-spark-open</text>
+<line x1="485.0" x2="607.3" y1="215.0" y2="215.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="485.0" cy="215.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gated-rmsnorm.bf16.muse-spark-open c1-m224: 1.0x (-)</title></circle>
+<circle cx="486.8" cy="215.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gated-rmsnorm.bf16.muse-spark-open c1-m288: 1.01x (-)</title></circle>
+<circle cx="488.7" cy="215.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gated-rmsnorm.bf16.muse-spark-open c1-m464: 1.02x (-)</title></circle>
+<circle cx="607.3" cy="215.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gated-rmsnorm.bf16.muse-spark-open c1-m16384: 1.94x (triton)</title></circle>
+<text x="619.3" y="219.0" font-size="15.5" font-weight="600" fill="#1f2328">1.9x</text>
+<text x="471" y="253.0" font-size="16" fill="#1f2328" text-anchor="end">gemm.mxfp8.deepseek-v4.1-flash</text>
+<line x1="485.0" x2="597.5" y1="249.0" y2="249.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="515.5" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c1-m3072: 1.18x (triton)</title></circle>
+<circle cx="520.2" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c1-m6144: 1.21x (triton)</title></circle>
+<circle cx="521.7" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c5-m6144: 1.22x (triton)</title></circle>
+<circle cx="523.2" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c5-m3072: 1.23x (triton)</title></circle>
+<circle cx="526.2" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c5-m16384: 1.25x (triton)</title></circle>
+<circle cx="559.8" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c1-m16384: 1.5x (triton)</title></circle>
+<circle cx="559.8" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c2-m16384: 1.5x (triton)</title></circle>
+<circle cx="561.1" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c2-m3072: 1.51x (triton)</title></circle>
+<circle cx="561.1" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c2-m6144: 1.51x (triton)</title></circle>
+<circle cx="597.5" cy="249.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.mxfp8.deepseek-v4.1-flash c3-m16384: 1.84x (triton)</title></circle>
+<text x="609.5" y="253.0" font-size="15.5" font-weight="600" fill="#1f2328">1.8x</text>
+<text x="471" y="287.0" font-size="16" fill="#1f2328" text-anchor="end">mhc.bf16.prefill.deepseek-v4.1-flash</text>
+<line x1="485.0" x2="549.7" y1="283.0" y2="283.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="510.8" cy="283.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>mhc.bf16.prefill.deepseek-v4.1-flash c1-m6144: 1.15x (triton)</title></circle>
+<circle cx="520.2" cy="283.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>mhc.bf16.prefill.deepseek-v4.1-flash c1-m3072: 1.21x (triton)</title></circle>
+<circle cx="548.4" cy="283.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>mhc.bf16.prefill.deepseek-v4.1-flash c1-m1536: 1.41x (triton)</title></circle>
+<circle cx="549.7" cy="283.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>mhc.bf16.prefill.deepseek-v4.1-flash c1-m16384: 1.42x (triton)</title></circle>
+<text x="561.7" y="287.0" font-size="15.5" font-weight="600" fill="#1f2328">1.4x</text>
+<text x="471" y="321.0" font-size="16" fill="#1f2328" text-anchor="end">gdn.bf16.decode.qwen3.8-flash-next</text>
+<line x1="485.0" x2="543.1" y1="317.0" y2="317.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="502.6" cy="317.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gdn.bf16.decode.qwen3.8-flash-next c1-m320: 1.1x (triton)</title></circle>
+<circle cx="543.1" cy="317.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gdn.bf16.decode.qwen3.8-flash-next c1-m4: 1.37x (triton)</title></circle>
+<text x="555.1" y="321.0" font-size="15.5" font-weight="600" fill="#1f2328">1.4x</text>
+<text x="471" y="355.0" font-size="16" fill="#1f2328" text-anchor="end">gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash</text>
+<line x1="485.0" x2="523.2" y1="351.0" y2="351.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="492.2" cy="351.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash c1-b64-kv1: 1.04x (flydsl)</title></circle>
+<circle cx="495.8" cy="351.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash c1-b64-kv0: 1.06x (flydsl)</title></circle>
+<circle cx="512.4" cy="351.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash c1-b8-kv0: 1.16x (flydsl)</title></circle>
+<circle cx="512.4" cy="351.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash c1-b8-kv1: 1.16x (flydsl)</title></circle>
+<circle cx="523.2" cy="351.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash c1-b1-kv0: 1.23x (flydsl)</title></circle>
+<circle cx="523.2" cy="351.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash c1-b1-kv1: 1.23x (flydsl)</title></circle>
+<text x="535.2" y="355.0" font-size="15.5" font-weight="600" fill="#1f2328">1.2x</text>
+<text x="471" y="389.0" font-size="16" fill="#1f2328" text-anchor="end">gemm.bf16.kimi-k3.1-pro</text>
+<line x1="485.0" x2="512.4" y1="385.0" y2="385.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="485.0" cy="385.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.bf16.kimi-k3.1-pro c18-m16384: 1.0x (asm)</title></circle>
+<circle cx="509.2" cy="385.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.bf16.kimi-k3.1-pro c10-m16384: 1.14x (hipblaslt)</title></circle>
+<circle cx="512.4" cy="385.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>gemm.bf16.kimi-k3.1-pro c13-m16384: 1.16x (hipblaslt)</title></circle>
+<text x="524.4" y="389.0" font-size="15.5" font-weight="600" fill="#1f2328">1.2x</text>
+<text x="471" y="423.0" font-size="16" fill="#1f2328" text-anchor="end">indexer.fp8.prefill.kimi-k3.1-pro</text>
+<line x1="485.0" x2="500.9" y1="419.0" y2="419.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="500.9" cy="419.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>indexer.fp8.prefill.kimi-k3.1-pro c1-m16384: 1.09x (flydsl)</title></circle>
+<text x="512.9" y="423.0" font-size="15.5" font-weight="600" fill="#1f2328">1.09x</text>
+<text x="471" y="457.0" font-size="16" fill="#1f2328" text-anchor="end">paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open</text>
+<line x1="485.0" x2="495.8" y1="453.0" y2="453.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="494.0" cy="453.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open c1-b224-kv0: 1.05x (triton)</title></circle>
+<circle cx="494.0" cy="453.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open c1-b224-kv1: 1.05x (triton)</title></circle>
+<circle cx="494.0" cy="453.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open c1-b288-kv0: 1.05x (triton)</title></circle>
+<circle cx="494.0" cy="453.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open c1-b288-kv1: 1.05x (triton)</title></circle>
+<circle cx="495.8" cy="453.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open c1-b464-kv0: 1.06x (triton)</title></circle>
+<circle cx="495.8" cy="453.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open c1-b464-kv1: 1.06x (triton)</title></circle>
+<text x="507.8" y="457.0" font-size="15.5" font-weight="600" fill="#1f2328">1.06x</text>
+<text x="471" y="491.0" font-size="16" fill="#1f2328" text-anchor="end">rmsnorm.bf16.deepseek-v4.1-flash</text>
+<line x1="485.0" x2="494.0" y1="487.0" y2="487.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="485.0" cy="487.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.deepseek-v4.1-flash c1-m6144: 1.0x (-)</title></circle>
+<circle cx="490.5" cy="487.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.deepseek-v4.1-flash c1-m1536: 1.03x (-)</title></circle>
+<circle cx="494.0" cy="487.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>rmsnorm.bf16.deepseek-v4.1-flash c1-m3072: 1.05x (-)</title></circle>
+<text x="506.0" y="491.0" font-size="15.5" font-weight="600" fill="#1f2328">1.05x</text>
+<text x="471" y="525.0" font-size="16" fill="#1f2328" text-anchor="end">moe-stage2.a4w4.minimax-m3.1-flash</text>
+<line x1="485.0" x2="492.2" y1="521.0" y2="521.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="486.8" cy="521.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.minimax-m3.1-flash c1-m16384: 1.01x (flydsl)</title></circle>
+<circle cx="490.5" cy="521.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.minimax-m3.1-flash c1-m256: 1.03x (flydsl)</title></circle>
+<circle cx="492.2" cy="521.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.minimax-m3.1-flash c1-m8: 1.04x (flydsl)</title></circle>
+<text x="504.2" y="525.0" font-size="15.5" font-weight="600" fill="#1f2328">1.04x</text>
+<text x="471" y="559.0" font-size="16" fill="#1f2328" text-anchor="end">add-rmsnorm.bf16.kimi-k3.1-pro</text>
+<line x1="485.0" x2="486.8" y1="555.0" y2="555.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="486.8" cy="555.0" r="7.5" fill="#f59b62" stroke="#c0631e" stroke-width="1.5"><title>add-rmsnorm.bf16.kimi-k3.1-pro c1-m1536: 1.01x (-)</title></circle>
+<text x="498.8" y="559.0" font-size="15.5" font-weight="600" fill="#1f2328">1.01x</text>
+<text x="471" y="593.0" font-size="16" fill="#1f2328" text-anchor="end">gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next</text>
+<line x1="485.0" x2="486.8" y1="589.0" y2="589.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="486.8" cy="589.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next c1-b1-kv0: 1.01x (flydsl)</title></circle>
+<circle cx="486.8" cy="589.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next c1-b1-kv1: 1.01x (flydsl)</title></circle>
+<text x="498.8" y="593.0" font-size="15.5" font-weight="600" fill="#1f2328">1.01x</text>
+<text x="471" y="627.0" font-size="16" fill="#1f2328" text-anchor="end">moe-stage2.a4w4.qwen3.8-flash-next</text>
+<line x1="485.0" x2="486.8" y1="623.0" y2="623.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="485.0" cy="623.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.qwen3.8-flash-next c1-m48: 1.0x (flydsl)</title></circle>
+<circle cx="485.0" cy="623.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.qwen3.8-flash-next c1-m16384: 1.0x (flydsl)</title></circle>
+<circle cx="486.8" cy="623.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage2.a4w4.qwen3.8-flash-next c1-m320: 1.01x (flydsl)</title></circle>
+<text x="498.8" y="627.0" font-size="15.5" font-weight="600" fill="#1f2328">1.01x</text>
+<text x="471" y="661.0" font-size="16" fill="#1f2328" text-anchor="end">topk.f32.prefill.deepseek-v4.1-flash</text>
+<line x1="485.0" x2="486.8" y1="657.0" y2="657.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="485.0" cy="657.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>topk.f32.prefill.deepseek-v4.1-flash c1-m1536: 1.0x (flydsl)</title></circle>
+<circle cx="485.0" cy="657.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>topk.f32.prefill.deepseek-v4.1-flash c1-m3072: 1.0x (flydsl)</title></circle>
+<circle cx="486.8" cy="657.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>topk.f32.prefill.deepseek-v4.1-flash c1-m16384: 1.01x (flydsl)</title></circle>
+<text x="498.8" y="661.0" font-size="15.5" font-weight="600" fill="#1f2328">1.01x</text>
+<text x="471" y="695.0" font-size="16" fill="#1f2328" text-anchor="end">moe-stage1.a4w4.qwen3.8-flash-next</text>
+<line x1="485.0" x2="485.0" y1="691.0" y2="691.0" stroke="#d0d4da" stroke-width="2"/>
+<circle cx="485.0" cy="691.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage1.a4w4.qwen3.8-flash-next c1-m4: 1.0x (flydsl)</title></circle>
+<circle cx="485.0" cy="691.0" r="7.5" fill="#6fa7ee" stroke="#2f6fbd" stroke-width="1.5"><title>moe-stage1.a4w4.qwen3.8-flash-next c1-m16384: 1.0x (flydsl)</title></circle>
+<text x="497.0" y="695.0" font-size="15.5" font-weight="600" fill="#1f2328">1.00x</text>
+<text x="698" y="759" font-size="15" fill="#6e7781" text-anchor="middle">speedup over production (log scale)</text></svg>

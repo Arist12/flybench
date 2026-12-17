@@ -24,34 +24,34 @@
     "worst_shape_noise": 0.02123
    },
    {
-    "aa": 0.99834,
-    "noise": 0.00616,
+    "aa": 0.98109,
+    "noise": 0.03178,
     "pairs": 1,
     "result": "pass",
     "task": "gated-rmsnorm.bf16.muse-spark-open",
     "timed": 4,
-    "worst_shape": "c1-m224",
-    "worst_shape_noise": 0.00616
+    "worst_shape": "c1-m464",
+    "worst_shape_noise": 0.03178
    },
    {
-    "aa": 0.99836,
-    "noise": 0.00548,
+    "aa": 1.00384,
+    "noise": 0.0135,
     "pairs": 1,
     "result": "pass",
     "task": "gdn.bf16.decode.qwen3.8-flash-next",
     "timed": 3,
-    "worst_shape": "c1-m48",
-    "worst_shape_noise": 0.00548
+    "worst_shape": "c1-m4",
+    "worst_shape_noise": 0.0135
    },
    {
-    "aa": 1.00289,
-    "noise": 0.00289,
+    "aa": 1.0011,
+    "noise": 0.0011,
     "pairs": 1,
     "result": "pass",
     "task": "gdn.bf16.prefill.qwen3.8-flash-next",
     "timed": 1,
     "worst_shape": "c1-m16384",
-    "worst_shape_noise": 0.00289
+    "worst_shape_noise": 0.0011
    },
    {
     "aa": 0.9961,
@@ -64,14 +64,14 @@
     "worst_shape_noise": 0.01498
    },
    {
-    "aa": 0.9957,
-    "noise": 0.03116,
+    "aa": 1.00511,
+    "noise": 0.03366,
     "pairs": 1,
     "result": "pass",
     "task": "gemm.bf16.kimi-k3.1-pro",
     "timed": 48,
-    "worst_shape": "c21-m64",
-    "worst_shape_noise": 0.03116
+    "worst_shape": "c21-m256",
+    "worst_shape_noise": 0.03366
    },
    {
     "aa": 1.00051,
@@ -94,24 +94,24 @@
     "worst_shape_noise": 0.04712
    },
    {
-    "aa": 1.01144,
-    "noise": 0.02928,
+    "aa": 0.9954,
+    "noise": 0.02298,
     "pairs": 1,
     "result": "pass",
     "task": "gemm.mxfp8.deepseek-v4.1-flash",
     "timed": 16,
-    "worst_shape": "c5-m3072",
-    "worst_shape_noise": 0.02928
+    "worst_shape": "c1-m3072",
+    "worst_shape_noise": 0.02298
    },
    {
-    "aa": 1.00695,
-    "noise": 0.02,
+    "aa": 0.98319,
+    "noise": 0.05893,
     "pairs": 1,
     "result": "pass",
     "task": "gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash",
     "timed": 6,
-    "worst_shape": "c1-b1-kv0",
-    "worst_shape_noise": 0.02
+    "worst_shape": "c1-b8-kv0",
+    "worst_shape_noise": 0.05893
    },
    {
     "aa": 0.99798,
@@ -124,14 +124,14 @@
     "worst_shape_noise": 0.00377
    },
    {
-    "aa": 0.9994,
-    "noise": 0.0039,
+    "aa": 1.00326,
+    "noise": 0.00491,
     "pairs": 1,
     "result": "pass",
     "task": "gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next",
     "timed": 4,
-    "worst_shape": "c1-b12-kv0",
-    "worst_shape_noise": 0.0039
+    "worst_shape": "c1-b1-kv0",
+    "worst_shape_noise": 0.00491
    },
    {
     "aa": 1.00044,
@@ -174,34 +174,34 @@
     "worst_shape_noise": 0.0709
    },
    {
-    "aa": 0.99955,
-    "noise": 0.01401,
+    "aa": 1.00097,
+    "noise": 0.00656,
     "pairs": 1,
     "result": "pass",
     "task": "indexer.bf16.prefill.qwen3.8-flash-next",
     "timed": 4,
-    "worst_shape": "c1-m16384",
-    "worst_shape_noise": 0.01401
+    "worst_shape": "c1-m48",
+    "worst_shape_noise": 0.00656
    },
    {
-    "aa": 1.00576,
-    "noise": 0.02041,
+    "aa": 1.00025,
+    "noise": 0.00511,
     "pairs": 1,
     "result": "pass",
     "task": "indexer.fp8.prefill.kimi-k3.1-pro",
     "timed": 4,
-    "worst_shape": "c1-m256",
-    "worst_shape_noise": 0.02041
+    "worst_shape": "c1-m16384",
+    "worst_shape_noise": 0.00511
    },
    {
-    "aa": 1.00182,
-    "noise": 0.00596,
+    "aa": 0.99304,
+    "noise": 0.01408,
     "pairs": 1,
     "result": "pass",
     "task": "mhc.bf16.prefill.deepseek-v4.1-flash",
     "timed": 4,
     "worst_shape": "c1-m1536",
-    "worst_shape_noise": 0.00596
+    "worst_shape_noise": 0.01408
    },
    {
     "aa": 1.01774,
@@ -304,14 +304,14 @@
     "worst_shape_noise": 0.00812
    },
    {
-    "aa": 0.99755,
-    "noise": 0.00749,
+    "aa": 0.99699,
+    "noise": 0.00936,
     "pairs": 1,
     "result": "pass",
     "task": "paged-attn-norm-gate.bf16-fp8.decode.muse-spark-open",
     "timed": 6,
-    "worst_shape": "c1-b464-kv1",
-    "worst_shape_noise": 0.00749
+    "worst_shape": "c1-b288-kv0",
+    "worst_shape_noise": 0.00936
    },
    {
     "aa": 1.01447,
@@ -344,14 +344,14 @@
     "worst_shape_noise": 0.00244
    },
    {
-    "aa": 1.00077,
-    "noise": 0.00111,
+    "aa": 0.99826,
+    "noise": 0.0038,
     "pairs": 1,
     "result": "pass",
     "task": "topk.f32.prefill.deepseek-v4.1-flash",
     "timed": 4,
-    "worst_shape": "c1-m16384",
-    "worst_shape_noise": 0.00111
+    "worst_shape": "c1-m1536",
+    "worst_shape_noise": 0.0038
    },
    {
     "aa": 0.98175,
@@ -380,8 +380,8 @@
    "title": "Retired in 0.2.0 P0"
   },
   {
-   "title": "Not in 0.2.0 (0.1.0 families)",
-   "text": "0.2.0 ships the five-family catalog (owner decision 80). The 34 tasks of the other four 0.1.0 families are out of `tasks/`: their directories are under `legacy/0.1.0/tasks/` and the 0.1.0 release reproduces from its tag.\n\n- GLM-5.3 (12): `add-rmsnorm.bf16.glm-5.3`, `gemm.bf16.glm-5.3`, `gemm.fp8-b128.glm-5.3`, `indexer.fp8.prefill.glm-5.3`, `mla-sparse.fp8.decode.glm-5.3`, `mla-sparse.fp8.prefill.glm-5.3`, `moe-gemm2.a4w4.glm-5.3`, `moe-stage1.a4w4.glm-5.3`, `moe-stage2.a4w4.glm-5.3`, `rmsnorm.bf16.glm-5.3`, `topk.f32.decode.glm-5.3`, `topk.f32.prefill.glm-5.3`\n- GLM-5.3-Flash (9): `gated-rmsnorm.bf16.glm-5.3-flash`, `gemm.bf16.glm-5.3-flash`, `gemm.fp8-b128.glm-5.3-flash`, `indexer.fp8.prefill.glm-5.3-flash`, `kda.bf16.decode.glm-5.3-flash`, `mla-sparse.fp8.decode.glm-5.3-flash`, `mla-sparse.fp8.prefill.glm-5.3-flash`, `rmsnorm.bf16.glm-5.3-flash`, `topk-kpool.f32.glm-5.3-flash`\n- Hy4-flash (8): `bmm.bf16.hy4-flash`, `gemm.bf16.hy4-flash`, `indexer.bf16.decode.hy4-flash`, `mla-sparse.bf16.decode.hy4-flash`, `mla-sparse.bf16.prefill.hy4-flash`, `moe.a16w16.hy4-flash`, `rmsnorm.bf16.hy4-flash`, `topk.f32.hy4-flash`\n- MiMo-V2.6-Flash (5): `add-rmsnorm.bf16.mimo-v2.6-flash`, `gemm.bf16.mimo-v2.6-flash`, `gemm.fp8-b128.mimo-v2.6-flash`, `moe.a8w4.mimo-v2.6-flash`, `rmsnorm-fp8group.bf16.mimo-v2.6-flash`"
+   "text": "0.2.0 ships the five-family catalog (owner decision 80). The 34 tasks of the other four 0.1.0 families are out of `tasks/`: their directories are under `legacy/0.1.0/tasks/` and the 0.1.0 release reproduces from its tag.\n\n- GLM-5.3 (12): `add-rmsnorm.bf16.glm-5.3`, `gemm.bf16.glm-5.3`, `gemm.fp8-b128.glm-5.3`, `indexer.fp8.prefill.glm-5.3`, `mla-sparse.fp8.decode.glm-5.3`, `mla-sparse.fp8.prefill.glm-5.3`, `moe-gemm2.a4w4.glm-5.3`, `moe-stage1.a4w4.glm-5.3`, `moe-stage2.a4w4.glm-5.3`, `rmsnorm.bf16.glm-5.3`, `topk.f32.decode.glm-5.3`, `topk.f32.prefill.glm-5.3`\n- GLM-5.3-Flash (9): `gated-rmsnorm.bf16.glm-5.3-flash`, `gemm.bf16.glm-5.3-flash`, `gemm.fp8-b128.glm-5.3-flash`, `indexer.fp8.prefill.glm-5.3-flash`, `kda.bf16.decode.glm-5.3-flash`, `mla-sparse.fp8.decode.glm-5.3-flash`, `mla-sparse.fp8.prefill.glm-5.3-flash`, `rmsnorm.bf16.glm-5.3-flash`, `topk-kpool.f32.glm-5.3-flash`\n- Hy4-flash (8): `bmm.bf16.hy4-flash`, `gemm.bf16.hy4-flash`, `indexer.bf16.decode.hy4-flash`, `mla-sparse.bf16.decode.hy4-flash`, `mla-sparse.bf16.prefill.hy4-flash`, `moe.a16w16.hy4-flash`, `rmsnorm.bf16.hy4-flash`, `topk.f32.hy4-flash`\n- MiMo-V2.6-Flash (5): `add-rmsnorm.bf16.mimo-v2.6-flash`, `gemm.bf16.mimo-v2.6-flash`, `gemm.fp8-b128.mimo-v2.6-flash`, `moe.a8w4.mimo-v2.6-flash`, `rmsnorm-fp8group.bf16.mimo-v2.6-flash`",
+   "title": "Not in 0.2.0 (0.1.0 families)"
   }
  ],
  "probes": {}

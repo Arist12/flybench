@@ -83,7 +83,13 @@ Every task with its shapes and bars: [task catalog](docs/CATALOG.md).
 - Adoption-task bars still run in the 0.1.0 deployment environments (the base image is the 0.1.0 base), not rebuilt at
   the engine and aiter commits recorded in the served configurations; a later release rebuilds them.
 - No concurrency gate yet: a submission is checked and timed one call at a time. The gate (three streams, two graphs,
-  pool reuse) is 0.2.1.
+  pool reuse) is not in this hotfix (0.2.1 is the D4 bar re-pick and the freeze-time starting-code check; the gate
+  moves to 0.2.2).
+- Bars are re-picked where production's dispatch is slower than the starting code at its default launch (38 shapes
+  in 10 tasks, plus 4 launch bars in 2 tasks, 0.2.1); `flybench freeze` refuses and `flybench check` reports a
+  validation run or task whose unchanged starting code already beats the bars production sets (its own kernels and
+  its own launch of the task's FlyDSL kernel) beyond the published noise (RULES D4).
+- Other-backend shapes inside direct tasks are a known limit addressed in 0.2.2.
 - Some shapes keep the starting code as their bar: where production's kernel cannot run in this image, where its launch
   at the pin cannot be determined, or where it fails the tolerance at 1e-1. The reason is on the task page.
 

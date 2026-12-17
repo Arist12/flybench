@@ -3,10 +3,10 @@
  "shapes": {
   "c1-m16384": {
    "bar": {
-    "kernel": "_tilelang_qsa_mqa_prefill_relative_kernel",
-    "library": "tilelang",
-    "set_by": "production kernel",
-    "side": "external"
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_sglang_tilelang_qsa_prefill",
@@ -23,11 +23,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 898.208,
-    "production_us": 1775.4365,
-    "run": "clean-release calibration"
+    "flydsl_us": 909.504,
+    "production_us": 1847.2455,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -57,10 +57,10 @@
   },
   "c1-m320": {
    "bar": {
-    "kernel": "_tilelang_qsa_mqa_prefill_relative_kernel",
-    "library": "tilelang",
-    "set_by": "production kernel",
-    "side": "external"
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_sglang_tilelang_qsa_prefill",
@@ -77,11 +77,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 35.0273,
-    "production_us": 63.0824,
-    "run": "clean-release calibration"
+    "flydsl_us": 35.7468,
+    "production_us": 61.4227,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -111,10 +111,10 @@
   },
   "c1-m4": {
    "bar": {
-    "kernel": "_tilelang_qsa_mqa_prefill_relative_kernel",
-    "library": "tilelang",
-    "set_by": "production kernel",
-    "side": "external"
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_sglang_tilelang_qsa_prefill",
@@ -131,11 +131,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 9.0631,
-    "production_us": 45.5119,
-    "run": "clean-release calibration"
+    "flydsl_us": 9.2299,
+    "production_us": 43.7293,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -165,10 +165,10 @@
   },
   "c1-m48": {
    "bar": {
-    "kernel": "_tilelang_qsa_mqa_prefill_relative_kernel",
-    "library": "tilelang",
-    "set_by": "production kernel",
-    "side": "external"
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_sglang_tilelang_qsa_prefill",
@@ -185,11 +185,11 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "starter",
    "opportunity": {
-    "flydsl_us": 10.9728,
-    "production_us": 48.916,
-    "run": "clean-release calibration"
+    "flydsl_us": 11.3292,
+    "production_us": 46.7831,
+    "run": "0.2.0 P0 calibration"
    },
    "production": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",

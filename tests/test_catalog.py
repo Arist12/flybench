@@ -97,6 +97,34 @@ def test_an_adoption_brief_names_production_as_the_bar_where_production_sets_it(
     assert "a win is an adoption" not in brief.summary_md(task)
 
 
+def test_a_brief_says_the_starting_code_is_faster_where_it_runs_below_production_s_bar(tmp_path):
+    """F341: the brief said 'the starting code is 0.21-0.58x slower' where the starting code's time was 0.21-0.58x
+    the bar's (faster); the wording must follow the ratio's direction."""
+    task = write_task(tmp_path, task_json(starter_origin="upstream"),
+                      bars={"v0": _external_bar("tilelang"), "v1": _external_bar("tilelang")})
+    _brief_times(task, {"v0": {"bar_us": 43.7293, "starter_us": 9.2299},
+                        "v1": {"bar_us": 46.7831, "starter_us": 11.3292}})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (upstream):"))
+    assert "the starting code is 0.21-0.24x the bar's time (faster)" in line
+    assert "slower" not in line
+
+
+def test_a_brief_does_not_call_a_rounded_1_00x_slower_or_faster(tmp_path):
+    """The direction is read from the two decimals the phrase prints: 1.001 must not print '1.00x slower' and 0.999
+    must not print '1.00x ... (faster)'."""
+    task = write_task(tmp_path, task_json(starter_origin="upstream"),
+                      bars={"v0": _external_bar("tilelang"), "v1": _external_bar("tilelang")})
+    _brief_times(task, {"v0": {"bar_us": 100.0, "starter_us": 100.1},
+                        "v1": {"bar_us": 100.0, "starter_us": 100.3}})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (upstream):"))
+    assert "the starting code's time is 1.00x the bar's" in line
+    assert "slower" not in line and "faster" not in line
+    _brief_times(task, {"v0": {"bar_us": 100.3, "starter_us": 100.0},
+                        "v1": {"bar_us": 100.1, "starter_us": 100.0}})
+    line = next(item for item in brief.task_md(task).splitlines() if item.startswith("Starting code (upstream):"))
+    assert "the starting code's time is 1.00x the bar's" in line and "faster" not in line
+
+
 def test_an_adoption_brief_keeps_a_win_is_an_adoption_where_the_starter_sets_the_bar(tmp_path):
     task = write_task(tmp_path, task_json(starter_origin="adoption"),
                       bars={"v0": STARTER_BAR, "v1": STARTER_BAR})

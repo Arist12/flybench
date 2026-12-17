@@ -1,76 +1,455 @@
 {
- "schema": "flybench.task/1",
- "id": "indexer.fp8.prefill.kimi-k3.1-pro",
- "title": "Sparse-attention indexer logits (fp8 MQA logits)",
- "family": "attention",
- "starter_origin": "upstream",
- "models": [
-  "Kimi-K3.1-Pro"
- ],
- "entry": {
-  "module": "kernels.aiter.fp8_mqa_logits_kernels",
-  "symbols": [
-   "flydsl_fp8_mqa_logits"
-  ],
-  "call": "direct"
- },
- "editable": [
-  "kernels/aiter/fp8_mqa_logits_kernels.py",
-  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
- ],
- "subtree": [
-  "kernels/aiter/"
- ],
- "source_files": [
-  "kernels/aiter/fp8_mqa_logits_kernels.py",
-  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
- ],
- "stock_patches": [
-  {
-   "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
-  }
- ],
- "requires": {},
- "tests": {
-  "visible": [
-   "tests/flybench/test_aiter_indexer_logits_fp8.py"
-  ],
-  "expect": {
-   "passed": 8,
-   "skipped": 0
-  },
-  "own": {
-   "file": "visible_test.py"
-  }
+ "attribution": {
+  "allowed_foreign": []
  },
  "dtypes": [
   "fp8"
  ],
- "tolerance": {
-  "metric": "task",
-  "values": {
-   "fp8": 0.01
-  },
-  "level": 0.01,
-  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1; clean-release level 0.01 (D11 ladder)",
-  "family": "other",
-  "base": 0.01,
-  "ladder": [
-   0.01,
-   0.02,
-   0.05,
-   0.1
+ "editable": [
+  "kernels/aiter/fp8_mqa_logits_kernels.py",
+  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
+ ],
+ "entry": {
+  "call": "direct",
+  "module": "kernels.aiter.fp8_mqa_logits_kernels",
+  "symbols": [
+   "flydsl_fp8_mqa_logits"
   ]
  },
  "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
+ "family": "attention",
+ "id": "indexer.fp8.prefill.kimi-k3.1-pro",
+ "models": [
+  "Kimi-K3.1-Pro"
+ ],
+ "requires": {},
+ "schema": "flybench.task/1",
  "shapes": {
+  "dispatch": {
+   "c1-m1536": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_fp8_mqa_logits",
+    "launch": {
+     "variant": "mfma32x32x64_bkv128_r2_w4_lds3"
+    },
+    "library": "flydsl",
+    "row": {
+     "backend": "flydsl",
+     "file": "glm5_tuned_mqa_logits.csv",
+     "key": [
+      1536,
+      181515,
+      32,
+      128
+     ],
+     "level": "tuned seq_len=1024 seq_len_kv=60000",
+     "variant": "mfma32x32x64_bkv128_r2_w4_lds3"
+    },
+    "table": "glm5_tuned_mqa_logits.csv"
+   },
+   "c1-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_fp8_mqa_logits",
+    "launch": {
+     "variant": "mfma32x32x64_bkv128_r2_w4_lds2"
+    },
+    "library": "flydsl",
+    "row": {
+     "backend": "flydsl",
+     "file": "glm5_tuned_mqa_logits.csv",
+     "key": [
+      16384,
+      181515,
+      32,
+      128
+     ],
+     "level": "tuned seq_len=2048 seq_len_kv=60000",
+     "variant": "mfma32x32x64_bkv128_r2_w4_lds2"
+    },
+    "table": "glm5_tuned_mqa_logits.csv"
+   },
+   "c1-m256": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_fp8_mqa_logits",
+    "launch": {
+     "variant": "mfma32x32x64_bkv64_r2_w4_lds3"
+    },
+    "library": "flydsl",
+    "row": {
+     "backend": "flydsl",
+     "file": "glm5_tuned_mqa_logits.csv",
+     "key": [
+      256,
+      181515,
+      32,
+      128
+     ],
+     "level": "tuned seq_len=256 seq_len_kv=60000",
+     "variant": "mfma32x32x64_bkv64_r2_w4_lds3"
+    },
+    "table": "glm5_tuned_mqa_logits.csv"
+   },
+   "c1-m64": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_fp8_mqa_logits",
+    "launch": {
+     "variant": "mfma32x32x64_bkv64_r2_w4_lds3"
+    },
+    "library": "flydsl",
+    "row": {
+     "backend": "flydsl",
+     "file": "glm5_tuned_mqa_logits.csv",
+     "key": [
+      64,
+      181515,
+      32,
+      128
+     ],
+     "level": "tuned seq_len=256 seq_len_kv=60000",
+     "variant": "mfma32x32x64_bkv64_r2_w4_lds3"
+    },
+    "table": "glm5_tuned_mqa_logits.csv"
+   }
+  },
+  "excluded": {},
+  "phase": {
+   "c1-m1536": "prefill",
+   "c1-m16384": "prefill",
+   "c1-m256": "prefill",
+   "c1-m64": "prefill"
+  },
+  "provenance": {
+   "c1-m1536": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "engine": "vLLM",
+     "model": "Kimi-K3.1-Pro",
+     "phase": "prefill",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "engine": "vLLM",
+     "model": "Kimi-K3.1-Pro",
+     "phase": "prefill",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c1-m256": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "engine": "vLLM",
+     "model": "Kimi-K3.1-Pro",
+     "phase": "prefill",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ],
+   "c1-m64": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
+     "engine": "vLLM",
+     "model": "Kimi-K3.1-Pro",
+     "phase": "prefill",
+     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
+    }
+   ]
+  },
+  "served": {
+   "c1-m1536": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-pd-tp8ep8-to-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-vllm-agentic-dspark PD (run 47059382670, chosen)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-agg-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-vllm-agentic (single-node aggregate, image kimi-k31-020490a)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp8ep1-dcp1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic DCP1 c1/c4 (image dev-kimi-k31-pro-mi35x)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp8ep1-dcp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic DCP8 c8-c56",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-disagg-tp8ep1-dcp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic PD 1P1D c128/c144",
+     "tp": 8
+    }
+   ],
+   "c1-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-pd-tp8ep8-to-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-vllm-agentic-dspark PD (run 47059382670, chosen)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-agg-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-vllm-agentic (single-node aggregate, image kimi-k31-020490a)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp8ep1-dcp1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic DCP1 c1/c4 (image dev-kimi-k31-pro-mi35x)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp8ep1-dcp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic DCP8 c8-c56",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-disagg-tp8ep1-dcp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic PD 1P1D c128/c144",
+     "tp": 8
+    }
+   ],
+   "c1-m256": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-pd-tp8ep8-to-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-vllm-agentic-dspark PD (run 47059382670, chosen)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-agg-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-vllm-agentic (single-node aggregate, image kimi-k31-020490a)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp8ep1-dcp1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic DCP1 c1/c4 (image dev-kimi-k31-pro-mi35x)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp8ep1-dcp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic DCP8 c8-c56",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-disagg-tp8ep1-dcp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic PD 1P1D c128/c144",
+     "tp": 8
+    }
+   ],
+   "c1-m64": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-pd-tp8ep8-to-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-vllm-agentic-dspark PD (run 47059382670, chosen)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-agg-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-vllm-agentic (single-node aggregate, image kimi-k31-020490a)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp8ep1-dcp1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic DCP1 c1/c4 (image dev-kimi-k31-pro-mi35x)",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp8ep1-dcp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic DCP8 c8-c56",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-disagg-tp8ep1-dcp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "kimik3.1-fp4-mi355x-sglang-agentic PD 1P1D c128/c144",
+     "tp": 8
+    }
+   ]
+  },
+  "timed": [
+   "c1-m64",
+   "c1-m256",
+   "c1-m1536",
+   "c1-m16384"
+  ],
   "visible": [
    {
-    "id": "c1-m64",
     "C": 2,
     "H32": 1,
     "M": 64,
@@ -78,10 +457,10 @@
     "P": 1,
     "T": 16384,
     "W": 1,
-    "dtype": "fp8"
+    "dtype": "fp8",
+    "id": "c1-m64"
    },
    {
-    "id": "c1-m256",
     "C": 2,
     "H32": 1,
     "M": 256,
@@ -89,10 +468,10 @@
     "P": 1,
     "T": 16384,
     "W": 1,
-    "dtype": "fp8"
+    "dtype": "fp8",
+    "id": "c1-m256"
    },
    {
-    "id": "c1-m1536",
     "C": 2,
     "H32": 1,
     "M": 1536,
@@ -100,10 +479,10 @@
     "P": 1,
     "T": 16384,
     "W": 1,
-    "dtype": "fp8"
+    "dtype": "fp8",
+    "id": "c1-m1536"
    },
    {
-    "id": "c1-m16384",
     "C": 2,
     "H32": 1,
     "M": 16384,
@@ -111,62 +490,65 @@
     "P": 1,
     "T": 16384,
     "W": 1,
-    "dtype": "fp8"
+    "dtype": "fp8",
+    "id": "c1-m16384"
    }
-  ],
-  "timed": [
-   "c1-m64",
-   "c1-m256",
-   "c1-m1536",
-   "c1-m16384"
-  ],
-  "phase": {
-   "c1-m64": "prefill",
-   "c1-m256": "prefill",
-   "c1-m1536": "prefill",
-   "c1-m16384": "prefill"
+  ]
+ },
+ "source_files": [
+  "kernels/aiter/fp8_mqa_logits_kernels.py",
+  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
+ ],
+ "starter": {
+  "commit": "7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd",
+  "origin": "upstream",
+  "path": "kernels/aiter/fp8_mqa_logits_kernels.py, kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py",
+  "production_reach": {
+   "c1-m1536": "production",
+   "c1-m16384": "production",
+   "c1-m256": "production",
+   "c1-m64": "production"
   },
-  "provenance": {
-   "c1-m64": [
-    {
-     "model": "Kimi-K3.1-Pro",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
-    }
-   ],
-   "c1-m256": [
-    {
-     "model": "Kimi-K3.1-Pro",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
-    }
-   ],
-   "c1-m1536": [
-    {
-     "model": "Kimi-K3.1-Pro",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
-    }
-   ],
-   "c1-m16384": [
-    {
-     "model": "Kimi-K3.1-Pro",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-to-tp8ep1-dspark-w5",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX | kimik3.1-fp4-mi355x-vllm-agentic (prefill 2P TP8 EP8 DCP8 + decode 3D TP8 EP1 DCP8) | run 47059382670 commit 278c367a1d2025552f89ca58f17b03b088da4f5b (2026-12-04) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47059382670/attempts/2 | image vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 | engine vLLM 0.0.0+g278c367a1d20 | recipe inferencex-e2e/benchmarks/multi_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4/agentx/disagg-variants.yaml | launch --max-model-len 1048576 --max-num-batched-tokens 16384 --kv-cache-dtype fp8 --speculative-config DSpark num_speculative_tokens=4 (7 at c8); block verification | InferenceX snapshot 2026-12-07T20:08Z (SemiAnalysisAI/InferenceX @ 4c3062beeaf6bf00536a03a52d49f9a1a0271920)"
-    }
-   ]
+  "repo": "ROCm/aiter",
+  "win": "direct-upstream-diff"
+ },
+ "starter_origin": "upstream",
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  }
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "tests": {
+  "expect": {
+   "passed": 8,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  },
+  "visible": [
+   "tests/flybench/test_aiter_indexer_logits_fp8.py"
+  ]
+ },
+ "title": "Sparse-attention indexer logits (fp8 MQA logits)",
+ "tolerance": {
+  "base": 0.01,
+  "family": "other",
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "level": 0.01,
+  "metric": "task",
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1; clean-release level 0.01 (D11 ladder)",
+  "values": {
+   "fp8": 0.01
   }
  }
 }

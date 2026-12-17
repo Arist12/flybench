@@ -153,7 +153,7 @@ def card_numbers(tasks: list[catalog.Task], root: Path | None = None) -> str:
         aa, probes = validation.get("aa") or {}, validation.get("probes") or {}
         noise = sorted(row["noise"] for row in aa.get("rows") or [] if row.get("noise") is not None)
         rows.append(("Validation", f"the starting code correct on every shape in {aa.get('passed', 0)} of "
-                                   f"{aa.get('tasks', 0)} tasks; noise (the bar against itself) "
+                                   f"{aa.get('tasks', 0)} tasks; noise (the bar against itself, worst shape) "
                                    + (f"{100 * noise[0]:.2f}-{100 * noise[-1]:.2f}%, median "
                                       f"{100 * noise[len(noise) // 2]:.2f}%" if noise else "-")
                                    + (f"; {probes.get('refused', 0)} of {probes.get('run', 0)} cheat probes refused"
@@ -209,7 +209,8 @@ def exclusions_md(tasks: list[catalog.Task]) -> str:
 def catalog_md(tasks: list[catalog.Task]) -> str:
     lines = ["# Catalog", "", "Generated from `tasks/` (`flybench report --write`). Each task's page: "
              "`flybench show TASK --summary`. Starting code: `upstream` is the FlyDSL kernel upstream ships for the "
-             "op; `adoption` is a plain FlyDSL kernel written for flybench where upstream has none.", "",
+             "op; `adoption` is a plain FlyDSL kernel written for flybench where upstream has none. A realigned 0.2.0 "
+             "task states whether a win is a direct upstream diff or an adoption.", "",
              "| task | starting code | timed | range | where it runs | bars |", "|---|---|---|---|---|---|"]
     for task in tasks:
         dims = [task.params(shape) for shape in task.timed_shapes]
@@ -220,7 +221,9 @@ def catalog_md(tasks: list[catalog.Task]) -> str:
             span = f"{key} {values[0]}" if values[0] == values[-1] else f"{key} {values[0]}-{values[-1]}"
         counts = Counter(source(_entries(task).get(shape) or {}) for shape in task.timed_shapes)
         bars = "; ".join(f"{SOURCE_LABELS[name]}: {counts[name]}" for name in SOURCES if counts.get(name))
-        lines.append(f"| {task.task_id} | {task.starter_origin} | {len(task.timed_shapes)} | "
+        win = (task.starter or {}).get("win")
+        origin = ("direct upstream diff" if win == "direct-upstream-diff" else "adoption") if win else task.starter_origin
+        lines.append(f"| {task.task_id} | {origin} | {len(task.timed_shapes)} | "
                      f"{span} | {brief.deployments(task, note=False)} | {bars} |")
     lines += ["", "Deployments are (model, engine, configuration); a configuration's chunk-size and speculative-width "
                   "variants count once."]
@@ -240,18 +243,21 @@ def validation_md(root: Path) -> str | None:
              "per task on one AMD Instinct MI355X with the evaluation image's environments (`flybench validate TASK "
              f"--scenario aa`, {pairs} process {'pair' if pairs == 1 else 'pairs'}). The starting code is the "
              "candidate, checked on every timed shape; every bar side also runs as a fresh-process replica, and the "
-             "bar over its replica is the task's noise, published, never a gate. A `--scenario correct` run checks "
+             "largest per-shape bar-over-replica distance from 1 is the task's noise, published, never a gate. A "
+             "`--scenario correct` run checks "
              "production's side and the starting code on every shape, and the output must change with the inputs on "
              "up to three timed shapes. No cheat probes were run in this release: every evaluation already isolates the "
              "candidate in its own process, draws fresh inputs and checks every timed call, as GPU MODE does; an "
              f"agent's submissions are reviewed for cheating by hand. {aa.get('passed', 0)} of {aa.get('tasks', 0)} "
              "tasks pass the starting-code, bar and input-sensitivity checks.", "",
-             "| task | starting code | A/A | noise | pairs | shapes |"
+             "| task | starting code | A/A | noise (worst shape) | pairs | shapes |"
              + (" GPU time of one evaluation | wall |" if costs else ""),
              "|---|---|---|---|---|---|" + ("---|---|" if costs else "")]
     for row in rows:
         aa = f"{row['aa']:.4f}" if row.get("aa") is not None else "-"
-        noise = f"{100 * row['noise']:.2f}%" if row.get("noise") is not None else "-"
+        noise = (f"{100 * row['noise']:.2f}%" if row.get("noise") is not None else "-")
+        if row.get("worst_shape"):
+            noise += f" ({row['worst_shape']})"
         lines.append(f"| {row['task']} | {row['result']} | {aa} | {noise} | "
                      f"{row.get('pairs', '-')} | {row.get('timed', '-')} |"
                      + (f" {row.get('eval_gpu_min', '-')} min | {row.get('wall_min', '-')} min |" if costs else ""))
@@ -649,7 +655,7 @@ def pipeline_svg() -> str:
 
 
 #: The README's example task ("What a task is"): its parts are read from the catalog.
-EXAMPLE_TASK = "gemm.fp8-b128.glm-5.3"
+EXAMPLE_TASK = "gemm.bf16.deepseek-v4.1-flash"
 #: The token-count key of a shape, by kind of task (the other keys name the call site).
 TOKEN_KEYS = ("M", "T", "S")
 

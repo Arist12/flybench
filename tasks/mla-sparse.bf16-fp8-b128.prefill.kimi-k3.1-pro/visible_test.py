@@ -1,8 +1,8 @@
 """Visible semantics test for the fp8_ds_mla sparse MLA prefill task (FlyDSL tree; no aiter needed).
 
 Kimi-K3.1-Pro geometries: per-row top-k lists over a pool of 656-byte records, -1 padding, 12 and 16 heads; no
-LSE, against an fp64 reference. The scored evaluation adds drawn shapes, seeds, distributions and
-production-size pools.
+LSE, against an fp64 reference, at the task's tolerance (task.json: fp8 allclose, atol = rtol = 1e-1). The scored
+evaluation adds drawn shapes, seeds, distributions and production-size pools.
 """
 
 import pytest
@@ -12,6 +12,9 @@ from kernels.attention.mla_sparse_b128_prefill import mla_sparse_b128_prefill
 
 CASES = [(300, 12, 2048, 2048, 200000), (64, 16, 2048, 100, 100000), (77, 12, 2048, 37, 50000)]
 SCALE = 192 ** -0.5
+#: The task's tolerance (task.json: fp8 allclose, atol = rtol = 1e-1; D11's mixed-mla family value), the same
+#: bound the scored gate applies: a candidate inside the gate must pass the self-test.
+TOLERANCE = 0.1
 
 
 def _records(S):
@@ -47,4 +50,4 @@ def test_mla_sparse_b128_prefill_matches_attention(M, H, K, N, S):
         k = _keys(rec[indices[t][indices[t] >= 0].long()])
         logits = (q[t].double() @ k.T) * SCALE
         want = torch.softmax(logits, -1) @ k[:, :512]
-        assert ((out[t].double() - want).abs() <= 2 ** -8 + 2 ** -6 * want.abs()).all()
+        assert ((out[t].double() - want).abs() <= TOLERANCE + TOLERANCE * want.abs()).all()

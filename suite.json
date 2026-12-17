@@ -1,7 +1,7 @@
 {
  "schema": "flybench.suite/1",
  "name": "flybench",
- "version": "0.1.0",
+ "version": "0.2.0",
  "flydsl": {
   "version": "0.5.5",
   "commit": "f9b9d2e9b5815496081c40c26cf87709c05f1018",
@@ -13,11 +13,22 @@
  },
  "image": {
   "base": "ghcr.io/arist12/flybench-base@sha256:85a19edca80e9eeaeb9cc989b1465261f0519eb75dc1362ab1e6c42760b2ba83",
-  "evaluation": "ghcr.io/arist12/flybench-release:0.1.0"
+  "evaluation": "ghcr.io/arist12/flybench-release@sha256:1176d17c3583c850e2fc4269fa80be1630b5c4b065bcadbedce2796e6d96db90",
+  "tree": "the repository at tag v0.2.0, mounted at /opt/flybench/src"
  },
  "protocol": {
   "timing": {
    "pairs": 1
   }
+ },
+ "realignment": {
+  "version": "0.2.0",
+  "models": [
+   "DeepSeek-V4.1-Flash",
+   "Kimi-K3.1-Pro",
+   "MiniMax-M3.1-Flash",
+   "Qwen3.8-Flash-Next",
+   "Muse Spark Open"
+  ]
  }
 }

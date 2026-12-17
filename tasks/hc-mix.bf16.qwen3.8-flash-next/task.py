@@ -1,5 +1,5 @@
 """FlyDSL bench task: the mix on normalized streams of the Qwen gated-residual hyper-connections (HyperConnections, gated
-variant), bf16, prefill (Qwen3.8-Flash-Next, Qwen4-35B-A3B).
+variant), bf16, decode (Qwen3.8-Flash-Next, Qwen4-35B-A3B).
 
 The hidden state carries four residual streams r[s] (s = 0..3, width HS, flattened [M, K], K = 4 HS, stream outer).
 At a sub-layer boundary production combines the pending block output y into the streams and mixes them into the next
@@ -28,7 +28,7 @@ import torch
 REF = torch.float64
 
 OP = "mix"
-SCENARIO = "prefill"
+SCENARIO = "decode"
 HC = 4
 EPS = 1e-6
 #: (inject logits at the combine, combine, norm inside the op, mix, the mix emits inject logits) per op.

@@ -3,71 +3,103 @@
  "shapes": {
   "c1-chunk16384-pf0": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)",
     "library": "triton",
-    "kernel": "SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)"
+    "set_by": "production kernel",
+    "side": "external"
    },
    "external": {
     "callable": "external_sglang_triton_qsa_prefill",
-    "library": "triton",
     "environment": {
-     "name": "sglang-08e2fbd5-qsa",
-     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658"
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
     },
+    "library": "triton",
     "production": {
-     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1)",
      "call": "sparse_gqa_fwd_interface_triton / pack_qsa_prefill_kv + sparse_gqa_fwd_interface_triton_ck",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1)",
      "site": "QwenSparseAttnBackend.forward_extend -> qsa.sparse_attn"
     }
    },
    "launch": null,
+   "launch_from": null,
    "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "evidence": "coverage task gqa-sparse.bf16-fp8.prefill.qwen3.8-flash-next: callable external_sglang_triton_qsa_prefill / kernel 'SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)'; the deployment and kernel do not depend on M (no tuned table)",
-    "kernel": "SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)",
+    "kernel": "_sparse_gqa_prefill",
+    "launch": {},
     "level": "code",
+    "library": "triton",
+    "repository": "aiter",
+    "row": {
+     "level": "code"
+    },
     "table": "code"
    },
    "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "QwenSparseAttnBackend.forward_extend -> qsa.sparse_attn.sparse_gqa_fwd_interface_triton / pack_qsa_prefill_kv + sparse_gqa_fwd_interface_triton_ck",
-    "kernel": "SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)",
-    "library": "triton"
-   },
-   "launch_from": null
+    "kernel": "_sparse_gqa_prefill",
+    "library": "triton",
+    "repository": "aiter"
+   }
   },
   "c1-chunk16384-pf1": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)",
     "library": "triton",
-    "kernel": "SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)"
+    "set_by": "production kernel",
+    "side": "external"
    },
    "external": {
     "callable": "external_sglang_triton_qsa_prefill",
-    "library": "triton",
     "environment": {
-     "name": "sglang-08e2fbd5-qsa",
-     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658"
+     "manifest": "7ba31e8c0530a62d128147b51bea9f2c625fdac6e22a48310a95c3ce2eb7f658",
+     "name": "sglang-08e2fbd5-qsa"
     },
+    "library": "triton",
     "production": {
-     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1)",
      "call": "sparse_gqa_fwd_interface_triton / pack_qsa_prefill_kv + sparse_gqa_fwd_interface_triton_ck",
+     "engine": "SGLang (Qwen3.8-Flash-Next FP8, InferenceX agentic, TP1)",
      "site": "QwenSparseAttnBackend.forward_extend -> qsa.sparse_attn"
     }
    },
    "launch": null,
+   "launch_from": null,
    "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "evidence": "coverage task gqa-sparse.bf16-fp8.prefill.qwen3.8-flash-next: callable external_sglang_triton_qsa_prefill / kernel 'SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)'; the deployment and kernel do not depend on M (no tuned table)",
-    "kernel": "SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)",
+    "kernel": "_pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill",
+    "launch": {},
     "level": "code",
+    "library": "triton",
+    "repository": "aiter",
+    "row": {
+     "level": "code"
+    },
     "table": "code"
    },
    "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "QwenSparseAttnBackend.forward_extend -> qsa.sparse_attn.sparse_gqa_fwd_interface_triton / pack_qsa_prefill_kv + sparse_gqa_fwd_interface_triton_ck",
-    "kernel": "SGLang Triton _sparse_gqa_prefill (fresh prompt) / _pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill (after a prefix), Triton 3.8.0+git669b31ac, fp8 K/V (pack converts to bf16)",
-    "library": "triton"
-   },
-   "launch_from": null
+    "kernel": "_pack_qsa_prefill_kv + _sparse_gqa_chunk_prefill",
+    "library": "triton",
+    "repository": "aiter"
+   }
   }
  },
  "task": "gqa-sparse.bf16-fp8.prefill.qwen3.8-flash-next"

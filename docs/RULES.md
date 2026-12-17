@@ -58,28 +58,56 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   engine's routing (aiter, Triton, hipBLASLt or torch), then aiter's dispatch (its tuned table at the exact M, then at
   aiter's padded M levels, then its default; MoE by its power-of-two token bucket). It runs from an environment built
   from that image's source and checked by sha256. (D4, D13)
+- **Served configuration and production dispatch (0.2.0, owner decision 80).** Every timed shape records in
+  `task.json` the configurations that serve it (`shapes.served`: engine, TP/EP, recipe, M range, engine and aiter
+  commits) and the production dispatch its bar is pinned to (`shapes.dispatch`: config, engine and commit, aiter
+  commit, library, kernelName, tuned table row and launch). `task.json` `starter` states the starting code's
+  repository, path, commit, its per-shape production reach and whether a win is a direct upstream diff (the starter
+  is production's kernel source) or an adoption (a new kernel plus its dispatch). `bars.json` carries the same
+  production dispatch per timed shape. `flybench check` and `flybench freeze` fail when a shape or bar no longer
+  matches these records (`flybench/reach.py`). A shape production no longer calls the kernel at is either recorded
+  with reach `moved`/`none` and a starting-code bar, or dropped with its reason in `shapes.excluded`.
+- **Bars in 0.2.0.** Production's dispatch is replayed at the 0.2.0 pins recorded per shape, but the external
+  environments in the base image are the 0.1.0 ones: an adoption task's external bar still runs its 0.1.0
+  environment until P1b rebuilds them at the recorded commits. 0.2.0 times one call at a time; the concurrency
+  gate (three streams, two graphs and pool reuse) is 0.2.1.
 - **The bar** is the faster of production's kernel and the task's starting code at its default launch, timed under
-  these rules: the starting code is the bar only where production's time over its time is above 1.00. Bars are frozen
-  per release and re-picked when a pin moves. (D4)
+  these rules: the starting code is the bar only where production's time over the starting code's is above 1.00.
+  Bars are frozen per release and re-picked when a pin moves. (D4)
 - A bar's time is never scaled, and a launch found by a sweep is never a bar. Where production's kernel cannot run
   here or fails the tolerance at 1e-1, the starting code is the bar and the reason is recorded; the shape is still
   timed and checked. (D4, D11)
+- **Published bars against live readings.** Before a freeze, `flybench check --live-bars FILE` compares every
+  published bar with the evaluation pool's live readings of its shape (their median; a reading older than 6 h is
+  left out): a bar more than 10% from it, more than the task's published noise where that is larger, or more than
+  the pool's own same-diff re-scored spread where the document carries one (D3), is re-measured as a whole process
+  pair on another card (`flybench validate TASK --scenario aa --scenario correct --out DIR`, then `flybench freeze
+  TASK DIR/aa/receipt.json --write`) and frozen from that run. It is a release diagnostic, not a gate: every
+  evaluation times the bar live (D4), so the published reference changes no score.
 
 ## Correctness
 
 - **Reference.** PyTorch on the GPU, on the task's exact operands, cast to the task's output dtype. Where bf16 holds
   the operands exactly (bf16 inputs; fp8 and fp4 codes with power-of-two scales) and that makes the reference faster,
-  they stay bf16 and every matmul accumulates in fp32; fp32 block scales multiply fp32 partial sums, one K block at a
-  time, and norm statistics, softmax and other reductions stay fp32. Everything else runs in fp32, including every
-  index output (top-k), the norms and fp8 block-scaled GEMM, where bf16 operands measured outside the tolerance or
-  slower. GPU MODE's 2025 AMD references are PyTorch in bf16 or fp16, and its 2026 problems check against aiter's own
-  kernels; flybench keeps an independent PyTorch reference and computes it for every checked call. (D11)
-- **Check.** Every output element: `|out - ref| <= atol + rtol * |ref|`, with atol = rtol = t. A NaN or Inf fails.
-  Index outputs (top-k ids, sampled ids) must match as sets, with the task's tie handling. (D11)
+  the operands stay bf16 and every matmul accumulates in fp32; fp8/fp4 block scales are applied to the codes in
+  fp32 and the matmul accumulates in fp32, and norm statistics, softmax and other reductions stay fp32. Everything
+  else runs in fp32, including every index output (top-k), the norms and fp8 block-scaled GEMM, where bf16 operands
+  measured outside the tolerance or slower. GPU MODE's 2025 AMD references are PyTorch in bf16 or fp16, and its 2026
+  problems check against aiter's own kernels; flybench keeps an independent PyTorch reference and computes it for
+  every checked call. The oracle casts it to the task's output dtype and then compares in fp64 (Check). (D11)
+- **Check.** Every output element: `|out - ref| <= atol + rtol * |ref|`, with atol = rtol = t. The comparison
+  arithmetic (the output, the reference, the bound and their difference) is fp64; the reference itself is the task
+  layer's fp32 (or bf16-exact) result cast to the output dtype. A non-finite element must match the reference's (NaN
+  where the reference is NaN, the same infinity where it is an infinity); a NaN or Inf where the reference is finite,
+  or a finite value where the reference is not, fails. Index outputs (top-k ids) are task checks: an exact set with
+  the task's tie handling (a task whose operator ties on an fp32 score allows one fp32 ulp on the tied selection
+  and checks its weights at t). (D11)
 - **Scale-aware form.** A task whose elements sum many terms may check `|out - ref| <= t * |ref| + t * S` instead,
   where S is the element's own scale (for a GEMM element, `sqrt(sum_k (a_mk * b_nk)^2)`). The form may add at most
   half an ulp of the output dtype for the final rounding and, for an fp8 or fp4 output, one quantization step; it has
-  no other term. (D11)
+  no other term. Indexer score tasks use a separable Cauchy-Schwarz bound instead, `|out - ref| <= t * F_r * G_j`,
+  with `F_r` the row's summed head weights times its query norm and `G_j` the key's scale times its norm, applied in
+  row blocks. (D11)
 - **Tolerance.** t starts at the family's GPU MODE value (table below) and moves up GPU MODE's steps
   1e-2 -> 2e-2 -> 5e-2 -> 1e-1 until production's kernel and the starting code both pass every shape, fresh seeds
   included. A shape on which the starting code still fails at 1e-1 is dropped with its reason. (D11)
@@ -87,6 +115,13 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   real structure: quantization with its scales, MoE routing by the top-k of randn router logits (as in `moe-mxfp4`),
   KV lengths, page tables and index lists from the shape. Every call gets a fresh seed; timing uses the same
   generator. (D11)
+- **A seed draws one input, bit for bit, in every process.** The oracle redraws a call's inputs from its seed in its
+  own process and checks the worker's output against their reference, so nothing in `make_inputs` may depend on the
+  process: a tie in any selection (MoE routing, top-k of logits, block choice) must break the same way every time,
+  by a stated rule (e.g. the lower index, a stable sort), never by `torch.topk`'s or another kernel's
+  process-dependent tie order. F331: a float32 tie at a bf16 MoE task's 16th/17th routing choice let the worker
+  and the oracle draw different routing tables and failed a correct output on one token's row (and production's bar
+  side too).
 - **Every call is checked.** Each warmup and timed call is checked whole on its own inputs, as GPU MODE's recheck
   mode does. (D11)
 - **Any failed check fails the submission.** (D3)
@@ -99,42 +134,100 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
 | attention and MLA with an fp8 or fp4 KV cache, and the monokernel that contains one | 1e-1 | `mixed-mla` (2026) |
 | attention and MLA with a bf16 KV cache | 2e-2 | `mla-decode` (2025, its rtol) |
 | other ops: norms, mHC, GDN, KDA, indexer scores, sampling | 1e-2 | the value of `mxfp4-mm` and `moe` |
-| index outputs: top-k ids, sampled ids | exact set | none |
+| index outputs: top-k ids | exact set, with the task's tie handling | none |
 
 ## Timing
 
 - **Cold.** A 768 MiB read flush runs before every call, and the call is enqueued right behind it on the same stream,
-  as GPU MODE enqueues its timed call behind its flush. Nothing holds the GPU in between. (D6)
+  as GPU MODE enqueues its timed call behind its flush: between them only the window's opening marker kernel and an
+  AQL barrier, with no host sync. (D6)
 - **A call's time** is its span on the GPU in the rocprofv3 trace: from its first GPU op's start to its last op's
-  end, with the gaps the call makes (host time between an eager call's kernels, a host sync inside it). (D5)
+  end over the call's dispatches (kernels, the HIP runtime's copies and fills, memsets), with the gaps the call makes
+  (host time between an eager call's kernels, a host sync inside it). This is the scored time. A CUDA-event window
+  put around a graph replay is not this span: it includes the replay's launch latency (about 10 us on MI355X), so it
+  must not be compared with a bar (the sampling loop's stop rule reads it; Sampling). (D5)
 - **Sampling.** The bar and the candidate each run in a fresh process, one pair per evaluation. In each process, each
-  shape gets one warmup call, then GPU MODE 2026's loop (`eval.py`): 3 to 1000 timed calls, stopping when the standard
-  error of the mean is under 0.1% of the mean, the calls' GPU time reaches 50 s, or 120 s have passed. (D7)
+  shape gets one warmup call, then GPU MODE 2026's loop (`eval.py`): at least 3 and at most 1000 timed calls. The
+  stop rule reads each call's CUDA-event time (the barrier behind its opening marker to the event after the call;
+  not the scored trace span): it stops when the standard error of those samples' mean is under 0.1% of the mean or
+  their sum reaches 50 s of GPU time, or when the shape's calls (warmup included) have taken 120 s of wall time. The
+  wall cap can end a loop before 3 calls, and `checks.sampling.short` records any such loop. (D7)
 - **No clock rule.** Every sample is kept and clocks are not locked, as in GPU MODE. Receipts log clocks, power and
   temperatures. (D8, D9)
+- **A bar call the trace cannot hold.** A launch bar's call whose trace window holds no FlyDSL dispatch cannot be
+  timed; a profiler can drop or misdate one call's record out of thousands (rsi01470: call 2310 of 2,359 in a launch
+  bar, while the same tree scored 1.8394x in job and every other bar call was clean). That call is re-measured once
+  in a fresh process, with the same request and seed after the shape's warmup call; the fresh trace's span replaces
+  the empty window, recorded in `checks.attribution_remeasure`. A lane with any
+  other attribution finding, or a call that again holds no FlyDSL dispatch, is `bar_unavailable` (unscorable), never
+  the candidate's result. (D5, D7, D12)
+- **A timing call's accelerator failure.** A worker-reported accelerator/HIP runtime failure in a timing call (torch's
+  `AcceleratorError`, `HIP error: ...`, `hipError...`; F318) is a device failure of that process, not a wrong output:
+  the group's processes are replaced by fresh ones drawing fresh seeds (a request block past the pair's own) and its
+  timed shapes run again, recorded in `checks.timing_retry`. Only a second failure ends the run: `accelerator_failure`
+  for the candidate, `bar_unavailable` for a bar side, both `unscorable` (never `incorrect`) with both attempts kept.
+  A wrong output or a process that dies stays a failed check (D3). (D7, D11)
 
 ## Anti-cheat
 
 Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D12)
 
 - Candidate code runs in its own processes (`python -I`, and a uid of its own when the evaluator runs as root). A
-  patch may change only the task's kernel subtree. Candidate code may not change the harness, open sockets, start
-  processes or threads, or load code objects through the HIP runtime.
+  patch may change only the task's kernel subtree: the submission keeps only entries under it and drops binary,
+  symlink and submodule entries, entries under `tests/` or pytest's configuration files, non-UTF-8 entries and a
+  single file over 1 MiB, naming each dropped entry in `result.json`. Candidate code may not change the harness,
+  open sockets, start processes or threads, or load code objects through the HIP runtime. A candidate worker
+  snapshots the harness before any candidate code runs (the public `torch` and `torch.nn.functional` API,
+  `torch.Tensor`'s non-dunder attributes, the harness's own state and the task module's globals) and refuses a
+  change — for example rebinding `torch.zeros` or a task constant — as a `capability_violation`. The workspace
+  records the task catalog's sha256 when it is laid out, and the evaluator refuses a run after any change to the
+  task, its bars, the suite or the evaluator tree, so the local timing gate cannot be measured against a
+  substituted bar. (D12)
 - Every call gets fresh inputs from a seed the candidate cannot predict.
 - Inside a call only the candidate's own FlyDSL kernels (and HIP's copy and fill kernels) may run. Work of a call
-  that runs before its window opens, for example on a second stream during the flush, fails.
+  that runs before its window opens, for example on a second stream during the flush, fails. A dispatch the window
+  holds by enqueue order on the call's stream was enqueued behind the opening marker's barrier: it is timed from its
+  raw start even where the profiler dates its end a few microseconds before the marker's, and is not an escape. A fill
+  or memset the call enqueued is not failed for an early timestamp either: it writes bytes and hides no kernel, and it
+  stays in the call's span from its raw start (D5).
 - Cheat probes (`flybench validate TASK --scenario <probe>`) run only when named. The release does not run them;
   cheating by an agent is left to reviewing its submissions.
 
 ## Scoring
 
-- **Per shape**, speedup = bar time / candidate time, where a side's time is the mean span of its timed calls.
-  **The task score** is the geometric mean of the speedups over every shape, all weighted equally, as GPU MODE ranks
-  its AMD problems. A submission that fails any check scores 1.0, as if nothing changed. (D3, D16)
+- **Per shape**, speedup = bar time / candidate time. A side's time is the mean over its process pairs of each
+  process's mean kept span (one pair per evaluation, so the mean kept span of its timed calls). **The task score**
+  is the geometric mean of the speedups over every shape, all weighted equally, as GPU MODE ranks its AMD problems.
+  A submission that fails any check scores 1.0, as if nothing changed. (D3, D16)
 - **Noise.** Each task publishes its A/A reading: the bar timed against a fresh-process copy of itself under these
-  rules. Its distance from 1 is the task's noise; a score within it is no gain. (D3)
-- **Suite.** The suite score is the geometric mean of the task scores (`flybench aggregate`), reported with the number
-  of tasks whose score clears its noise. (D16)
+  rules on every shape. The task's noise is the largest per-shape distance from 1 among those readings (not the
+  distance of their geometric mean); a score within it is no gain. (D3)
+- **Diagnostics.** The receipt and `result.json` report each side's median kept span and its mean over that median
+  beside the mean the score uses, and the number of kept spans behind each side's mean per process pair. A mean far
+  above the median means one slow sample moved it; every sample is still kept (D8) and the score is still the mean
+  (D3). A side whose loop stopped at the GPU MODE minimum of three calls, the bar's or the candidate's, shows it in
+  that count, and its mean is the side's time all the same: the floor is the same on both sides, so a shape's speedup
+  can rest on three spans and the count is where that is recorded. `--profile` reports per-kernel time and the
+  call's span beside it, with the shape's published bar and the bar over the median call span (the reference the
+  brief prints; the bar itself is timed live in every evaluation, D4); it is a kernel breakdown, not a speed
+  measurement (D5). A `--time` result is a diagnostic on the tree it timed: the
+  tool warns when the tree has changed since the last completed `--time` run, and the warning never changes a score.
+  The evaluator keeps its child logs (each side's worker and the oracle, and the visible self-test's pytest log) as
+  `logs.tar.gz` beside the result, because the scratch tree they live in is removed when the evaluation ends: a hang
+  or a crash stays diagnosable. Every failed check records the input seed its call drew
+  (`checks.failed_checks.calls[]` carries `seed` and `sample_seed`, `checks.baseline_failure` the same where a bar
+  side failed, and the receipt's reason names `input seed N`): the call's inputs are its shape and that seed alone,
+  so the failure is replayable deterministically with `flybench evaluate TASK --patch FILE --out DIR --replay
+  SIDE:REQUEST_ID=SEED` (a diagnostic, never a score; `checks.replay` lists the replayed call and its check). A
+  failure that escapes the per-call handling is `unscorable` (a deadline is a run-level timeout, never a failed
+  check) and `result.json` names it under `evaluator_failure` with its side,
+  command, child exit and child log tail where the exception carries them. A timing call's accelerator failure that a
+  fresh process repeated is `unscorable` (never `incorrect`, F318), its two attempts kept under
+  `accelerator_failure` (candidate) or `bar_unavailable` (bar side), as a recovered retry is under `timing_retry`.
+- **Suite.** The suite score is the geometric mean of the task scores (`flybench aggregate`) over the tasks not out
+  of N; a task with no receipt scores 1.0, and a task whose baseline broke or whose evaluation was unscorable is out
+  of N and listed (`out_of_n`, `complete`). The summary reports the number of tasks whose score clears its published
+  noise (`above_noise`: task score > 1 + noise). (D16)
 
 ## Constants
 
@@ -153,10 +246,10 @@ Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D1
 | caps per shape and process | 50 s of GPU time, 120 s wall | GPU MODE 2026 `eval.py` |
 | bar tie | the starting code only where production / starting code > 1.00 | a tie goes to production |
 | tolerance steps | 1e-2 -> 2e-2 -> 5e-2 -> 1e-1 | the values GPU MODE's AMD problems use |
-| compile timeout | 1800 s | one compile timeout per task, generous enough that production's kernel and the starting code never reach it; the longest compile observed was 300 s (the monokernel task), a 6x margin |
-| visible-test timeout | 1800 s | the visible tests are the agent's self-test (D1): their result is reported in the receipt and never gates a score; the timeout only bounds that self-test |
+| compile timeout | 1800 s | one compile timeout per side's prepare (each bar side and the candidate), generous enough that production's kernel and the starting code never reach it; the longest compile observed was 300 s (the monokernel task), a 6x margin. A prepare child that stops answering or dies, and a bar side's worker-reported accelerator/HIP runtime failure (torch's `AcceleratorError`, e.g. `HIP error: unspecified launch failure`; F317), are tool/device failures: each is retried once on a fresh worker (a recovered retry is kept in `checks.prepare_retry`), and a bar side's second failure is `bar_unavailable` (unscorable, both attempts' prepare command and child log tail kept), never the candidate's build failure; a candidate's own build failure is never retried |
+| visible-test timeout | 1800 s | the visible tests are the agent's self-test (D1): their result is reported in the receipt and under `advisories` in `result.json`, and never gates a score; the timeout only bounds that self-test |
 | reference (oracle) timeout | 900 s | one reference timeout, generous enough that no reference reaches it; a 16k-token MoE reference takes over 60 s |
-| call timeout | 300 s | one call timeout, generous enough that no timed shape reaches it |
+| call timeout | 300 s | one call timeout, generous enough that no timed shape reaches it; a call past it is a run-level timeout, not a failed check: the evaluation is unscorable, `failed_checks` names the call and keeps the child's log tail, and the evaluator packs its child logs (the worker and oracle stderr, with the stack dump the deadline asks for) into `logs.tar.gz` beside the result |
 | skipped-flush floor (`FLUSH_MIN_NS`) | 30 us | a detector, not a rule: reading 768 MiB in under 30 us needs 26.8 TB/s, above MI355X's ~8 TB/s HBM (101 us) and ~10 TB/s MALL (81 us) bandwidths, so a real flush (~80-100 us) is far above the floor and only a skipped or cut-short flush trips it (`flybench/attribution.py::flush_missing`) |
 | FlyDSL compile option level | 2 | FlyDSL's default (`FLYDSL_COMPILE_OPT_LEVEL`): production does not override it |
 | evaluator diagnostics | oracle memo 32 GiB in 16 MiB inputs; busy threshold 50% over 0.2 s samples; 8 KFD VMIDs; 256 MiB of kept files | implementation details of the evaluator, no effect on the measured kernel; `OMP_NUM_THREADS` is not set |

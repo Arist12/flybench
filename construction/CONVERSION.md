@@ -92,8 +92,12 @@ Run on one held MI355X card, from a clean checkout of the converted tree (the re
 3. **Bars**: from a calibration run (`flybench validate TASK --scenario calibrate`), re-pick each shape's bar
    (D4, starter iff production/starter > 1.00). Repeat step 2 after any bar change.
 4. **Freeze**: `flybench freeze TASK OUT/aa/receipt.json --write` writes `times.json` (bar and starter times per
-   shape plus the A/A reading).
-5. **CPU checks**: `python -m pytest -q` green; `python -m flybench check` has no complaint about this task
+   shape plus the A/A reading; its published noise is the worst per-shape distance from 1, so a shape inside the
+   rerun spread is not called a win or a regression).
+5. **Visible tests**: `python -m flybench selftest TASK` on the GPU: the task's own visible test, installed beside
+   its `task.py` as the evaluator installs it, must pass and match the task's declared `tests.expect` count. A static
+   API check is part of `flybench check` (`flybench/cli.py::visible_test_problems`).
+6. **CPU checks**: `python -m pytest -q` green; `python -m flybench check` has no complaint about this task
    (the generated-document complaints are regenerated once at the end with `flybench report --write`).
 
 Commit the converted `task.json`, `task.py`, `bars.json` and `times.json` together. Do not commit GPU receipts

@@ -1,0 +1,353 @@
+{
+ "schema": "flybench.task/1",
+ "id": "bmm.bf16.hy4-flash",
+ "title": "bf16 batched GEMM (Hy4-flash MLA query and output projections)",
+ "family": "gemm",
+ "starter_origin": "adoption",
+ "models": [
+  "Hy4-flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.bmm_a16w16",
+  "symbols": [
+   "bmm_a16w16"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/bmm_a16w16.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/bmm_a16w16.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  },
+  {
+   "file": "bmm-bf16-hy4-flash.patch",
+   "sha256": "17fd771063e09970b1bfac7173af9f43606a9edbc516b422545e9ad3ec32910f"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_bmm_a16w16.py"
+  ],
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "allclose",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   }
+  },
+  "family": "dense_gemm",
+  "base": 0.01,
+  "level": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); clean-release level 0.01 (D11 ladder)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m6",
+    "B": 8,
+    "K": 192,
+    "N": 512,
+    "layout": "nn",
+    "M": 6,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m12",
+    "B": 8,
+    "K": 192,
+    "N": 512,
+    "layout": "nn",
+    "M": 12,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m24",
+    "B": 8,
+    "K": 192,
+    "N": 512,
+    "layout": "nn",
+    "M": 24,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m8192",
+    "B": 8,
+    "K": 192,
+    "N": 512,
+    "layout": "nn",
+    "M": 8192,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2-m6",
+    "B": 8,
+    "K": 512,
+    "N": 256,
+    "layout": "nt",
+    "M": 6,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2-m12",
+    "B": 8,
+    "K": 512,
+    "N": 256,
+    "layout": "nt",
+    "M": 12,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2-m24",
+    "B": 8,
+    "K": 512,
+    "N": 256,
+    "layout": "nt",
+    "M": 24,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c2-m8192",
+    "B": 8,
+    "K": 512,
+    "N": 256,
+    "layout": "nt",
+    "M": 8192,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c3-m6",
+    "B": 4,
+    "K": 192,
+    "N": 512,
+    "layout": "nn",
+    "M": 6,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c3-m12",
+    "B": 4,
+    "K": 192,
+    "N": 512,
+    "layout": "nn",
+    "M": 12,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c3-m24",
+    "B": 4,
+    "K": 192,
+    "N": 512,
+    "layout": "nn",
+    "M": 24,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c3-m8192",
+    "B": 4,
+    "K": 192,
+    "N": 512,
+    "layout": "nn",
+    "M": 8192,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m6",
+   "c1-m12",
+   "c1-m24",
+   "c1-m8192",
+   "c2-m6",
+   "c2-m12",
+   "c2-m24",
+   "c2-m8192",
+   "c3-m6",
+   "c3-m12",
+   "c3-m24",
+   "c3-m8192"
+  ],
+  "phase": {
+   "c1-m6": "decode",
+   "c1-m12": "decode",
+   "c1-m24": "decode",
+   "c1-m8192": "prefill",
+   "c2-m6": "decode",
+   "c2-m12": "decode",
+   "c2-m24": "decode",
+   "c2-m8192": "prefill",
+   "c3-m6": "decode",
+   "c3-m12": "decode",
+   "c3-m24": "decode",
+   "c3-m8192": "prefill"
+  },
+  "provenance": {
+   "c1-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c1: the `W_UK` projection (query nope part times the kv latent)"
+    }
+   ],
+   "c1-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c1: the `W_UK` projection (query nope part times the kv latent)"
+    }
+   ],
+   "c1-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c1: the `W_UK` projection (query nope part times the kv latent)"
+    }
+   ],
+   "c1-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c1: the `W_UK` projection (query nope part times the kv latent)"
+    }
+   ],
+   "c2-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c2: the `W_UV` output projection (latent times W_UV, served transposed)"
+    }
+   ],
+   "c2-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c2: the `W_UV` output projection (latent times W_UV, served transposed)"
+    }
+   ],
+   "c2-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c2: the `W_UV` output projection (latent times W_UV, served transposed)"
+    }
+   ],
+   "c2-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c2: the `W_UV` output projection (latent times W_UV, served transposed)"
+    }
+   ],
+   "c3-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c3: the sliding-window layers' `W_UK` projection (half the heads)"
+    }
+   ],
+   "c3-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c3: the sliding-window layers' `W_UK` projection (half the heads)"
+    }
+   ],
+   "c3-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c3: the sliding-window layers' `W_UK` projection (half the heads)"
+    }
+   ],
+   "c3-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)",
+     "source": "derived from the Hy4-flash vLLM TP8 DFly5 capture (Hy4-flash.vllm.tp8.json, image vllm/vllm-openai-rocm:nightly-c2cc003c5@sha256:1dd7481d, 2026-11-25): the call site's constants are captured, M is the tier-c deployment value (decode 6/12/24 = one request x width 6, the geometric midpoint and the graph cap 24; prefill 8192 = the chunked-prefill size); configuration c3: the sliding-window layers' `W_UK` projection (half the heads)"
+    }
+   ]
+  }
+ }
+}

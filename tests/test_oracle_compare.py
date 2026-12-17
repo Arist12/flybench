@@ -78,6 +78,7 @@ def test_non_finite_elements_fail_the_same_way_in_pieces():
     pieces = compare(torch, out, ref, "allclose", {"atol": 1.0, "rtol": 1.0}, chunk=1)
     _same(pieces, whole)
     assert not whole["ok"] and "non-finite" in whole["reason"]
+    assert whole["mismatched"] == 1 and whole["elements"] == ref.numel()
     out2 = ref.clone()
     out2[0, 1] = 1.0
     whole2 = compare(torch, out2, ref, "allclose", {"atol": 1.0, "rtol": 1.0}, chunk=1 << 30)

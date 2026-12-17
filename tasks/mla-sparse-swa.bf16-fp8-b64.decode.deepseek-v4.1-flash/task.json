@@ -1,11 +1,12 @@
 {
- "schema": "flybench.task/1",
- "id": "mla-sparse-swa.bf16-fp8-b64.decode.deepseek-v4.1-flash",
- "title": "Sparse MLA: sliding window + top-k compressed keys, bf16 q, 584-B fp8 records, sink, inverse rope",
- "family": "attention",
- "starter_origin": "adoption",
- "models": [
-  "DeepSeek-V4.1-Flash"
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "editable": [
+  "kernels/attention/mla_sparse_swa.py"
  ],
  "entry": {
   "module": "kernels.attention.mla_sparse_swa",
@@ -14,162 +15,372 @@
    "mla_sparse_swa"
   ]
  },
- "editable": [
-  "kernels/attention/mla_sparse_swa.py"
- ],
- "subtree": [
-  "kernels/attention/"
- ],
- "source_files": [
-  "kernels/attention/mla_sparse_swa.py"
- ],
- "stock_patches": [
-  {
-   "file": "mla-sparse-swa.patch",
-   "sha256": "d9bd1ec38e587d47ac93167872dad4e9200fd23369ecd092181f51cb23a5be87"
-  }
+ "exec_mode": "cold",
+ "family": "attention",
+ "id": "mla-sparse-swa.bf16-fp8-b64.decode.deepseek-v4.1-flash",
+ "models": [
+  "DeepSeek-V4.1-Flash"
  ],
  "requires": {},
- "tests": {
-  "visible": [
-   "tests/flybench/test_attention_mla_sparse_swa.py"
-  ],
-  "expect": {
-   "passed": 4,
-   "skipped": 0
-  },
-  "own": {
-   "file": "visible_test.py"
-  }
- },
- "dtypes": [
-  "fp8"
- ],
- "tolerance": {
-  "metric": "allclose",
-  "values": {
-   "fp8": {
-    "atol": 0.1,
-    "rtol": 0.1
-   }
-  },
-  "family": "attn_fp8_fp4",
-  "base": 0.1,
-  "level": 0.1,
-  "ladder": [
-   0.1
-  ],
-  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)"
- },
- "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
+ "schema": "flybench.task/1",
  "shapes": {
-  "visible": [
-   {
-    "id": "c1-b256-kv0",
-    "H": 32,
-    "W": 128,
-    "A": 32,
-    "S": 142016,
-    "F": 2,
-    "C": 2,
-    "E": 512,
-    "X": 2,
-    "B": 256,
-    "U": 65536,
-    "N": 96,
-    "R": 6,
-    "dtype": "fp8",
-    "K": 1
+  "dispatch": {
+   "c1-b1024-kv0": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp2ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
+    "library": "triton",
+    "row": null,
+    "table": null
    },
-   {
-    "id": "c1-b256-kv1",
-    "H": 32,
-    "W": 128,
-    "A": 32,
-    "S": 549504,
-    "F": 2,
-    "C": 2,
-    "E": 512,
-    "X": 2,
-    "B": 256,
-    "U": 65536,
-    "N": 96,
-    "R": 6,
-    "dtype": "fp8",
-    "K": 1
+   "c1-b1024-kv1": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp2ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
+    "library": "triton",
+    "row": null,
+    "table": null
    },
-   {
-    "id": "c1-b512-kv0",
-    "H": 32,
-    "W": 128,
-    "A": 32,
-    "S": 142016,
-    "F": 2,
-    "C": 2,
-    "E": 512,
-    "X": 2,
-    "B": 512,
-    "U": 65536,
-    "N": 96,
-    "R": 6,
-    "dtype": "fp8",
-    "K": 1
+   "c1-b256-kv0": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp2ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
+    "library": "triton",
+    "row": null,
+    "table": null
    },
-   {
-    "id": "c1-b512-kv1",
-    "H": 32,
-    "W": 128,
-    "A": 32,
-    "S": 549504,
-    "F": 2,
-    "C": 2,
-    "E": 512,
-    "X": 2,
-    "B": 512,
-    "U": 65536,
-    "N": 96,
-    "R": 6,
-    "dtype": "fp8",
-    "K": 1
+   "c1-b256-kv1": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp2ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
+    "library": "triton",
+    "row": null,
+    "table": null
    },
-   {
-    "id": "c1-b1024-kv0",
-    "H": 32,
-    "W": 128,
-    "A": 32,
-    "S": 142016,
-    "F": 2,
-    "C": 2,
-    "E": 512,
-    "X": 2,
-    "B": 1024,
-    "U": 65536,
-    "N": 96,
-    "R": 6,
-    "dtype": "fp8",
-    "K": 1
+   "c1-b512-kv0": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp2ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
+    "library": "triton",
+    "row": null,
+    "table": null
    },
-   {
-    "id": "c1-b1024-kv1",
-    "H": 32,
-    "W": 128,
-    "A": 32,
-    "S": 549504,
-    "F": 2,
-    "C": 2,
-    "E": 512,
-    "X": 2,
-    "B": 1024,
-    "U": 65536,
-    "N": 96,
-    "R": 6,
-    "dtype": "fp8",
-    "K": 1
+   "c1-b512-kv1": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp2ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
+    "library": "triton",
+    "row": null,
+    "table": null
    }
-  ],
+  },
+  "excluded": {},
+  "phase": {
+   "c1-b1024-kv0": "decode",
+   "c1-b1024-kv1": "decode",
+   "c1-b256-kv0": "decode",
+   "c1-b256-kv1": "decode",
+   "c1-b512-kv0": "decode",
+   "c1-b512-kv1": "decode"
+  },
+  "provenance": {
+   "c1-b1024-kv0": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)"
+    },
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32"
+    }
+   ],
+   "c1-b1024-kv1": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)"
+    },
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32"
+    }
+   ],
+   "c1-b256-kv0": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)"
+    },
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32"
+    }
+   ],
+   "c1-b256-kv1": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)"
+    },
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32"
+    }
+   ],
+   "c1-b512-kv0": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)"
+    },
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32"
+    }
+   ],
+   "c1-b512-kv1": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)"
+    },
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32"
+    }
+   ]
+  },
+  "served": {
+   "c1-b1024-kv0": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    }
+   ],
+   "c1-b1024-kv1": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    }
+   ],
+   "c1-b256-kv0": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    }
+   ],
+   "c1-b256-kv1": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    }
+   ],
+   "c1-b512-kv0": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    }
+   ],
+   "c1-b512-kv1": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    }
+   ]
+  },
   "timed": [
    "c1-b256-kv0",
    "c1-b256-kv1",
@@ -178,75 +389,166 @@
    "c1-b1024-kv0",
    "c1-b1024-kv1"
   ],
-  "phase": {
-   "c1-b256-kv0": "decode",
-   "c1-b256-kv1": "decode",
-   "c1-b512-kv0": "decode",
-   "c1-b512-kv1": "decode",
-   "c1-b1024-kv0": "decode",
-   "c1-b1024-kv1": "decode"
+  "visible": [
+   {
+    "A": 32,
+    "B": 256,
+    "C": 2,
+    "E": 512,
+    "F": 2,
+    "H": 32,
+    "K": 1,
+    "N": 96,
+    "R": 6,
+    "S": 142016,
+    "U": 65536,
+    "W": 128,
+    "X": 2,
+    "dtype": "fp8",
+    "id": "c1-b256-kv0"
+   },
+   {
+    "A": 32,
+    "B": 256,
+    "C": 2,
+    "E": 512,
+    "F": 2,
+    "H": 32,
+    "K": 1,
+    "N": 96,
+    "R": 6,
+    "S": 549504,
+    "U": 65536,
+    "W": 128,
+    "X": 2,
+    "dtype": "fp8",
+    "id": "c1-b256-kv1"
+   },
+   {
+    "A": 32,
+    "B": 512,
+    "C": 2,
+    "E": 512,
+    "F": 2,
+    "H": 32,
+    "K": 1,
+    "N": 96,
+    "R": 6,
+    "S": 142016,
+    "U": 65536,
+    "W": 128,
+    "X": 2,
+    "dtype": "fp8",
+    "id": "c1-b512-kv0"
+   },
+   {
+    "A": 32,
+    "B": 512,
+    "C": 2,
+    "E": 512,
+    "F": 2,
+    "H": 32,
+    "K": 1,
+    "N": 96,
+    "R": 6,
+    "S": 549504,
+    "U": 65536,
+    "W": 128,
+    "X": 2,
+    "dtype": "fp8",
+    "id": "c1-b512-kv1"
+   },
+   {
+    "A": 32,
+    "B": 1024,
+    "C": 2,
+    "E": 512,
+    "F": 2,
+    "H": 32,
+    "K": 1,
+    "N": 96,
+    "R": 6,
+    "S": 142016,
+    "U": 65536,
+    "W": 128,
+    "X": 2,
+    "dtype": "fp8",
+    "id": "c1-b1024-kv0"
+   },
+   {
+    "A": 32,
+    "B": 1024,
+    "C": 2,
+    "E": 512,
+    "F": 2,
+    "H": 32,
+    "K": 1,
+    "N": 96,
+    "R": 6,
+    "S": 549504,
+    "U": 65536,
+    "W": 128,
+    "X": 2,
+    "dtype": "fp8",
+    "id": "c1-b1024-kv1"
+   }
+  ]
+ },
+ "source_files": [
+  "kernels/attention/mla_sparse_swa.py"
+ ],
+ "starter": {
+  "commit": null,
+  "origin": "adoption",
+  "path": "kernels/attention/mla_sparse_swa.py",
+  "production_reach": {
+   "c1-b1024-kv0": "other-backend",
+   "c1-b1024-kv1": "other-backend",
+   "c1-b256-kv0": "other-backend",
+   "c1-b256-kv1": "other-backend",
+   "c1-b512-kv0": "other-backend",
+   "c1-b512-kv1": "other-backend"
   },
-  "provenance": {
-   "c1-b256-kv0": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ],
-   "c1-b256-kv1": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ],
-   "c1-b512-kv0": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ],
-   "c1-b512-kv1": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ],
-   "c1-b1024-kv0": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ],
-   "c1-b1024-kv1": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vLLM",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX dsv41flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ]
+  "repo": "flybench (adoption)",
+  "win": "adoption"
+ },
+ "starter_origin": "adoption",
+ "stock_patches": [
+  {
+   "file": "mla-sparse-swa.patch",
+   "sha256": "d9bd1ec38e587d47ac93167872dad4e9200fd23369ecd092181f51cb23a5be87"
+  }
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "tests": {
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  },
+  "visible": [
+   "tests/flybench/test_attention_mla_sparse_swa.py"
+  ]
+ },
+ "title": "Sparse MLA: sliding window + top-k compressed keys, bf16 q, 584-B fp8 records, sink, inverse rope",
+ "tolerance": {
+  "base": 0.1,
+  "family": "attn_fp8_fp4",
+  "ladder": [
+   0.1
+  ],
+  "level": 0.1,
+  "metric": "allclose",
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)",
+  "values": {
+   "fp8": {
+    "atol": 0.1,
+    "rtol": 0.1
+   }
   }
  }
 }

@@ -25,7 +25,36 @@ from .evaluate import Check, Request, WorkerFailed
 
 
 class ProcessError(RuntimeError):
-    """The child failed the protocol."""
+    """The child failed the protocol.
+
+    `exit_code` is set where the child died (negative is the signal, so -6 is SIGABRT); `command` and `log_tail` are
+    filled in where a caller asked a child command, so a caller can name the request and keep the child's own last
+    words. An error that never reached a child command (a bad shape or tolerance, say) keeps `command` None.
+    """
+
+    def __init__(self, message: str, *, exit_code: int | None = None):
+        super().__init__(message)
+        self.exit_code = exit_code
+        self.command: dict | None = None
+        self.log_tail = ""
+        self.traceback = ""
+
+    def diagnostic(self) -> dict:
+        """What the failure preserves: its reason, the child's exit, the command it was running and the child's own
+        log tail. Kept in the receipt so a hang or a crash is never silent."""
+        return {"reason": str(self), "exit": self.exit_code, "command": self.command,
+                "traceback": self.traceback, "log_tail": self.log_tail}
+
+
+class ProcessTimeout(ProcessError):
+    """The child did not answer (or exit) within its deadline: a run-level timeout, not a result and not a failure
+    of the code it runs.
+
+    A call or dump the worker does not answer within `call_timeout_s + 60` is this, and so is an `exit` past its
+    deadline or a `prepare` past its compile deadline: the evaluation records a call as `unscorable` with the call
+    named in `failed_checks`, never as `incorrect`, and keeps the child's log tail (its stacks) with the diagnostic.
+    A prepare that times out is retried once on a fresh worker before that verdict (`Evaluation._lanes`).
+    """
 
 
 #: A child past its reply deadline is sent this first: the worker and oracle dump every thread's Python stack to their
@@ -72,15 +101,23 @@ def dump_stacks(pid: int, wait_s: float = 2.0) -> bool:
     return asked
 
 
+#: The driver's pid, put in a child's environment so a worker or oracle that outlives it can tell at startup
+#: (`worker.py` / `oracle.py` `die_with_parent`). The kernel's parent-death signal covers the normal case; this
+#: closes the fork-to-`prctl` window.
+PARENT_PID_ENV = "FLYBENCH_PARENT_PID"
+
+
 class _Child:
     def __init__(self, command: Sequence[str], *, env: dict, cwd: Path, log: Path, popen: dict | None = None):
         self.log = open(log, "ab")
+        child_env = dict(os.environ if env is None else env)
+        child_env.setdefault(PARENT_PID_ENV, str(os.getpid()))
         self.process = subprocess.Popen(
             list(command),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=self.log,
-            env=env,
+            env=child_env,
             cwd=cwd,
             text=True,
             bufsize=1,
@@ -105,10 +142,11 @@ class _Child:
         except queue.Empty:
             dumped = dump_stacks(self.process.pid)
             self.kill()
-            raise ProcessError(f"{command['op']}: no reply within {timeout_s:.0f}s"
-                               + (" (its stacks are in its log)" if dumped else "")) from None
+            raise ProcessTimeout(f"{command['op']}: no reply within {timeout_s:.0f}s"
+                                 + (" (its stacks are in its log)" if dumped else "")) from None
         if line is None:
-            raise ProcessError(f"{command['op']}: the child exited with {self.process.wait()}")
+            code = self.process.wait()
+            raise ProcessError(f"{command['op']}: the child exited with {code}", exit_code=code)
         try:
             reply = json.loads(line)
         except json.JSONDecodeError:
@@ -122,7 +160,7 @@ class _Child:
             return self.process.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             self.kill()
-            raise ProcessError(f"the child did not exit within {timeout_s:.0f}s") from None
+            raise ProcessTimeout(f"the child did not exit within {timeout_s:.0f}s") from None
         finally:
             self.log.close()
             # the pipes too, now that the child is gone: an evaluation keeps every lane to read its trace at the end,
@@ -142,9 +180,13 @@ class _Child:
 
 def answered(reply: dict, *, strict: bool = True) -> dict:
     """A worker's reply, or the failure it reports: a failed command, or (`strict`, the worker under `--audit deny`)
-    anything its audit hook or snapshot refused, even where the code it runs caught the refusal and went on."""
+    anything its audit hook or snapshot refused, even where the code it runs caught the refusal and went on. A failed
+    command keeps the worker's own traceback where it sent one, for the caller's diagnostic (`_prepare_attempt`,
+    `_checked`)."""
     if not reply.get("ok"):
-        raise WorkerFailed(reply.get("kind") or "error", reply.get("error") or "worker failed")
+        traceback_text = str(reply.get("traceback") or "")
+        raise WorkerFailed(reply.get("kind") or "error", reply.get("error") or "worker failed",
+                           diagnostic={"traceback": traceback_text[-4000:]} if traceback_text else None)
     denied = reply.get("denied") or []
     if strict and denied:
         raise WorkerFailed("capability", f"flybench worker refused {denied[0]}"
@@ -202,6 +244,7 @@ class ProcessWorker:
         self.compile_budget_s = compile_budget_s
         self.call_timeout_s = call_timeout_s
         self.trace_loader = trace_loader
+        self.log_path = log
         self.child = _Child(command, env=env, cwd=cwd, log=log, popen=popen)
         self.finish: dict = {}
         self.stopped = False
@@ -214,9 +257,26 @@ class ProcessWorker:
     def _check(self, reply: dict) -> dict:
         return answered(reply, strict=self.strict)
 
+    def _ask(self, command: dict, timeout_s: float) -> dict:
+        """One command, with the command and the child's own log tail kept on a protocol failure or a timeout."""
+        try:
+            return self._check(self.child.ask(command, timeout_s))
+        except ProcessError as exc:
+            exc.command = exc.command or command
+            exc.log_tail = exc.log_tail or self.log_tail()
+            raise
+
+    def log_tail(self, limit: int = 4000) -> str:
+        """The last `limit` characters of the child's own log (stderr), for a diagnostic that outlives the scratch."""
+        try:
+            return self.log_path.read_text(encoding="utf-8", errors="replace")[-limit:]
+        except OSError:
+            return ""
+
     def prepare(self, shapes: Sequence[str], build: bool = True) -> dict:
         """The build; the reply says each shape's bytes of inputs and outputs per call (`bytes`). With `build` off only
-        the evaluator's own work runs. Each call draws its own inputs fresh, after the fence."""
+        the evaluator's own work runs. Each call draws its own inputs fresh, after the fence. A child past its compile
+        deadline is a `ProcessTimeout`; the evaluator retries it once on a fresh worker and keeps its log tail."""
         command = {
             "op": "prepare",
             "shapes": [{"id": shape, **self.shapes[shape]} for shape in shapes],
@@ -224,15 +284,14 @@ class ProcessWorker:
             **({"launches": {shape: self.launches[shape] for shape in shapes if shape in self.launches}}
                if self.launches else {}),
         }
-        return self._check(self.child.ask(command, self.compile_budget_s))
+        return self._ask(command, self.compile_budget_s)
 
     def call(self, request: Request) -> dict:
         """One marked call, then its whole dump: the sample seed reaches the worker only after the call (D11's recheck;
-        every timed call is checked)."""
+        every timed call is checked). A run or dump past its deadline is a `ProcessTimeout`, never a result."""
         command = {"op": "run", "shape": {"id": request.shape, **self.shapes[request.shape]}, "request": _wire(request)}
-        reply = self._check(self.child.ask(command, self.call_timeout_s + 60))
-        self._check(self.child.ask({"op": "dump", "requests": [_wire(request, sampling=True)]},
-                                   self.call_timeout_s + 60))
+        reply = self._ask(command, self.call_timeout_s + 60)
+        self._ask({"op": "dump", "requests": [_wire(request, sampling=True)]}, self.call_timeout_s + 60)
         return reply
 
     def stop(self) -> None:
@@ -241,7 +300,7 @@ class ProcessWorker:
             return
         self.stopped = True
         try:
-            self.finish = self._check(self.child.ask({"op": "exit"}, 120))
+            self.finish = self._ask({"op": "exit"}, 120)
         finally:
             self.child.wait(300)
 
@@ -269,6 +328,7 @@ class ProcessOracle:
         self.shapes = shapes
         self.tolerance = tolerance
         self.timeout_s = timeout_s
+        self.log_path = log
         self.finish: dict = {}
         self.child = _Child(command, env=env, cwd=cwd, log=log)
         try:
@@ -304,14 +364,32 @@ class ProcessOracle:
             }
             if any(request.request_id.startswith(DIGESTED) for request in group):
                 command["digest"] = True  # D17 input sensitivity compares the output bytes
-            reply = self.child.ask(command, self.timeout_s * max(1, len(group)))
+            try:
+                reply = self.child.ask(command, self.timeout_s * max(1, len(group)))
+            except ProcessError as exc:
+                # The child's own log is the only place a native abort (SIGABRT) says what it was doing; keep its tail
+                # and the exact request/seed/side command with the error so the receipt can preserve them.
+                exc.command, exc.log_tail, exc.traceback = command, self.log_tail(), ""
+                raise
             if not reply.get("ok"):
-                raise ProcessError(f"oracle check failed: {reply.get('error')}")
+                exc = ProcessError(f"oracle check failed: {reply.get('error')}")
+                exc.command, exc.log_tail = command, self.log_tail()
+                exc.traceback = str(reply.get("traceback") or "")
+                raise exc
             for item in reply["results"]:
                 out.append(Check(item["request"], item["side"], bool(item["ok"]), float(item.get("max_abs") or 0.0),
                                  float(item.get("tolerance") or 0.0), item.get("reason") or "",
-                                 float(item.get("worst") or 0.0), str(item.get("digest") or "")))
+                                 float(item.get("worst") or 0.0), str(item.get("digest") or ""),
+                                 mismatched=(None if item.get("mismatched") is None else int(item["mismatched"])),
+                                 elements=(None if item.get("elements") is None else int(item["elements"]))))
         return out
+
+    def log_tail(self, limit: int = 4000) -> str:
+        """The last `limit` characters of the child's own log (stderr), for a diagnostic that outlives the scratch."""
+        try:
+            return self.log_path.read_text(encoding="utf-8", errors="replace")[-limit:]
+        except OSError:
+            return ""
 
     def close(self) -> None:
         try:

@@ -1,5 +1,14 @@
 {
  "environments": {
+  "atom-160a4ec4": {
+   "manifest_sha256": "4745e6e6b8e825619321a223fb55c0def19e3ba648810396902d4780eeba9a39",
+   "production": [
+    "rocm/atom-dev@sha256:160a4ec49379e7f1980a4e783254366b1d5c643b012abca57a21c0bcbbfe83a7 (nightly_202611101510): InferenceX's DeepSeek-V4.1-Flash ATOM recipe, aiter 541185a7"
+   ],
+   "tasks": [
+    "mhc.bf16.prefill.deepseek-v4.1-flash"
+   ]
+  },
   "hcnorm-sglang-08e2fbd5": {
    "manifest_sha256": "1ca105f90ffc26eb216941b9002bfc81b54ae86e77eaf32fd3751b2195a52e85",
    "production": [
@@ -14,9 +23,7 @@
    "production": [
     "lmsysorg/sglang@sha256:1438dd8b9000adaefb5828edb1cc5713992815d4296f4ad1a1e98dee4e9c7e5f"
    ],
-   "tasks": [
-    "gated-rmsnorm.bf16.glm-5.3-flash"
-   ]
+   "tasks": []
   },
   "hcnorm-sglang-d231181d-ops": {
    "manifest_sha256": "37423c0aa896a35c59e8e9138eaffb6f399197324185b4c63c22d82ed2e64e1d",
@@ -26,6 +33,13 @@
    "tasks": [
     "gated-rmsnorm.bf16.muse-spark-open"
    ]
+  },
+  "rmsq-vllm-ae33d5e7-aiter7a8a0a37": {
+   "manifest_sha256": "7abf94a10a0a545094e631a6c3d111d9ba878fea3dc6ce38582b0e0ec03bc032",
+   "production": [
+    "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3 (MiMo-V2.6-Flash MOPD TP4 recipe, 2026-12-07)"
+   ],
+   "tasks": []
   },
   "sglang-08e2fbd5": {
    "manifest_sha256": "7651547ce2e5e238b41ccce7d5ceba34adca88723658295f18879a36a4ad498b",
@@ -62,47 +76,42 @@
    "production": [
     "lmsysorg/sglang@sha256:1438dd8b (InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp): InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp TP4 EP4 (EAGLE 6 draft tokens): the KDA target verify (fused conv+recurrence kernel at bs <= 16, conv update + fused_sigmoid_gating at bs > 16) and the gated RMSNorm"
    ],
-   "tasks": [
-    "kda.bf16.decode.glm-5.3-flash"
-   ]
+   "tasks": []
   },
   "sglang-1438dd8b-e7d2453f": {
    "manifest_sha256": "8a256119fd39e117aab344874c8695eea0a929a2913821a79471684a1b6585f4",
    "production": [
     "lmsysorg/sglang@sha256:1438dd8b9000adaefb5828edb1cc5713992815d4296f4ad1a1e98dee4e9c7e5f"
    ],
-   "tasks": [
-    "gemm.fp8-b128.glm-5.3-flash"
-   ]
+   "tasks": []
+  },
+  "sglang-1438dd8b-kpool": {
+   "manifest_sha256": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
+   "production": [
+    "lmsysorg/sglang:v0.5.22-rocm10-mi35x@sha256:1438dd8b9000adaefb5828edb1cc5713992815d4296f4ad1a1e98dee4e9c7e5f: sglang baa9befa kernels/ops/attention/dsa/kpool_topk_transform.py and the JIT tree (jit/utils.py, csrc/dsa/kpool_topk_transform.cuh and its includes; 48 files byte-identical to git), tvm_ffi 0.1.8, ninja; the HIP kernel is compiled at run time by the evaluation image's hipcc"
+   ],
+   "tasks": []
   },
   "sglang-1438dd8b-tilelang": {
    "manifest_sha256": "517a51d4e45d6cb32c171a3fc473cb33434f962aa14c313341bbf3ec48fc80ea",
    "production": [
     "lmsysorg/sglang:v0.5.22-rocm10-mi35x@sha256:1438dd8b9000adaefb5828edb1cc5713992815d4296f4ad1a1e98dee4e9c7e5f (GLM-5.3-Flash, InferenceX glm5.3flash-fp8-mi355x-sglang-agentic-mtp): sglang baa9befa dsa/tilelang_kernel.py (byte-identical to git), TileLang 0.1.7.post3 (a55a8230, the image's editable /opt/tilelang build, Python 3.12); kernels compiled at run time by the evaluation image's hipcc"
    ],
-   "tasks": [
-    "mla-sparse.fp8.decode.glm-5.3-flash",
-    "mla-sparse.fp8.prefill.glm-5.3-flash"
-   ]
+   "tasks": []
   },
   "sglang-2ad73a72": {
    "manifest_sha256": "60fef391f1e92ab7cc7920af23014f6cdef1b7bbe4ca1e1dcc1f937a8148242f",
    "production": [
     "lmsysorg/sglang-rocm:v0.5.23-rocm724-mi35x-20261116@sha256:2ad73a72610a377bc30c40d512f73021db0444970b50536e951e69249ad9534d: aiter 285579b6 (the recipe image's commit), Triton 3.7.0"
    ],
-   "tasks": [
-    "indexer.fp8.prefill.glm-5.3"
-   ]
+   "tasks": []
   },
   "sglang-33efb7dc-tilelang": {
    "manifest_sha256": "957b7f8f03b606a7149477d2b21ad42d2f7dd7480ae90d3ed27d8c8567080756",
    "production": [
     "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec: sglang 1305b183 (package 732d34b9) dsa/tilelang_kernel.py, TileLang 0.1.7.post3 (a55a8230); the Python 3.10 tvm_ffi core and TileLang Cython wrapper rebuilt for Python 3.12 from the image's own sources; kernels compiled at run time by the evaluation image's hipcc"
    ],
-   "tasks": [
-    "mla-sparse.fp8.decode.glm-5.3",
-    "mla-sparse.fp8.prefill.glm-5.3"
-   ]
+   "tasks": []
   },
   "sglang-6af91676-kimi": {
    "manifest_sha256": "522c9c0caa8026da46477365306a735967db1e0b6010571531d10f17c2603895",
@@ -122,8 +131,6 @@
    "tasks": [
     "gemm.bf16.kimi-k3.1-pro",
     "gemm.bf16.qwen3.8-flash-next",
-    "gemm.fp8-b128.glm-5.3",
-    "indexer.fp8.prefill.glm-5.3-flash",
     "indexer.fp8.prefill.kimi-k3.1-pro",
     "moe-reduce.bf16.deepseek-v4.1-flash"
    ]
@@ -153,9 +160,6 @@
     "lmsysorg/sglang-rocm@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec"
    ],
    "tasks": [
-    "gemm.fp8-b128.glm-5.3",
-    "gemm.fp8-b128.glm-5.3-flash",
-    "gemm.fp8-b128.mimo-v2.6-flash",
     "gemm.fp8-b128.qwen3.8-flash-next",
     "moe-gemm2.a8w4.kimi-k3.1-pro"
    ]
@@ -166,15 +170,9 @@
     "lmsysorg/sglang-rocm:v0.5.23-rocm720-mi35x-20261105@sha256:33efb7dc35be2a099a21cd14e8d50eddaad0808b7ac71177f3aa1bdc990cfdec: aiter 285579b6"
    ],
    "tasks": [
-    "add-rmsnorm.bf16.glm-5.3",
     "add-rmsnorm.bf16.kimi-k3.1-pro",
-    "add-rmsnorm.bf16.mimo-v2.6-flash",
     "rmsnorm.bf16.deepseek-v4.1-flash",
-    "rmsnorm.bf16.glm-5.3",
-    "rmsnorm.bf16.glm-5.3-flash",
-    "rmsnorm.bf16.hy4-flash",
-    "rmsnorm.bf16.kimi-k3.1-pro",
-    "rmsnorm.bf16.qwen3.8-flash-next"
+    "rmsnorm.bf16.kimi-k3.1-pro"
    ]
   },
   "topk-33efb7dc-bb337091-a61996b4": {
@@ -185,11 +183,8 @@
     "vllm/vllm-openai-rocm:kimi-k31-5c14fe8@sha256:a61996b4c270ec09111802f62b44f5c20ad4cb73068be022b2804a287b924b9a: aiter 52846bc2 (amd-aiter 0.1.0) top_k_per_row_prefill_sampled, ROCm 10.0"
    ],
    "tasks": [
-    "topk.f32.decode.deepseek-v4.1-flash",
-    "topk.f32.decode.glm-5.3",
     "topk.f32.decode.kimi-k3.1-pro",
     "topk.f32.prefill.deepseek-v4.1-flash",
-    "topk.f32.prefill.glm-5.3",
     "topk.f32.prefill.kimi-k3.1-pro"
    ]
   },
@@ -209,7 +204,6 @@
     "vllm/vllm-openai-rocm:nightly-8586ccbcf58e69ecb69e370dd2fa69fb739f9b0c@sha256:0dba25188eafdca365e5c42cd13fd5c4e8738d49c6642ddb75cc38ce0349031a (the vLLM recipes' MI355X image of 2026-11-20): aiter cfd29639 (v0.1.29.post1)"
    ],
    "tasks": [
-    "gemm.bf16.hy4-flash",
     "gemm.bf16.kimi-k3.1-pro"
    ]
   },
@@ -222,13 +216,37 @@
     "bmm.mxfp8.deepseek-v4.1-flash"
    ]
   },
+  "vllm-278c367-kimi": {
+   "manifest_sha256": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
+   "production": [
+    "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 (InferenceX's Kimi-K3.1-Pro vLLM PD AgentX image): vLLM 0.0.0+g278c367a1d20, aiter 90ee93a6, Triton 3.8.0+git669b31ac, FlyDSL 0.5.0; aiter's torch_exclude JIT modules built by the image's own JIT"
+   ],
+   "tasks": [
+    "add-rmsnorm.bf16.kimi-k3.1-pro",
+    "gemm.bf16.kimi-k3.1-pro",
+    "indexer.fp8.prefill.kimi-k3.1-pro",
+    "moe-gemm2.a8w4.kimi-k3.1-pro",
+    "rmsnorm.bf16.kimi-k3.1-pro",
+    "topk.f32.decode.kimi-k3.1-pro",
+    "topk.f32.prefill.kimi-k3.1-pro"
+   ]
+  },
+  "vllm-278c367-kimi-mla": {
+   "manifest_sha256": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe",
+   "production": [
+    "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 (InferenceX's Kimi-K3.1-Pro vLLM PD AgentX image): vLLM 0.0.0+g278c367a1d20, aiter 90ee93a6, Triton 3.8.0+git669b31ac, FlyDSL 0.5.0; the vLLM sparse-MLA modules from the image"
+   ],
+   "tasks": [
+    "mla-sparse.bf16-fp8-b128.decode.kimi-k3.1-pro",
+    "mla-sparse.bf16-fp8-b128.prefill.kimi-k3.1-pro"
+   ]
+  },
   "vllm-31350226-fmoe": {
    "manifest_sha256": "3796d58b6971a46a69d10395816ff0ff2efb86ca3ad910f16184c3a0e6f61bb3",
    "production": [
     "amd-aiter v0.1.19 in vllm/vllm-openai-rocm:v0.29.0 (e5e47f6a), the GLM-5.3 FP8 vLLM recipe's and capture's image"
    ],
    "tasks": [
-    "gemm.fp8-b128.mimo-v2.6-flash",
     "gemm.fp8-b128.qwen3.8-flash-next"
    ]
   },
@@ -241,8 +259,7 @@
    "tasks": [
     "mla-sparse-swa.bf16-fp8-b64.decode.deepseek-v4.1-flash",
     "mla-sparse-swa.bf16-fp8-b64.prefill.deepseek-v4.1-flash",
-    "mla-sparse.bf16.decode.hy4-flash",
-    "mla-sparse.bf16.prefill.hy4-flash"
+    "mhc.bf16.prefill.deepseek-v4.1-flash"
    ]
   },
   "vllm-6f126f27": {
@@ -272,6 +289,20 @@
     "moe.a16w4.minimax-m3.1-flash"
    ]
   },
+  "vllm-cfd29639-fmoe": {
+   "manifest_sha256": "9616d5bfce55b8990b2ee2a08eb19566070f7e7e72827be454727a6fcd7353b4",
+   "production": [
+    "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (Hy4-flash's vLLM 0.34.1rc1.dev100+gc2cc003c5 ROCm nightly): vLLM's unquantized MoE oracle at the image's aiter 0.1.29.post1 (cfd29639): CK b16xb16 two-stage GEMM (moe_ck2stages_gemm1/gemm2) plus opus_moe_sorting_entry; the release image's own environment, unchanged"
+   ],
+   "tasks": []
+  },
+  "vllm-cfd29639-fmoe-asm": {
+   "manifest_sha256": "8ae87d7d1f646ed3f9a214064b6b9cb6964296e70abc5cf223a6f7fc08187f73",
+   "production": [
+    "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (Hy4-flash's vLLM 0.34.1rc1.dev100+gc2cc003c5 ROCm nightly): aiter v0.1.29.post1 (cfd29639) as the image carries it, with module_aiter_core and module_moe_asm built together from that source by the flybench image's hipcc (GPU_ARCHS gfx950) so @compile_ops(\"module_moe_asm\") loads (biased_grouped_topk, moe_fused_gate, topk_softmax); from xenv-vllm-cfd29639-fmoe-asm.tar.gz (the rebuilt tarball renamed off the image's env so the image's CK/opus build stays for the unquantized MoE task)"
+   ],
+   "tasks": []
+  },
   "vllm-f8e8ab23-mm": {
    "manifest_sha256": "21c0084f701eb815c301a26493f80472ce6c37b4f3cd96f707c3f98ecf0d8e92",
    "production": [
@@ -280,76 +311,6 @@
    "tasks": [
     "gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash",
     "gqa-blocksparse.bf16-nvfp4.prefill.minimax-m3.1-flash"
-   ]
-  },
-  "atom-160a4ec4": {
-   "manifest_sha256": "4745e6e6b8e825619321a223fb55c0def19e3ba648810396902d4780eeba9a39",
-   "production": [
-    "rocm/atom-dev@sha256:160a4ec49379e7f1980a4e783254366b1d5c643b012abca57a21c0bcbbfe83a7 (nightly_202611101510): InferenceX's DeepSeek-V4.1-Flash ATOM recipe, aiter 541185a7"
-   ],
-   "tasks": [
-    "mhc.bf16.prefill.deepseek-v4.1-flash"
-   ]
-  },
-  "vllm-cfd29639-fmoe": {
-   "manifest_sha256": "9616d5bfce55b8990b2ee2a08eb19566070f7e7e72827be454727a6fcd7353b4",
-   "production": [
-    "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (Hy4-flash's vLLM 0.34.1rc1.dev100+gc2cc003c5 ROCm nightly): vLLM's unquantized MoE oracle at the image's aiter 0.1.29.post1 (cfd29639): CK b16xb16 two-stage GEMM (moe_ck2stages_gemm1/gemm2) plus opus_moe_sorting_entry; the release image's own environment, unchanged"
-   ],
-   "tasks": [
-    "moe.a16w16.hy4-flash"
-   ]
-  },
-  "vllm-cfd29639-fmoe-asm": {
-   "manifest_sha256": "8ae87d7d1f646ed3f9a214064b6b9cb6964296e70abc5cf223a6f7fc08187f73",
-   "production": [
-    "vllm/vllm-openai-rocm:nightly-c2cc003c5b644095cabcd5212d2967546ce344f8@sha256:1dd7481dddd4f71bc3fa61cb86e713a6547aec7e607c26b2af16a04f8001b271 (Hy4-flash's vLLM 0.34.1rc1.dev100+gc2cc003c5 ROCm nightly): aiter v0.1.29.post1 (cfd29639) as the image carries it, with module_aiter_core and module_moe_asm built together from that source by the flybench image's hipcc (GPU_ARCHS gfx950) so @compile_ops(\"module_moe_asm\") loads (biased_grouped_topk, moe_fused_gate, topk_softmax); from xenv-vllm-cfd29639-fmoe-asm.tar.gz (the rebuilt tarball renamed off the image's env so the image's CK/opus build stays for the unquantized MoE task)"
-   ],
-   "tasks": [
-    "topk.f32.hy4-flash"
-   ]
-  },
-  "rmsq-vllm-ae33d5e7-aiter7a8a0a37": {
-   "manifest_sha256": "7abf94a10a0a545094e631a6c3d111d9ba878fea3dc6ce38582b0e0ec03bc032",
-   "production": [
-    "vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3 (MiMo-V2.6-Flash MOPD TP4 recipe, 2026-12-07)"
-   ],
-   "tasks": [
-    "rmsnorm-fp8group.bf16.mimo-v2.6-flash"
-   ]
-  },
-  "sglang-1438dd8b-kpool": {
-   "manifest_sha256": "78c1f7484695af0ac19db3a32761fa77c45ff7f1d8e8c187fa1fca37af97d2db",
-   "production": [
-    "lmsysorg/sglang:v0.5.22-rocm10-mi35x@sha256:1438dd8b9000adaefb5828edb1cc5713992815d4296f4ad1a1e98dee4e9c7e5f: sglang baa9befa kernels/ops/attention/dsa/kpool_topk_transform.py and the JIT tree (jit/utils.py, csrc/dsa/kpool_topk_transform.cuh and its includes; 48 files byte-identical to git), tvm_ffi 0.1.8, ninja; the HIP kernel is compiled at run time by the evaluation image's hipcc"
-   ],
-   "tasks": [
-    "topk-kpool.f32.glm-5.3-flash"
-   ]
-  },
-  "vllm-278c367-kimi": {
-   "manifest_sha256": "95a22cad35cc04aefcb10cfe8d2bce1493ad98e4359af2a40eb6deca12dbf167",
-   "production": [
-    "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 (InferenceX's Kimi-K3.1-Pro vLLM PD AgentX image): vLLM 0.0.0+g278c367a1d20, aiter 90ee93a6, Triton 3.8.0+git669b31ac, FlyDSL 0.5.0; aiter's torch_exclude JIT modules built by the image's own JIT"
-   ],
-   "tasks": [
-    "add-rmsnorm.bf16.kimi-k3.1-pro",
-    "gemm.bf16.kimi-k3.1-pro",
-    "indexer.fp8.prefill.kimi-k3.1-pro",
-    "moe-gemm2.a8w4.kimi-k3.1-pro",
-    "rmsnorm.bf16.kimi-k3.1-pro",
-    "topk.f32.decode.kimi-k3.1-pro",
-    "topk.f32.prefill.kimi-k3.1-pro"
-   ]
-  },
-  "vllm-278c367-kimi-mla": {
-   "manifest_sha256": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe",
-   "production": [
-    "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2 (InferenceX's Kimi-K3.1-Pro vLLM PD AgentX image): vLLM 0.0.0+g278c367a1d20, aiter 90ee93a6, Triton 3.8.0+git669b31ac, FlyDSL 0.5.0; the vLLM sparse-MLA modules from the image"
-   ],
-   "tasks": [
-    "mla-sparse.bf16-fp8-b128.decode.kimi-k3.1-pro",
-    "mla-sparse.bf16-fp8-b128.prefill.kimi-k3.1-pro"
    ]
   }
  },

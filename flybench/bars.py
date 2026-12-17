@@ -72,13 +72,13 @@ def external_sides(externals: Mapping[str, Mapping[str, Any]]) -> dict[str, tupl
 
 def same_code(entry: Mapping[str, Any] | None) -> bool:
     """Whether a shape's bar runs the starting code itself: the starting code at its default launch
-    (`launch_from: starter`), or production's launch where it is the tree's own dispatch (`launch_from: production`,
-    `launch: {}`). The unchanged starting code as the candidate is the same code as such a bar."""
+    (`launch_from: starter`), or production's launch, which the task layer takes as the starting code's default
+    launch where production dispatches the task's own kernel (`launch_from: production`). The unchanged starting
+    code as the candidate is the same code as such a bar."""
     entry = entry or {}
     if (entry.get("bar") or {}).get("side") != "launch":
         return False
-    return entry.get("launch_from") == "starter" or (entry.get("launch_from") == "production"
-                                                     and entry.get("launch") == {})
+    return entry.get("launch_from") in ("starter", "production")
 
 
 @dataclass(frozen=True)

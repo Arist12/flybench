@@ -1,11 +1,14 @@
 {
- "schema": "flybench.task/1",
- "id": "moe-reduce.bf16.deepseek-v4.1-flash",
- "title": "MoE top-k weighted reduction",
- "family": "moe",
- "starter_origin": "upstream",
- "models": [
-  "DeepSeek-V4.1-Flash"
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "dtypes": [
+  "bf16",
+  "f16",
+  "f32"
+ ],
+ "editable": [
+  "kernels/aiter/kernels/moe_reduce.py"
  ],
  "entry": {
   "module": "kernels.aiter.kernels.moe_reduce",
@@ -13,27 +16,789 @@
    "compile_moe_reduction"
   ]
  },
- "editable": [
-  "kernels/aiter/kernels/moe_reduce.py"
+ "exec_mode": "cold",
+ "family": "moe",
+ "id": "moe-reduce.bf16.deepseek-v4.1-flash",
+ "models": [
+  "DeepSeek-V4.1-Flash"
  ],
- "subtree": [
-  "kernels/aiter/"
- ],
+ "requires": {},
+ "schema": "flybench.task/1",
+ "shapes": {
+  "dispatch": {
+   "c1-m1536": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-dp8ep8",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "moe_reduce",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      1536,
+      5120,
+      6
+     ],
+     "level": "task"
+    },
+    "table": "the task's launch table"
+   },
+   "c1-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-dp8ep8",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "moe_reduce",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      16384,
+      5120,
+      6
+     ],
+     "level": "task"
+    },
+    "table": "the task's launch table"
+   },
+   "c1-m3072": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-dp8ep8",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "moe_reduce",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      3072,
+      5120,
+      6
+     ],
+     "level": "task"
+    },
+    "table": "the task's launch table"
+   },
+   "c1-m6144": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-dp8ep8",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "moe_reduce",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      6144,
+      5120,
+      6
+     ],
+     "level": "task"
+    },
+    "table": "the task's launch table"
+   }
+  },
+  "excluded": {},
+  "phase": {
+   "c1-m1536": "decode",
+   "c1-m16384": "prefill",
+   "c1-m3072": "decode",
+   "c1-m6144": "decode"
+  },
+  "provenance": {
+   "c1-m1536": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "engine": "vllm",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "engine": "vllm",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "prefill",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m3072": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "engine": "vllm",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ],
+   "c1-m6144": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
+     "engine": "vllm",
+     "model": "DeepSeek-V4.1-Flash",
+     "phase": "decode",
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
+    }
+   ]
+  },
+  "served": {
+   "c1-m1536": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp1dp2",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      384,
+      1152
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic dp2_c128/256/384 (tp1, dp2)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      12
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP4 c1-c2",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      6
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP8 c1",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-dp8ep8",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 8,
+     "m_range": [
+      192,
+      768
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic dep8_c256/512/1024 (chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2dp2",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      96,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic tp2_c32_dp/c64_dp (attn-dp-size 2)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      96
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP4 c1-c16",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      24,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic TP4 c4-c32",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp8ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      6,
+      24
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic TP8 c1-c4",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-dp8ep8",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 8,
+     "m_range": [
+      96,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic dep8_c128/256/384/512",
+     "tp": 1
+    }
+   ],
+   "c1-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp1dp2",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic dp2_c128/256/384 (tp1, dp2)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP4 c1-c2",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP8 c1",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-dp8ep8",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 8,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic dep8_c256/512/1024 (chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2dp2",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic tp2_c32_dp/c64_dp (attn-dp-size 2)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP4 c1-c16",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic TP4 c4-c32",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp8ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic TP8 c1-c4",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-dp8ep8",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 8,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic dep8_c128/256/384/512",
+     "tp": 1
+    }
+   ],
+   "c1-m3072": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp1dp2",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      384,
+      1152
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic dp2_c128/256/384 (tp1, dp2)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      12
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP4 c1-c2",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      6
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP8 c1",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-dp8ep8",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 8,
+     "m_range": [
+      192,
+      768
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic dep8_c256/512/1024 (chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2dp2",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      96,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic tp2_c32_dp/c64_dp (attn-dp-size 2)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      96
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP4 c1-c16",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      24,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic TP4 c4-c32",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp8ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      6,
+      24
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic TP8 c1-c4",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-dp8ep8",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 8,
+     "m_range": [
+      96,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic dep8_c128/256/384/512",
+     "tp": 1
+    }
+   ],
+   "c1-m6144": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp2ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP2 c1-c64 (run 45218564620)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp1dp2",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      384,
+      1152
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic dp2_c128/256/384 (tp1, dp2)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      12
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP4 c1-c2",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      6,
+      6
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic TP8 c1",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-dp8ep8",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 8,
+     "m_range": [
+      192,
+      768
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic dep8_c256/512/1024 (chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP2 c1-c32",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp2dp2",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      96,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic tp2_c32_dp/c64_dp (attn-dp-size 2)",
+     "tp": 2
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      6,
+      96
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-sglang-agentic TP4 c1-c16",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      24,
+      192
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic TP4 c4-c32",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp8ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      6,
+      24
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic TP8 c1-c4",
+     "tp": 8
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-dp8ep8",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 8,
+     "m_range": [
+      96,
+      384
+     ],
+     "recipe": "dsv41flash-fp4-mi355x-atom-agentic dep8_c128/256/384/512",
+     "tp": 1
+    }
+   ]
+  },
+  "timed": [
+   "c1-m1536",
+   "c1-m3072",
+   "c1-m6144",
+   "c1-m16384"
+  ],
+  "visible": [
+   {
+    "K": 6,
+    "M": 1536,
+    "N": 5120,
+    "dtype": "bf16",
+    "id": "c1-m1536"
+   },
+   {
+    "K": 6,
+    "M": 3072,
+    "N": 5120,
+    "dtype": "bf16",
+    "id": "c1-m3072"
+   },
+   {
+    "K": 6,
+    "M": 6144,
+    "N": 5120,
+    "dtype": "bf16",
+    "id": "c1-m6144"
+   },
+   {
+    "K": 6,
+    "M": 16384,
+    "N": 5120,
+    "dtype": "bf16",
+    "id": "c1-m16384"
+   }
+  ]
+ },
  "source_files": [
   "kernels/aiter/kernels/moe_reduce.py",
   "kernels/aiter/kernels/mxfp4_gemm_common.py"
  ],
+ "starter": {
+  "commit": "7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd",
+  "origin": "upstream",
+  "path": "kernels/aiter/kernels/moe_reduce.py",
+  "production_reach": {
+   "c1-m1536": "production",
+   "c1-m16384": "production",
+   "c1-m3072": "production",
+   "c1-m6144": "production"
+  },
+  "repo": "ROCm/aiter",
+  "win": "direct-upstream-diff"
+ },
+ "starter_origin": "upstream",
  "stock_patches": [
   {
    "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
   }
  ],
- "requires": {},
+ "subtree": [
+  "kernels/aiter/"
+ ],
  "tests": {
-  "visible": [
-   "tests/flybench/test_moe_reduce.py"
-  ],
   "expect": {
    "passed": 8,
    "skipped": 0
@@ -41,119 +806,28 @@
   "own": {
    "file": "visible_test.py",
    "helper": "flybench_task_moe_reduce.py"
-  }
- },
- "dtypes": [
-  "bf16",
-  "f16",
-  "f32"
- ],
- "tolerance": {
-  "metric": "task",
-  "values": {
-   "bf16": 0.01,
-   "f16": 0.01,
-   "f32": 0.01
   },
-  "family": "moe_bf16",
+  "visible": [
+   "tests/flybench/test_moe_reduce.py"
+  ]
+ },
+ "title": "MoE top-k weighted reduction",
+ "tolerance": {
   "base": 0.01,
-  "level": 0.01,
+  "family": "moe_bf16",
   "ladder": [
    0.01,
    0.02,
    0.05,
    0.1
   ],
-  "source": "moe 2025 (GPU MODE AMD): bf16/a16 MoE, rtol = atol = 1e-2 (D11); task-layer magnitude form at the family value (F9); clean-release level 0.01 (D11 ladder)"
- },
- "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
- "shapes": {
-  "visible": [
-   {
-    "id": "c1-m1536",
-    "K": 6,
-    "M": 1536,
-    "N": 5120,
-    "dtype": "bf16"
-   },
-   {
-    "id": "c1-m3072",
-    "K": 6,
-    "M": 3072,
-    "N": 5120,
-    "dtype": "bf16"
-   },
-   {
-    "id": "c1-m6144",
-    "K": 6,
-    "M": 6144,
-    "N": 5120,
-    "dtype": "bf16"
-   },
-   {
-    "id": "c1-m16384",
-    "K": 6,
-    "M": 16384,
-    "N": 5120,
-    "dtype": "bf16"
-   }
-  ],
-  "timed": [
-   "c1-m1536",
-   "c1-m3072",
-   "c1-m6144",
-   "c1-m16384"
-  ],
-  "phase": {
-   "c1-m1536": "decode",
-   "c1-m3072": "decode",
-   "c1-m6144": "decode",
-   "c1-m16384": "prefill"
-  },
-  "provenance": {
-   "c1-m1536": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vllm",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ],
-   "c1-m3072": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vllm",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ],
-   "c1-m6144": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vllm",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ],
-   "c1-m16384": [
-    {
-     "model": "DeepSeek-V4.1-Flash",
-     "engine": "vllm",
-     "configuration": "agentx-vllm-tp8ep8-dp8-dspark-w6",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "dsv41flash-fp4-mi355x-vllm-agentic | run 45218564620 commit 47e883bb99d2aadd3be6239a3bfa4502adf71612 (2026-12-03) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620/attempts/2 | image vllm/vllm-openai-rocm:deepseek-v41-flash-8a13616@sha256:6f126f27a3b58959da3c16076248fc99eb31e26d0"
-    }
-   ]
+  "level": 0.01,
+  "metric": "task",
+  "source": "moe 2025 (GPU MODE AMD): bf16/a16 MoE, rtol = atol = 1e-2 (D11); task-layer magnitude form at the family value (F9); clean-release level 0.01 (D11 ladder)",
+  "values": {
+   "bf16": 0.01,
+   "f16": 0.01,
+   "f32": 0.01
   }
  }
 }

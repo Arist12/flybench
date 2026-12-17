@@ -1,208 +1,968 @@
 {
- "schema": "flybench.task/1",
- "id": "gemm.fp8-b128.qwen3.8-flash-next",
- "title": "fp8 GEMM, 128x128 weight-block and 1x128 activation-group scales",
- "family": "gemm",
- "starter_origin": "upstream",
- "models": [
-  "Qwen3.8-Flash-Next"
- ],
- "entry": {
-  "module": "kernels.aiter.gemm_a8w8_blockscale",
-  "symbols": [
-   "run_gemm_a8w8_blockscale"
-  ],
-  "call": "direct"
+ "attribution": {
+  "allowed_foreign": []
  },
+ "dtypes": [
+  "bf16"
+ ],
  "editable": [
   "kernels/aiter/gemm_a8w8_blockscale.py",
   "kernels/aiter/kernels/gemm_a8w8_blockscale_8wave.py",
   "kernels/aiter/gemm_tune/flydsl_gemm_a8w8_blockscale_common.py"
  ],
- "subtree": [
-  "kernels/aiter/"
- ],
- "source_files": [
-  "kernels/aiter/gemm_a8w8_blockscale.py",
-  "kernels/aiter/kernels/gemm_a8w8_blockscale_8wave.py",
-  "kernels/aiter/gemm_tune/flydsl_gemm_a8w8_blockscale_common.py"
- ],
- "stock_patches": [
-  {
-   "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
-  }
- ],
- "requires": {},
- "tests": {
-  "visible": [
-   "tests/flybench/test_aiter_gemm_a8w8_blockscale.py"
-  ],
-  "expect": {
-   "passed": 8,
-   "skipped": 0
-  },
-  "own": {
-   "file": "visible_test.py"
-  }
- },
- "dtypes": [
-  "bf16"
- ],
- "tolerance": {
-  "metric": "task",
-  "values": {
-   "bf16": {
-    "atol": 0.01,
-    "rtol": 0.01
-   }
-  },
-  "family": "dense_gemm",
-  "base": 0.01,
-  "level": 0.01,
-  "ladder": [
-   0.01,
-   0.02,
-   0.05,
-   0.1
-  ],
-  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value"
+ "entry": {
+  "call": "direct",
+  "module": "kernels.aiter.gemm_a8w8_blockscale",
+  "symbols": [
+   "run_gemm_a8w8_blockscale"
+  ]
  },
  "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
+ "family": "gemm",
+ "id": "gemm.fp8-b128.qwen3.8-flash-next",
+ "models": [
+  "Qwen3.8-Flash-Next"
+ ],
+ "requires": {},
+ "schema": "flybench.task/1",
  "shapes": {
-  "visible": [
-   {
-    "id": "c1-m4",
-    "K": 2560,
-    "N": 16384,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 4
+  "dispatch": {
+   "c1-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "aiter.ops.triton.gemm.basic.gemm_a8w8_blockscale.gemm_a8w8_blockscale",
+    "launch": {},
+    "library": "triton",
+    "row": {
+     "backend": "triton",
+     "key": [
+      16384,
+      16384,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c1-m48",
-    "K": 2560,
-    "N": 16384,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 48
+   "c1-m320": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      320,
+      16384,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c1-m320",
-    "K": 2560,
-    "N": 16384,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 320
+   "c1-m4": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      4,
+      16384,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c1-m16384",
-    "K": 2560,
-    "N": 16384,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 16384
+   "c1-m48": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      48,
+      16384,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c2-m4",
-    "K": 6144,
-    "N": 2560,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 4
+   "c2-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "aiter.ops.triton.gemm.basic.gemm_a8w8_blockscale.gemm_a8w8_blockscale",
+    "launch": {},
+    "library": "triton",
+    "row": {
+     "backend": "triton",
+     "key": [
+      16384,
+      2560,
+      6144
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c2-m48",
-    "K": 6144,
-    "N": 2560,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 48
+   "c2-m320": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      320,
+      2560,
+      6144
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c2-m320",
-    "K": 6144,
-    "N": 2560,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 320
+   "c2-m4": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      4,
+      2560,
+      6144
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c2-m16384",
-    "K": 6144,
-    "N": 2560,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 16384
+   "c2-m48": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      48,
+      2560,
+      6144
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c3-m4",
-    "K": 2560,
-    "N": 13312,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 4
+   "c3-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "aiter.ops.triton.gemm.basic.gemm_a8w8_blockscale.gemm_a8w8_blockscale",
+    "launch": {},
+    "library": "triton",
+    "row": {
+     "backend": "triton",
+     "key": [
+      16384,
+      13312,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c3-m48",
-    "K": 2560,
-    "N": 13312,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 48
+   "c3-m320": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      320,
+      13312,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c3-m320",
-    "K": 2560,
-    "N": 13312,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 320
+   "c3-m4": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      4,
+      13312,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c3-m16384",
-    "K": 2560,
-    "N": 13312,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 16384
+   "c3-m48": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      48,
+      13312,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c4-m4",
-    "K": 2560,
-    "N": 640,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 4
+   "c4-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "aiter.ops.triton.gemm.basic.gemm_a8w8_blockscale.gemm_a8w8_blockscale",
+    "launch": {},
+    "library": "triton",
+    "row": {
+     "backend": "triton",
+     "key": [
+      16384,
+      640,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c4-m48",
-    "K": 2560,
-    "N": 640,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 48
+   "c4-m320": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      320,
+      640,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c4-m320",
-    "K": 2560,
-    "N": 640,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 320
+   "c4-m4": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      4,
+      640,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    },
-   {
-    "id": "c4-m16384",
-    "K": 2560,
-    "N": 640,
-    "dtype": "bf16",
-    "layout": 1,
-    "M": 16384
+   "c4-m48": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "gemm_a8w8_blockscale_ck",
+    "launch": {},
+    "library": "ck",
+    "row": {
+     "backend": "ck",
+     "key": [
+      48,
+      640,
+      2560
+     ],
+     "level": "default"
+    },
+    "table": "a8w8_blockscale_tuned_gemm"
    }
-  ],
+  },
+  "excluded": {},
+  "phase": {
+   "c1-m16384": "prefill",
+   "c1-m320": "decode",
+   "c1-m4": "decode",
+   "c1-m48": "decode",
+   "c2-m16384": "prefill",
+   "c2-m320": "decode",
+   "c2-m4": "decode",
+   "c2-m48": "decode",
+   "c3-m16384": "prefill",
+   "c3-m320": "decode",
+   "c3-m4": "decode",
+   "c3-m48": "decode",
+   "c4-m16384": "prefill",
+   "c4-m320": "decode",
+   "c4-m4": "decode",
+   "c4-m48": "decode"
+  },
+  "provenance": {
+   "c1-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c1-m320": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c1-m4": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c1-m48": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c2-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c2-m320": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c2-m4": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c2-m48": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c3-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c3-m320": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c3-m4": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c3-m48": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c4-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c4-m320": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c4-m4": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ],
+   "c4-m48": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "decode",
+     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
+    }
+   ]
+  },
+  "served": {
+   "c1-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c1-m320": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c1-m4": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c1-m48": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c2-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c2-m320": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c2-m4": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c2-m48": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c3-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c3-m320": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c3-m4": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c3-m48": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c4-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c4-m320": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c4-m4": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c4-m48": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      320
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      4,
+      192
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ]
+  },
   "timed": [
    "c1-m4",
    "c1-m48",
@@ -221,185 +981,207 @@
    "c4-m320",
    "c4-m16384"
   ],
-  "phase": {
-   "c1-m4": "decode",
-   "c1-m48": "decode",
-   "c1-m320": "decode",
-   "c1-m16384": "prefill",
-   "c2-m4": "decode",
-   "c2-m48": "decode",
-   "c2-m320": "decode",
-   "c2-m16384": "prefill",
-   "c3-m4": "decode",
-   "c3-m48": "decode",
-   "c3-m320": "decode",
-   "c3-m16384": "prefill",
-   "c4-m4": "decode",
-   "c4-m48": "decode",
-   "c4-m320": "decode",
-   "c4-m16384": "prefill"
+  "visible": [
+   {
+    "K": 2560,
+    "M": 4,
+    "N": 16384,
+    "dtype": "bf16",
+    "id": "c1-m4",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 48,
+    "N": 16384,
+    "dtype": "bf16",
+    "id": "c1-m48",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 320,
+    "N": 16384,
+    "dtype": "bf16",
+    "id": "c1-m320",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 16384,
+    "N": 16384,
+    "dtype": "bf16",
+    "id": "c1-m16384",
+    "layout": 1
+   },
+   {
+    "K": 6144,
+    "M": 4,
+    "N": 2560,
+    "dtype": "bf16",
+    "id": "c2-m4",
+    "layout": 1
+   },
+   {
+    "K": 6144,
+    "M": 48,
+    "N": 2560,
+    "dtype": "bf16",
+    "id": "c2-m48",
+    "layout": 1
+   },
+   {
+    "K": 6144,
+    "M": 320,
+    "N": 2560,
+    "dtype": "bf16",
+    "id": "c2-m320",
+    "layout": 1
+   },
+   {
+    "K": 6144,
+    "M": 16384,
+    "N": 2560,
+    "dtype": "bf16",
+    "id": "c2-m16384",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 4,
+    "N": 13312,
+    "dtype": "bf16",
+    "id": "c3-m4",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 48,
+    "N": 13312,
+    "dtype": "bf16",
+    "id": "c3-m48",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 320,
+    "N": 13312,
+    "dtype": "bf16",
+    "id": "c3-m320",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 16384,
+    "N": 13312,
+    "dtype": "bf16",
+    "id": "c3-m16384",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 4,
+    "N": 640,
+    "dtype": "bf16",
+    "id": "c4-m4",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 48,
+    "N": 640,
+    "dtype": "bf16",
+    "id": "c4-m48",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 320,
+    "N": 640,
+    "dtype": "bf16",
+    "id": "c4-m320",
+    "layout": 1
+   },
+   {
+    "K": 2560,
+    "M": 16384,
+    "N": 640,
+    "dtype": "bf16",
+    "id": "c4-m16384",
+    "layout": 1
+   }
+  ]
+ },
+ "source_files": [
+  "kernels/aiter/gemm_a8w8_blockscale.py",
+  "kernels/aiter/kernels/gemm_a8w8_blockscale_8wave.py",
+  "kernels/aiter/gemm_tune/flydsl_gemm_a8w8_blockscale_common.py"
+ ],
+ "starter": {
+  "commit": "7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd",
+  "origin": "upstream",
+  "path": "kernels/aiter/gemm_a8w8_blockscale.py, kernels/aiter/kernels/gemm_a8w8_blockscale_8wave.py, kernels/aiter/gemm_tune/flydsl_gemm_a8w8_blockscale_common.py",
+  "production_reach": {
+   "c1-m16384": "other-backend",
+   "c1-m320": "other-backend",
+   "c1-m4": "other-backend",
+   "c1-m48": "other-backend",
+   "c2-m16384": "other-backend",
+   "c2-m320": "other-backend",
+   "c2-m4": "other-backend",
+   "c2-m48": "other-backend",
+   "c3-m16384": "other-backend",
+   "c3-m320": "other-backend",
+   "c3-m4": "other-backend",
+   "c3-m48": "other-backend",
+   "c4-m16384": "other-backend",
+   "c4-m320": "other-backend",
+   "c4-m4": "other-backend",
+   "c4-m48": "other-backend"
   },
-  "provenance": {
-   "c1-m4": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c1-m48": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c1-m320": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c1-m16384": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c2-m4": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c2-m48": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c2-m320": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c2-m16384": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c3-m4": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c3-m48": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c3-m320": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c3-m16384": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c4-m4": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c4-m48": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c4-m320": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ],
-   "c4-m16384": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic"
-    }
-   ]
+  "repo": "ROCm/aiter",
+  "win": "adoption"
+ },
+ "starter_origin": "upstream",
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  }
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "tests": {
+  "expect": {
+   "passed": 8,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  },
+  "visible": [
+   "tests/flybench/test_aiter_gemm_a8w8_blockscale.py"
+  ]
+ },
+ "title": "fp8 GEMM, 128x128 weight-block and 1x128 activation-group scales",
+ "tolerance": {
+  "base": 0.01,
+  "family": "dense_gemm",
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "level": 0.01,
+  "metric": "task",
+  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
+   }
   }
  }
 }

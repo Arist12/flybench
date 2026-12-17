@@ -1,11 +1,12 @@
 {
- "schema": "flybench.task/1",
- "id": "indexer.bf16.prefill.qwen3.8-flash-next",
- "title": "QSA indexer logits (weight-free bf16 MQA over the paged compressed keys), prefill",
- "family": "attention",
- "starter_origin": "upstream",
- "models": [
-  "Qwen3.8-Flash-Next"
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "editable": [
+  "kernels/aiter/kernels/mqa_logits/qsa_flydsl_layout.py"
  ],
  "entry": {
   "module": "kernels.aiter.kernels.mqa_logits.qsa_flydsl_layout",
@@ -14,177 +15,354 @@
    "qsa_paged_mqa_logits_flydsl"
   ]
  },
- "editable": [
-  "kernels/aiter/kernels/mqa_logits/qsa_flydsl_layout.py"
- ],
- "subtree": [
-  "kernels/aiter/"
- ],
- "source_files": [
-  "kernels/aiter/kernels/mqa_logits/qsa_flydsl_layout.py"
- ],
- "stock_patches": [
-  {
-   "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
-  },
-  {
-   "file": "aiter-flydsl-qsa-logits-7a8a0a37.patch",
-   "sha256": "1c933dfc3343d6a6039b918433dd17dc5bf54b59c115c1ceea3a595c7ec55cc4"
-  }
+ "exec_mode": "cold",
+ "family": "attention",
+ "id": "indexer.bf16.prefill.qwen3.8-flash-next",
+ "models": [
+  "Qwen3.8-Flash-Next"
  ],
  "requires": {},
- "tests": {
-  "visible": [
-   "tests/flybench/test_aiter_qsa_indexer_logits.py"
-  ],
-  "expect": {
-   "passed": 3,
-   "skipped": 0
-  },
-  "own": {
-   "file": "visible_test.py"
-  }
- },
- "dtypes": [
-  "bf16"
- ],
- "tolerance": {
-  "metric": "task",
-  "values": {
-   "bf16": 0.01
-  },
-  "family": "other",
-  "base": 0.01,
-  "level": 0.01,
-  "ladder": [
-   0.01,
-   0.02,
-   0.05,
-   0.1
-  ],
-  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.01 (D11 ladder)"
- },
- "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
+ "schema": "flybench.task/1",
  "shapes": {
-  "visible": [
-   {
-    "id": "c1-m4",
-    "R": 4,
-    "n": 928,
-    "L": [
-     88768
-    ],
-    "W": 88768,
-    "C": 3,
-    "F": 1,
-    "dtype": "bf16",
-    "D": 2,
-    "pool": 45769,
-    "KB": 13
+  "dispatch": {
+   "c1-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "_tilelang_qsa_mqa_prefill_relative_kernel",
+    "launch": {},
+    "library": "tilelang",
+    "repository": "sglang",
+    "row": null,
+    "table": null
    },
-   {
-    "id": "c1-m48",
-    "R": 48,
-    "n": 928,
-    "L": [
-     88768
-    ],
-    "W": 88768,
-    "C": 3,
-    "F": 1,
-    "dtype": "bf16",
-    "D": 2,
-    "pool": 45769,
-    "KB": 13
+   "c1-m320": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "_tilelang_qsa_mqa_prefill_relative_kernel",
+    "launch": {},
+    "library": "tilelang",
+    "repository": "sglang",
+    "row": null,
+    "table": null
    },
-   {
-    "id": "c1-m320",
-    "R": 320,
-    "n": 928,
-    "L": [
-     88768
-    ],
-    "W": 88768,
-    "C": 3,
-    "F": 1,
-    "dtype": "bf16",
-    "D": 2,
-    "pool": 45769,
-    "KB": 13
+   "c1-m4": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "_tilelang_qsa_mqa_prefill_relative_kernel",
+    "launch": {},
+    "library": "tilelang",
+    "repository": "sglang",
+    "row": null,
+    "table": null
    },
-   {
-    "id": "c1-m16384",
-    "R": 16384,
-    "n": 16384,
-    "L": [
-     88768
-    ],
-    "W": 22192,
-    "C": 3,
-    "F": 1,
-    "dtype": "bf16",
-    "D": 2,
-    "pool": 45769,
-    "KB": 13
+   "c1-m48": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "_tilelang_qsa_mqa_prefill_relative_kernel",
+    "launch": {},
+    "library": "tilelang",
+    "repository": "sglang",
+    "row": null,
+    "table": null
    }
-  ],
+  },
+  "excluded": {},
+  "phase": {
+   "c1-m16384": "prefill",
+   "c1-m320": "prefill",
+   "c1-m4": "prefill",
+   "c1-m48": "prefill"
+  },
+  "provenance": {
+   "c1-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
+    }
+   ],
+   "c1-m320": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
+    }
+   ],
+   "c1-m4": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
+    }
+   ],
+   "c1-m48": [
+    {
+     "basis": "derived",
+     "configuration": "sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
+    }
+   ]
+  },
+  "served": {
+   "c1-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c1-m320": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c1-m4": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ],
+   "c1-m48": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ]
+  },
   "timed": [
    "c1-m4",
    "c1-m48",
    "c1-m320",
    "c1-m16384"
   ],
-  "phase": {
-   "c1-m4": "prefill",
-   "c1-m48": "prefill",
-   "c1-m320": "prefill",
-   "c1-m16384": "prefill"
+  "visible": [
+   {
+    "C": 3,
+    "D": 2,
+    "F": 1,
+    "KB": 13,
+    "L": [
+     88768
+    ],
+    "R": 4,
+    "W": 88768,
+    "dtype": "bf16",
+    "id": "c1-m4",
+    "n": 928,
+    "pool": 45769
+   },
+   {
+    "C": 3,
+    "D": 2,
+    "F": 1,
+    "KB": 13,
+    "L": [
+     88768
+    ],
+    "R": 48,
+    "W": 88768,
+    "dtype": "bf16",
+    "id": "c1-m48",
+    "n": 928,
+    "pool": 45769
+   },
+   {
+    "C": 3,
+    "D": 2,
+    "F": 1,
+    "KB": 13,
+    "L": [
+     88768
+    ],
+    "R": 320,
+    "W": 88768,
+    "dtype": "bf16",
+    "id": "c1-m320",
+    "n": 928,
+    "pool": 45769
+   },
+   {
+    "C": 3,
+    "D": 2,
+    "F": 1,
+    "KB": 13,
+    "L": [
+     88768
+    ],
+    "R": 16384,
+    "W": 22192,
+    "dtype": "bf16",
+    "id": "c1-m16384",
+    "n": 16384,
+    "pool": 45769
+   }
+  ]
+ },
+ "source_files": [
+  "kernels/aiter/kernels/mqa_logits/qsa_flydsl_layout.py"
+ ],
+ "starter": {
+  "commit": "7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd",
+  "origin": "upstream",
+  "path": "kernels/aiter/kernels/mqa_logits/qsa_flydsl_layout.py",
+  "production_reach": {
+   "c1-m16384": "other-backend",
+   "c1-m320": "other-backend",
+   "c1-m4": "other-backend",
+   "c1-m48": "other-backend"
   },
-  "provenance": {
-   "c1-m4": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
-    }
-   ],
-   "c1-m48": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
-    }
-   ],
-   "c1-m320": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
-    }
-   ],
-   "c1-m16384": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX; SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic; TP1/DP1/EP1; image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674"
-    }
-   ]
+  "repo": "ROCm/aiter",
+  "win": "adoption"
+ },
+ "starter_origin": "upstream",
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  },
+  {
+   "file": "aiter-flydsl-qsa-logits-7a8a0a37.patch",
+   "sha256": "1c933dfc3343d6a6039b918433dd17dc5bf54b59c115c1ceea3a595c7ec55cc4"
+  }
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "tests": {
+  "expect": {
+   "passed": 3,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  },
+  "visible": [
+   "tests/flybench/test_aiter_qsa_indexer_logits.py"
+  ]
+ },
+ "title": "QSA indexer logits (weight-free bf16 MQA over the paged compressed keys), prefill",
+ "tolerance": {
+  "base": 0.01,
+  "family": "other",
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "level": 0.01,
+  "metric": "task",
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.01 (D11 ladder)",
+  "values": {
+   "bf16": 0.01
   }
  }
 }

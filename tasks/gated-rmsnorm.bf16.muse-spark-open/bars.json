@@ -3,10 +3,10 @@
  "shapes": {
   "c1-m16384": {
    "bar": {
-    "side": "launch",
-    "set_by": "starting code",
-    "library": "flydsl",
-    "kernel": "the task's FlyDSL kernel at its default launch"
+    "kernel": "_rms_norm_gate_fwd_kernel",
+    "library": "triton",
+    "set_by": "production kernel",
+    "side": "external"
    },
    "external": {
     "callable": "external_sglang_muse_norm_gate",
@@ -25,37 +25,43 @@
     }
    },
    "launch": {},
-   "launch_from": "starter",
+   "launch_from": null,
+   "opportunity": {
+    "flydsl_us": 29.8179,
+    "production_us": 57.0083,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "_rms_norm_gate_fwd_kernel",
+    "launch": {},
+    "library": "triton",
+    "repository": "sglang",
+    "row": null,
+    "table": null
+   },
    "production_kernel": {
-    "commit": "c722c0a1",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
     "image": "lmsysorg/sglang-rocm@sha256:d231181d",
-    "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)",
+    "kernel": "_rms_norm_gate_fwd_kernel",
     "library": "triton",
     "repository": "sglang"
-   },
-   "production_side": {
-    "bar": {
-     "side": "external",
-     "set_by": "production kernel",
-     "library": "triton",
-     "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)"
-    },
-    "launch": {},
-    "launch_from": null
-   },
-   "opportunity": {
-    "production_us": 57.0083,
-    "flydsl_us": 29.8179,
-    "run": "clean-release calibration"
    }
   },
   "c1-m224": {
    "bar": {
-    "side": "launch",
-    "set_by": "starting code",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "kernel": "the task's FlyDSL kernel at its default launch"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_sglang_muse_norm_gate",
@@ -75,36 +81,42 @@
    },
    "launch": {},
    "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 3.6658,
+    "production_us": 3.6669,
+    "run": "release calibration"
+   },
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": null,
+    "launch": {},
+    "library": null,
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
    "production_kernel": {
-    "commit": "c722c0a1",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
     "image": "lmsysorg/sglang-rocm@sha256:d231181d",
-    "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)",
-    "library": "triton",
-    "repository": "sglang"
-   },
-   "production_side": {
-    "bar": {
-     "side": "external",
-     "set_by": "production kernel",
-     "library": "triton",
-     "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)"
-    },
-    "launch": {},
-    "launch_from": null
-   },
-   "opportunity": {
-    "production_us": 3.6669,
-    "flydsl_us": 3.6658,
-    "run": "release calibration"
+    "kernel": null,
+    "library": null,
+    "repository": "aiter"
    }
   },
   "c1-m288": {
    "bar": {
-    "side": "launch",
-    "set_by": "starting code",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "kernel": "the task's FlyDSL kernel at its default launch"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_sglang_muse_norm_gate",
@@ -124,36 +136,42 @@
    },
    "launch": {},
    "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 3.6886,
+    "production_us": 3.7264,
+    "run": "final aa timing"
+   },
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": null,
+    "launch": {},
+    "library": null,
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
    "production_kernel": {
-    "commit": "c722c0a1",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
     "image": "lmsysorg/sglang-rocm@sha256:d231181d",
-    "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)",
-    "library": "triton",
-    "repository": "sglang"
-   },
-   "production_side": {
-    "bar": {
-     "side": "external",
-     "set_by": "production kernel",
-     "library": "triton",
-     "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)"
-    },
-    "launch": {},
-    "launch_from": null
-   },
-   "opportunity": {
-    "production_us": 3.7264,
-    "flydsl_us": 3.6886,
-    "run": "final aa timing"
+    "kernel": null,
+    "library": null,
+    "repository": "aiter"
    }
   },
   "c1-m464": {
    "bar": {
-    "side": "launch",
-    "set_by": "starting code",
+    "kernel": "the task's FlyDSL kernel at its default launch",
     "library": "flydsl",
-    "kernel": "the task's FlyDSL kernel at its default launch"
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_sglang_muse_norm_gate",
@@ -172,29 +190,35 @@
     }
    },
    "launch": {},
+   "launch_from": "starter",
+   "opportunity": {
+    "flydsl_us": 3.7334,
+    "production_us": 3.7964,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": null,
+    "launch": {},
+    "library": null,
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
    "production_kernel": {
-    "commit": "c722c0a1",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "MuseSpark attention -> self._fused_o_norm_gate.forward(output, o_gate) -> FusedRMSNormGate.forward_triton",
     "image": "lmsysorg/sglang-rocm@sha256:d231181d",
-    "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)",
-    "library": "triton",
-    "repository": "sglang"
-   },
-   "launch_from": "starter",
-   "production_side": {
-    "bar": {
-     "side": "external",
-     "set_by": "production kernel",
-     "library": "triton",
-     "kernel": "SGLang Triton _rms_norm_gate_fwd_kernel (rocm_muse_spark)"
-    },
-    "launch": null,
-    "launch_from": null
-   },
-   "opportunity": {
-    "production_us": 3.7964,
-    "flydsl_us": 3.7334,
-    "run": "clean-release calibration"
+    "kernel": null,
+    "library": null,
+    "repository": "aiter"
    }
   }
  },

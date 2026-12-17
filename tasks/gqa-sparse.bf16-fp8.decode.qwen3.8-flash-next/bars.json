@@ -22,7 +22,29 @@
     }
    },
    "launch": null,
-   "launch_from": null
+   "launch_from": null,
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "flydsl_qsa_sparse_decode",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
+   "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "flydsl_qsa_sparse_decode",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
   },
   "c1-b1-kv1": {
    "bar": {
@@ -45,7 +67,29 @@
     }
    },
    "launch": null,
-   "launch_from": null
+   "launch_from": null,
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "flydsl_qsa_sparse_decode",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
+   "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "flydsl_qsa_sparse_decode",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
   },
   "c1-b12-kv0": {
    "bar": {
@@ -68,7 +112,29 @@
     }
    },
    "launch": null,
-   "launch_from": null
+   "launch_from": null,
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "flydsl_qsa_sparse_decode",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
+   "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "flydsl_qsa_sparse_decode",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
   },
   "c1-b12-kv1": {
    "bar": {
@@ -91,7 +157,29 @@
     }
    },
    "launch": null,
-   "launch_from": null
+   "launch_from": null,
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "flydsl_qsa_sparse_decode",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
+   "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "flydsl_qsa_sparse_decode",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
   }
  },
  "task": "gqa-sparse.bf16-fp8.decode.qwen3.8-flash-next"

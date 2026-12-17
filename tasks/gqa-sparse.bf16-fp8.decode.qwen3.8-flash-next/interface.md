@@ -16,7 +16,7 @@ recommended_num_splits(M, G, 2051)` and `softmax_scale = 1/16`; a candidate may 
   causal tail, -1 after. `seq_lens`: `[M]` int32; an entry is attended iff `0 <= pos < seq_lens[r]`.
 - `out`: `[M, H, 256]` bf16, `out[r, h] = softmax(scale * q[r, h] . K[i]) . V[i]` over row r's attended positions,
   K and V of KV head h // (H / G); the fp8 codes convert to bf16 exactly.
-- Timed region: that one call, captured in a HIP graph and replayed once after a 512 MiB read flush. Nothing in the
+- Timed region: that one call, captured in a HIP graph and replayed once after a 768 MiB read flush. Nothing in the
   call may read a device value on the host. Allocation is allowed; GPU work must be FlyDSL kernels.
 - Timed shapes are the InferenceX Qwen3.8 HiCache points' decode steps (`--kv-cache-dtype fp8_e4m3`; fp8 entry
   c24 / c48, graph batch to 48 / 96; fp4 entry c24 / c48 / c80, graph batch to 48 / 128): verify rows M = 4 x

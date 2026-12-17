@@ -1,30 +1,32 @@
 {
  "aa": {
-  "geomean": 1.0038,
-  "noise": 0.0038,
-  "pairs": 1
+  "geomean": 0.99946,
+  "noise": 0.00244,
+  "pairs": 1,
+  "worst_shape": "c1-m64",
+  "worst_shape_aa": 0.99756
  },
  "measured": "validation run, FlyDSL 0.5.5",
  "shapes": {
   "c1-m1536": {
-   "aa": 1.00127,
-   "bar_us": 200.7259,
-   "starter_us": 273.028
+   "aa": 0.99826,
+   "bar_us": 267.963,
+   "starter_us": 269.2018
   },
   "c1-m16384": {
-   "aa": 1.00227,
-   "bar_us": 1889.5307,
-   "starter_us": 2483.1966
+   "aa": 1.00037,
+   "bar_us": 2599.4303,
+   "starter_us": 2626.4622
   },
   "c1-m256": {
-   "aa": 1.00418,
-   "bar_us": 45.5215,
-   "starter_us": 60.6153
+   "aa": 1.00167,
+   "bar_us": 59.5828,
+   "starter_us": 59.7884
   },
   "c1-m64": {
-   "aa": 1.00749,
-   "bar_us": 27.7827,
-   "starter_us": 48.8573
+   "aa": 0.99756,
+   "bar_us": 48.9599,
+   "starter_us": 49.1073
   }
  }
 }

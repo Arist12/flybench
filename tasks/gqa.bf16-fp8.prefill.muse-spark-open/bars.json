@@ -3,21 +3,21 @@
  "shapes": {
   "c1-chunk16384-pf0": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "aiter Triton unified_attention (2D or 3D split-KV + reduce_segments)",
     "library": "triton",
-    "kernel": "aiter Triton unified_attention (2D or 3D split-KV + reduce_segments)"
+    "set_by": "production kernel",
+    "side": "external"
    },
    "external": {
     "callable": "external_sglang_muse_unified",
-    "library": "triton",
     "environment": {
-     "name": "sglang-d231181d-muse",
-     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851"
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851",
+     "name": "sglang-d231181d-muse"
     },
+    "library": "triton",
     "production": {
-     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
      "call": "aiter Triton unified_attention(q bf16, k/v fp8 cache, cu_seqlens_q, seqused_k, page table, 0.125, causal, window, prefill_2d_config)",
+     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
      "site": "AiterAttnBackend._forward_extend_unified (srt/layers/attention/aiter_backend.py)"
     }
    },
@@ -29,50 +29,82 @@
     "run": "0.1.0-rc2 validation, 1 pair"
    },
    "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "evidence": "coverage task gqa.bf16-fp8.prefill.muse-spark-open: callable external_sglang_muse_unified / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
-    "kernel": "aiter Triton unified_attention (2D or 3D split-KV + reduce_segments)",
+    "kernel": "unified_attention",
+    "launch": {},
     "level": "code",
+    "library": "triton",
+    "repository": "aiter",
+    "row": {
+     "level": "code"
+    },
     "table": "code"
    },
    "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "AiterAttnBackend.forward_extend -> _forward_extend_unified (aiter_backend.py:1540-1682) -> aiter Triton unified_attention with a bf16 query",
-    "kernel": "aiter Triton unified_attention (2D or 3D split-KV + reduce_segments)",
-    "library": "triton"
+    "kernel": "unified_attention",
+    "library": "triton",
+    "repository": "aiter"
    }
   },
   "c1-chunk16384-pf1": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "aiter Triton unified_attention (2D or 3D split-KV + reduce_segments)",
     "library": "triton",
-    "kernel": "aiter Triton unified_attention (2D or 3D split-KV + reduce_segments)"
+    "set_by": "production kernel",
+    "side": "external"
    },
    "external": {
     "callable": "external_sglang_muse_unified",
-    "library": "triton",
     "environment": {
-     "name": "sglang-d231181d-muse",
-     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851"
+     "manifest": "b9323aa5184d013d38b4239d260e3c21900d63c216e3131ecc114b0041852851",
+     "name": "sglang-d231181d-muse"
     },
+    "library": "triton",
     "production": {
-     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
      "call": "aiter Triton unified_attention(q bf16, k/v fp8 cache, cu_seqlens_q, seqused_k, page table, 0.125, causal, window, prefill_2d_config)",
+     "engine": "SGLang 0.5.21+gc722c0a1 (Muse Spark, aiter backend)",
      "site": "AiterAttnBackend._forward_extend_unified (srt/layers/attention/aiter_backend.py)"
     }
    },
    "launch": null,
+   "launch_from": null,
    "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "evidence": "coverage task gqa.bf16-fp8.prefill.muse-spark-open: callable external_sglang_muse_unified / kernel \"the task's FlyDSL kernel at its default launch\"; the deployment and kernel do not depend on M (no tuned table)",
-    "kernel": "aiter Triton unified_attention (2D or 3D split-KV + reduce_segments)",
+    "kernel": "unified_attention",
+    "launch": {},
     "level": "code",
+    "library": "triton",
+    "repository": "aiter",
+    "row": {
+     "level": "code"
+    },
     "table": "code"
    },
    "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "AiterAttnBackend.forward_extend -> _forward_extend_unified (aiter_backend.py:1540-1682) -> aiter Triton unified_attention with a bf16 query",
-    "kernel": "aiter Triton unified_attention (2D or 3D split-KV + reduce_segments)",
-    "library": "triton"
-   },
-   "launch_from": null
+    "kernel": "unified_attention",
+    "library": "triton",
+    "repository": "aiter"
+   }
   }
  },
  "task": "gqa.bf16-fp8.prefill.muse-spark-open"

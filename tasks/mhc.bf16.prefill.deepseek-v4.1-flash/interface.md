@@ -34,7 +34,8 @@ Rounding points of production (allowed, not required): R' rounded to bf16 before
 the norm; x1 rounded to bf16 before its norm; the MXFP8 codes taken from the bf16 norm.
 
 Bound per element against the fp32 reference, every output finite: `|out - ref| <= atol + rtol |ref|` with
-atol = rtol = 1e-2 (`task.json` tolerance, the family value; D11). The MXFP8 encoding (Q 2: `q` codes and `scale`
+atol = rtol = 2e-2 (`task.json` tolerance; the D11 ladder moved from the family's 1e-2). The MXFP8 encoding (Q 2:
+`q` codes and `scale`
 exponent bytes) is a raw-byte output pair the element-wise bound does not cover; no timed shape of this task emits it
 (every timed shape is Q 1). Inputs are one standard-normal draw per call (GPU MODE style, D11).
 

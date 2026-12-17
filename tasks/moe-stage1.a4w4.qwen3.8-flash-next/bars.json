@@ -16,8 +16,13 @@
     "run": "clean-release calibration"
    },
    "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "evidence": "production dispatches this FlyDSL kernel at this layer (the recipe's SGLang image, aiter 285579b6, has no tuned row for E 513 / K 2560 / N 768 / top 11); the task layer carries production's launch table (launch(shape)) and prepare() is the same code for both sides",
-    "kernel": "the task's FlyDSL kernel at production's launch",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t64x128x256_w4_bnt0",
     "key": [],
     "launch": {
      "b_nt": 0,
@@ -28,12 +33,20 @@
      "waves_per_eu": 4,
      "xcd_swizzle": 0
     },
+    "library": "flydsl",
     "repository": "aiter",
+    "row": {
+     "key": []
+    },
     "table": "the task layer's production launch table (launch(shape))"
    },
    "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "the task layer's prepare(shape) with its own launch(shape) table",
-    "kernel": "the task's FlyDSL kernel at production's launch",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t64x128x256_w4_bnt0",
     "library": "flydsl",
     "repository": "aiter"
    },
@@ -58,24 +71,29 @@
    "launch": {},
    "launch_from": "production",
    "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "evidence": "production dispatches this FlyDSL kernel at this layer (the recipe's SGLang image, aiter 285579b6, has no tuned row for E 513 / K 2560 / N 768 / top 11); the task layer carries production's launch table (launch(shape)) and prepare() is the same code for both sides",
-    "kernel": "the task's FlyDSL kernel at production's launch",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
     "key": [],
-    "launch": {
-     "b_nt": 2,
-     "block_m": 32,
-     "k_wave": 1,
-     "tile_k": 256,
-     "tile_n": 128,
-     "waves_per_eu": 2,
-     "xcd_swizzle": 0
-    },
+    "launch": {},
+    "library": "flydsl",
     "repository": "aiter",
+    "row": {
+     "key": []
+    },
     "table": "the task layer's production launch table (launch(shape))"
    },
    "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "the task layer's prepare(shape) with its own launch(shape) table",
-    "kernel": "the task's FlyDSL kernel at production's launch",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
     "library": "flydsl",
     "repository": "aiter"
    }
@@ -95,8 +113,13 @@
     "run": "clean-release calibration"
    },
    "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "evidence": "production dispatches this FlyDSL kernel at this layer (the recipe's SGLang image, aiter 285579b6, has no tuned row for E 513 / K 2560 / N 768 / top 11); the task layer carries production's launch table (launch(shape)) and prepare() is the same code for both sides",
-    "kernel": "the task's FlyDSL kernel at production's launch",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
     "key": [],
     "launch": {
      "b_nt": 2,
@@ -107,12 +130,20 @@
      "waves_per_eu": 2,
      "xcd_swizzle": 0
     },
+    "library": "flydsl",
     "repository": "aiter",
+    "row": {
+     "key": []
+    },
     "table": "the task layer's production launch table (launch(shape))"
    },
    "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "the task layer's prepare(shape) with its own launch(shape) table",
-    "kernel": "the task's FlyDSL kernel at production's launch",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
     "library": "flydsl",
     "repository": "aiter"
    },
@@ -137,24 +168,29 @@
    "launch": {},
    "launch_from": "production",
    "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "evidence": "production dispatches this FlyDSL kernel at this layer (the recipe's SGLang image, aiter 285579b6, has no tuned row for E 513 / K 2560 / N 768 / top 11); the task layer carries production's launch table (launch(shape)) and prepare() is the same code for both sides",
-    "kernel": "the task's FlyDSL kernel at production's launch",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
     "key": [],
-    "launch": {
-     "b_nt": 2,
-     "block_m": 32,
-     "k_wave": 1,
-     "tile_k": 256,
-     "tile_n": 128,
-     "waves_per_eu": 2,
-     "xcd_swizzle": 0
-    },
+    "launch": {},
+    "library": "flydsl",
     "repository": "aiter",
+    "row": {
+     "key": []
+    },
     "table": "the task layer's production launch table (launch(shape))"
    },
    "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "the task layer's prepare(shape) with its own launch(shape) table",
-    "kernel": "the task's FlyDSL kernel at production's launch",
+    "kernel": "flydsl_moe1_afp4_wfp4_bf16_t32x128x256_w2",
     "library": "flydsl",
     "repository": "aiter"
    }

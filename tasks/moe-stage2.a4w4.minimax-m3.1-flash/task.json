@@ -1,43 +1,466 @@
 {
- "schema": "flybench.task/1",
- "id": "moe-stage2.a4w4.minimax-m3.1-flash",
- "title": "MoE stage 2 (down GEMM + weighted top-k sum), MX fp4 rows and experts",
- "family": "moe",
- "starter_origin": "upstream",
- "models": [
-  "MiniMax-M3.1-Flash"
- ],
- "entry": {
-  "module": "kernels.aiter.moe_kernels",
-  "symbols": [
-   "flydsl_moe_stage2"
-  ],
-  "call": "direct"
+ "attribution": {
+  "allowed_foreign": []
  },
+ "dtypes": [
+  "bf16"
+ ],
  "editable": [
   "kernels/aiter/moe_kernels.py",
   "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
   "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
  ],
- "subtree": [
-  "kernels/aiter/"
+ "entry": {
+  "call": "direct",
+  "module": "kernels.aiter.moe_kernels",
+  "symbols": [
+   "flydsl_moe_stage2"
+  ]
+ },
+ "exec_mode": "cold",
+ "family": "moe",
+ "id": "moe-stage2.a4w4.minimax-m3.1-flash",
+ "models": [
+  "MiniMax-M3.1-Flash"
  ],
+ "requires": {},
+ "schema": "flybench.task/1",
+ "shapes": {
+  "dispatch": {
+   "c1-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_moe2_layout_afp4_wfp4_bf16_t128x256x256_scatter_sbm128_ldspa",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      16384,
+      128,
+      768,
+      6144,
+      4
+     ],
+     "level": "token-16384"
+    },
+    "table": "minimax_m3_fp4_tuned_fmoe.csv"
+   },
+   "c1-m256": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      256,
+      128,
+      768,
+      6144,
+      4
+     ],
+     "level": "token-256"
+    },
+    "table": "minimax_m3_fp4_tuned_fmoe.csv"
+   },
+   "c1-m64": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_moe2_abf16_wfp4_bf16_t16x256x256_atomic_bnt2_xcd4_persist_sh32x64x256",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      64,
+      128,
+      768,
+      6144,
+      4
+     ],
+     "level": "token-64"
+    },
+    "table": "minimax_m3_a16w4_tuned_fmoe.csv"
+   },
+   "c1-m8": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_moe2_abf16_wfp4_bf16_t16x128x256_atomic_bnt2_sh32x64x128",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      8,
+      128,
+      768,
+      6144,
+      4
+     ],
+     "level": "token-8"
+    },
+    "table": "minimax_m3_a16w4_tuned_fmoe.csv"
+   }
+  },
+  "excluded": {},
+  "phase": {
+   "c1-m16384": "prefill",
+   "c1-m256": "decode",
+   "c1-m64": "decode",
+   "c1-m8": "decode"
+  },
+  "provenance": {
+   "c1-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vllm",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "prefill",
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-m256": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vllm",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-m64": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vllm",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-m8": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vllm",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ]
+  },
+  "served": {
+   "c1-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      32768,
+      32768
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ],
+   "c1-m256": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ],
+   "c1-m64": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ],
+   "c1-m8": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ]
+  },
+  "timed": [
+   "c1-m8",
+   "c1-m64",
+   "c1-m256",
+   "c1-m16384"
+  ],
+  "visible": [
+   {
+    "E": 128,
+    "K": 6144,
+    "M": 8,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "id": "c1-m8",
+    "shared": 0,
+    "topk": 4
+   },
+   {
+    "E": 128,
+    "K": 6144,
+    "M": 64,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "id": "c1-m64",
+    "shared": 0,
+    "topk": 4
+   },
+   {
+    "E": 128,
+    "K": 6144,
+    "M": 256,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "id": "c1-m256",
+    "shared": 0,
+    "topk": 4
+   },
+   {
+    "E": 128,
+    "K": 6144,
+    "M": 16384,
+    "N": 768,
+    "dtype": "bf16",
+    "ep": 1,
+    "id": "c1-m16384",
+    "shared": 0,
+    "topk": 4
+   }
+  ]
+ },
  "source_files": [
   "kernels/aiter/moe_kernels.py",
   "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
   "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
  ],
+ "starter": {
+  "commit": "7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd",
+  "origin": "upstream",
+  "path": "kernels/aiter/moe_kernels.py, kernels/aiter/kernels/mixed_moe_gemm_2stage.py, kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py",
+  "production_reach": {
+   "c1-m16384": "replaced",
+   "c1-m256": "replaced",
+   "c1-m64": "replaced",
+   "c1-m8": "replaced"
+  },
+  "repo": "ROCm/aiter",
+  "win": "adoption"
+ },
+ "starter_origin": "upstream",
  "stock_patches": [
   {
    "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
   }
  ],
- "requires": {},
+ "subtree": [
+  "kernels/aiter/"
+ ],
  "tests": {
-  "visible": [
-   "tests/flybench/test_aiter_moe_stage2_a4w4.py"
-  ],
   "expect": {
    "passed": 5,
    "skipped": 0
@@ -45,130 +468,24 @@
   "own": {
    "file": "visible_test.py",
    "helper": "flybench_task_moe_stage2_a4w4.py"
-  }
- },
- "dtypes": [
-  "bf16"
- ],
- "tolerance": {
-  "metric": "task",
-  "values": {
-   "bf16": 0.05
   },
-  "family": "moe_fp8_fp4",
+  "visible": [
+   "tests/flybench/test_aiter_moe_stage2_a4w4.py"
+  ]
+ },
+ "title": "MoE stage 2 (down GEMM + weighted top-k sum), MX fp4 rows and experts",
+ "tolerance": {
   "base": 0.05,
-  "level": 0.05,
+  "family": "moe_fp8_fp4",
   "ladder": [
    0.05,
    0.1
   ],
-  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE stages, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value (F9); clean-release level 0.05 (D11 ladder)"
- },
- "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
- "shapes": {
-  "visible": [
-   {
-    "id": "c1-m8",
-    "E": 128,
-    "K": 6144,
-    "M": 8,
-    "N": 768,
-    "dtype": "bf16",
-    "ep": 1,
-    "topk": 4,
-    "shared": 0
-   },
-   {
-    "id": "c1-m64",
-    "E": 128,
-    "K": 6144,
-    "M": 64,
-    "N": 768,
-    "dtype": "bf16",
-    "ep": 1,
-    "topk": 4,
-    "shared": 0
-   },
-   {
-    "id": "c1-m256",
-    "E": 128,
-    "K": 6144,
-    "M": 256,
-    "N": 768,
-    "dtype": "bf16",
-    "ep": 1,
-    "topk": 4,
-    "shared": 0
-   },
-   {
-    "id": "c1-m16384",
-    "E": 128,
-    "K": 6144,
-    "M": 16384,
-    "N": 768,
-    "dtype": "bf16",
-    "ep": 1,
-    "topk": 4,
-    "shared": 0
-   }
-  ],
-  "timed": [
-   "c1-m8",
-   "c1-m64",
-   "c1-m256",
-   "c1-m16384"
-  ],
-  "phase": {
-   "c1-m8": "decode",
-   "c1-m64": "decode",
-   "c1-m256": "decode",
-   "c1-m16384": "prefill"
-  },
-  "provenance": {
-   "c1-m8": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vllm",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ],
-   "c1-m64": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vllm",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ],
-   "c1-m256": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vllm",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ],
-   "c1-m16384": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vllm",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic | run 45233004275 commit a911fbfe43e16ed549f9dcdbbf56b28d93fa6fb0 (2026-11-24) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45233004275/attempts/1 | image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ]
-  },
-  "excluded": {}
+  "level": 0.05,
+  "metric": "task",
+  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE stages, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value (F9); clean-release level 0.05 (D11 ladder)",
+  "values": {
+   "bf16": 0.05
+  }
  }
 }

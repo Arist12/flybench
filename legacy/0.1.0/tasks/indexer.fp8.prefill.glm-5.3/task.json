@@ -1,0 +1,172 @@
+{
+ "schema": "flybench.task/1",
+ "id": "indexer.fp8.prefill.glm-5.3",
+ "title": "Sparse-attention indexer logits (fp8 MQA logits)",
+ "family": "attention",
+ "starter_origin": "upstream",
+ "models": [
+  "GLM-5.3"
+ ],
+ "entry": {
+  "module": "kernels.aiter.fp8_mqa_logits_kernels",
+  "symbols": [
+   "flydsl_fp8_mqa_logits"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/fp8_mqa_logits_kernels.py",
+  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/fp8_mqa_logits_kernels.py",
+  "kernels/aiter/kernels/mqa_logits/fp8_mqa_logits.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_indexer_logits_fp8.py"
+  ],
+  "expect": {
+   "passed": 8,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "fp8": 0.01
+  },
+  "level": 0.01,
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1; clean-release level 0.01 (D11 ladder)",
+  "family": "other",
+  "base": 0.01,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ]
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m24",
+    "C": 2,
+    "H32": 1,
+    "M": 24,
+    "N": 206600,
+    "P": 1,
+    "T": 2936,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-m72",
+    "C": 2,
+    "H32": 1,
+    "M": 72,
+    "N": 206600,
+    "P": 1,
+    "T": 2936,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-m120",
+    "C": 2,
+    "H32": 1,
+    "M": 120,
+    "N": 206600,
+    "P": 1,
+    "T": 2936,
+    "W": 1,
+    "dtype": "fp8"
+   },
+   {
+    "id": "c1-m32768",
+    "C": 2,
+    "H32": 1,
+    "M": 32768,
+    "N": 206600,
+    "P": 1,
+    "T": 2936,
+    "W": 1,
+    "dtype": "fp8"
+   }
+  ],
+  "timed": [
+   "c1-m24",
+   "c1-m72",
+   "c1-m120",
+   "c1-m32768"
+  ],
+  "phase": {
+   "c1-m24": "prefill",
+   "c1-m72": "prefill",
+   "c1-m120": "prefill",
+   "c1-m32768": "prefill"
+  },
+  "provenance": {
+   "c1-m24": [
+    {
+     "model": "GLM-5.3",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; glm5.3-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815"
+    }
+   ],
+   "c1-m72": [
+    {
+     "model": "GLM-5.3",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; glm5.3-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815"
+    }
+   ],
+   "c1-m120": [
+    {
+     "model": "GLM-5.3",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; glm5.3-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815"
+    }
+   ],
+   "c1-m32768": [
+    {
+     "model": "GLM-5.3",
+     "engine": "SGLang",
+     "configuration": "sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "prefill",
+     "basis": "derived",
+     "recipe": "AgentX; glm5.3-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:v0.5.22-rocm10-mi35x-20261025@sha256:bb3370918fb7fc4adce40d4192e61ad7dbccbc815"
+    }
+   ]
+  }
+ }
+}

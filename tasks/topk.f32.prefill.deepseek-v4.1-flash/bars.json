@@ -3,10 +3,10 @@
  "shapes": {
   "c1-m1536": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "hip",
-    "kernel": "aiter top-k sampled (HIP)"
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_topk_sampled",
@@ -32,31 +32,49 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "production",
    "production": {
-    "kernel": "aiter top-k sampled (HIP)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-dp8ep8",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_radix_topk_one_block_decode",
     "key": [
      1536,
      142016,
      512
     ],
+    "launch": {},
     "level": "dispatched",
-    "library": "hip",
+    "library": "flydsl",
     "repository": "aiter",
+    "row": {
+     "key": [
+      1536,
+      142016,
+      512
+     ],
+     "level": "dispatched"
+    },
     "table": "aiter.ops.topk"
    },
    "production_kernel": {
-    "kernel": "aiter top-k sampled (HIP)",
-    "library": "hip",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
     "repository": "aiter"
    }
   },
   "c1-m16384": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "hip",
-    "kernel": "aiter top-k sampled (HIP)"
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_topk_sampled",
@@ -82,31 +100,49 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "production",
    "production": {
-    "kernel": "aiter top-k sampled (HIP)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-dp8ep8",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_radix_topk_one_block_decode",
     "key": [
      16384,
      142016,
      512
     ],
+    "launch": {},
     "level": "dispatched",
-    "library": "hip",
+    "library": "flydsl",
     "repository": "aiter",
+    "row": {
+     "key": [
+      16384,
+      142016,
+      512
+     ],
+     "level": "dispatched"
+    },
     "table": "aiter.ops.topk"
    },
    "production_kernel": {
-    "kernel": "aiter top-k sampled (HIP)",
-    "library": "hip",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
     "repository": "aiter"
    }
   },
   "c1-m3072": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "hip",
-    "kernel": "aiter top-k sampled (HIP)"
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_topk_sampled",
@@ -132,31 +168,49 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "production",
    "production": {
-    "kernel": "aiter top-k sampled (HIP)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-dp8ep8",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_radix_topk_one_block_decode",
     "key": [
      3072,
      142016,
      512
     ],
+    "launch": {},
     "level": "dispatched",
-    "library": "hip",
+    "library": "flydsl",
     "repository": "aiter",
+    "row": {
+     "key": [
+      3072,
+      142016,
+      512
+     ],
+     "level": "dispatched"
+    },
     "table": "aiter.ops.topk"
    },
    "production_kernel": {
-    "kernel": "aiter top-k sampled (HIP)",
-    "library": "hip",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
     "repository": "aiter"
    }
   },
   "c1-m6144": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "hip",
-    "kernel": "aiter top-k sampled (HIP)"
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_topk_sampled",
@@ -182,22 +236,40 @@
     }
    },
    "launch": {},
-   "launch_from": null,
+   "launch_from": "production",
    "production": {
-    "kernel": "aiter top-k sampled (HIP)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-dp8ep8",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_radix_topk_one_block_decode",
     "key": [
      6144,
      142016,
      512
     ],
+    "launch": {},
     "level": "dispatched",
-    "library": "hip",
+    "library": "flydsl",
     "repository": "aiter",
+    "row": {
+     "key": [
+      6144,
+      142016,
+      512
+     ],
+     "level": "dispatched"
+    },
     "table": "aiter.ops.topk"
    },
    "production_kernel": {
-    "kernel": "aiter top-k sampled (HIP)",
-    "library": "hip",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
     "repository": "aiter"
    }
   }

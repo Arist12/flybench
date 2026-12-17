@@ -18,6 +18,11 @@ def test_a_refusal_the_candidates_code_caught_still_fails_the_command():
     with pytest.raises(evaluate.WorkerFailed, match="boom") as failed:
         processes.answered({"op": "run", "ok": False, "kind": "error", "error": "boom"}, strict=False)
     assert failed.value.kind == "error"
+    # a failed command keeps the worker's own traceback for the caller's diagnostic (F317)
+    with pytest.raises(evaluate.WorkerFailed, match="boom") as failed:
+        processes.answered({"op": "prepare", "ok": False, "kind": "error", "error": "boom",
+                            "traceback": "Traceback (most recent call last):\nRuntimeError: boom"})
+    assert "Traceback" in failed.value.diagnostic["traceback"]
 
 
 def test_only_a_bar_sides_timing_workers_share_its_correctness_workers_cache(tmp_path):
@@ -48,7 +53,7 @@ def test_a_child_past_its_deadline_dumps_its_stacks_to_its_log_before_it_is_kill
                       "stuck_in_here()\n")
     log = tmp_path / "child.log"
     child = processes._Child([sys.executable, str(script)], env=None, cwd=tmp_path, log=log)
-    with pytest.raises(processes.ProcessError, match="no reply within 2s .its stacks are in its log"):
+    with pytest.raises(processes.ProcessTimeout, match="no reply within 2s .its stacks are in its log"):
         child.ask({"op": "check"}, 2)
     child.log.close()
     assert "stuck_in_here" in log.read_text(), "the hang's frame is in the child's log"
@@ -109,3 +114,276 @@ def test_the_profiler_runs_quiet_so_a_childs_merged_output_carries_no_tool_lines
                            "--output-directory", str(tmp_path / "tr"), "--", "sh", "-c", child],
                           capture_output=True, text=True, timeout=120)
     assert done.stdout.strip() == "child-out", done.stdout
+
+
+def test_an_oracle_child_that_aborts_keeps_its_exit_the_request_and_its_log_tail(tmp_path):
+    """A native abort (SIGABRT) leaves no reply; the check keeps the exit, the exact request/seed and the child's log
+    tail, which is otherwise lost with the scratch tree."""
+    import signal
+    import sys
+
+    from flybench import evaluate, processes
+
+    script = tmp_path / "oracle.py"
+    script.write_text(
+        "import json, os, sys\n"
+        "for line in sys.stdin:\n"
+        "    command = json.loads(line)\n"
+        "    if command['op'] == 'start':\n"
+        "        print(json.dumps({'op': 'start', 'ok': True}), flush=True)\n"
+        "    elif command['op'] == 'check':\n"
+        "        print('oracle about to abort', file=sys.stderr, flush=True)\n"
+        "        os.abort()\n"
+        "    else:\n"
+        "        print(json.dumps({'op': command['op'], 'ok': True}), flush=True)\n"
+        "        break\n")
+    oracle = processes.ProcessOracle(
+        command=[sys.executable, str(script)], env=None, cwd=tmp_path,
+        shapes={"v0": {"M": 1}}, tolerance={"metric": "allclose", "values": {"bf16": {"atol": 0.01, "rtol": 0.01}}},
+        log=tmp_path / "oracle.log", timeout_s=10)
+    request = evaluate.Request("trial:v0:0:0", "v0", 123, 456, 1 << 20)
+    with pytest.raises(processes.ProcessError) as caught:
+        oracle.check([request], ["candidate"])
+    assert caught.value.exit_code == -signal.SIGABRT
+    wire = caught.value.command["requests"][0]
+    assert (wire["id"], wire["seed"], wire["sample_seed"]) == ("trial:v0:0:0", 123, 456)
+    assert caught.value.command["sides"] == ["candidate"]
+    assert "oracle about to abort" in caught.value.log_tail
+
+
+def test_a_crashed_check_is_retried_once_on_a_fresh_oracle(tmp_path):
+    from flybench import evaluate, processes, runner
+    from flybench.worker import dump_name
+
+    request = evaluate.Request("trial:v0:0:0", "v0", 123, 456, 1 << 20)
+    dump = tmp_path / "dump"
+    (dump / "candidate").mkdir(parents=True)
+    (dump / "candidate" / dump_name(request.request_id)).write_bytes(b"outputs")
+    made = []
+
+    class Crashed:
+        def check(self, requests, sides):
+            exc = processes.ProcessError("check: the child exited with -6", exit_code=-6)
+            exc.command = {"op": "check", "requests": [{"id": request.request_id, "seed": request.seed,
+                                                        "sample_seed": request.sample_seed}],
+                           "sides": list(sides)}
+            exc.log_tail = "first child aborted"
+            raise exc
+
+        def close(self):
+            raise processes.ProcessError("the child is gone")
+
+    class Healthy:
+        def check(self, requests, sides):
+            return [evaluate.Check(request.request_id, side, True) for request in requests for side in sides]
+
+        def close(self):
+            pass
+
+    def make():
+        made.append(Healthy if made else Crashed)
+        return made[-1]()
+
+    oracle = runner.SharedOracle(make, dump)()
+    (result,) = oracle.check([request], ["candidate"])
+    assert result.ok and len(made) == 2, "the check ran again on a fresh oracle"
+    assert not (dump / "candidate" / dump_name(request.request_id)).exists(), "the retry read and deleted the dump"
+
+
+def test_an_oracle_that_dies_twice_on_a_check_keeps_both_attempts_and_the_request(tmp_path):
+    from flybench import evaluate, processes, runner
+
+    request = evaluate.Request("trial:v0:0:0", "v0", 123, 456, 1 << 20)
+    dump = tmp_path / "dump"
+    made = []
+
+    class Dead:
+        def check(self, requests, sides):
+            made.append(1)
+            exc = processes.ProcessError("check: the child exited with -6", exit_code=-6)
+            exc.command = {"op": "check", "requests": [{"id": request.request_id, "seed": request.seed,
+                                                        "sample_seed": request.sample_seed}],
+                           "sides": list(sides)}
+            exc.log_tail = f"child {len(made)} aborted"
+            raise exc
+
+        def close(self):
+            pass
+
+    with pytest.raises(evaluate.OracleCheckFailed) as caught:
+        runner.SharedOracle(Dead, dump).check([request], ["candidate"])
+    diagnostic = caught.value.diagnostic
+    assert diagnostic["request"] == "trial:v0:0:0" and diagnostic["seed"] == 123
+    assert diagnostic["sample_seed"] == 456 and diagnostic["side"] == "candidate"
+    assert [item["attempt"] for item in diagnostic["attempts"]] == [1, 2]
+    assert [item["exit"] for item in diagnostic["attempts"]] == [-6, -6]
+    assert "child 1 aborted" in diagnostic["attempts"][0]["log_tail"]
+    assert "child 2 aborted" in diagnostic["attempts"][1]["log_tail"]
+
+
+def test_an_oracle_reply_error_keeps_its_traceback_and_the_request(tmp_path):
+    """A Python failure inside the oracle (a task check, say) is a failed command too: keep its traceback and request
+    so a retry that fails the same way can say which side and seed it happened on."""
+    import sys
+
+    from flybench import evaluate, processes
+
+    script = tmp_path / "oracle.py"
+    script.write_text(
+        "import json, sys\n"
+        "for line in sys.stdin:\n"
+        "    command = json.loads(line)\n"
+        "    if command['op'] == 'start':\n"
+        "        reply = {'op': 'start', 'ok': True}\n"
+        "    elif command['op'] == 'check':\n"
+        "        reply = {'op': 'check', 'ok': False, 'error': 'RuntimeError: boom',\n"
+        "                 'traceback': 'Traceback (most recent call last): RuntimeError: boom'}\n"
+        "    else:\n"
+        "        reply = {'op': command['op'], 'ok': True}\n"
+        "    print(json.dumps(reply), flush=True)\n"
+        "    if command['op'] == 'exit':\n"
+        "        break\n")
+    oracle = processes.ProcessOracle(
+        command=[sys.executable, str(script)], env=None, cwd=tmp_path,
+        shapes={"v0": {"M": 1}}, tolerance={"metric": "allclose", "values": {"bf16": {"atol": 0.01, "rtol": 0.01}}},
+        log=tmp_path / "oracle.log", timeout_s=10)
+    request = evaluate.Request("trial:v0:0:0", "v0", 123, 456, 1 << 20)
+    with pytest.raises(processes.ProcessError) as caught:
+        oracle.check([request], ["candidate"])
+    assert "RuntimeError: boom" in str(caught.value)
+    assert "Traceback" in caught.value.traceback
+    assert caught.value.command["requests"][0]["id"] == "trial:v0:0:0"
+
+
+def test_a_process_timeout_is_a_timeout_with_the_childs_command_and_log(tmp_path):
+    """A `ProcessTimeout` from a side's handle is a worker `timeout`, with the command and the child's log tail kept,
+    so the evaluator can record the run unscorable and name the call instead of calling it `incorrect`."""
+    from flybench import evaluate, processes, runner
+
+    class Inner:
+        side = "candidate"
+
+        def call(self, request):
+            exc = processes.ProcessTimeout("run: no reply within 360s (its stacks are in its log)")
+            exc.command = {"op": "run", "request": {"id": request.request_id}}
+            exc.log_tail = "stuck_in_here\n"
+            raise exc
+
+    worker = runner.CandidateWorker(lambda: Inner())
+    with pytest.raises(evaluate.WorkerFailed) as caught:
+        worker.call(evaluate.Request("timed:v0:0:13", "v0", 123, 456, 1 << 20))
+    assert caught.value.kind == "timeout"
+    assert caught.value.diagnostic["command"]["request"]["id"] == "timed:v0:0:13"
+    assert "stuck_in_here" in caught.value.diagnostic["log_tail"]
+
+
+def test_a_worker_dies_with_the_driver_that_started_it(tmp_path):
+    """rsi00386: the bash tool's 300 s timeout kills the /job/evaluate client, not the worker under it; the
+    worker asks the kernel to SIGKILL it when its parent exits, so no orphan keeps the GPU busy for the next run."""
+    import os
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    from flybench import processes
+
+    if not sys.platform.startswith("linux"):
+        pytest.skip("PR_SET_PDEATHSIG is Linux")
+    root = Path(processes.__file__).resolve().parents[1]
+    child = tmp_path / "child.py"
+    child.write_text(
+        "import os, sys, time\n"
+        f"sys.path.insert(0, {str(root)!r})\n"
+        "from flybench.worker import die_with_parent\n"
+        "die_with_parent()\n"
+        "print(os.getpid(), flush=True)\n"
+        "time.sleep(600)\n")
+    driver_code = (
+        "import sys, time\n"
+        f"sys.path.insert(0, {str(root)!r})\n"
+        "from pathlib import Path\n"
+        "from flybench.processes import _Child\n"
+        f"child = _Child([sys.executable, {str(child)!r}], env=None, cwd=Path({str(tmp_path)!r}), "
+        f"log=Path({str(tmp_path / 'child.log')!r}))\n"
+        "print(child.process.pid, flush=True)\n"
+        "time.sleep(600)\n")
+    driver = subprocess.Popen([sys.executable, "-c", driver_code], stdout=subprocess.PIPE, text=True,
+                              stderr=subprocess.DEVNULL)
+    child_pid = None
+    try:
+        child_pid = int(driver.stdout.readline())
+        deadline = time.monotonic() + 10
+        while not Path(f"/proc/{child_pid}").exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert Path(f"/proc/{child_pid}").exists(), "the worker did not start"
+        driver.kill()
+    finally:
+        driver.wait(timeout=10)
+        driver.stdout.close()
+        if child_pid is not None and Path(f"/proc/{child_pid}").exists():
+            try:
+                os.kill(child_pid, signal.SIGKILL)
+            except OSError:
+                pass
+    deadline = time.monotonic() + 10
+    while Path(f"/proc/{child_pid}").exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not Path(f"/proc/{child_pid}").exists(), "the worker outlived the driver that started it"
+
+
+def test_a_worker_whose_parent_died_before_its_first_command_exits(tmp_path):
+    """The parent can die between the fork and the child's `prctl`; the driver's pid in the environment closes that
+    window, so the worker never starts a call it cannot report."""
+    import os
+    import subprocess
+    import sys
+
+    from flybench import processes
+
+    if not sys.platform.startswith("linux"):
+        pytest.skip("PR_SET_PDEATHSIG is Linux")
+    root = Path(processes.__file__).resolve().parents[1]
+    done = subprocess.run(
+        [sys.executable, "-c",
+         f"import sys; sys.path.insert(0, {str(root)!r})\n"
+         "from flybench.worker import die_with_parent\n"
+         "die_with_parent()\n"
+         "print('alive')\n"],
+        capture_output=True, text=True, timeout=30,
+        env={**os.environ, processes.PARENT_PID_ENV: "1"})
+    assert done.returncode == 1 and "alive" not in done.stdout
+
+
+@pytest.mark.parametrize("module_name", ["worker", "oracle"])
+def test_the_worker_and_oracle_opt_into_parent_death_before_parsing(monkeypatch, module_name):
+    import importlib
+
+    module = importlib.import_module(f"flybench.{module_name}")
+    called = []
+    monkeypatch.setattr(module, "die_with_parent", lambda: called.append(True))
+    with pytest.raises(SystemExit) as leaving:
+        module.main(["--help"])
+    assert leaving.value.code == 0 and called == [True]
+def test_a_prepare_timeout_keeps_the_prepare_command_and_the_childs_log_tail(tmp_path):
+    """A prepare child past its compile deadline is a `ProcessTimeout` carrying the prepare command (the shapes it was
+    building) and the child's own log tail, so the evaluation can keep them after the scratch is gone."""
+    from flybench import processes
+
+    worker = object.__new__(processes.ProcessWorker)
+    worker.shapes = {"v0": {"M": 1}, "v1": {"M": 2}}
+    worker.launches = {}
+    worker.compile_budget_s = 1800
+    worker.log_path = tmp_path / "external-0.log"
+    worker.log_path.write_text("building v0\nstuck_in_build\n", encoding="utf-8")
+
+    class Child:
+        @staticmethod
+        def ask(command, timeout_s):
+            raise processes.ProcessTimeout("prepare: no reply within 1800s (its stacks are in its log)")
+
+    worker.child = Child()
+    with pytest.raises(processes.ProcessTimeout) as caught:
+        worker.prepare(["v0", "v1"])
+    assert caught.value.command == {"op": "prepare", "shapes": [{"id": "v0", "M": 1}, {"id": "v1", "M": 2}]}
+    assert "stuck_in_build" in caught.value.log_tail

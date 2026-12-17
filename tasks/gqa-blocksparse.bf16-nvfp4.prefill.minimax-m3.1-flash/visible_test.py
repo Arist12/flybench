@@ -18,7 +18,9 @@ PAGE_B = 2 * SIDE_B
 SCALE = 128 ** -0.5
 E2M1 = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0)
 CASES = [(96, 96, 30, 512), (5, 5, 1, 512), (40, 20, 17, 512)]
-RTOL, ATOL = 2 ** -7, 2 ** -9
+#: The task's tolerance (task.json: nvfp4 allclose, atol = rtol = 1e-1; D11's mixed-mla family value), the same
+#: bound the scored gate applies: a candidate inside the gate must pass the self-test.
+TOLERANCE = 0.1
 
 
 def _offsets(device):
@@ -107,4 +109,4 @@ def test_nvfp4_sparse_attention_matches_reference(M, R, nblk, S):
     torch.cuda.synchronize()
     got = out.double().cpu()
     assert torch.isfinite(got).all()
-    assert ((got - want).abs() <= ATOL * want.abs().max() + RTOL * want.abs()).all()
+    assert ((got - want).abs() <= TOLERANCE + TOLERANCE * want.abs()).all()

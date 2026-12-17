@@ -11,8 +11,7 @@ torch = pytest.importorskip("torch")
 TASKS = Path(__file__).resolve().parent.parent / "tasks"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 #: decode: the input whose row 2 ties at its K-th logit (columns 11404 and 11466) and drew two inputs from one seed
-CASES = {"topk.f32.decode.deepseek-v4.1-flash": ({"R": 5, "W": 16384, "K": 2048, "E": 2, "L": 16384}, 257673036475869792),
-         "topk.f32.prefill.deepseek-v4.1-flash": ({"R": 8, "W": 16384, "K": 2048, "E": 1}, 257673036475869792)}
+CASES = {"topk.f32.prefill.deepseek-v4.1-flash": ({"R": 8, "W": 16384, "K": 2048, "E": 1}, 257673036475869792)}
 
 
 def _task(name):

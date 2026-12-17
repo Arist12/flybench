@@ -148,7 +148,7 @@ def compare(torch, out, ref, metric: str, tolerance, *, limit=None, check=None, 
     if bad:
         # a non-finite output is a failure at inf, never a worst of 0 that a maximum would pass over
         return {"ok": False, "reason": f"{bad} element(s) non-finite where the reference is finite (or the reverse)",
-                "worst": 1e300}
+                "worst": 1e300, "mismatched": bad, "elements": numel}
     if check is not None:
         result = dict(check(got, want))
         max_abs = 0.0
@@ -159,6 +159,7 @@ def compare(torch, out, ref, metric: str, tolerance, *, limit=None, check=None, 
             if diff.numel():
                 max_abs = max(max_abs, float(diff.max()))
         result.setdefault("max_abs", max_abs if math.isfinite(max_abs) else 1e300)
+        result.setdefault("mismatched", None)
         result.setdefault("elements", numel)
         result.setdefault("reason", "")
         result["ok"] = bool(result.get("ok"))
@@ -578,6 +579,37 @@ def serve(factory, channel, commands=sys.stdin) -> int:
 
 
 
+#: The driver's pid (`processes.PARENT_PID_ENV`), so a process whose parent died between the fork and the
+#: `prctl` below can exit instead of running alone.
+PARENT_PID_ENV = "FLYBENCH_PARENT_PID"
+
+
+def die_with_parent() -> None:
+    """Ask Linux to SIGKILL this process when its parent exits (`PR_SET_PDEATHSIG`).
+
+    The bash tool caps one call at 300 s and kills the `/job/evaluate` client, not necessarily the worker under it;
+    an orphan then kept ~1.5 GB and the GPU busy while the next evaluation ran (rsi00386). Every worker and oracle
+    opts in as its first act and exits at once if the parent died between the fork and this call. Where the kernel
+    has no `prctl` this is a no-op, and the driver's own reply deadlines still kill a child that stops answering."""
+    import ctypes
+    import signal
+
+    expected = os.environ.get(PARENT_PID_ENV)
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        # PR_SET_PDEATHSIG = 1: the signal is delivered when the parent thread exits.
+        if libc.prctl(1, signal.SIGKILL, 0, 0, 0) != 0:
+            return
+    except (OSError, AttributeError):
+        return
+    try:
+        orphaned = expected is not None and int(expected) != os.getppid()
+    except ValueError:
+        orphaned = False
+    if orphaned:
+        os._exit(1)
+
+
 def stacks_on_signal() -> None:
     """On SIGUSR1 (`processes.STACK_SIGNAL`: the driver's at a missed reply deadline, before it kills this process),
     every thread's Python stack to stderr, which is this process's log."""
@@ -588,6 +620,7 @@ def stacks_on_signal() -> None:
 
 
 def main(argv=None) -> int:
+    die_with_parent()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
     parser.add_argument("--dump", required=True)

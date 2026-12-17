@@ -1,11 +1,14 @@
 {
- "schema": "flybench.task/1",
- "id": "gated-rmsnorm.bf16.muse-spark-open",
- "title": "Gated RMSNorm on the attention output",
- "family": "linear-attention",
- "starter_origin": "adoption",
- "models": [
-  "Muse Spark Open"
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "editable": [
+  "kernels/aiter/gated_rmsnorm.py",
+  "kernels/aiter/kernels/tensor_shim.py",
+  "kernels/aiter/kernels/act.py"
  ],
  "entry": {
   "module": "kernels.aiter.gated_rmsnorm",
@@ -13,23 +16,245 @@
    "gated_rmsnorm_launcher"
   ]
  },
- "editable": [
-  "kernels/aiter/gated_rmsnorm.py",
-  "kernels/aiter/kernels/tensor_shim.py",
-  "kernels/aiter/kernels/act.py"
+ "exec_mode": "cold",
+ "family": "linear-attention",
+ "id": "gated-rmsnorm.bf16.muse-spark-open",
+ "models": [
+  "Muse Spark Open"
  ],
- "subtree": [
-  "kernels/aiter/"
- ],
+ "requires": {},
+ "schema": "flybench.task/1",
+ "shapes": {
+  "dispatch": {
+   "c1-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "_rms_norm_gate_fwd_kernel",
+    "launch": {},
+    "library": "triton",
+    "repository": "sglang",
+    "row": null,
+    "table": null
+   },
+   "c1-m224": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": null,
+    "launch": null,
+    "library": null,
+    "row": null,
+    "table": null
+   },
+   "c1-m288": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": null,
+    "launch": null,
+    "library": null,
+    "row": null,
+    "table": null
+   },
+   "c1-m464": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": null,
+    "launch": null,
+    "library": null,
+    "row": null,
+    "table": null
+   }
+  },
+  "excluded": {},
+  "phase": {
+   "c1-m16384": "prefill",
+   "c1-m224": "decode",
+   "c1-m288": "decode",
+   "c1-m464": "decode"
+  },
+  "provenance": {
+   "c1-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "engine": "SGLang",
+     "model": "Muse Spark Open",
+     "phase": "prefill",
+     "recipe": "AgentX | musespark-fp4-mi355x-sglang-agentic | run 45752853760 commit 61873d9a6fb5fc16914246b86d070eae344001fb (2026-11-26) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45752853760/attempts/1 | image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ],
+   "c1-m224": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "engine": "SGLang",
+     "model": "Muse Spark Open",
+     "phase": "decode",
+     "recipe": "AgentX | musespark-fp4-mi355x-sglang-agentic | run 45752853760 commit 61873d9a6fb5fc16914246b86d070eae344001fb (2026-11-26) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45752853760/attempts/1 | image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ],
+   "c1-m288": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "engine": "SGLang",
+     "model": "Muse Spark Open",
+     "phase": "decode",
+     "recipe": "AgentX | musespark-fp4-mi355x-sglang-agentic | run 45752853760 commit 61873d9a6fb5fc16914246b86d070eae344001fb (2026-11-26) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45752853760/attempts/1 | image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ],
+   "c1-m464": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "engine": "SGLang",
+     "model": "Muse Spark Open",
+     "phase": "decode",
+     "recipe": "AgentX | musespark-fp4-mi355x-sglang-agentic | run 45752853760 commit 61873d9a6fb5fc16914246b86d070eae344001fb (2026-11-26) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45752853760/attempts/1 | image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
+    }
+   ]
+  },
+  "served": {
+   "c1-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 4,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "musespark-fp4-mi355x-sglang-agentic_tp4_c58 (run 45752853760, chosen)",
+     "tp": 4
+    }
+   ],
+   "c1-m224": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 4,
+     "m_range": [
+      224,
+      464
+     ],
+     "recipe": "musespark-fp4-mi355x-sglang-agentic_tp4_c58 (run 45752853760, chosen)",
+     "tp": 4
+    }
+   ],
+   "c1-m288": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 4,
+     "m_range": [
+      224,
+      464
+     ],
+     "recipe": "musespark-fp4-mi355x-sglang-agentic_tp4_c58 (run 45752853760, chosen)",
+     "tp": 4
+    }
+   ],
+   "c1-m464": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 4,
+     "m_range": [
+      224,
+      464
+     ],
+     "recipe": "musespark-fp4-mi355x-sglang-agentic_tp4_c58 (run 45752853760, chosen)",
+     "tp": 4
+    }
+   ]
+  },
+  "timed": [
+   "c1-m224",
+   "c1-m288",
+   "c1-m464",
+   "c1-m16384"
+  ],
+  "visible": [
+   {
+    "D": 64,
+    "E": 5,
+    "H": 32,
+    "T": 224,
+    "W": 2,
+    "ZS": 4608,
+    "dtype": "bf16",
+    "id": "c1-m224"
+   },
+   {
+    "D": 64,
+    "E": 5,
+    "H": 32,
+    "T": 288,
+    "W": 2,
+    "ZS": 4608,
+    "dtype": "bf16",
+    "id": "c1-m288"
+   },
+   {
+    "D": 64,
+    "E": 5,
+    "H": 32,
+    "T": 464,
+    "W": 2,
+    "ZS": 4608,
+    "dtype": "bf16",
+    "id": "c1-m464"
+   },
+   {
+    "D": 64,
+    "E": 5,
+    "H": 32,
+    "T": 16384,
+    "W": 2,
+    "ZS": 4608,
+    "dtype": "bf16",
+    "id": "c1-m16384"
+   }
+  ]
+ },
  "source_files": [
   "kernels/aiter/gated_rmsnorm.py",
   "kernels/aiter/kernels/tensor_shim.py",
   "kernels/aiter/kernels/act.py"
  ],
+ "starter": {
+  "commit": null,
+  "origin": "adoption",
+  "path": "kernels/aiter/gated_rmsnorm.py, kernels/aiter/kernels/tensor_shim.py, kernels/aiter/kernels/act.py",
+  "production_reach": {
+   "c1-m16384": "other-backend",
+   "c1-m224": "moved",
+   "c1-m288": "moved",
+   "c1-m464": "moved"
+  },
+  "repo": "flybench (adoption)",
+  "win": "adoption"
+ },
+ "starter_origin": "adoption",
  "stock_patches": [
   {
    "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
   },
   {
    "file": "aiter-flydsl-hcnorm-7a8a0a37.patch",
@@ -40,11 +265,10 @@
    "sha256": "d22e51c07af35dc26ef372f7c5c6399c3f6dac9b661d90e2b5dda5da51ea88f2"
   }
  ],
- "requires": {},
+ "subtree": [
+  "kernels/aiter/"
+ ],
  "tests": {
-  "visible": [
-   "tests/flybench/test_gated_rmsnorm.py"
-  ],
   "expect": {
    "passed": 6,
    "skipped": 0
@@ -52,130 +276,29 @@
   "own": {
    "file": "visible_test.py",
    "helper": "flybench_task_gnorm.py"
-  }
- },
- "dtypes": [
-  "bf16"
- ],
- "tolerance": {
-  "metric": "allclose",
-  "values": {
-   "bf16": {
-    "atol": 0.01,
-    "rtol": 0.01
-   }
   },
-  "family": "other",
+  "visible": [
+   "tests/flybench/test_gated_rmsnorm.py"
+  ]
+ },
+ "title": "Gated RMSNorm on the attention output",
+ "tolerance": {
   "base": 0.01,
-  "level": 0.01,
+  "family": "other",
   "ladder": [
    0.01,
    0.02,
    0.05,
    0.1
   ],
-  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)"
- },
- "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
- "shapes": {
-  "visible": [
-   {
-    "id": "c1-m224",
-    "T": 224,
-    "H": 32,
-    "D": 64,
-    "ZS": 4608,
-    "W": 2,
-    "E": 5,
-    "dtype": "bf16"
-   },
-   {
-    "id": "c1-m288",
-    "T": 288,
-    "H": 32,
-    "D": 64,
-    "ZS": 4608,
-    "W": 2,
-    "E": 5,
-    "dtype": "bf16"
-   },
-   {
-    "id": "c1-m464",
-    "T": 464,
-    "H": 32,
-    "D": 64,
-    "ZS": 4608,
-    "W": 2,
-    "E": 5,
-    "dtype": "bf16"
-   },
-   {
-    "id": "c1-m16384",
-    "T": 16384,
-    "H": 32,
-    "D": 64,
-    "ZS": 4608,
-    "W": 2,
-    "E": 5,
-    "dtype": "bf16"
+  "level": 0.01,
+  "metric": "allclose",
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
    }
-  ],
-  "timed": [
-   "c1-m224",
-   "c1-m288",
-   "c1-m464",
-   "c1-m16384"
-  ],
-  "phase": {
-   "c1-m224": "decode",
-   "c1-m288": "decode",
-   "c1-m464": "decode",
-   "c1-m16384": "prefill"
-  },
-  "provenance": {
-   "c1-m224": [
-    {
-     "model": "Muse Spark Open",
-     "engine": "SGLang",
-     "configuration": "agentx-sglang-tp4ep4-dflash8",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX | musespark-fp4-mi355x-sglang-agentic | run 45752853760 commit 61873d9a6fb5fc16914246b86d070eae344001fb (2026-11-26) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45752853760/attempts/1 | image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
-    }
-   ],
-   "c1-m288": [
-    {
-     "model": "Muse Spark Open",
-     "engine": "SGLang",
-     "configuration": "agentx-sglang-tp4ep4-dflash8",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX | musespark-fp4-mi355x-sglang-agentic | run 45752853760 commit 61873d9a6fb5fc16914246b86d070eae344001fb (2026-11-26) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45752853760/attempts/1 | image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
-    }
-   ],
-   "c1-m464": [
-    {
-     "model": "Muse Spark Open",
-     "engine": "SGLang",
-     "configuration": "agentx-sglang-tp4ep4-dflash8",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX | musespark-fp4-mi355x-sglang-agentic | run 45752853760 commit 61873d9a6fb5fc16914246b86d070eae344001fb (2026-11-26) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45752853760/attempts/1 | image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
-    }
-   ],
-   "c1-m16384": [
-    {
-     "model": "Muse Spark Open",
-     "engine": "SGLang",
-     "configuration": "agentx-sglang-tp4ep4-dflash8",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX | musespark-fp4-mi355x-sglang-agentic | run 45752853760 commit 61873d9a6fb5fc16914246b86d070eae344001fb (2026-11-26) https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45752853760/attempts/1 | image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
-    }
-   ]
   }
  }
 }

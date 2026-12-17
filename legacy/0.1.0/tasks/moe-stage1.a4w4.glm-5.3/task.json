@@ -1,0 +1,295 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe-stage1.a4w4.glm-5.3",
+ "title": "MoE stage 1 (gate/up GEMM + activation), MX fp4 tokens and experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "GLM-5.3"
+ ],
+ "entry": {
+  "module": "kernels.aiter.moe_kernels",
+  "symbols": [
+   "flydsl_moe_stage1"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_moe_stage1_a4w4.py"
+  ],
+  "expect": {
+   "passed": 5,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_moe_stage1_a4w4.py"
+  }
+ },
+ "dtypes": [
+  "bf16",
+  "fp4",
+  "fp4-sorted"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.1,
+   "fp4": 0.1,
+   "fp4-sorted": 0.1
+  },
+  "family": "moe_fp8_fp4",
+  "base": 0.05,
+  "level": 0.1,
+  "ladder": [
+   0.05,
+   0.1
+  ],
+  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE stages, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value (F9); clean-release level 0.1 (D11 ladder: 0.05 passed at 0.94x the bound, but a fresh seed reached 1.78x it, so the task moves one rung)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m24",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "fp4-sorted",
+    "ep": 4,
+    "topk": 9,
+    "M": 24
+   },
+   {
+    "id": "c1-m72",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "fp4-sorted",
+    "ep": 4,
+    "topk": 9,
+    "M": 72
+   },
+   {
+    "id": "c1-m120",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "fp4-sorted",
+    "ep": 4,
+    "topk": 9,
+    "M": 120
+   },
+   {
+    "id": "c2-m24",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "fp4",
+    "ep": 4,
+    "topk": 9,
+    "M": 24
+   },
+   {
+    "id": "c2-m72",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "fp4",
+    "ep": 4,
+    "topk": 9,
+    "M": 72
+   },
+   {
+    "id": "c2-m120",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "fp4",
+    "ep": 4,
+    "topk": 9,
+    "M": 120
+   },
+   {
+    "id": "c3-m24",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "bf16",
+    "ep": 4,
+    "topk": 9,
+    "M": 24
+   },
+   {
+    "id": "c3-m72",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "bf16",
+    "ep": 4,
+    "topk": 9,
+    "M": 72
+   },
+   {
+    "id": "c3-m120",
+    "E": 65,
+    "K": 6144,
+    "N": 2048,
+    "dtype": "bf16",
+    "ep": 4,
+    "topk": 9,
+    "M": 120
+   }
+  ],
+  "timed": [
+   "c1-m24",
+   "c1-m72",
+   "c1-m120",
+   "c2-m24",
+   "c2-m72",
+   "c2-m120",
+   "c3-m24",
+   "c3-m72",
+   "c3-m120"
+  ],
+  "phase": {
+   "c1-m24": "decode",
+   "c1-m72": "decode",
+   "c1-m120": "decode",
+   "c2-m24": "decode",
+   "c2-m72": "decode",
+   "c2-m120": "decode",
+   "c3-m24": "decode",
+   "c3-m72": "decode",
+   "c3-m120": "decode"
+  },
+  "provenance": {
+   "c1-m24": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ],
+   "c1-m72": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ],
+   "c1-m120": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ],
+   "c2-m24": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ],
+   "c2-m72": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ],
+   "c2-m120": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ],
+   "c3-m24": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ],
+   "c3-m72": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ],
+   "c3-m120": [
+    {
+     "model": "GLM-5.3",
+     "engine": "sglang",
+     "configuration": "agentx-sglang-tp4ep4-mxfp4-mtp-w6",
+     "phase": "decode",
+     "basis": "derived",
+     "recipe": "sglang SGLang 0.5.22.dev20261025+gca4bedfffa run 43742834521 (2026-11-18) {'GLM-5.3': 'agentx-sglang-tp4ep4-mxfp4-mtp-w6'}",
+     "source": "derived from the configuration's recipe and the deployment's batch sizes"
+    }
+   ]
+  },
+  "excluded": {
+   "c1-m32768": "the M 32,768 prefill call is not timed: at 1e-1, the top of the tolerance ladder, two fresh seeds miss 2-3 of 671,350,784 elements (worst 2.58x and 1.97x; production and the starting code identical), from the stage-1 fp4 epilogue's scale-code rounding at cancellation elements"
+  }
+ }
+}

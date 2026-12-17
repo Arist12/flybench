@@ -3,10 +3,11 @@
  "shapes": {
   "c1-m16384": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "ck",
-    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2"
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "reason": "production dispatch is flydsl flydsl_mxmoe_g1_a4w4_128x256x256_swiglu_xcd2 + flydsl_moe2_layout_afp4_wfp4_bf16_t128x256x256_scatter_sbm128_ldspa; no external environment at the re-pinned commit runs it here, so the starting code is the bar",
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_fmoe_2stage_a16w4",
@@ -23,26 +24,50 @@
      "site": "vLLM QuarkOCP_MX_MoEMethod (aiter backend) -> AiterMxfp4Experts -> aiter fused_moe"
     }
    },
-   "launch": null,
+   "launch": {},
+   "launch_from": "starter",
    "production": {
-    "engine": "vllm",
-    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)"
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "flydsl_mxmoe_g1_a4w4_128x256x256_swiglu_xcd2 + flydsl_moe2_layout_afp4_wfp4_bf16_t128x256x256_scatter_sbm128_ldspa",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "format": "a4w4",
+     "key": [
+      16384,
+      128,
+      768,
+      6144,
+      4
+     ],
+     "level": "token-16384"
+    },
+    "table": "minimax_m3_fp4_tuned_fmoe.csv"
    },
    "production_kernel": {
-    "commit": "84077b3c0461dac1f0f3f8b9590a9282e2035a2f",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter fused_moe (2-stage, CK-Tile)",
-    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2",
-    "library": "ck",
+    "kernel": "flydsl_mxmoe_g1_a4w4_128x256x256_swiglu_xcd2 + flydsl_moe2_layout_afp4_wfp4_bf16_t128x256x256_scatter_sbm128_ldspa",
+    "library": "flydsl",
     "repository": "aiter"
-   },
-   "launch_from": null
+   }
   },
   "c1-m256": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "ck",
-    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2"
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "reason": "production dispatch is flydsl flydsl_mxmoe_g1_a4w4_16x128x256_f16in_hpf_nt_swiglu_xcd2 + flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16; no external environment at the re-pinned commit runs it here, so the starting code is the bar",
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_fmoe_2stage_a16w4",
@@ -59,26 +84,50 @@
      "site": "vLLM QuarkOCP_MX_MoEMethod (aiter backend) -> AiterMxfp4Experts -> aiter fused_moe"
     }
    },
-   "launch": null,
+   "launch": {},
+   "launch_from": "starter",
    "production": {
-    "engine": "vllm",
-    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)"
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_hpf_nt_swiglu_xcd2 + flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "format": "a4w4",
+     "key": [
+      256,
+      128,
+      768,
+      6144,
+      4
+     ],
+     "level": "token-256"
+    },
+    "table": "minimax_m3_fp4_tuned_fmoe.csv"
    },
    "production_kernel": {
-    "commit": "84077b3c0461dac1f0f3f8b9590a9282e2035a2f",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter fused_moe (2-stage, CK-Tile)",
-    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2",
-    "library": "ck",
+    "kernel": "flydsl_mxmoe_g1_a4w4_16x128x256_f16in_hpf_nt_swiglu_xcd2 + flydsl_moe2_layout_afp4_wfp4_bf16_t16x128x128_atomic_nt_sbm16",
+    "library": "flydsl",
     "repository": "aiter"
-   },
-   "launch_from": null
+   }
   },
   "c1-m64": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "ck",
-    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2"
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "reason": "production dispatch is flydsl flydsl_moe1_abf16_wfp4_bf16_t16x16x128_kw4 + flydsl_moe2_abf16_wfp4_bf16_t16x256x256_atomic_bnt2_xcd4_persist_sh32x64x256; no external environment at the re-pinned commit runs it here, so the starting code is the bar",
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_fmoe_2stage_a16w4",
@@ -95,26 +144,49 @@
      "site": "vLLM QuarkOCP_MX_MoEMethod (aiter backend) -> AiterMxfp4Experts -> aiter fused_moe"
     }
    },
-   "launch": null,
+   "launch": {},
+   "launch_from": "starter",
    "production": {
-    "engine": "vllm",
-    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)"
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "flydsl_moe1_abf16_wfp4_bf16_t16x16x128_kw4 + flydsl_moe2_abf16_wfp4_bf16_t16x256x256_atomic_bnt2_xcd4_persist_sh32x64x256",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      64,
+      128,
+      768,
+      6144,
+      4
+     ],
+     "level": "token-64"
+    },
+    "table": "minimax_m3_a16w4_tuned_fmoe.csv"
    },
    "production_kernel": {
-    "commit": "84077b3c0461dac1f0f3f8b9590a9282e2035a2f",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter fused_moe (2-stage, CK-Tile)",
-    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2",
-    "library": "ck",
+    "kernel": "flydsl_moe1_abf16_wfp4_bf16_t16x16x128_kw4 + flydsl_moe2_abf16_wfp4_bf16_t16x256x256_atomic_bnt2_xcd4_persist_sh32x64x256",
+    "library": "flydsl",
     "repository": "aiter"
-   },
-   "launch_from": null
+   }
   },
   "c1-m8": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "ck",
-    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2"
+    "kernel": "the task's FlyDSL kernel at its default launch",
+    "library": "flydsl",
+    "reason": "production dispatch is flydsl flydsl_moe1_abf16_wfp4_bf16_t16x32x128_w2_xcd1_kw4 + flydsl_moe2_abf16_wfp4_bf16_t16x128x256_atomic_bnt2_sh32x64x128; no external environment at the re-pinned commit runs it here, so the starting code is the bar",
+    "set_by": "starting code",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_fmoe_2stage_a16w4",
@@ -131,19 +203,41 @@
      "site": "vLLM QuarkOCP_MX_MoEMethod (aiter backend) -> AiterMxfp4Experts -> aiter fused_moe"
     }
    },
-   "launch": null,
+   "launch": {},
+   "launch_from": "starter",
    "production": {
-    "engine": "vllm",
-    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)"
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "evidence": "coverage task moe.a16w4.minimax-m3.1-flash: callable external_aiter_fmoe_2stage_a16w4 / kernel 'cktile_moe_stage1 + cktile_moe_stage2 (aiter 0.1.26)'; the deployment and kernel do not depend on M (no tuned table)",
+    "kernel": "flydsl_moe1_abf16_wfp4_bf16_t16x32x128_w2_xcd1_kw4 + flydsl_moe2_abf16_wfp4_bf16_t16x128x256_atomic_bnt2_sh32x64x128",
+    "launch": {},
+    "library": "flydsl",
+    "repository": "aiter",
+    "row": {
+     "key": [
+      8,
+      128,
+      768,
+      6144,
+      4
+     ],
+     "level": "token-8"
+    },
+    "table": "minimax_m3_a16w4_tuned_fmoe.csv"
    },
    "production_kernel": {
-    "commit": "84077b3c0461dac1f0f3f8b9590a9282e2035a2f",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter fused_moe (2-stage, CK-Tile)",
-    "kernel": "cktile_moe_stage1 (split-K >= 2) + cktile_moe_stage2",
-    "library": "ck",
+    "kernel": "flydsl_moe1_abf16_wfp4_bf16_t16x32x128_w2_xcd1_kw4 + flydsl_moe2_abf16_wfp4_bf16_t16x128x256_atomic_bnt2_sh32x64x128",
+    "library": "flydsl",
     "repository": "aiter"
-   },
-   "launch_from": null
+   }
   }
  },
  "task": "moe.a16w4.minimax-m3.1-flash"

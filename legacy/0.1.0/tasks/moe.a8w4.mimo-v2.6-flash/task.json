@@ -1,0 +1,170 @@
+{
+ "schema": "flybench.task/1",
+ "id": "moe.a8w4.mimo-v2.6-flash",
+ "title": "MoE layer (both stages), MX fp8 tokens and MX fp4 experts",
+ "family": "moe",
+ "starter_origin": "upstream",
+ "models": [
+  "MiMo-V2.6-Flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.mimo_moe_a8w4_layer",
+  "symbols": [
+   "compile_moe_a8w4"
+  ]
+ },
+ "editable": [
+  "kernels/aiter/mimo_moe_a8w4_layer.py",
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/mimo_moe_a8w4_layer.py",
+  "kernels/aiter/moe_kernels.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage.py",
+  "kernels/aiter/kernels/mixed_moe_gemm_2stage_common.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  },
+  {
+   "file": "mimo-moe-a8w4-layer.patch",
+   "sha256": "73edf87aa51e054d87878723823c92a7dd5b7535bd90589bb29c1a1e563cb49b"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_mimo_moe_a8w4.py"
+  ],
+  "expect": {
+   "passed": 5,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py",
+   "helper": "flybench_task_mimo_moe_a8w4.py"
+  }
+ },
+ "dtypes": [
+  "bf16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": 0.1
+  },
+  "family": "moe_fp8_fp4",
+  "base": 0.05,
+  "level": 0.1,
+  "ladder": [
+   0.05,
+   0.1
+  ],
+  "source": "moe-mxfp4 2026 (GPU MODE AMD): fp8/fp4-weight MoE stages, rtol = atol = 5e-2 (D11); task-layer magnitude form at the family value (F9); clean-release level 0.1 (D11 ladder on the task's timed shapes only: 0.05 read worst 1.03-1.51 on c1-m1/m24/m512/m16384, production and starter identical; 0.1, the family's top rung, passes)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m1",
+    "E": 256,
+    "K": 4096,
+    "M": 1,
+    "N": 512,
+    "topk": 8,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m24",
+    "E": 256,
+    "K": 4096,
+    "M": 24,
+    "N": 512,
+    "topk": 8,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m512",
+    "E": 256,
+    "K": 4096,
+    "M": 512,
+    "N": 512,
+    "topk": 8,
+    "dtype": "bf16"
+   },
+   {
+    "id": "c1-m16384",
+    "E": 256,
+    "K": 4096,
+    "M": 16384,
+    "N": 512,
+    "topk": 8,
+    "dtype": "bf16"
+   }
+  ],
+  "timed": [
+   "c1-m1",
+   "c1-m24",
+   "c1-m512",
+   "c1-m16384"
+  ],
+  "phase": {
+   "c1-m1": "decode",
+   "c1-m24": "decode",
+   "c1-m512": "decode",
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m1": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes XiaomiMiMo/MiMo-V2.6-Flash-RL.yaml (variant default MOPD, TP4) | InferenceX snapshot 2026-12-07T20:08Z | image vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3 | capture MiMo-V2.6-Flash.vllm.tp4.json"
+    }
+   ],
+   "c1-m24": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes XiaomiMiMo/MiMo-V2.6-Flash-RL.yaml (variant default MOPD, TP4) | InferenceX snapshot 2026-12-07T20:08Z | image vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3 | capture MiMo-V2.6-Flash.vllm.tp4.json"
+    }
+   ],
+   "c1-m512": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes XiaomiMiMo/MiMo-V2.6-Flash-RL.yaml (variant default MOPD, TP4) | InferenceX snapshot 2026-12-07T20:08Z | image vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3 | capture MiMo-V2.6-Flash.vllm.tp4.json"
+    }
+   ],
+   "c1-m16384": [
+    {
+     "model": "MiMo-V2.6-Flash",
+     "engine": "vllm",
+     "configuration": "vllm-tp4-fp8",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes XiaomiMiMo/MiMo-V2.6-Flash-RL.yaml (variant default MOPD, TP4) | InferenceX snapshot 2026-12-07T20:08Z | image vllm/vllm-openai-rocm:nightly@sha256:ae33d5e7466ab2ca373570f3b81bf6555272dddf74b650e965611e435ea897a3 | capture MiMo-V2.6-Flash.vllm.tp4.json"
+    }
+   ]
+  }
+ }
+}

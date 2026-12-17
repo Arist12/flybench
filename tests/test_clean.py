@@ -51,10 +51,15 @@ def test_correctness_runs_on_the_timed_deployment_shapes_only(tmp_path):
 
 
 def test_visible_tests_are_the_agents_self_test_never_a_gate(tmp_path):
-    """F13: a failed visible test is recorded in the receipt and the deployment shapes are still scored."""
+    """F13/F151: a failed visible test is recorded in the receipt and result.json, and the deployment shapes are
+    still scored."""
+    from flybench import score
+
     receipt, _, _ = run(write_task(tmp_path), gate_changes={
         "visible_tests": lambda task: {"passed": 0, "failed": 1, "skipped": 0, "reason": "one test failed"}})
     assert receipt.verdict == "scored" and receipt.checks["visible_tests"]["failed"] == 1
+    assert score.result(receipt)["advisories"]["visible_tests"] == {
+        "passed": 0, "failed": 1, "skipped": 0, "reason": "one test failed"}
 
 
 def test_a_suite_cannot_state_the_deleted_staging_settings(tmp_path):
@@ -71,3 +76,20 @@ def test_a_default_validation_runs_aa_alone(tmp_path):
     assert [item.name for item in validate.scenarios_for(["aa", "correct"])] == ["aa", "correct"]
     with pytest.raises(ValueError, match="unknown scenarios"):
         validate.scenarios_for(["no-such-scenario"])
+
+
+def test_result_json_names_the_patch_entries_the_evaluator_dropped(tmp_path):
+    """F267: an official result must say when the submitted patch carried entries no evaluation takes (outside the
+    task's kernel subtree, binary, locked or over 1 MiB), not silently score a smaller patch. An empty list is no
+    advisory, so a clean submission's result keeps the same advisories as before."""
+    from flybench import score
+
+    dropped = [{"path": ".rocprofv3/19375-19376-counter_values.dat", "reason": "binary"},
+               {"path": "tests/kernels/test_scratch.py", "reason": "outside_subtree"}]
+    receipt, _, _ = run(write_task(tmp_path), gate_changes={
+        "stage": lambda task, patch: (True, "accepted: stripped 2 entries", dropped)})
+    assert receipt.checks["stripped"] == dropped
+    assert score.result(receipt)["advisories"]["stripped"] == dropped
+
+    clean, _, _ = run(write_task(tmp_path / "clean"))
+    assert "stripped" not in score.result(clean)["advisories"]

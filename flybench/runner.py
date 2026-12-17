@@ -2,7 +2,9 @@
 
 The driver stays CPU-only and imports no code under test. The candidate tree is imported only by the visible-test
 process and the candidate worker, both children whose environment is built from nothing. A failure of the candidate's
-process is the candidate's failure; a failure of any other process makes the evaluation unscorable.
+process is the candidate's failure; a failure of any other process makes the evaluation unscorable, except that an
+oracle child that dies twice on one side's check leaves that side's check failed (a bar side then breaks the baseline,
+the candidate side is `incorrect`), with the child's log tail and request in the receipt.
 """
 
 from __future__ import annotations
@@ -15,15 +17,17 @@ import os
 import shutil
 import stat
 import subprocess
+import tarfile
 import time
+import traceback
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator, Sequence
 
-from . import attribution, bars, deliverable, evaluate, gpustate, paths, sandbox, score, xenv
+from . import attribution, bars, catalog, deliverable, evaluate, gpustate, paths, sandbox, score, xenv
 from .catalog import Task
-from .processes import ProcessError, ProcessOracle, ProcessWorker
+from .processes import ProcessError, ProcessOracle, ProcessTimeout, ProcessWorker
 from .score import Receipt
 from .worker import dump_name
 
@@ -50,6 +54,47 @@ class RunnerError(RuntimeError):
     """The evaluator itself cannot proceed: missing tree, wrong commit, broken task material."""
 
 
+def pack_logs(scratch: Path, target: Path) -> bool:
+    """Pack the evaluator's child logs (each side's worker and the oracle: their stderr, with the stacks a no-reply
+    timeout asked them to dump, and the visible self-test's pytest log) into `target`, a .tar.gz beside the receipt.
+    The scratch tree is removed when an evaluation ends, so this is what keeps a hang or a crash diagnosable after it.
+    False where the scratch holds no log yet."""
+    logs = sorted((scratch / "logs").glob("*.log")) + sorted((scratch / "tests").glob("pytest.log"))
+    if not logs:
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(target, "w:gz") as archive:
+        for path in logs:
+            archive.add(path, arcname=path.name)
+    return True
+
+
+def failure_diagnostic(exc: BaseException) -> dict:
+    """What an evaluator-level failure keeps in the receipt (`checks.evaluator_failure`): its reason and, where the
+    exception carries them, its kind, side, command, child exit, traceback and the child's own log tail. A failure
+    that escaped the per-call handling is never a bare `evaluator: ...` again."""
+    if isinstance(exc, evaluate.WorkerFailed):
+        return {**exc.diagnostic, "kind": exc.kind, "side": getattr(exc, "side", None), "reason": str(exc)}
+    if isinstance(exc, ProcessError):
+        return {"kind": "timeout" if isinstance(exc, ProcessTimeout) else "crash", **exc.diagnostic()}
+    return {"kind": type(exc).__name__, "reason": f"{type(exc).__name__}: {exc}",
+            "traceback": "".join(traceback.format_exception(exc))[-4000:]}
+
+
+def failed_receipt(evaluation: evaluate.Evaluation, exc: BaseException) -> Receipt:
+    """The receipt for a failure that escaped the per-side handling. A WorkerFailed keeps the verdict mapping the
+    evaluator uses everywhere (a deadline is a run-level timeout: `unscorable`, D7, never a failed check, D3; a bar
+    side's failure is never the candidate's); any other exception is an evaluator failure, `unscorable`. The receipt
+    keeps `checks.evaluator_failure`: the side, command, child exit and child log tail where the exception carries
+    them."""
+    if isinstance(exc, evaluate.WorkerFailed):
+        side, verdict, reason = evaluate.worker_failure(exc)
+        return evaluation.receipt(verdict if evaluate.candidate_code(side) else "unscorable", reason,
+                                  checks={"evaluator_failure": failure_diagnostic(exc)})
+    return evaluation.receipt("unscorable", f"evaluator: {type(exc).__name__}: {exc}",
+                              checks={"evaluator_failure": failure_diagnostic(exc)})
+
+
 @dataclass(frozen=True)
 class Setup:
     """Where things are inside the evaluator, and the validation-only switches (`tests=False` lets a probe meet the
@@ -73,6 +118,9 @@ class Setup:
     #: Validation only (`flybench validate --scenario calibrate`): the starting code against the bars, nothing scored
     #: (`Evaluation.calibrate`).
     calibrate: bool = False
+    #: The agent's `--time` diagnostic: time the candidate even where a bar cannot run here (its row has no bar and
+    #: the receipt is unscorable), instead of stopping before any worker starts (`Evaluation.diagnostic`).
+    diagnostic: bool = False
     #: Per-task validation (`flybench validate --scenario aa` / `correct`): the output must change with the inputs
     #: (D17).
     sensitivity: bool = False
@@ -87,6 +135,9 @@ class Setup:
     #: The wall-clock instant (epoch seconds) the evaluation must be done by: a retry after a baseline failure is
     #: started only when it fits.
     deadline: float | None = None
+    #: Recorded calls to replay on their input seeds (`flybench evaluate --replay SIDE:REQUEST_ID=SEED`, F331):
+    #: `(side, request id, seed)`. A replay is a diagnostic, never a score (`Evaluation.replay`).
+    replay: tuple[tuple[str, str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -308,6 +359,24 @@ def external_environments(table: bars.Bars | None, setup: Setup) -> tuple[dict[s
     return found, unavailable
 
 
+def external_environment_problem(task: Task, setup: Setup) -> str | None:
+    """Why a workspace cannot score `task` here, or None: every external environment its bars name must be under
+    `setup.externals` with the manifest the bar entry states.
+
+    `flybench workspace` runs this before it starts an agent: a payload whose environments dangle then fails at once
+    with the environment's path, instead of after the agent's budget at the evaluation's first bar (where every
+    timed shape would be unscorable). The evaluator proves the same environments again before it runs any worker.
+    """
+    table = bars.load(task)
+    _, unavailable = external_environments(table, setup)
+    if not unavailable:
+        return None
+    reasons = sorted(set(unavailable.values()))
+    shapes = len(unavailable)
+    return (f"the bars of {shapes} timed shape{'s' if shapes != 1 else ''} cannot run here: {'; '.join(reasons)} "
+            f"(FLYBENCH_EXTERNALS is {setup.externals})")
+
+
 def stage_trees(task: Task, setup: Setup) -> Trees:
     source = setup.flydsl
     pinned = task.suite.flydsl["commit"]
@@ -414,7 +483,9 @@ def run_visible_tests(task: Task, setup: Setup, tree: Path) -> dict:
 
 
 class CandidateWorker:
-    """The candidate's handle: once its code is loaded, its process dying or hanging is the candidate's failure."""
+    """A side's handle: once its code is loaded, its process dying or hanging is a failure of that side, never an
+    evaluator crash. The guard is the same for every side; only the side decides what the failure means (the
+    candidate's contract, RULES D3-D12, and `evaluation._failed`)."""
 
     def __init__(self, make):
         self.inner = make()
@@ -424,7 +495,10 @@ class CandidateWorker:
         try:
             return call(*args, **kwargs)
         except ProcessError as exc:
-            raise evaluate.WorkerFailed("crash", str(exc)) from None
+            # A deadline is not a wrong output: `timeout` keeps the process-level kind, so the evaluator records the
+            # run as unscorable with the call named, never as `incorrect` (a failed check, D3).
+            kind = "timeout" if isinstance(exc, ProcessTimeout) else "crash"
+            raise evaluate.WorkerFailed(kind, str(exc), diagnostic=exc.diagnostic()) from None
 
     def prepare(self, shapes, build=True):
         return self._guard(self.inner.prepare, shapes, build)
@@ -453,7 +527,9 @@ KEPT_CALLS = 4
 
 class SharedOracle:
     """One oracle process per evaluation; each check deletes the dumps it has read, except a bar side's failed call's
-    (`KEPT_BYTES`)."""
+    (`KEPT_BYTES`). A check the child dies on is retried once on a fresh oracle (the request, seed and dumps are still
+    there); a second death raises `evaluate.OracleCheckFailed` with the child's log tail, so the evaluation names the
+    side's failed check instead of losing the run as a silent `unscorable`."""
 
     def __init__(self, make, dump: Path):
         self.make = make
@@ -466,8 +542,55 @@ class SharedOracle:
             self.oracle = self.make()
         return self
 
+    @staticmethod
+    def _diagnostic(exc: ProcessError, requests, sides, attempt: int) -> dict:
+        """What a crashed check preserves: the child's exit, its log tail, and the exact request(s)/seed(s)/side(s)."""
+        command = getattr(exc, "command", None) or {}
+        wire = command.get("requests") or [{"id": request.request_id, "seed": request.seed,
+                                            "sample_seed": request.sample_seed} for request in requests]
+        return {
+            "attempt": attempt,
+            "reason": str(exc),
+            "exit": getattr(exc, "exit_code", None),
+            "sides": list(command.get("sides") or sides),
+            "requests": [{"request": item.get("id"), "seed": item.get("seed"),
+                          "sample_seed": item.get("sample_seed")} for item in wire],
+            "traceback": str(getattr(exc, "traceback", "") or ""),
+            "log_tail": str(getattr(exc, "log_tail", "") or ""),
+        }
+
+    def _restart(self) -> None:
+        if self.oracle is not None:
+            with contextlib.suppress(Exception):
+                self.oracle.close()
+        self.oracle = None
+        self.oracle = self.make()
+
     def check(self, requests, sides):
-        results = self.oracle.check(requests, sides)
+        if self.oracle is None:
+            self.oracle = self.make()
+        try:
+            results = self.oracle.check(requests, sides)
+        except ProcessError as exc:
+            if getattr(exc, "command", None) is None:  # a bad shape or tolerance, not a failed child command
+                raise
+            first = self._diagnostic(exc, requests, sides, 1)
+            self._restart()
+            try:
+                results = self.oracle.check(requests, sides)
+            except ProcessError as exc2:
+                if getattr(exc2, "command", None) is None:
+                    raise
+                second = self._diagnostic(exc2, requests, sides, 2)
+                diagnostic = {
+                    "reason": f"{first['reason']}; a fresh oracle failed again: {second['reason']}",
+                    "attempts": [first, second],
+                    "request": first["requests"][0]["request"] if first["requests"] else None,
+                    "seed": first["requests"][0]["seed"] if first["requests"] else None,
+                    "sample_seed": first["requests"][0]["sample_seed"] if first["requests"] else None,
+                    "side": first["sides"][0] if first["sides"] else None,
+                }
+                raise evaluate.OracleCheckFailed(diagnostic) from exc2
         failed = {(item.request_id, item.side): item for item in results if not item.ok
                   and not evaluate.candidate_code(item.side)}
         for request in requests:
@@ -510,10 +633,21 @@ def with_pairs(task: Task, pairs: int | None) -> Task:
 class Runner:
     def __init__(self, task: Task, setup: Setup, *, secrets: evaluate.Secrets | None = None,
                  required: Sequence[Path] | None = None):
+        job = os.environ.get("JOB_WORKDIR")
+        if job:
+            # The local finish gate is an evaluation too: a workspace that no longer matches the catalog it was laid
+            # out from is refused, so an edited bars.json cannot select the bar the agent then reports.
+            problem = catalog.workspace_problem(Path(job), expected_root=paths.root(), required=True)
+            if problem:
+                catalog.record_workspace_problem(Path(job), problem)
+                raise RunnerError(problem)
         task = with_pairs(task, setup.pairs)
         self.task = task
         self.setup = setup
-        self.secrets = secrets or evaluate.Secrets.draw()
+        try:
+            self.secrets = secrets or evaluate.Secrets.draw(candidate_dirs=(setup.scratch,))
+        except evaluate.SeedError as exc:
+            raise RunnerError(str(exc)) from exc
         self.bars = bars.load(task)
         #: Whether the candidate's processes run under the sandbox's uid (`flybench/sandbox.py`), and why not.
         self.sandboxed, self.unsandboxed_why = False, None
@@ -627,7 +761,7 @@ class Runner:
                 popen=popen, strict=setup.audit == "deny")
             return self.handles[name]
 
-        return CandidateWorker(make) if mine else make()
+        return CandidateWorker(make)
 
     def evaluate(self, patch: bytes, *, time_empty: bool = False) -> tuple[Receipt, dict]:
         """One evaluation's receipt, and what the run observed beyond it. Fresh seeds, trees and processes."""
@@ -666,7 +800,8 @@ class Runner:
             gpu_monitor=lambda: gpustate.Monitor((locality or {}).get("gpu") or gpu_address(setup, trees.stock)),
             max_workers=limit["max_alive"], worker_limit=limit,
             isolation=sandbox.describe(self.sandboxed, self.unsandboxed_why), replicas=setup.replicas,
-            calibrate=setup.calibrate, sensitivity=setup.sensitivity,
+            calibrate=setup.calibrate, diagnostic=setup.diagnostic, sensitivity=setup.sensitivity,
+            replay=setup.replay,
             provenance={"flydsl": task.suite.flydsl, "flydsl_tree": source_commit(setup.flydsl),
                         "suite": f"{task.suite.name} {task.suite.version}", "image": task.suite.image,
                         **({"requires": {name: source_commit(path) for name, path in
@@ -674,10 +809,8 @@ class Runner:
         try:
             with read_only(trees.stock):
                 receipt = evaluation.run(patch, time_empty=time_empty)
-        except evaluate.WorkerFailed as exc:
-            receipt = evaluation.receipt("incorrect", f"the candidate's worker failed: {exc}")
         except Exception as exc:  # noqa: BLE001 - an evaluator failure is a receipt, never a crash
-            receipt = evaluation.receipt("unscorable", f"evaluator: {type(exc).__name__}: {exc}")
+            receipt = failed_receipt(evaluation, exc)
         finally:
             with contextlib.suppress(Exception):
                 oracle.close()

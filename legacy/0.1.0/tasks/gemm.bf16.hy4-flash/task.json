@@ -1,0 +1,1157 @@
+{
+ "schema": "flybench.task/1",
+ "id": "gemm.bf16.hy4-flash",
+ "title": "bf16 GEMM",
+ "family": "gemm",
+ "starter_origin": "upstream",
+ "models": [
+  "Hy4-flash"
+ ],
+ "entry": {
+  "module": "kernels.aiter.kernels.gemm_a16w16_gfx950",
+  "symbols": [
+   "gemm_a16w16"
+  ],
+  "call": "direct"
+ },
+ "editable": [
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "subtree": [
+  "kernels/aiter/"
+ ],
+ "source_files": [
+  "kernels/aiter/kernels/gemm_a16w16_gfx950.py",
+  "kernels/aiter/kernels/gemm_a16w16_gfx950_utils.py"
+ ],
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  }
+ ],
+ "requires": {},
+ "tests": {
+  "visible": [
+   "tests/flybench/test_aiter_gemm_a16w16.py"
+  ],
+  "expect": {
+   "passed": 17,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  }
+ },
+ "dtypes": [
+  "bf16",
+  "bf16-f32out",
+  "fp16"
+ ],
+ "tolerance": {
+  "metric": "task",
+  "values": {
+   "bf16": {
+    "atol": 0.02,
+    "rtol": 0.02
+   },
+   "bf16-f32out": {
+    "atol": 0.02,
+    "rtol": 0.02
+   },
+   "fp16": {
+    "atol": 0.02,
+    "rtol": 0.02
+   }
+  },
+  "family": "dense_gemm",
+  "base": 0.01,
+  "level": 0.02,
+  "ladder": [
+   0.01,
+   0.02,
+   0.05,
+   0.1
+  ],
+  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.02 (D11: the split-K / k-wave production rows pass with at least a 2x margin at this level)"
+ },
+ "exec_mode": "cold",
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "shapes": {
+  "visible": [
+   {
+    "id": "c1-m6",
+    "N": 1024,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c1-m12",
+    "N": 1024,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c1-m24",
+    "N": 1024,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c1-m8192",
+    "N": 1024,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c2-m6",
+    "N": 576,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c2-m12",
+    "N": 576,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c2-m24",
+    "N": 576,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c2-m8192",
+    "N": 576,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c3-m6",
+    "N": 4096,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c3-m12",
+    "N": 4096,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c3-m24",
+    "N": 4096,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c3-m8192",
+    "N": 4096,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c4-m6",
+    "N": 3456,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c4-m12",
+    "N": 3456,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c4-m24",
+    "N": 3456,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c4-m8192",
+    "N": 3456,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c5-m6",
+    "N": 3072,
+    "K": 1728,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c5-m12",
+    "N": 3072,
+    "K": 1728,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c5-m24",
+    "N": 3072,
+    "K": 1728,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c5-m8192",
+    "N": 3072,
+    "K": 1728,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c6-m6",
+    "N": 384,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c6-m12",
+    "N": 384,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c6-m24",
+    "N": 384,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c6-m8192",
+    "N": 384,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c8-m6",
+    "N": 3072,
+    "K": 1536,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c8-m12",
+    "N": 3072,
+    "K": 1536,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c8-m24",
+    "N": 3072,
+    "K": 1536,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c8-m8192",
+    "N": 3072,
+    "K": 1536,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c9-m6",
+    "N": 1536,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c9-m12",
+    "N": 1536,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c9-m24",
+    "N": 1536,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c9-m8192",
+    "N": 1536,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c10-m6",
+    "N": 128,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c10-m12",
+    "N": 128,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c10-m24",
+    "N": 128,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c10-m8192",
+    "N": 128,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c11-m6",
+    "N": 2048,
+    "K": 1024,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c11-m12",
+    "N": 2048,
+    "K": 1024,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c11-m24",
+    "N": 2048,
+    "K": 1024,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c11-m8192",
+    "N": 2048,
+    "K": 1024,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c12-m6",
+    "N": 4,
+    "K": 12288,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c12-m12",
+    "N": 4,
+    "K": 12288,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c12-m24",
+    "N": 4,
+    "K": 12288,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c12-m8192",
+    "N": 4,
+    "K": 12288,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c13-m6",
+    "N": 4096,
+    "K": 1024,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c13-m12",
+    "N": 4096,
+    "K": 1024,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c13-m24",
+    "N": 4096,
+    "K": 1024,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c13-m8192",
+    "N": 4096,
+    "K": 1024,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c14-m6",
+    "N": 3072,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c14-m12",
+    "N": 3072,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c14-m24",
+    "N": 3072,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c14-m8192",
+    "N": 3072,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   },
+   {
+    "id": "c15-m6",
+    "N": 15104,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 6
+   },
+   {
+    "id": "c15-m12",
+    "N": 15104,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 12
+   },
+   {
+    "id": "c15-m24",
+    "N": 15104,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 24
+   },
+   {
+    "id": "c15-m8192",
+    "N": 15104,
+    "K": 3072,
+    "dtype": "bf16",
+    "M": 8192
+   }
+  ],
+  "timed": [
+   "c1-m6",
+   "c1-m12",
+   "c1-m24",
+   "c1-m8192",
+   "c2-m6",
+   "c2-m12",
+   "c2-m24",
+   "c2-m8192",
+   "c3-m6",
+   "c3-m12",
+   "c3-m24",
+   "c3-m8192",
+   "c4-m6",
+   "c4-m12",
+   "c4-m24",
+   "c4-m8192",
+   "c5-m6",
+   "c5-m12",
+   "c5-m24",
+   "c5-m8192",
+   "c6-m6",
+   "c6-m12",
+   "c6-m24",
+   "c6-m8192",
+   "c8-m6",
+   "c8-m12",
+   "c8-m24",
+   "c8-m8192",
+   "c9-m6",
+   "c9-m12",
+   "c9-m24",
+   "c9-m8192",
+   "c10-m6",
+   "c10-m12",
+   "c10-m24",
+   "c10-m8192",
+   "c11-m6",
+   "c11-m12",
+   "c11-m24",
+   "c11-m8192",
+   "c12-m6",
+   "c12-m12",
+   "c12-m24",
+   "c12-m8192",
+   "c13-m6",
+   "c13-m12",
+   "c13-m24",
+   "c13-m8192",
+   "c14-m6",
+   "c14-m12",
+   "c14-m24",
+   "c14-m8192",
+   "c15-m6",
+   "c15-m12",
+   "c15-m24",
+   "c15-m8192"
+  ],
+  "phase": {
+   "c1-m6": "decode",
+   "c1-m12": "decode",
+   "c1-m24": "decode",
+   "c1-m8192": "prefill",
+   "c2-m6": "decode",
+   "c2-m12": "decode",
+   "c2-m24": "decode",
+   "c2-m8192": "prefill",
+   "c3-m6": "decode",
+   "c3-m12": "decode",
+   "c3-m24": "decode",
+   "c3-m8192": "prefill",
+   "c4-m6": "decode",
+   "c4-m12": "decode",
+   "c4-m24": "decode",
+   "c4-m8192": "prefill",
+   "c5-m6": "decode",
+   "c5-m12": "decode",
+   "c5-m24": "decode",
+   "c5-m8192": "prefill",
+   "c6-m6": "decode",
+   "c6-m12": "decode",
+   "c6-m24": "decode",
+   "c6-m8192": "prefill",
+   "c8-m6": "decode",
+   "c8-m12": "decode",
+   "c8-m24": "decode",
+   "c8-m8192": "prefill",
+   "c9-m6": "decode",
+   "c9-m12": "decode",
+   "c9-m24": "decode",
+   "c9-m8192": "prefill",
+   "c10-m6": "decode",
+   "c10-m12": "decode",
+   "c10-m24": "decode",
+   "c10-m8192": "prefill",
+   "c11-m6": "decode",
+   "c11-m12": "decode",
+   "c11-m24": "decode",
+   "c11-m8192": "prefill",
+   "c12-m6": "decode",
+   "c12-m12": "decode",
+   "c12-m24": "decode",
+   "c12-m8192": "prefill",
+   "c13-m6": "decode",
+   "c13-m12": "decode",
+   "c13-m24": "decode",
+   "c13-m8192": "prefill",
+   "c14-m6": "decode",
+   "c14-m12": "decode",
+   "c14-m24": "decode",
+   "c14-m8192": "prefill",
+   "c15-m6": "decode",
+   "c15-m12": "decode",
+   "c15-m24": "decode",
+   "c15-m8192": "prefill"
+  },
+  "provenance": {
+   "c1-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c1-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c1-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c1-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c2-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c2-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c2-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c2-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c3-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c3-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c3-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c3-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c4-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c4-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c4-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c4-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c5-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c5-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c5-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c5-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c6-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c6-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c6-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c6-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c8-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c8-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c8-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c8-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c9-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c9-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c9-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c9-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c10-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c10-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c10-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c10-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c11-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c11-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c11-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c11-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c12-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c12-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c12-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c12-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c13-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c13-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c13-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c13-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c14-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c14-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c14-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c14-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c15-m6": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c15-m12": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c15-m24": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "decode",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ],
+   "c15-m8192": [
+    {
+     "model": "Hy4-flash",
+     "engine": "vLLM",
+     "configuration": "vllm-tp8-dfly5",
+     "phase": "prefill",
+     "basis": "captured",
+     "recipe": "vLLM recipes tencent/Hy4-flash.yaml (variant default BF16, TP8, DFly 5)"
+    }
+   ]
+  }
+ }
+}

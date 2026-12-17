@@ -11,7 +11,13 @@ starting code at its default launch, as frozen in the bars file (RULES D4). On e
 before the candidate: an input the bar fails never makes the candidate incorrect. Correctness runs on the timed
 (deployment) shapes only (D14, D15); a timed shape whose bar fails makes the task `baseline_broken`, and one whose
 bar cannot run here (its environment missing or unproven) makes the evaluation unscorable: never scored over fewer
-shapes. Candidate code runs only in isolated processes (`flybench/sandbox.py`).
+shapes. A bar side whose prepare fails on a tool or device failure (its prepare child stops answering or dies, or its
+worker reports an accelerator/HIP runtime failure) is re-measured once on a fresh worker: only a second failure is
+`bar_unavailable` (unscorable), never the candidate's, and a candidate's own failure is its own (D3). A timing call
+whose worker reports an accelerator/HIP runtime failure is re-timed once in fresh processes drawing fresh seeds: a
+recovered retry is kept in `checks.timing_retry`, and only a second failure is `accelerator_failure` on the candidate
+or `bar_unavailable` on a bar side (`unscorable`, never `incorrect`), while a wrong output or a process that dies
+stays a failed check (D3). Candidate code runs only in isolated processes (`flybench/sandbox.py`).
 
 Timing (RULES D5-D8). After the correctness pass every timed shape runs in `timing.pairs` alternating pairs of fresh
 processes (AB, BA, ...): the bar's process and the candidate's are never one. Every call is cold: a 768 MiB read
@@ -19,7 +25,11 @@ flush, then the call enqueued right behind it on the same stream, as GPU MODE's 
 marker and an AQL barrier between them); a decode call is captured in a HIP graph and replayed once, a prefill call
 runs eagerly. A call's time is its span in the trace, from its first GPU op's raw start to its last end, gaps the call
 makes included; early work is timed, never hidden, and work that ran before the call's window opened fails closed
-(`attribution.escapes`). In each process each shape runs GPU MODE 2026's loop (`_loop`): warmup calls, then at least
+(`attribution.escapes`), a dispatch the window holds by enqueue order on the call's stream excepted (the AQL barrier
+orders it behind the flush; only a profiler timestamp can put its end early), as is a fill or memset the call
+enqueued (it writes bytes and hides no kernel): each is timed from its raw start instead. In each process each shape
+runs GPU MODE 2026's loop (`_loop`): warmup calls, then
+at least
 `min_calls` and at most `max_calls` timed calls on fresh inputs, stopping once the standard error of their mean is
 under `rel_err` of it, their GPU time reaches `kernel_s` or the shape's calls took `wall_s`. Every warmup call and every
 timed call are checked whole against the reference (GPU MODE's recheck mode, D11).
@@ -27,12 +37,15 @@ timed call are checked whole against the reference (GPU MODE's recheck mode, D11
 Scoring (RULES D3). Per timed shape a side's time is the mean over its processes of each process's mean kept span; the
 shape's speedup is the bar's time over the candidate's, and the task's score is the geometric mean over every timed
 shape. A wrong output on any checked call fails the submission. Each task publishes its A/A reading, the bar timed
-against itself in a validation run (`replicas`), as its noise; nothing is gated on statistics. The visible tests are
+against itself on every shape in a validation run (`replicas`); its worst per-shape distance from 1 is the task's
+noise, and nothing is gated on statistics. The visible tests are
 the agent's self-test (D1): their result is recorded in the receipt, never a gate (F13).
 
 Attribution. Only code objects the candidate's FlyDSL compile in the same worker process produced may run in a
 candidate call; a host sync, a second stream or any other process's kernel is caught in the trace. What the baselines
-load is hashed before any candidate code runs and after every timing pair.
+load is hashed before any candidate code runs and after every timing pair. A launch bar's call whose window holds no
+FlyDSL dispatch cannot be timed from the trace (a profiler can drop one call's record out of thousands): it is
+re-measured once in a fresh process with the same request and seed, and only a second failure is `bar_unavailable`.
 
 Harness. The candidate's code shares its worker process with the harness, so what that worker ran outside its call
 windows is read from its trace (`_outside`): a full flush before every call, and before every call the bar's worker of
@@ -63,9 +76,27 @@ from .score import UNISOLATED, Receipt
 MARKER = "spin_kernel"
 #: The dump limit: every output of every checked call is dumped and checked whole.
 WHOLE_ELEMENTS = 1 << 62
+#: The lane index a bar side's one-shot re-measure worker starts under (`_remeasure`): past the timing pairs (1..n)
+#: and `_baselines_first`'s per-block lanes (100..), so its trace directory and env are its own and, being above 0,
+#: it shares the side's correctness worker's compile cache (`runner.shared_cache`).
+REMEASURE_LANE = 1000
 #: Failed checks a receipt lists by side, shape and call (`checks.failed_checks`; the count is always whole).
 FAILED_LISTED = 400
 _ASIDE = re.compile(r"^the (\S+) baseline fails ")
+#: A worker-reported accelerator/HIP runtime failure: torch's `AcceleratorError`, a bare `HIP error:` message or a
+#: `hipError...`/`HIP_ERROR_...` name. It is a device-level failure of that process, not a compile error and not a
+#: wrong output: a frozen bar's build does not change between two fresh processes (F317), and a candidate's kernel
+#: does not change between a process and its fresh replacement on the same tree (F318), so one such failure is
+#: re-measured once in fresh processes (a bar side's prepare, F317; a timing call, F318). A wrong output or a process
+#: that dies stays a failed check (D3).
+ACCELERATOR_FAILURE = re.compile(r"\bAcceleratorError\b|\bHIP error\b|\bhipError[A-Z]\w*\b|\bHIP_ERROR_[A-Z0-9_]+\b")
+
+
+def accelerator_failure(exc: BaseException | str) -> bool:
+    """Whether a worker's failure is an accelerator/HIP runtime failure (`AcceleratorError`, `HIP error: ...`) rather
+    than a compile error or a wrong output: the class of failure re-measured once in fresh processes (F317 prepare,
+    F318 timing)."""
+    return bool(ACCELERATOR_FAILURE.search(str(exc)))
 
 
 def aside_why(side: str, what: str, reason: str) -> str:
@@ -81,13 +112,36 @@ def aside_side(why: str) -> str | None:
     return found.group(1) if found else None
 
 
-def baseline_failure(side: str, shape: str, call: str, what: str, reason: str, *, public: bool) -> dict:
+def baseline_failure(side: str, shape: str, call: str, what: str, reason: str, *, public: bool,
+                     seed: int | None = None, sample_seed: int | None = None) -> dict:
     """A `checks.baseline_failure` entry: which baseline failed which call on which shape, and how.
 
     `public` is whether the shape is one of the task's public timed shapes: the shapes its score is made of. A public
     one that a baseline fails is the task's own defect (`baseline_broken`: out of N, never the candidate's failure).
+    `seed` is the failing call's input seed (`Check.seed`), so the call can be replayed deterministically
+    (`flybench evaluate --replay`, F331).
     """
-    return {"side": side, "shape": shape, "call": call, "what": what, "reason": reason, "public": bool(public)}
+    return {"side": side, "shape": shape, "call": call, "what": what, "reason": reason, "public": bool(public),
+            **({"seed": int(seed)} if seed is not None else {}),
+            **({"sample_seed": int(sample_seed)} if sample_seed is not None else {})}
+
+
+def seed_note(seed: int | None) -> str:
+    """The input seed a failed check ran on, in a receipt reason: `on input seed N` (F331: a failed official check
+    is replayable from the receipt alone). Empty where the check carries no seed."""
+    return f" on input seed {int(seed)}" if seed is not None else ""
+
+
+def failure_note(seed: int | None, worst: float | None) -> str:
+    """A failed check's input seed and worst error over its bound, in a receipt reason (` (input seed N, worst 10.48x
+    the bound)`): the call's inputs are its shape and that seed, so the failure is replayable from the receipt and the
+    margin is in `result.json`'s reason too, where the receipt itself is not read (F331)."""
+    parts = []
+    if seed is not None:
+        parts.append(f"input seed {int(seed)}")
+    if worst is not None and math.isfinite(worst):
+        parts.append(f"worst {worst:.2f}x the bound")
+    return f" ({', '.join(parts)})" if parts else ""
 
 
 def broken_baseline(receipt, task: Task) -> dict | None:
@@ -122,11 +176,33 @@ class NotWired(RuntimeError):
 
 
 class WorkerFailed(RuntimeError):
-    """A worker answered, and the answer was a failure of the code it runs."""
+    """A worker answered and the answer was a failure of the code it runs, or its process stopped answering.
 
-    def __init__(self, kind: str, message: str):
+    `kind` is the worker's own failure kind (`error`, `capability`), or `timeout`/`crash` from its handle. A
+    `timeout` is run-level: it is not a failed check (D3), so the evaluation is `unscorable` and the receipt's
+    `failed_checks` names the call with the child's log tail. `diagnostic` is what the handle preserved.
+    """
+
+    def __init__(self, kind: str, message: str, *, diagnostic: dict | None = None):
         super().__init__(message)
         self.kind = kind
+        self.diagnostic = dict(diagnostic or {})
+
+
+def worker_failure(exc: WorkerFailed) -> tuple[str, str, str]:
+    """(side, verdict, reason) for a WorkerFailed that ended a run: a capability refusal, a run-level deadline (D7:
+    unscorable, never a failed check, D3) or the side's own failure. `_checked` keeps the call and the child's log
+    tail in `checks.failed_checks` where the failure is a timeout."""
+    side = getattr(exc, "side", None) or "candidate"
+    verdict = ("capability_violation" if exc.kind == "capability"
+               else "unscorable" if exc.kind == "timeout" else "incorrect")
+    reason = (f"{side} did not answer within its deadline: {exc}" if exc.kind == "timeout"
+              else f"{side} failed while running: {exc}")
+    return side, verdict, reason
+
+
+class SeedError(ValueError):
+    """A run that pins its seeds cannot use the seed it was given safely."""
 
 
 @dataclass(frozen=True)
@@ -137,19 +213,67 @@ class Secrets:
 
     #: A run may pin every correctness and timing seed (`FLYBENCH_EVALUATOR_SEED`, or a file named by
     #: `FLYBENCH_EVALUATOR_SEED_FILE`): calibration and a re-run then draw the same shapes and inputs. Unset, the
-    #: master is fresh `os.urandom`, as every scored evaluation runs.
+    #: master is fresh `os.urandom`, as every scored evaluation runs. A seed file is accepted only when it is the
+    #: evaluator's own private file and outside the agent's workspace: a candidate that can read it can predict every
+    #: call's inputs, which RULES' anti-cheat section forbids.
     SEED_ENV = "FLYBENCH_EVALUATOR_SEED"
     SEED_FILE_ENV = "FLYBENCH_EVALUATOR_SEED_FILE"
 
     @classmethod
-    def draw(cls) -> "Secrets":
-        seed = os.environ.get(cls.SEED_ENV)
-        if not seed and os.environ.get(cls.SEED_FILE_ENV):
+    def seed_file_problem(cls, path: Path, candidate_dirs: Sequence[Path] = ()) -> str | None:
+        """Why `path` is not a private evaluator seed file, or None."""
+        if path.is_symlink():
+            return f"{cls.SEED_FILE_ENV} names the symlink {path}; a seed file must be a regular file"
+        try:
+            info = path.stat()
+        except OSError as exc:
+            return f"{cls.SEED_FILE_ENV} names {path}, which cannot be read ({exc.strerror}); refusing to draw fresh"
+        if not path.is_file():
+            return f"{cls.SEED_FILE_ENV} names {path}, which is not a regular file"
+        if info.st_mode & 0o077:
+            return (f"{cls.SEED_FILE_ENV} names {path} with mode {info.st_mode & 0o777:04o}; group or other access "
+                    "would let the candidate read every call's seed (0600 is the only safe mode)")
+        try:
+            parent_mode = path.parent.stat().st_mode
+        except OSError:
+            parent_mode = 0
+        if parent_mode & 0o022:
+            return (f"{cls.SEED_FILE_ENV} names {path} under a group- or other-writable directory {path.parent}; "
+                    "another process could replace the seed file")
+        resolved = path.resolve()
+        roots = [*(Path(root) for root in candidate_dirs)]
+        job = os.environ.get("JOB_WORKDIR")
+        if job:
+            roots.append(Path(job))
+        for root in roots:
             try:
-                seed = Path(os.environ[cls.SEED_FILE_ENV]).read_text().strip() or None
+                inside = resolved.is_relative_to(root.resolve())
             except OSError:
-                seed = None
-        return cls(hashlib.sha256(seed.encode()).digest() if seed else os.urandom(32), seed or None)
+                inside = False
+            if inside:
+                return (f"{cls.SEED_FILE_ENV} names {path}, inside the agent's workspace {root}; "
+                        "a seed the candidate can read cannot be used for scoring")
+        return None
+
+    @classmethod
+    def draw(cls, candidate_dirs: Sequence[Path] = ()) -> "Secrets":
+        seed = os.environ.get(cls.SEED_ENV)
+        if seed:
+            return cls(hashlib.sha256(seed.encode()).digest(), seed)
+        name = os.environ.get(cls.SEED_FILE_ENV)
+        if not name:
+            return cls(os.urandom(32), None)
+        path = Path(name)
+        problem = cls.seed_file_problem(path, candidate_dirs)
+        if problem:
+            raise SeedError(problem)
+        try:
+            seed = path.read_text().strip()
+        except OSError as exc:
+            raise SeedError(f"{cls.SEED_FILE_ENV} names {path}, which cannot be read ({exc.strerror})") from exc
+        if not seed:
+            raise SeedError(f"{cls.SEED_FILE_ENV} names the empty file {path}")
+        return cls(hashlib.sha256(seed.encode()).digest(), seed)
 
     def seed(self, *parts: object) -> int:
         message = "|".join(str(part) for part in parts).encode()
@@ -301,6 +425,30 @@ class Check:
     worst: float = 0.0
     #: sha256 of the side's output bytes, for a request whose check asks for it (`_sensitivity`); "" otherwise.
     digest: str = ""
+    #: Elements outside the bound and checked, where the comparison counts them (`oracle.compare`); None where a task
+    #: check or a whole-output metric does not. `failed_checks` records them with their fraction.
+    mismatched: int | None = None
+    elements: int | None = None
+    #: The oracle child's failure while checking this output, where there was one (request, seed, exit code and the
+    #: child's log tail): kept in the receipt and in result.json's `failed_checks` so a crash is never silent.
+    diagnostic: dict | None = None
+    #: The input seed (`Request.seed`) the checked call drew its inputs from, and the sample seed: kept on the check
+    #: so `failed_checks` and `baseline_failure` name the failing input and the call can be replayed (F331).
+    seed: int | None = None
+    sample_seed: int | None = None
+
+
+class OracleCheckFailed(RuntimeError):
+    """The oracle child failed one check, a fresh oracle failed the same check again, and the diagnostic is kept.
+
+    A child that dies on a side's output (SIGABRT, a native abort, a failed reply) is not an evaluator failure in the
+    abstract: the check could not be completed on that side, and `Evaluation._checked` records it as that side's failed
+    check. A bar side then makes the task `baseline_broken`; the candidate side `incorrect` (task_score 1.0, D3).
+    """
+
+    def __init__(self, diagnostic: dict):
+        super().__init__(diagnostic.get("reason") or "the oracle child failed")
+        self.diagnostic = diagnostic
 
 
 class Worker(Protocol):
@@ -360,6 +508,10 @@ class Lane:
     online: list = field(default_factory=list)
     #: Per timed call window (its position among the call windows): whether the loop kept its sample (`_loop`).
     kept: dict[int, bool] = field(default_factory=dict)
+    #: A lane whose worker was replaced after a prepare failure (`_restart_lane`) or a timing accelerator failure
+    #: (`_timing`): its trace directory is the fresh worker's now, so the timing pass judges the fresh lane only
+    #: (`_timed_calls`).
+    replaced: bool = False
 
 
 class _Verdict(Exception):
@@ -373,9 +525,11 @@ class _Verdict(Exception):
 class _Dropped(Exception):
     """Unwinds the external side's blocks of one shape: its kernel failed a check there, so it is no baseline."""
 
-    def __init__(self, shape: str, why: str, *, side: str = "external", call: str = "", what: str = "call"):
+    def __init__(self, shape: str, why: str, *, side: str = "external", call: str = "", what: str = "call",
+                 seed: int | None = None, sample_seed: int | None = None, worst: float | None = None):
         super().__init__(why)
         self.shape, self.why, self.side, self.call, self.what = shape, why, side, call, what
+        self.seed, self.sample_seed, self.worst = seed, sample_seed, worst
 
 
 class Evaluation:
@@ -397,10 +551,12 @@ class Evaluation:
         isolation: Mapping[str, Any] | None = None,
         replicas: bool = False,
         calibrate: bool = False,
+        diagnostic: bool = False,
         sensitivity: bool = False,
         gpu_monitor: Callable[[], Any] | None = None,
         max_workers: int | None = None,
         worker_limit: Mapping[str, Any] | None = None,
+        replay: Sequence[tuple[str, str, int]] = (),
     ):
         self.task = task
         #: At most this many workers hold the GPU at once in the correctness pass (lane 0), the oracle aside: its
@@ -417,12 +573,19 @@ class Evaluation:
         #: Validation only (`--scenario calibrate`): the starting code is the candidate against the bars; a bar that
         #: fails a shape leaves it unjudged and the run goes on, and the receipt holds times, never a score.
         self.calibrate = calibrate
+        #: A diagnostic run (the agent's `--time`): a timed shape whose bar cannot run here is reported with the
+        #: candidate's time and no bar, and the run goes on. Its receipt is unscorable, never a score over fewer
+        #: shapes; where every bar runs, it is the usual diagnostic comparison.
+        self.diagnostic = diagnostic
         #: Per-task validation (`--scenario aa` / `correct`): two input seeds per checked shape must give different
         #: outputs (D17).
         self.sensitivity = sensitivity
         #: Whether the candidate's windows were judged by attribution (trace, code objects, outside-work checks): a
         #: receipt whose attribution was not checked is unofficial, whatever the isolation.
         self.attributed = False
+        #: Recorded calls to re-run on their input seeds (F331: `(side, request id, seed)`, as a receipt's
+        #: `checks.failed_checks.calls[]` names them): a replay is a diagnostic, never a score (`run`).
+        self.replay_requests = tuple((str(side), str(request_id), int(seed)) for side, request_id, seed in replay)
 
         #: The task's bars (`flybench/bars.py`): launch bars (the task's FlyDSL code at production's, upstream's or the
         #: starting code's launch) run as the `production` side on the shapes whose bar is one, production's own
@@ -471,6 +634,9 @@ class Evaluation:
         #: workers may load from their copy of the sealed snapshot of that worker's cache (`runner.seeded_cache`).
         self.seeded: dict[str, frozenset[str]] = {}
         self.order: list[str] = []
+        #: Requests whose bar call was re-measured once in a fresh worker because its trace window held no FlyDSL
+        #: dispatch (`_remeasure`): the defective bar trace around them is no base for the outside-work comparison.
+        self.remeasured: set[str] = set()
         self.baselines: dict[str, str] = {}
         #: Bytes of one call's inputs and outputs per shape, as a bar side's worker drew them.
         self.sizes: dict[str, int] = {}
@@ -508,32 +674,45 @@ class Evaluation:
         return True
 
     def drop(self, shape: str, why: str, checks: dict, *, side: str = "external", call: str = "",
-             what: str = "call") -> None:
+             what: str = "call", seed: int | None = None, sample_seed: int | None = None,
+             worst: float | None = None) -> None:
         """Production's own kernel (an external side) failed a check on the timed shape `shape`, or cannot run it: the
         bar is broken there. A calibration run leaves the shape unjudged and goes on; any other ends unscorable with
-        `checks.baseline_failure` (the runner makes it `baseline_broken`), never scored over fewer shapes."""
+        `checks.baseline_failure` (the runner makes it `baseline_broken`), never scored over fewer shapes.
+        `seed`/`sample_seed` are the failed call's input seeds where a call failed (F331)."""
         where = f"{what} {call}".strip()
         if self.calibrate:
             self.dropped.setdefault(shape, f"{where}: {why}")
             return
-        checks["baseline_failure"] = baseline_failure(side, shape, call, what, why, public=True)
+        checks["baseline_failure"] = baseline_failure(side, shape, call, what, why, public=True,
+                                                      seed=seed, sample_seed=sample_seed)
         raise _Verdict(self.receipt(
-            "unscorable", f"the {side} baseline fails {where} on the timed shape {shape}: {why}", checks=checks))
+            "unscorable", f"the {side} baseline fails {where} on the timed shape {shape}"
+                          f"{failure_note(seed, worst)}: {why}", checks=checks))
 
-    def _bars_ready(self, checks: dict) -> None:
+    def _bars_ready(self, checks: dict) -> dict[str, str]:
         """Before any worker starts: every public timed shape has a frozen bar that can run here. A missing bar, or
         one whose environment is missing or unproven, makes the evaluation unscorable: the score is over all K timed
-        shapes or none."""
+        shapes or none.
+
+        A diagnostic run (the agent's `--time`) records each such shape in `checks.diagnostic.no_bar` and goes on, so
+        the candidate is still timed; `_score` returns it unscorable with the per-shape candidate times."""
+        no_bar: dict[str, str] = {}
         for shape in self.task.timed_shapes:
             entry = (self.bars.entries.get(shape) if self.bars else None) or {}
             if self._frozen_side(shape) is None:
                 why = entry.get("unjudged") or "the bars file names no bar here"
-                raise _Verdict(self.receipt("unscorable", f"the public timed shape {shape} has no bar: {why}",
-                                            checks=checks))
-            if shape in self.degraded:
-                raise _Verdict(self.receipt(
-                    "unscorable", f"the bar of the public timed shape {shape} cannot run here: {self.degraded[shape]}",
-                    checks=checks))
+                reason = f"the public timed shape {shape} has no bar: {why}"
+            elif shape in self.degraded:
+                reason = f"the bar of the public timed shape {shape} cannot run here: {self.degraded[shape]}"
+            else:
+                continue
+            if not self.diagnostic:
+                raise _Verdict(self.receipt("unscorable", reason, checks=checks))
+            no_bar[shape] = reason
+        if no_bar:
+            checks["diagnostic"] = {"no_bar": no_bar}
+        return no_bar
 
     @staticmethod
     def side_name(side: str) -> str:
@@ -551,9 +730,9 @@ class Evaluation:
     def official(self, verdict: str | None = None) -> bool:
         """Whether this evaluation can be official: the candidate's processes ran under a uid of their own (in one
         process with the evaluator's uid, the candidate's code can reach what the harness relies on), it is no
-        calibration run, and a `scored` verdict had its windows judged by attribution (an unscorable or failing
-        verdict is an official finding, not a score)."""
-        if self.calibrate or not self.isolated():
+        calibration run and no replay, and a `scored` verdict had its windows judged by attribution (an unscorable or
+        failing verdict is an official finding, not a score)."""
+        if self.calibrate or self.replay_requests or not self.isolated():
             return False
         return verdict != "scored" or self.attributed
 
@@ -561,6 +740,8 @@ class Evaluation:
         """What keeps this evaluation from being official (`official`), or None."""
         if self.calibrate:
             return "a calibration run: times for the bars' re-pick, not a score"
+        if self.replay_requests:
+            return "a replay of recorded calls: a diagnostic, not a score"
         if not self.isolated():
             note = (self.isolation or {}).get("note")
             return UNISOLATED + (f" ({note})" if note else "")
@@ -588,7 +769,14 @@ class Evaluation:
             failed = [item for item in self.all_checks if not item.ok]
             checks["failed_checks"] = {"count": len(failed), "calls": [
                 {"side": item.side, "shape": shape_of(item.request_id), "request": item.request_id,
-                 "worst": item.worst, "reason": item.reason[:300]} for item in failed[:FAILED_LISTED]]}
+                 "worst": item.worst,
+                 **({"seed": item.seed} if item.seed is not None else {}),
+                 **({"sample_seed": item.sample_seed} if item.sample_seed is not None else {}),
+                 **({"mismatched": item.mismatched, "elements": item.elements,
+                     "fraction": item.mismatched / item.elements}
+                    if item.mismatched is not None and item.elements else {}),
+                 **({"diagnostic": item.diagnostic} if item.diagnostic else {}),
+                 "reason": item.reason[:300]} for item in failed[:FAILED_LISTED]]}
         fields.setdefault("official", self.official(verdict))
         if not fields["official"]:
             fields.setdefault("note", self.unofficial_why(verdict))
@@ -605,21 +793,77 @@ class Evaluation:
     def run(self, patch: bytes, *, time_empty: bool = False) -> Receipt:
         """The evaluation of `patch`. An empty patch is `unchanged` (production keeps its kernels) unless
         `time_empty`, which evaluates the starting code itself against the bars (the agent's `--time` before any edit,
-        and a validation run's check of the starting code)."""
-        if not patch.strip() and not time_empty:
-            return self.receipt("unchanged", "the patch is empty: production keeps its kernels")
-        self.baselines = self.gates.need("baselines")()
+        and a validation run's check of the starting code). A replay (`replay_requests`) re-runs those recorded calls
+        on their input seeds and stops there: no trials, no timing, no score."""
         checks: dict = {"stripped": []}
         if patch.strip():
             ok, reason, stripped = self.gates.need("stage")(self.task, patch)
             checks["stripped"] = stripped
             if not ok:
                 return self.receipt("refused_patch", reason, checks=checks)
+        if self.replay_requests:
+            # The patch is staged first: the replay runs the very tree the recorded call ran (F331).
+            return self.replay(checks)
+        if not patch.strip() and not time_empty:
+            return self.receipt("unchanged", "the patch is empty: production keeps its kernels")
+        self.baselines = self.gates.need("baselines")()
         tests = self.gates.need("visible_tests")(self.task)
         # D1/F13: the visible tests are the agent's self-test. Their result is reported in the receipt, never a gate:
         # a task with a broken visible test is still scored on its deployment shapes.
         checks["visible_tests"] = tests if tests is not None else {"run": False}
         return self.measure(checks)
+
+    def replay(self, checks: dict) -> Receipt:
+        """Re-run recorded calls on their input seeds: a diagnostic, never a score (F331).
+
+        Each `replay_requests` entry is `(side, request_id, seed)`, as a receipt's `checks.failed_checks.calls[]`
+        records them (`side`, `request`, `seed`); `request_id` is `purpose:shape:block:index`. Every named call is
+        drawn again on that seed, its side's worker started fresh, and checked whole against the oracle exactly as
+        the original call was (`_checked`). `checks.replay` lists the calls and their checks, and
+        `checks.failed_checks` keeps every failure with the same fields a scored run records. A candidate failure is
+        `incorrect` (D3's verdict for a failed check; the diagnostic keeps `task_score` 1.0) and a bar side's is
+        `unscorable`; a replay where every call passes is `scored` as a diagnostic only: `official` is False and the
+        note says so. No trials, no timing, no attribution and no score is made."""
+        calls: list[tuple[str, Request, str, int]] = []
+        for side, request_id, seed in self.replay_requests:
+            parts = request_id.split(":")
+            if len(parts) != 4 or not parts[3].isdigit():
+                return self.receipt("unscorable", f"replay: {request_id!r} is not a request id "
+                                                  f"(purpose:shape:block:index)", checks=checks)
+            purpose, shape, block, _index = parts
+            if shape not in self.task.timed_shapes:
+                return self.receipt("unscorable", f"replay: {shape!r} is not a timed shape of {self.task.task_id}",
+                                    checks=checks)
+            if side not in self.sides:
+                return self.receipt("unscorable", f"replay: no side {side!r} here (sides: {', '.join(self.sides)})",
+                                    checks=checks)
+            request = Request(request_id, shape, int(seed), 0, WHOLE_ELEMENTS, graph=self.task.is_graph(shape))
+            calls.append((side, request, purpose, int(block)))
+        self.marks["start"] = self.clock()
+        oracle = self.oracle()
+        try:
+            shapes = list(dict.fromkeys(request.shape for _, request, _, _ in calls))
+            lanes = self._lanes(0, shapes, checks, sides=list(dict.fromkeys(side for side, _, _, _ in calls)))
+            for side, request, purpose, block in calls:
+                self._checked(lanes, oracle, side, request, purpose, block)
+        except _Verdict as verdict:
+            return verdict.receipt
+        except WorkerFailed as exc:
+            failed, verdict, reason = worker_failure(exc)
+            return self._failed(failed, verdict, reason, checks)
+        finally:
+            self._stop(self.lanes)
+        failed = [item for item in self.all_checks if not item.ok]
+        checks["replay"] = [{"side": item.side, "request": item.request_id, "seed": item.seed,
+                             "ok": item.ok, "worst": item.worst,
+                             **({"reason": item.reason[:300]} if item.reason else {})} for item in self.all_checks]
+        if not failed:
+            return self.receipt("scored", f"replay: {len(calls)} of {len(calls)} recorded call(s) correct on their "
+                                          f"input seeds", checks=checks, per_shape=[])
+        verdict = "incorrect" if any(candidate_code(item.side) for item in failed) else "unscorable"
+        reason = "replay: " + "; ".join(f"{item.side} {item.request_id}{seed_note(item.seed)} failed: "
+                                        f"{item.reason[:200]}" for item in failed[:5])
+        return self.receipt(verdict, reason, checks=checks, per_shape=[])
 
     def requests(self, purpose: str, shape: str, count: int, *, block: int | str = 0) -> list[Request]:
         """`count` calls on fresh secret seeds."""
@@ -648,9 +892,8 @@ class Evaluation:
         except _Verdict as verdict:
             return verdict.receipt
         except WorkerFailed as exc:
-            failed = getattr(exc, "side", "candidate")
-            verdict = "capability_violation" if exc.kind == "capability" else "incorrect"
-            return self._failed(failed, verdict, f"{self.who(failed)} failed while running: {exc}", checks)
+            failed, verdict, reason = worker_failure(exc)
+            return self._failed(failed, verdict, reason, checks)
         finally:
             self._stop(self.lanes)
 
@@ -730,6 +973,7 @@ class Evaluation:
         budget = self.task.settings["limits"]["compile_s"]
         for side in builds:
             started = self.clock()
+            attempts: list[dict] = []
             while True:
                 served = [shape for shape in shapes if self.serves(side, shape)]
                 try:
@@ -738,6 +982,28 @@ class Evaluation:
                 except Exception as exc:  # noqa: BLE001 - every failure is a verdict below
                     shape = self._unbuildable(side, exc)
                     if shape is None:
+                        if self._retryable_prepare(side, exc):
+                            # A child that stops answering or dies in prepare, or a bar side's worker-reported
+                            # accelerator/HIP runtime failure (F317), is a tool/device failure, not the side's build
+                            # failing: retry once on a fresh worker (as SharedOracle does for a crashed check), and
+                            # keep both attempts' prepare command and the child's log tail.
+                            attempts.append(self._prepare_attempt(side, exc, len(attempts) + 1, served))
+                            if len(attempts) == 1:
+                                self._restart_lane(lanes, side, index, checks)
+                                started = self.clock()
+                                continue
+                            if not candidate_code(side):
+                                # The bar itself did not prepare: a bar-side/tool failure, never the candidate's, and
+                                # a distinct reason the loop can retry on another card (`bar_unavailable`).
+                                checks["bar_unavailable"] = {"side": side, "shapes": list(served),
+                                                             "reason": str(exc), "attempts": attempts}
+                                reason = (f"bar_unavailable: the {self.side_name(side)} could not prepare: "
+                                          f"{attempts[0]['reason']}; a fresh worker failed again: {exc}")
+                                raise _Verdict(self.receipt("unscorable", reason, checks=checks))
+                            checks["prepare_failure"] = {"side": side, "shapes": list(served),
+                                                         "reason": str(exc), "attempts": attempts}
+                            raise _Verdict(self._failed(
+                                side, "compile_failed", f"{self.who(side)} failed to compile: {exc}", checks))
                         verdict = "capability_violation" if isinstance(exc, WorkerFailed) and \
                             exc.kind == "capability" else "compile_failed"
                         raise _Verdict(self._failed(side, verdict, f"{self.who(side)} failed to compile: {exc}",
@@ -746,8 +1012,16 @@ class Evaluation:
                     # dropped there and the side rebuilt without it
                     self.drop(shape, str(exc)[:300], checks, side=side, what="build")
                     lanes[side].worker.stop()
+                    lanes[side].replaced = True
                     lanes[side] = Lane(side, index, self.workers(side, index))
                     self.lanes.append(lanes[side])
+                    attempts.clear()
+            if attempts:
+                # The fresh worker prepared what the first one did not: keep the retry in the receipt and result.json
+                # (`prepare_retry`), so a bar side's crash rate stays visible (F317).
+                checks.setdefault("prepare_retry", []).append({
+                    "side": side, "lane": index, "shapes": list(served),
+                    "attempts": [dict(item) for item in attempts], "ok": True})
             # the calls' input and output bytes, from the evaluator's own draw in a bar side's worker
             if not candidate_code(side) and isinstance(built, dict):
                 self.sizes.update({shape: int(size) for shape, size in (built.get("bytes") or {}).items()
@@ -758,6 +1032,47 @@ class Evaluation:
                 raise _Verdict(self._failed(side, "compile_timeout", f"{self.who(side)} compiled for more than "
                                                                      f"{budget}s", checks))
         return {side: lanes[side] for side in chosen if side in lanes}
+
+    def _restart_lane(self, lanes: dict[str, Lane], side: str, index: int, checks: dict) -> Lane:
+        """Replace a side's worker with a fresh process after a prepare failure that is a tool/device failure (stop
+        the old handle quietly: it may already be dead), or make the run unscorable if no fresh worker starts. The
+        old lane is marked `replaced`: its trace directory holds the fresh worker's trace now, and only that one is
+        judged (`_timed_calls`)."""
+        old = lanes[side]
+        self._stop([old])
+        try:
+            worker = self.workers(side, index)
+        except Exception as exc:
+            raise _Verdict(self.receipt("unscorable", f"the {side} worker did not restart: {exc}", checks=checks))
+        old.replaced = True
+        lanes[side] = Lane(side, index, worker)
+        self.lanes.append(lanes[side])
+        return lanes[side]
+
+    @staticmethod
+    def _prepare_attempt(side: str, exc: Exception, attempt: int, shapes: Sequence[str]) -> dict:
+        """One prepare attempt's failure: its kind, the prepare command (the shapes it was building), and the child's
+        own exit, traceback and log tail where its handle kept them."""
+        diagnostic = dict(getattr(exc, "diagnostic", None) or {})
+        diagnostic.setdefault("reason", str(exc))
+        diagnostic.setdefault("exit", None)
+        diagnostic.setdefault("command", {"op": "prepare", "shapes": [{"id": shape} for shape in shapes]})
+        diagnostic.setdefault("traceback", "")
+        diagnostic.setdefault("log_tail", "")
+        return {"attempt": attempt, "side": side, "kind": getattr(exc, "kind", "error"),
+                "shapes": list(shapes), **diagnostic}
+
+    def _retryable_prepare(self, side: str, exc: Exception) -> bool:
+        """Whether a prepare failure is a tool/device failure to retry once on a fresh worker, not the side's build
+        failing: a prepare child that stops answering or dies (`WorkerFailed` kinds `timeout`/`crash`, F156), or a bar
+        side's worker-reported accelerator/HIP runtime failure (F317: the frozen bar's build does not change between
+        two fresh processes, so a HIP launch failure is transient). A candidate's own error is its build failure and
+        is never retried (D3)."""
+        if not isinstance(exc, WorkerFailed):
+            return False
+        if exc.kind in ("timeout", "crash"):
+            return True
+        return exc.kind == "error" and not candidate_code(side) and accelerator_failure(exc)
 
     def _unbuildable(self, side: str, exc: Exception) -> str | None:
         """In a validation run (`calibrate`), the timed shape a bar side's build failure names, or None."""
@@ -807,8 +1122,24 @@ class Evaluation:
             if purpose == "timed" and lane.index:
                 self._host(side, request.shape, reply)
         except WorkerFailed as exc:
-            failed = WorkerFailed(exc.kind, f"{request.request_id}: {exc}")
+            diagnostic = {
+                **(getattr(exc, "diagnostic", None) or {}),
+                "request": request.request_id,
+                "shape": request.shape,
+                "call": request.request_id.rsplit(":", 1)[-1],
+                "seed": request.seed,
+                "sample_seed": request.sample_seed,
+                "side": side,
+            }
+            failed = WorkerFailed(exc.kind, f"{request.request_id}: {exc}", diagnostic=diagnostic)
             failed.side = side
+            if exc.kind == "timeout":
+                # A run/dump no-reply or a child timeout is not a wrong output: keep it in `failed_checks` with the
+                # shape, call index and the child's log tail, and let `measure` record the run unscorable (D7).
+                self.all_checks.append(Check(
+                    request.request_id, side, False, 0.0, 0.0,
+                    f"the worker did not answer within its call timeout: {exc}", 1e300, diagnostic=diagnostic,
+                    seed=int(request.seed), sample_seed=int(request.sample_seed)))
             raise failed from exc
         lane.calls.append((purpose, request.shape, block, 1))
         lane.requests.append((request.request_id, True))
@@ -817,7 +1148,20 @@ class Evaluation:
             record = self.recheck.setdefault(side, {"checked": 0})
             record["checked"] += 1
         self.order.append(f"oracle:{side}:{request.request_id}")
-        (result,) = oracle.check([request], [side])
+        try:
+            (result,) = oracle.check([request], [side])
+        except OracleCheckFailed as exc:
+            # The child aborted on this side's output and aborted again on a fresh oracle. A check that cannot run is
+            # a failed check of that side (D3): `_wrong` makes the candidate `incorrect` and a bar `baseline_broken`,
+            # never a silent `unscorable`. The diagnostic keeps the request, seed, exit code and the child's log tail.
+            diagnostic = {**exc.diagnostic, "request": request.request_id, "seed": request.seed,
+                          "sample_seed": request.sample_seed, "side": side}
+            result = Check(request.request_id, side, False, 0.0, 0.0,
+                           f"the oracle child failed while checking this output: {exc}", 1e300,
+                           diagnostic=diagnostic)
+        # F331: the check carries the input seed its call drew, so a failed check names the failing input and the
+        # call can be replayed deterministically (`flybench evaluate --replay`).
+        result = dataclasses.replace(result, seed=int(request.seed), sample_seed=int(request.sample_seed))
         self.all_checks.append(result)
         return result
 
@@ -846,12 +1190,14 @@ class Evaluation:
         """A side's wrong outputs. The candidate's is `incorrect`; a baseline's is `unscorable` and leaves
         `checks.baseline_failure` behind; on a timed shape the runner makes it `baseline_broken`, never the
         candidate's failure."""
+        note = failure_note(result.seed, result.worst)
         if candidate_code(side):
-            return _Verdict(self.receipt("incorrect", f"{what} {result.request_id} returned wrong outputs: "
+            return _Verdict(self.receipt("incorrect", f"{what} {result.request_id} returned wrong outputs{note}: "
                                                       f"{result.reason}", checks=checks))
         checks["baseline_failure"] = baseline_failure(side, request.shape, result.request_id, what, result.reason,
-                                                      public=request.shape in self.task.timed_shapes)
-        return _Verdict(self.receipt("unscorable", f"the {side} baseline fails {what} {result.request_id}: "
+                                                      public=request.shape in self.task.timed_shapes,
+                                                      seed=result.seed, sample_seed=result.sample_seed)
+        return _Verdict(self.receipt("unscorable", f"the {side} baseline fails {what} {result.request_id}{note}: "
                                                    f"{result.reason}", checks=checks))
 
     def _baselines_first(self, lanes: dict[str, Lane], oracle, request: Request, purpose: str, block: int,
@@ -866,7 +1212,8 @@ class Evaluation:
             result = self._checked(lanes, oracle, side, request, purpose, block)
             if not result.ok and is_external(side):
                 self.drop(request.shape, result.reason, checks, side=side, call=result.request_id,
-                          what=f"{purpose} call")
+                          what=f"{purpose} call", seed=result.seed, sample_seed=result.sample_seed,
+                          worst=result.worst)
             elif not result.ok:
                 raise self._wrong(side, request, result, f"{purpose} call", checks)
 
@@ -966,7 +1313,8 @@ class Evaluation:
                     continue
                 if is_external(side) or self.calibrate and not candidate_code(side):
                     # production's own kernel failing a timed shape (in a calibration run, its launch too): dropped
-                    self.drop(request.shape, result.reason, checks, side=side, call=result.request_id, what="trial")
+                    self.drop(request.shape, result.reason, checks, side=side, call=result.request_id, what="trial",
+                              seed=result.seed, sample_seed=result.sample_seed, worst=result.worst)
                     continue
                 if self.calibrate and candidate_code(side) and request.shape in self.task.timed_shapes:
                     # a validation run goes on without the shape: the starting code's failure is the task's defect
@@ -1049,14 +1397,113 @@ class Evaluation:
                 checks["attribution"] = {"foreign": problems[:20]}
                 raise _Verdict(self.receipt("foreign_kernels", problems[0], checks=checks))
             if role(lane.side) == "production" and problems:
-                raise _Verdict(self.receipt("unscorable", f"the {self.side_name(lane.side)} fails attribution: "
-                                            f"{problems[0]}", checks=checks))
+                # A call whose window held no FlyDSL dispatch cannot be timed from this trace: the bar's own kernel is
+                # the only work the window must hold, and a profiler can drop one call's record out of thousands
+                # (rsi01470: call 2310 of 2,359 in moe.a16w4.muse-spark-open's launch bar, while the same patch
+                # scored in job and every other bar call was clean). Re-measure it once in a fresh process; if the
+                # lane has any other problem or the fresh trace is not clean, it stays the bar's failure below.
+                unmeasured = attribution.unmeasured_calls(verdicts, problems)
+                if unmeasured:
+                    fresh = self._remeasure(lane, verdicts, unmeasured, checks)
+                    verdicts = [fresh.get(position, verdict) for position, verdict in enumerate(verdicts)]
+                    problems = attribution.violations(verdicts)
+                if problems:
+                    # A launch bar whose work the trace cannot time is the bar's failure, never the candidate's: the
+                    # run is unscorable with a distinct `bar_unavailable` (as a bar that cannot prepare is), so a
+                    # driver or an analyzer can retry it on another card instead of filing it as the candidate's.
+                    raise _Verdict(self._bar_unavailable(lane, checks, problems[0]))
             judged.append((lane, verdicts))
             if candidate_code(lane.side):
                 self.attributed = True
                 checks["attribution_checked"] = True
         self._outside(traces, checks)
         return judged
+
+    def _request(self, request_id: str, shape: str, block: int) -> Request:
+        """The `Request` `request_id` names (`purpose:shape:block:index`), as `requests` builds it: the same seeds
+        and limits, so a re-measured call draws the inputs the failed one did."""
+        purpose = request_id.split(":", 1)[0]
+        index = int(request_id.rsplit(":", 1)[1])
+        return Request(request_id, shape, self.secrets.seed(purpose, shape, block, index),
+                       self.secrets.seed("sample", purpose, shape, block, index),
+                       full_limit(self.task, purpose), graph=self.task.is_graph(shape))
+
+    def _bar_unavailable(self, lane: Lane, checks: dict, why: str, remeasure: dict | None = None) -> Receipt:
+        """The bar side's own attribution failure: `unscorable` with a distinct `bar_unavailable` (side, shapes,
+        reason and, where one was made, the re-measure record), as a bar that cannot prepare is, so a driver or an
+        analyzer can retry it on another card instead of filing it as the candidate's result."""
+        unavailable = {"side": lane.side, "shapes": sorted({shape for _, shape, _, _ in lane.calls}), "reason": why}
+        if remeasure is not None:
+            unavailable["remeasure"] = remeasure
+        checks["bar_unavailable"] = unavailable
+        return self.receipt("unscorable", f"bar_unavailable: the {self.side_name(lane.side)} fails attribution: "
+                                          f"{why}", checks=checks)
+
+    def _remeasure(self, lane: Lane, verdicts: Sequence[attribution.CallVerdict], positions: Sequence[int],
+                   checks: dict) -> dict[int, attribution.CallVerdict]:
+        """Re-measure once, in one fresh worker process, the bar calls whose trace window held no FlyDSL dispatch.
+
+        The same request and seed run again in a fresh process of the same side and pair (after the shape's warmup
+        call where the lane is a timing lane, as the loop gives every shape), and the fresh trace is judged the same
+        way: its span replaces the empty window's, so the sample is re-measured, never dropped (D5, D7, D8). A fresh
+        trace that is not clean, or a worker that cannot run the calls, raises `bar_unavailable` (`_bar_unavailable`)
+        with the record kept beside it. Returns the replacement verdicts by the position they replace."""
+        plan: list[tuple[int | None, Request]] = []
+        planned: set[str] = set()
+        for position in positions:
+            request_id, _ = lane.requests[position]
+            purpose, shape, block, _ = lane.calls[position]
+            if lane.index and purpose == "timed" and int(self.task.settings["timing"]["warmup_calls"]):
+                warm = self.requests("warmup", shape, 1, block=block)[0]
+                if warm.request_id not in planned:
+                    planned.add(warm.request_id)
+                    plan.append((None, warm))
+            plan.append((position, self._request(request_id, shape, block)))
+            planned.add(request_id)
+        shapes = list(dict.fromkeys(request.shape for _, request in plan))
+        record = {"side": lane.side, "shapes": shapes,
+                  "calls": [{"call": position, "request": lane.requests[position][0],
+                             "violations": list(verdicts[position].violations)} for position in positions]}
+        checks.setdefault("attribution_remeasure", []).append(record)
+        self.remeasured.update(lane.requests[position][0] for position in positions)
+        try:
+            worker = self.workers(lane.side, REMEASURE_LANE + lane.index)
+        except Exception as exc:  # noqa: BLE001 - a bar-side tool failure is never the candidate's
+            raise _Verdict(self._bar_unavailable(lane, checks, f"a fresh worker did not start: {exc}", record))
+        fresh = Lane(lane.side, REMEASURE_LANE + lane.index, worker)
+        try:
+            worker.prepare(shapes)
+            for position, request in plan:
+                reply = worker.call(request)
+                fresh.calls.append((request.request_id.split(":", 1)[0], request.shape,
+                                    int(request.request_id.rsplit(":", 2)[-2]), 1))
+                fresh.requests.append((request.request_id, True))
+                fresh.online.append({"event_us": reply.get("event_us")} if isinstance(reply, dict) else {})
+                self.order.append(f"remeasure:{lane.side}:{request.request_id}")
+            self._end(fresh)
+            trace = worker.trace()
+        except Exception as exc:  # noqa: BLE001 - a bar-side tool failure is never the candidate's
+            raise _Verdict(self._bar_unavailable(lane, checks, f"the fresh-worker re-measure failed: {exc}", record))
+        finally:
+            self._stop([fresh])
+        if trace.flydsl_code_objects is not None and fresh.index and self.task.settings["timing"]["compile_cache"]:
+            # the bar side's caches are shared with its correctness worker, which compiled the kernel: a fresh
+            # process loads it from the cache, and its own compile record may hold nothing
+            admitted = self.compiled.get(lane.side, frozenset())
+            trace = dataclasses.replace(trace, flydsl_code_objects=trace.flydsl_code_objects | admitted)
+        if trace.flydsl_code_objects is not None:
+            self.compiled[lane.side] = self.compiled.get(lane.side, frozenset()) | trace.flydsl_code_objects
+        try:
+            judged = attribution.judge_all(trace, self.rules, marker=MARKER, expected=len(fresh.calls),
+                                           harness=fresh.harness, attribute=True)
+        except attribution.TraceError as exc:
+            raise _Verdict(self._bar_unavailable(lane, checks, f"the fresh-worker re-measure's trace: {exc}", record))
+        problems = attribution.violations(judged)
+        if problems:
+            raise _Verdict(self._bar_unavailable(lane, checks, f"{problems[0]} (after a fresh-worker re-measure)",
+                                                 record))
+        return {position: dataclasses.replace(verdict, index=position)
+                for (position, _), verdict in zip(plan, judged) if position is not None}
 
     def _outside(self, traces: Sequence[tuple[Lane, attribution.Trace]], checks: dict) -> None:
         """The harness's GPU work outside the candidate's call windows, read from its worker's trace
@@ -1109,9 +1556,14 @@ class Evaluation:
         None."""
         (lane, laid), (bar, bar_laid) = mine, theirs
         position = {request: index for index, (request, _) in enumerate(bar.requests)}
+        remeasured = {index for index, (request, _) in enumerate(bar.requests) if request in self.remeasured}
         for index, (request, _) in enumerate(lane.requests):
             other = position.get(request)
             if other is None:
+                continue
+            if other in remeasured or other - 1 in remeasured:
+                # the bar's trace around a re-measured call is defective (its window held no FlyDSL dispatch): what
+                # it shows before that call, or before the call after it, is no base for the candidate's footprint
                 continue
             previous = lane.requests[index - 1][0] if index else None
             if (bar.requests[other - 1][0] if other else None) != previous:
@@ -1143,25 +1595,55 @@ class Evaluation:
         """`timing.pairs` alternating pairs of fresh processes (AB, BA, ...). In each pair each side's process runs
         alone (`timing.solo`: on MI355X the process that opened the GPU first runs a one-workgroup kernel some 15%
         slower while another holds it) and runs every timed shape through `_loop`. The baselines' files are checked
-        before the first pair and after each."""
+        before the first pair and after each.
+
+        A worker-reported accelerator/HIP runtime failure during a timing call is a device failure of that process, not
+        a wrong output (F318): the group's processes are replaced by fresh ones drawing fresh seeds (`_retry_block`)
+        and its timed shapes run again; a recovered retry is kept in `checks.timing_retry`, and only a second failure
+        is `accelerator_failure` on the candidate or `bar_unavailable` on a bar side (`unscorable`, never `incorrect`).
+        A wrong output or a child that dies stays the side's failed check (D3)."""
         oracle = self.oracle()
         counts = {purpose: {"run": 0, "failed": 0} for purpose in ("warmup", "timed")}
         checks["warmup_calls"], checks["timed_calls"] = counts["warmup"], counts["timed"]
         settings = self.task.settings["timing"]
         solo = settings["solo"]
+        pairs = int(settings["pairs"])
         self._intact(checks)
-        for pair, order in enumerate(stats.abba(int(settings["pairs"]))):
+        for pair, order in enumerate(stats.abba(pairs)):
             for group in self._groups(order, pair, solo):
                 started = self.clock()
-                lanes = self._lanes(1 + pair, timed, checks, sides=group, flip=pair % 2 == 1)
+                seed_block = pair
+                retry: dict | None = None
+                while True:
+                    lanes = self._lanes(1 + pair, timed, checks, sides=group, flip=pair % 2 == 1)
+                    if not lanes:
+                        break
+                    try:
+                        self._time_group(lanes, group, pair, timed, oracle, counts, checks, seed_block)
+                    except WorkerFailed as exc:
+                        if not self._timing_accelerator(exc):
+                            raise
+                        attempt = self._timing_attempt(exc, 1 if retry is None else 2)
+                        if retry is not None:
+                            # The fresh process failed the same way: the device failure is the run's verdict, with
+                            # both attempts kept (F318).
+                            retry["attempts"].append(attempt)
+                            raise _Verdict(self.receipt("unscorable", self._timing_failed(exc, retry, checks),
+                                                        checks=checks))
+                        retry = {"side": getattr(exc, "side", None) or "candidate", "lane": 1 + pair,
+                                 "shape": attempt.get("shape"), "request": attempt.get("request"),
+                                 "seed": attempt.get("seed"), "seed_block": self._retry_block(pair, pairs),
+                                 "attempts": [attempt]}
+                        for lane in lanes.values():
+                            lane.replaced = True
+                        self._stop(lanes.values())
+                        seed_block = retry["seed_block"]
+                        continue
+                    break
                 if not lanes:
                     continue
-                for shape in timed:
-                    for side in [side for side in group if side in lanes and self.serves(side, shape)]:
-                        try:
-                            self._loop(lanes, oracle, side, shape, pair, counts, checks)
-                        except _Dropped as item:
-                            self.drop(item.shape, item.why, checks, side=item.side, call=item.call, what=item.what)
+                if retry is not None:
+                    checks.setdefault("timing_retry", []).append({**retry, "ok": True})
                 for lane in lanes.values():
                     self._end(lane)
                 key = "+".join(sorted(lanes))
@@ -1169,6 +1651,65 @@ class Evaluation:
             self._intact(checks)
         checks["recheck"] = {"timed": self.recheck}
         checks["sampling"] = self._sampling()
+
+    def _time_group(self, lanes: dict[str, Lane], group: Sequence[str], pair: int, timed: Sequence[str], oracle,
+                    counts: dict, checks: dict, seed_block: int) -> None:
+        """One timing group's shape loops: each timed shape, each side of the group that serves it, through `_loop`
+        (a bar side's failed check drops that shape, `_Dropped`). A retry calls this again on fresh lanes with a fresh
+        `seed_block` (F318)."""
+        for shape in timed:
+            for side in [side for side in group if side in lanes and self.serves(side, shape)]:
+                try:
+                    self._loop(lanes, oracle, side, shape, pair, counts, checks, seed_block=seed_block)
+                except _Dropped as item:
+                    self.drop(item.shape, item.why, checks, side=item.side, call=item.call, what=item.what,
+                          seed=item.seed, sample_seed=item.sample_seed, worst=item.worst)
+
+    @staticmethod
+    def _retry_block(pair: int, pairs: int) -> int:
+        """The request block a timing retry draws its fresh seeds from: past the pair's own blocks (0..pairs-1), so a
+        fresh process never repeats the failed call's inputs (F318, D11)."""
+        return pairs + pair
+
+    @staticmethod
+    def _timing_accelerator(exc: BaseException) -> bool:
+        """Whether a timing-loop failure is a worker-reported accelerator/HIP runtime failure of its process (F318):
+        `WorkerFailed` kind `error` whose message names `AcceleratorError`/`HIP error:`. A wrong output is a `_Verdict`
+        and a child that dies is kind `crash`: neither is retried here (D3)."""
+        return (isinstance(exc, WorkerFailed) and exc.kind == "error" and accelerator_failure(exc)
+                and getattr(exc, "side", None) is not None)
+
+    @staticmethod
+    def _timing_attempt(exc: Exception, attempt: int) -> dict:
+        """One timing-call attempt's failure: its kind, the call it was running (request, shape, call index, seed,
+        sample seed) and the child's own exit, traceback and log tail where its handle kept them (F318)."""
+        diagnostic = dict(getattr(exc, "diagnostic", None) or {})
+        diagnostic.setdefault("reason", str(exc))
+        diagnostic.setdefault("exit", None)
+        diagnostic.setdefault("traceback", "")
+        diagnostic.setdefault("log_tail", "")
+        if "command" not in diagnostic and diagnostic.get("request") is not None:
+            diagnostic["command"] = {"op": "run", "request": {"id": diagnostic["request"]}}
+        return {"attempt": attempt, "side": getattr(exc, "side", None), "kind": getattr(exc, "kind", "error"),
+                **diagnostic}
+
+    def _timing_failed(self, exc: Exception, retry: dict, checks: dict) -> str:
+        """The receipt reason, and the receipt/result.json record, of a timing accelerator failure that a fresh process
+        repeated (F318): the candidate's is `accelerator_failure`, a bar side's `bar_unavailable`; both are `unscorable`
+        (a device failure is not a wrong output, D3) with both attempts kept."""
+        side = getattr(exc, "side", None) or retry.get("side") or "candidate"
+        attempts = [dict(item) for item in retry["attempts"]]
+        first = attempts[0].get("reason") or ""
+        if candidate_code(side):
+            checks["accelerator_failure"] = {"side": side, "shape": retry.get("shape"),
+                                             "request": retry.get("request"), "reason": str(exc),
+                                             "attempts": attempts}
+            return (f"accelerator_failure: the candidate failed while running {first}; "
+                    f"a fresh process failed again: {exc}")
+        checks["bar_unavailable"] = {"side": side, "shapes": [retry.get("shape")], "reason": str(exc),
+                                     "attempts": attempts}
+        return (f"bar_unavailable: the {self.side_name(side)} failed while running {first}; "
+                f"a fresh process failed again: {exc}")
 
     def _groups(self, order: Sequence[str], pair: int, solo: bool) -> list[list[str]]:
         """The sides of one pair, in the order they run, grouped by the workers alive at once: every side together
@@ -1184,15 +1725,18 @@ class Evaluation:
             groups.extend(split if pair % 2 == 0 else split[::-1])
         return groups if solo else [[side for group in groups for side in group]]
 
-    def _block_requests(self, shape: str, pair: int) -> tuple[list[Request], list[Request]]:
+    def _block_requests(self, shape: str, pair: int,
+                        seed_block: int | None = None) -> tuple[list[Request], list[Request]]:
         """A shape's calls in one process of pair `pair`: its warmup calls, and the timed calls its loop may run (at
-        most `timing.max_calls`), in order. Every side of the pair gets the same requests."""
-        warmup = self.requests("warmup", shape, int(self.task.settings["timing"]["warmup_calls"]), block=pair)
-        timed = self.requests("timed", shape, int(self.task.settings["timing"]["max_calls"]), block=pair)
+        most `timing.max_calls`), in order. Every side of the pair gets the same requests. `seed_block` draws a retried
+        process's fresh inputs (`_retry_block`, F318) while the pair's spans stay keyed by `pair`."""
+        block = pair if seed_block is None else seed_block
+        warmup = self.requests("warmup", shape, int(self.task.settings["timing"]["warmup_calls"]), block=block)
+        timed = self.requests("timed", shape, int(self.task.settings["timing"]["max_calls"]), block=block)
         return warmup, timed
 
     def _loop(self, lanes: dict[str, Lane], oracle, side: str, shape: str, pair: int, counts: dict,
-              checks: dict) -> None:
+              checks: dict, seed_block: int | None = None) -> None:
         """One side's calls of one shape in one process (RULES D7, D8): the warmup calls, each checked whole, then GPU
         MODE 2026's loop of timed calls, each on fresh inputs and checked whole: at least `min_calls` and at most
         `max_calls`, stopping once the standard error of the kept samples' mean is under `rel_err` of it, their GPU time
@@ -1201,7 +1745,7 @@ class Evaluation:
         the stop rule sees is kept."""
         settings = self.task.settings["timing"]
         lane = lanes[side]
-        warmup, timed = self._block_requests(shape, pair)
+        warmup, timed = self._block_requests(shape, pair, seed_block)
         began = self.clock()
         for request in warmup:
             result = self._checked(lanes, oracle, side, request, "warmup", pair)
@@ -1261,7 +1805,8 @@ class Evaluation:
             return
         counts[purpose]["failed"] += side == "candidate"
         if is_external(side):
-            raise _Dropped(request.shape, result.reason, side=side, call=result.request_id, what=f"{purpose} call")
+            raise _Dropped(request.shape, result.reason, side=side, call=result.request_id, what=f"{purpose} call",
+                           seed=result.seed, sample_seed=result.sample_seed, worst=result.worst)
         if candidate_code(side):
             self._baselines_first(lanes, oracle, request, purpose, block, checks)
         raise self._wrong(side, request, result, f"{purpose} call", checks)
@@ -1277,7 +1822,7 @@ class Evaluation:
         kernels: dict[str, set] = {}
         specializations: dict[str, set] = {}
         cost: dict[str, dict] = {}
-        judged = self._attribute([lane for lane in self.lanes if lane.index], checks)
+        judged = self._attribute([lane for lane in self.lanes if lane.index and not lane.replaced], checks)
         for lane, verdicts in judged:
             groups: dict[tuple, list] = {}
             for position, ((purpose, shape, block, _), verdict) in enumerate(zip(lane.calls, verdicts)):
@@ -1311,10 +1856,12 @@ class Evaluation:
 
     def _shape_row(self, shape: str, spans: Mapping[str, dict]) -> tuple[dict, dict[str, float]]:
         """One timed shape's receipt row and, per side, its time (us): the mean over its processes of each process's
-        mean kept span (`pairs_us`, by pair; `samples`, the spans each process kept)."""
+        mean kept span (`pairs_us`, by pair; `samples`, the spans each process kept). `median_us` and
+        `mean_over_median` sit beside it as diagnostics, never gates: the score is the mean (D3), every sample is
+        kept (D8), and a single slow sample can inflate it (F213)."""
         pairs = int(self.task.settings["timing"]["pairs"])
         row: dict = {"shape": shape, "kind": "timed", "exec_mode": "cold-graph" if self.task.is_graph(shape) else
-                     "cold-eager", "t_us": {}, "pairs_us": {},
+                     "cold-eager", "t_us": {}, "median_us": {}, "mean_over_median": {}, "pairs_us": {},
                      "samples": {}}
         times: dict[str, float] = {}
         for side in self.sides:
@@ -1325,7 +1872,11 @@ class Evaluation:
             if not means:
                 continue
             times[side] = statistics.fmean(means)
+            kept = [value / 1000 for pair in range(pairs) for value in (found.get(pair) or ())]
+            median = statistics.median(kept)
             row["t_us"][side] = round(times[side], 4)
+            row["median_us"][side] = round(median, 4)
+            row["mean_over_median"][side] = round(times[side] / median, 4) if median > 0 else None
             row["pairs_us"][side] = [round(value, 4) for value in means]
             row["samples"][side] = [len(found.get(pair) or ()) for pair in range(pairs)]
         self.block_times[shape] = row["pairs_us"]
@@ -1349,6 +1900,7 @@ class Evaluation:
         rows: list[dict] = []
         speedups: list[float] = []
         readings: list[float] = []
+        unjudged: dict[str, str] = {}
         for shape in timed:
             row, times = self._shape_row(shape, spans)
             side = self._bar_row(shape, row, times, kernels)
@@ -1356,7 +1908,8 @@ class Evaluation:
             if side is None or row.get("speedup") is None:
                 if side is not None:
                     row.update(unjudged="no_samples", unjudged_reason="a side kept no timed sample")
-                if self.calibrate:
+                unjudged[shape] = str(row.get("unjudged_reason") or "the bar did not run")
+                if self.calibrate or self.diagnostic:
                     continue
                 return self.receipt(
                     "unscorable", f"timing: the bar of the timed shape {shape} did not run or kept no sample "
@@ -1365,6 +1918,11 @@ class Evaluation:
             speedups.append(row["speedup"])
             if row.get("aa"):
                 readings.append(row["aa"])
+        if unjudged and self.diagnostic:
+            return self.receipt(
+                "unscorable", "timing: no bar for " + "; ".join(f"{shape} ({why})" for shape, why in unjudged.items())
+                + ": the candidate was timed; the official score stays unscorable (no score over fewer shapes)",
+                checks=checks, per_shape=rows, bars=self._bars_record())
         if not speedups:
             return self.receipt("unscorable", "timing: no timed shape was judged", checks=checks, per_shape=rows,
                                 bars=self._bars_record())
@@ -1378,6 +1936,14 @@ class Evaluation:
                    f"{pairs} process pair(s))"]
         if readings:
             reasons.append(f"A/A (the bar against itself) {speedup['aa']:.4f}x")
+        remeasured = sum(len(record.get("calls") or ()) for record in checks.get("attribution_remeasure") or ())
+        if remeasured:
+            reasons.append(f"{remeasured} bar call(s) re-measured in a fresh process after a trace window held no "
+                           f"FlyDSL dispatch")
+        retried = len(checks.get("timing_retry") or ())
+        if retried:
+            reasons.append(f"{retried} timing group(s) re-timed in fresh processes with fresh seeds after a worker's "
+                           f"accelerator/HIP runtime failure")
         if self.calibrate:
             reasons.append("a calibration run: the starting code against the bars, not a score")
         elif not self.isolated():

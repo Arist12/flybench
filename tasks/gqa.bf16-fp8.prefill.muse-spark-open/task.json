@@ -1,11 +1,13 @@
 {
- "schema": "flybench.task/1",
- "id": "gqa.bf16-fp8.prefill.muse-spark-open",
- "title": "Causal GQA prefill of a bf16 query over an fp8 paged KV cache",
- "family": "attention",
- "starter_origin": "adoption",
- "models": [
-  "Muse Spark Open"
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "dtypes": [
+  "fp8"
+ ],
+ "editable": [
+  "kernels/attention/gqa_bf16_fp8_prefill.py",
+  "kernels/attention/muse_verify_flydsl_prefill.py"
  ],
  "entry": {
   "module": "kernels.attention.gqa_bf16_fp8_prefill",
@@ -14,92 +16,44 @@
    "gqa_bf16_fp8_prefill"
   ]
  },
- "editable": [
-  "kernels/attention/gqa_bf16_fp8_prefill.py",
-  "kernels/attention/muse_verify_flydsl_prefill.py"
- ],
- "subtree": [
-  "kernels/attention/"
- ],
- "source_files": [
-  "kernels/attention/gqa_bf16_fp8_prefill.py",
-  "kernels/attention/muse_verify_flydsl_prefill.py"
- ],
- "stock_patches": [
-  {
-   "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
-  },
-  {
-   "file": "gqa-bf16-fp8-prefill.patch",
-   "sha256": "735d2e33aca4d3a4f0f4a0e2e467ba0826b1e0dc755e5354e3418d7fe44ff05e"
-  }
+ "exec_mode": "cold",
+ "family": "attention",
+ "id": "gqa.bf16-fp8.prefill.muse-spark-open",
+ "models": [
+  "Muse Spark Open"
  ],
  "requires": {},
- "tests": {
-  "visible": [
-   "tests/flybench/test_attention_gqa_bf16_fp8_prefill.py"
-  ],
-  "expect": {
-   "passed": 4,
-   "skipped": 0
-  },
-  "own": {
-   "file": "visible_test.py"
-  }
- },
- "dtypes": [
-  "fp8"
- ],
- "tolerance": {
-  "metric": "allclose",
-  "values": {
-   "fp8": {
-    "atol": 0.1,
-    "rtol": 0.1
-   }
-  },
-  "family": "attn_fp8_fp4",
-  "base": 0.1,
-  "level": 0.1,
-  "ladder": [
-   0.1
-  ],
-  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)"
- },
- "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
+ "schema": "flybench.task/1",
  "shapes": {
-  "visible": [
-   {
-    "id": "c1-chunk16384-pf0",
-    "G": 4,
-    "B": 1,
-    "W": 2047,
-    "R": 1,
-    "N": 16384,
-    "O": 0,
-    "dtype": "fp8",
-    "V": 2
+  "dispatch": {
+   "c1-chunk16384-pf0": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "unified_attention",
+    "launch": {},
+    "library": "triton",
+    "row": {
+     "level": "code"
+    },
+    "table": "code"
    },
-   {
-    "id": "c1-chunk16384-pf1",
-    "G": 4,
-    "B": 1,
-    "W": 2047,
-    "R": 1,
-    "N": 16384,
-    "O": 549504,
-    "dtype": "fp8",
-    "V": 2
+   "c1-chunk16384-pf1": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp4ep4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "unified_attention",
+    "launch": {},
+    "library": "triton",
+    "row": {
+     "level": "code"
+    },
+    "table": "code"
    }
-  ],
-  "timed": [
-   "c1-chunk16384-pf0",
-   "c1-chunk16384-pf1"
-  ],
+  },
+  "excluded": {},
   "phase": {
    "c1-chunk16384-pf0": "prefill",
    "c1-chunk16384-pf1": "prefill"
@@ -107,24 +61,142 @@
   "provenance": {
    "c1-chunk16384-pf0": [
     {
-     "model": "Muse Spark Open",
-     "engine": "SGLang",
-     "configuration": "agentx-sglang-tp4ep4-dflash8",
-     "phase": "prefill",
      "basis": "derived",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "engine": "SGLang",
+     "model": "Muse Spark Open",
+     "phase": "prefill",
      "recipe": "AgentX musespark-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
     }
    ],
    "c1-chunk16384-pf1": [
     {
-     "model": "Muse Spark Open",
-     "engine": "SGLang",
-     "configuration": "agentx-sglang-tp4ep4-dflash8",
-     "phase": "prefill",
      "basis": "derived",
+     "configuration": "agentx-sglang-tp4ep4-dflash8",
+     "engine": "SGLang",
+     "model": "Muse Spark Open",
+     "phase": "prefill",
      "recipe": "AgentX musespark-fp4-mi355x-sglang-agentic; image lmsysorg/sglang-rocm:muse-spark-open-mi355-1106@sha256:d231181df079a5b271a0459d024492c84a36caf8c"
     }
    ]
+  },
+  "served": {
+   "c1-chunk16384-pf0": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 4,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "musespark-fp4-mi355x-sglang-agentic_tp4_c58 (run 45752853760, chosen)",
+     "tp": 4
+    }
+   ],
+   "c1-chunk16384-pf1": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 4,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "musespark-fp4-mi355x-sglang-agentic_tp4_c58 (run 45752853760, chosen)",
+     "tp": 4
+    }
+   ]
+  },
+  "timed": [
+   "c1-chunk16384-pf0",
+   "c1-chunk16384-pf1"
+  ],
+  "visible": [
+   {
+    "B": 1,
+    "G": 4,
+    "N": 16384,
+    "O": 0,
+    "R": 1,
+    "V": 2,
+    "W": 2047,
+    "dtype": "fp8",
+    "id": "c1-chunk16384-pf0"
+   },
+   {
+    "B": 1,
+    "G": 4,
+    "N": 16384,
+    "O": 549504,
+    "R": 1,
+    "V": 2,
+    "W": 2047,
+    "dtype": "fp8",
+    "id": "c1-chunk16384-pf1"
+   }
+  ]
+ },
+ "source_files": [
+  "kernels/attention/gqa_bf16_fp8_prefill.py",
+  "kernels/attention/muse_verify_flydsl_prefill.py"
+ ],
+ "starter": {
+  "commit": null,
+  "origin": "adoption",
+  "path": "kernels/attention/gqa_bf16_fp8_prefill.py, kernels/attention/muse_verify_flydsl_prefill.py",
+  "production_reach": {
+   "c1-chunk16384-pf0": "other-backend",
+   "c1-chunk16384-pf1": "other-backend"
+  },
+  "repo": "flybench (adoption)",
+  "win": "adoption"
+ },
+ "starter_origin": "adoption",
+ "stock_patches": [
+  {
+   "file": "aiter-flydsl-7a8a0a37.patch",
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
+  },
+  {
+   "file": "gqa-bf16-fp8-prefill.patch",
+   "sha256": "735d2e33aca4d3a4f0f4a0e2e467ba0826b1e0dc755e5354e3418d7fe44ff05e"
+  }
+ ],
+ "subtree": [
+  "kernels/attention/"
+ ],
+ "tests": {
+  "expect": {
+   "passed": 4,
+   "skipped": 0
+  },
+  "own": {
+   "file": "visible_test.py"
+  },
+  "visible": [
+   "tests/flybench/test_attention_gqa_bf16_fp8_prefill.py"
+  ]
+ },
+ "title": "Causal GQA prefill of a bf16 query over an fp8 paged KV cache",
+ "tolerance": {
+  "base": 0.1,
+  "family": "attn_fp8_fp4",
+  "ladder": [
+   0.1
+  ],
+  "level": 0.1,
+  "metric": "allclose",
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)",
+  "values": {
+   "fp8": {
+    "atol": 0.1,
+    "rtol": 0.1
+   }
   }
  }
 }

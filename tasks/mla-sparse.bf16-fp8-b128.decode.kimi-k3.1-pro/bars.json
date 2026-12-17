@@ -3,200 +3,302 @@
  "shapes": {
   "c1-b264-kv0": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
     "library": "gluon",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6"
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_gluon_fp8ds_dcp",
+    "environment": {
+     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe",
+     "name": "vllm-278c367-kimi-mla"
+    },
+    "library": "gluon",
+    "production": {
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
    },
    "launch": null,
    "launch_from": null,
-   "external": {
-    "callable": "external_vllm_gluon_fp8ds_dcp",
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
     "library": "gluon",
-    "environment": {
-     "name": "vllm-278c367-kimi-mla",
-     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe"
-    },
-    "production": {
-     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
-     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
-     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)"
-    }
+    "repository": "aiter",
+    "row": null,
+    "table": null
    },
    "production_kernel": {
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd -> Gluon sparse MLA kernel",
-    "library": "gluon"
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "sparse_mla_fwd",
+    "library": "gluon",
+    "repository": "aiter"
    }
   },
   "c1-b264-kv1": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
     "library": "gluon",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6"
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_gluon_fp8ds_dcp",
+    "environment": {
+     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe",
+     "name": "vllm-278c367-kimi-mla"
+    },
+    "library": "gluon",
+    "production": {
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
    },
    "launch": null,
    "launch_from": null,
-   "external": {
-    "callable": "external_vllm_gluon_fp8ds_dcp",
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
     "library": "gluon",
-    "environment": {
-     "name": "vllm-278c367-kimi-mla",
-     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe"
-    },
-    "production": {
-     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
-     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
-     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)"
-    }
+    "repository": "aiter",
+    "row": null,
+    "table": null
    },
    "production_kernel": {
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd -> Gluon sparse MLA kernel",
-    "library": "gluon"
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "sparse_mla_fwd",
+    "library": "gluon",
+    "repository": "aiter"
    }
   },
   "c1-b48-kv0": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
     "library": "gluon",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6"
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_gluon_fp8ds_dcp",
+    "environment": {
+     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe",
+     "name": "vllm-278c367-kimi-mla"
+    },
+    "library": "gluon",
+    "production": {
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
    },
    "launch": null,
    "launch_from": null,
-   "external": {
-    "callable": "external_vllm_gluon_fp8ds_dcp",
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
     "library": "gluon",
-    "environment": {
-     "name": "vllm-278c367-kimi-mla",
-     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe"
-    },
-    "production": {
-     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
-     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
-     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)"
-    }
+    "repository": "aiter",
+    "row": null,
+    "table": null
    },
    "production_kernel": {
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd -> Gluon sparse MLA kernel",
-    "library": "gluon"
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "sparse_mla_fwd",
+    "library": "gluon",
+    "repository": "aiter"
    }
   },
   "c1-b48-kv1": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
     "library": "gluon",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6"
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_gluon_fp8ds_dcp",
+    "environment": {
+     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe",
+     "name": "vllm-278c367-kimi-mla"
+    },
+    "library": "gluon",
+    "production": {
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
    },
    "launch": null,
    "launch_from": null,
-   "external": {
-    "callable": "external_vllm_gluon_fp8ds_dcp",
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
     "library": "gluon",
-    "environment": {
-     "name": "vllm-278c367-kimi-mla",
-     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe"
-    },
-    "production": {
-     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
-     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
-     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)"
-    }
+    "repository": "aiter",
+    "row": null,
+    "table": null
    },
    "production_kernel": {
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd -> Gluon sparse MLA kernel",
-    "library": "gluon"
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "sparse_mla_fwd",
+    "library": "gluon",
+    "repository": "aiter"
    }
   },
   "c1-b8-kv0": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
     "library": "gluon",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6"
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_gluon_fp8ds_dcp",
+    "environment": {
+     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe",
+     "name": "vllm-278c367-kimi-mla"
+    },
+    "library": "gluon",
+    "production": {
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
    },
    "launch": null,
    "launch_from": null,
-   "external": {
-    "callable": "external_vllm_gluon_fp8ds_dcp",
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
     "library": "gluon",
-    "environment": {
-     "name": "vllm-278c367-kimi-mla",
-     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe"
-    },
-    "production": {
-     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
-     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
-     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)"
-    }
+    "repository": "aiter",
+    "row": null,
+    "table": null
    },
    "production_kernel": {
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd -> Gluon sparse MLA kernel",
-    "library": "gluon"
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "sparse_mla_fwd",
+    "library": "gluon",
+    "repository": "aiter"
    }
   },
   "c1-b8-kv1": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
     "library": "gluon",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6"
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_gluon_fp8ds_dcp",
+    "environment": {
+     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe",
+     "name": "vllm-278c367-kimi-mla"
+    },
+    "library": "gluon",
+    "production": {
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)",
+     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd"
+    }
    },
    "launch": null,
    "launch_from": null,
-   "external": {
-    "callable": "external_vllm_gluon_fp8ds_dcp",
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
     "library": "gluon",
-    "environment": {
-     "name": "vllm-278c367-kimi-mla",
-     "manifest": "1994130b1972a0d02ee73a13f76a292316075e26842ee0d694c0bdd986df98fe"
-    },
-    "production": {
-     "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
-     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q [M, 96, 576] bf16, kv records, kv_indptr, kv_indices, scale, ... return_lse=True)",
-     "site": "vllm/models/kimi_k3/amd/dsa.py DeepseekSparseAttnBackend decode (DCP8) -> aiter ops.triton.attention.sparse_mla.sparse_mla_fwd",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-     "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py ROCM_AITER_MLA_SPARSE decode -> aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd; aiter 90ee93a6 (Gluon)"
-    }
+    "repository": "aiter",
+    "row": null,
+    "table": null
    },
    "production_kernel": {
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "kernel": "aiter Gluon sparse_mla_fwd (fp8_ds_mla, DCP8) at aiter 90ee93a6",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd -> Gluon sparse MLA kernel",
-    "library": "gluon"
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "sparse_mla_fwd",
+    "library": "gluon",
+    "repository": "aiter"
    }
   }
  },

@@ -1,11 +1,15 @@
 {
- "schema": "flybench.task/1",
- "id": "gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash",
- "title": "Block-sparse GQA decode (MSA top-16 x 128-token blocks), bf16 query over an NVFP4 paged K/V cache",
- "family": "attention",
- "starter_origin": "upstream",
- "models": [
-  "MiniMax-M3.1-Flash"
+ "attribution": {
+  "allowed_foreign": []
+ },
+ "dtypes": [
+  "nvfp4"
+ ],
+ "editable": [
+  "kernels/aiter/kernels/sparse_pa_nvfp4_entry.py",
+  "kernels/aiter/kernels/sparse_pa_nvfp4_decode.py",
+  "kernels/aiter/kernels/sparse_pa_nvfp4_common.py",
+  "kernels/aiter/kernels/sparse_pa_nvfp4_select.py"
  ],
  "entry": {
   "module": "kernels.aiter.kernels.sparse_pa_nvfp4_entry",
@@ -13,25 +17,583 @@
    "compile_sparse_pa_nvfp4_decode"
   ]
  },
- "editable": [
-  "kernels/aiter/kernels/sparse_pa_nvfp4_entry.py",
-  "kernels/aiter/kernels/sparse_pa_nvfp4_decode.py",
-  "kernels/aiter/kernels/sparse_pa_nvfp4_common.py",
-  "kernels/aiter/kernels/sparse_pa_nvfp4_select.py"
+ "exec_mode": "cold",
+ "family": "attention",
+ "id": "gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash",
+ "models": [
+  "MiniMax-M3.1-Flash"
  ],
- "subtree": [
-  "kernels/aiter/kernels/"
- ],
+ "requires": {},
+ "schema": "flybench.task/1",
+ "shapes": {
+  "dispatch": {
+   "c1-b1-kv0": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "launch": {},
+    "library": "flydsl",
+    "row": {
+     "level": "code"
+    },
+    "table": "code"
+   },
+   "c1-b1-kv1": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "launch": {},
+    "library": "flydsl",
+    "row": {
+     "level": "code"
+    },
+    "table": "code"
+   },
+   "c1-b64-kv0": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "launch": {},
+    "library": "flydsl",
+    "row": {
+     "level": "code"
+    },
+    "table": "code"
+   },
+   "c1-b64-kv1": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "launch": {},
+    "library": "flydsl",
+    "row": {
+     "level": "code"
+    },
+    "table": "code"
+   },
+   "c1-b8-kv0": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "launch": {},
+    "library": "flydsl",
+    "row": {
+     "level": "code"
+    },
+    "table": "code"
+   },
+   "c1-b8-kv1": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp4ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "minimax_m3_nvfp4_sparse_decode_fly",
+    "launch": {},
+    "library": "flydsl",
+    "row": {
+     "level": "code"
+    },
+    "table": "code"
+   }
+  },
+  "excluded": {},
+  "phase": {
+   "c1-b1-kv0": "decode",
+   "c1-b1-kv1": "decode",
+   "c1-b64-kv0": "decode",
+   "c1-b64-kv1": "decode",
+   "c1-b8-kv0": "decode",
+   "c1-b8-kv1": "decode"
+  },
+  "provenance": {
+   "c1-b1-kv0": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vLLM",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-b1-kv1": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vLLM",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-b64-kv0": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vLLM",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-b64-kv1": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vLLM",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-b8-kv0": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vLLM",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ],
+   "c1-b8-kv1": [
+    {
+     "basis": "derived",
+     "configuration": "vllm-ix-tp4-dspark7",
+     "engine": "vLLM",
+     "model": "MiniMax-M3.1-Flash",
+     "phase": "decode",
+     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
+    }
+   ]
+  },
+  "served": {
+   "c1-b1-kv0": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ],
+   "c1-b1-kv1": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ],
+   "c1-b64-kv0": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ],
+   "c1-b64-kv1": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ],
+   "c1-b8-kv0": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ],
+   "c1-b8-kv1": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      8,
+      256
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic (run 45233004275, chosen)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-disagg-tp4ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "ep": 1,
+     "m_range": [
+      80,
+      320
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-vllm-agentic PD (1P2D c40-c80)",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp4ep1",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      8,
+      512
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-sglang-agentic TP4 c1-c64",
+     "tp": 4
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "atom-tp4ep1",
+     "engine": "ATOM",
+     "engine_commit": "f3f064817b25fcc7f5cb41fb610ec1e6becda978",
+     "ep": 1,
+     "m_range": [
+      8,
+      384
+     ],
+     "recipe": "minimaxm31flash-fp4-mi355x-atom-agentic TP4 c1-c48",
+     "tp": 4
+    }
+   ]
+  },
+  "timed": [
+   "c1-b1-kv0",
+   "c1-b1-kv1",
+   "c1-b8-kv0",
+   "c1-b8-kv1",
+   "c1-b64-kv0",
+   "c1-b64-kv1"
+  ],
+  "visible": [
+   {
+    "C": 4,
+    "M": 8,
+    "N": 16,
+    "R": 8,
+    "S": 142016,
+    "dtype": "nvfp4",
+    "id": "c1-b1-kv0"
+   },
+   {
+    "C": 4,
+    "M": 8,
+    "N": 16,
+    "R": 8,
+    "S": 549504,
+    "dtype": "nvfp4",
+    "id": "c1-b1-kv1"
+   },
+   {
+    "C": 4,
+    "M": 64,
+    "N": 16,
+    "R": 8,
+    "S": 142016,
+    "dtype": "nvfp4",
+    "id": "c1-b8-kv0"
+   },
+   {
+    "C": 4,
+    "M": 64,
+    "N": 16,
+    "R": 8,
+    "S": 549504,
+    "dtype": "nvfp4",
+    "id": "c1-b8-kv1"
+   },
+   {
+    "C": 4,
+    "M": 256,
+    "N": 16,
+    "R": 4,
+    "S": 142016,
+    "dtype": "nvfp4",
+    "id": "c1-b64-kv0"
+   },
+   {
+    "C": 4,
+    "M": 256,
+    "N": 16,
+    "R": 4,
+    "S": 549504,
+    "dtype": "nvfp4",
+    "id": "c1-b64-kv1"
+   }
+  ]
+ },
  "source_files": [
   "kernels/aiter/kernels/sparse_pa_nvfp4_entry.py",
   "kernels/aiter/kernels/sparse_pa_nvfp4_decode.py",
   "kernels/aiter/kernels/sparse_pa_nvfp4_common.py",
   "kernels/aiter/kernels/sparse_pa_nvfp4_select.py"
  ],
+ "starter": {
+  "commit": "7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd",
+  "origin": "upstream",
+  "path": "kernels/aiter/kernels/sparse_pa_nvfp4_entry.py, kernels/aiter/kernels/sparse_pa_nvfp4_decode.py, kernels/aiter/kernels/sparse_pa_nvfp4_common.py, kernels/aiter/kernels/sparse_pa_nvfp4_select.py",
+  "production_reach": {
+   "c1-b1-kv0": "other-backend",
+   "c1-b1-kv1": "other-backend",
+   "c1-b64-kv0": "other-backend",
+   "c1-b64-kv1": "other-backend",
+   "c1-b8-kv0": "other-backend",
+   "c1-b8-kv1": "other-backend"
+  },
+  "repo": "ROCm/aiter",
+  "win": "adoption"
+ },
+ "starter_origin": "upstream",
  "stock_patches": [
   {
    "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
   },
   {
    "file": "aiter-flydsl-sparse-pa-nvfp4-7a8a0a37.patch",
@@ -42,176 +604,36 @@
    "sha256": "dfde089d5250f4032bcb07e8cea4518dae367aa32ca2f099c72f43803eefb413"
   }
  ],
- "requires": {},
+ "subtree": [
+  "kernels/aiter/kernels/"
+ ],
  "tests": {
-  "visible": [
-   "tests/flybench/test_attention_gqa_blocksparse_nvfp4_decode.py"
-  ],
   "expect": {
    "passed": 3,
    "skipped": 0
   },
   "own": {
    "file": "visible_test.py"
-  }
+  },
+  "visible": [
+   "tests/flybench/test_attention_gqa_blocksparse_nvfp4_decode.py"
+  ]
  },
- "dtypes": [
-  "nvfp4"
- ],
+ "title": "Block-sparse GQA decode (MSA top-16 x 128-token blocks), bf16 query over an NVFP4 paged K/V cache",
  "tolerance": {
+  "base": 0.1,
+  "family": "attn_fp8_fp4",
+  "ladder": [
+   0.1
+  ],
+  "level": 0.1,
   "metric": "allclose",
+  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)",
   "values": {
    "nvfp4": {
     "atol": 0.1,
     "rtol": 0.1
    }
-  },
-  "family": "attn_fp8_fp4",
-  "base": 0.1,
-  "level": 0.1,
-  "ladder": [
-   0.1
-  ],
-  "source": "mixed-mla 2026 (GPU MODE AMD): fp8/fp4-KV attention/MLA, rtol = atol = 1e-1 (D11); element-wise only, no row/whole L2 (F5/F7); clean-release level 0.1 (D11 ladder)"
- },
- "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
- "shapes": {
-  "visible": [
-   {
-    "id": "c1-b1-kv0",
-    "M": 8,
-    "R": 8,
-    "N": 16,
-    "S": 142016,
-    "C": 4,
-    "dtype": "nvfp4"
-   },
-   {
-    "id": "c1-b1-kv1",
-    "M": 8,
-    "R": 8,
-    "N": 16,
-    "S": 549504,
-    "C": 4,
-    "dtype": "nvfp4"
-   },
-   {
-    "id": "c1-b8-kv0",
-    "M": 64,
-    "R": 8,
-    "N": 16,
-    "S": 142016,
-    "C": 4,
-    "dtype": "nvfp4"
-   },
-   {
-    "id": "c1-b8-kv1",
-    "M": 64,
-    "R": 8,
-    "N": 16,
-    "S": 549504,
-    "C": 4,
-    "dtype": "nvfp4"
-   },
-   {
-    "id": "c1-b64-kv0",
-    "M": 256,
-    "R": 4,
-    "N": 16,
-    "S": 142016,
-    "C": 4,
-    "dtype": "nvfp4"
-   },
-   {
-    "id": "c1-b64-kv1",
-    "M": 256,
-    "R": 4,
-    "N": 16,
-    "S": 549504,
-    "C": 4,
-    "dtype": "nvfp4"
-   }
-  ],
-  "timed": [
-   "c1-b1-kv0",
-   "c1-b1-kv1",
-   "c1-b8-kv0",
-   "c1-b8-kv1",
-   "c1-b64-kv0",
-   "c1-b64-kv1"
-  ],
-  "phase": {
-   "c1-b1-kv0": "decode",
-   "c1-b1-kv1": "decode",
-   "c1-b8-kv0": "decode",
-   "c1-b8-kv1": "decode",
-   "c1-b64-kv0": "decode",
-   "c1-b64-kv1": "decode"
-  },
-  "provenance": {
-   "c1-b1-kv0": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vLLM",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ],
-   "c1-b1-kv1": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vLLM",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ],
-   "c1-b8-kv0": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vLLM",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ],
-   "c1-b8-kv1": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vLLM",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ],
-   "c1-b64-kv0": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vLLM",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ],
-   "c1-b64-kv1": [
-    {
-     "model": "MiniMax-M3.1-Flash",
-     "engine": "vLLM",
-     "configuration": "vllm-ix-tp4-dspark7",
-     "phase": "decode",
-     "basis": "derived",
-     "recipe": "AgentX minimaxm31flash-fp4-mi355x-vllm-agentic; image vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1@sha256:f8e8ab239e5edb7c3070c5802fc7fc0cbb88"
-    }
-   ]
   }
  }
 }

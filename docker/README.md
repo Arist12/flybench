@@ -1,8 +1,9 @@
 # Images
 
 The images are `ghcr.io/arist12/flybench-release:<version>` (the evaluation image) and
-`ghcr.io/arist12/flybench-base` (its base, pinned by digest in `suite.json`). `docker/Dockerfile` builds the
-evaluation image from the base and this repository:
+`ghcr.io/arist12/flybench-base` (its base, pinned by digest in `suite.json`). 0.2.0 ships no new image: the 0.1.0
+image by digest (`suite.json` `image.evaluation`) runs the repository at tag `v0.2.0`, mounted over
+`/opt/flybench/src`. `docker/Dockerfile` builds the evaluation image from the base and this repository:
 
 ```bash
 docker build -f docker/Dockerfile --build-arg BASE=ghcr.io/arist12/flybench-base@sha256:<digest> \
@@ -23,16 +24,20 @@ not the GPU `rocm-smi` calls 0), so pick the node by the GPU's PCI address:
 ```bash
 rocm-smi --showbus                                          # GPU[3] : PCI Bus: 0000:76:00.0
 GPU=$(readlink -f /dev/dri/by-path/pci-0000:76:00.0-render)   # (hex digits in lower case) -> /dev/dri/renderD128
+git clone --branch v0.2.0 https://github.com/Arist12/flybench.git flybench
 docker run --rm -it --device /dev/kfd --device $GPU \
   --group-add $(stat -c %g /dev/kfd) --group-add $(stat -c %g $GPU) \
-  ghcr.io/arist12/flybench-release:<version> bash
+  -v $PWD/flybench:/opt/flybench/src:ro \
+  ghcr.io/arist12/flybench-release@sha256:1176d17c3583c850e2fc4269fa80be1630b5c4b065bcadbedce2796e6d96db90 bash
 ```
 
 Inside, that GPU is the only one (HIP device 0). The agent's container and the scoring container use the same image;
 recommended flags for each are in [docs/AGENT_CONTRACT.md](../docs/AGENT_CONTRACT.md).
 
 The image sets everything the evaluator reads (`FLYBENCH_ROOT`, `FLYBENCH_FLYDSL`, `FLYBENCH_REPOSITORIES`,
-`FLYBENCH_EXTERNALS`, `FLYBENCH_PYTHON`: `flybench/paths.py`) and a `HOME` every uid can write.
+`FLYBENCH_EXTERNALS`, `FLYBENCH_PYTHON`: `flybench/paths.py`) and a `HOME` every uid can write. `FLYBENCH_ROOT` is
+`/opt/flybench/src`, the mount point of the release checkout; the image's editable install imports `flybench` from
+there.
 `FLYBENCH_SANDBOX_UID` changes the candidate's uid and `FLYBENCH_SANDBOX=0` turns that isolation off (receipts record
 it).
 
@@ -42,8 +47,9 @@ Score in a fresh container as root, offline:
 
 ```bash
 docker run --rm --network none --device /dev/kfd --device $GPU \
-  --group-add $(stat -c %g /dev/kfd) --group-add $(stat -c %g $GPU) -v $PWD/results:/results \
-  ghcr.io/arist12/flybench-release:<version> \
+  --group-add $(stat -c %g /dev/kfd) --group-add $(stat -c %g $GPU) \
+  -v $PWD/flybench:/opt/flybench/src:ro -v $PWD/results:/results \
+  ghcr.io/arist12/flybench-release@sha256:1176d17c3583c850e2fc4269fa80be1630b5c4b065bcadbedce2796e6d96db90 \
   flybench evaluate TASK --patch /results/my.patch --out /results/run1
 ```
 

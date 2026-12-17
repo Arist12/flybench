@@ -8,7 +8,7 @@ from flybench import tolerance
     ("gemm.bf16.glm-5.3", "gemm", 1e-2),
     ("bmm.mxfp8.deepseek-v4.1-flash", "gemm", 1e-2),
     ("moe.fp8-b128.glm-5.3-flash", "moe", 5e-2),
-    ("moe.a16w4.muse-spark-open", "moe", 5e-2),
+    ("moe.a16w4.minimax-m3.1-flash", "moe", 5e-2),
     ("rmsnorm.bf16.glm-5.3", "norm", 1e-2),
     ("mla-sparse.fp8.decode.glm-5.3", "attention", 1e-1),
     ("mdla.bf16.decode.x", "attention", 2e-2),

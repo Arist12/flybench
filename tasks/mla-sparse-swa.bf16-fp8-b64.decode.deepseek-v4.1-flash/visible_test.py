@@ -13,6 +13,9 @@ import torch
 from kernels.attention.mla_sparse_swa import mla_sparse_swa
 
 SCALE = 512 ** -0.5
+#: The task's tolerance (task.json: fp8 allclose, atol = rtol = 1e-1; D11's mixed-mla family value), the same
+#: bound the scored gate applies: a candidate inside the gate must pass the self-test.
+TOLERANCE = 0.1
 # rows, heads, window entries, compressed entries, window / compressed page rows, MXFP8 output
 CASES = [(6, 32, 128, 512, 256, 128, False), (5, 16, 128, 0, 256, 256, False), (7, 16, 128, 512, 32, 64, True),
          (3, 32, 100, 300, 32, 128, True)]
@@ -71,11 +74,9 @@ def test_mla_sparse_swa_matches_attention(N, H, W, E, A, B, MX):
         sc = torch.zeros(N, H * 16, dtype=torch.uint8, device=dev)
         mla_sparse_swa(out, *args, out_scale=sc)
         got = (out.cpu().double().view(N, H, 16, 32) * torch.pow(2.0, sc.cpu().double().view(N, H, 16, 1) - 127)).view(N, H, 512)
-        tol = 2 ** -3 * want.abs() + 2 ** -6 * want.abs().amax(-1, keepdim=True)
     else:
         out = torch.full((N, H, 512), float("nan"), dtype=torch.bfloat16, device=dev)
         mla_sparse_swa(out, *args)
         got = out.cpu().double()
-        tol = 2 ** -6 * want.abs() + 2 ** -6 * want.abs().amax(-1, keepdim=True)
     assert torch.isfinite(got).all()
-    assert ((got - want).abs() <= tol).all()
+    assert ((got - want).abs() <= TOLERANCE + TOLERANCE * want.abs()).all()

@@ -44,9 +44,14 @@ from its prefill instance.
 - These are the only shapes; correctness runs on them too. No cap; identical shapes
   once. Run each shape as declared: one that cannot run on one GPU (memory, a launch limit) is dropped with its reason
   (`shapes.excluded`), never shrunk.
-- Each shape records its phase (decode shapes are graph-replayed, prefill shapes run eagerly) and its provenance:
+- Each shape records its phase (decode shapes are graph-replayed, prefill shapes run eagerly), its provenance:
   basis `captured` or `derived`, and InferenceX scenario and recipe script (repo, path, commit or date) -> engine and
-  version -> image digest -> launch arguments and parallelism -> capture file.
+  version -> image digest -> launch arguments and parallelism -> capture file; its served configurations
+  (`shapes.served`: config id, engine, TP/EP, recipe, M range and engine/aiter commits); and the production dispatch
+  its bar is pinned to (`shapes.dispatch`: config, engine and commit, aiter commit, library, kernelName, tuned table
+  row and launch). A shape no production configuration serves is dropped with its reason (`shapes.excluded`).
+- `starter` states the starting code's repository, path, commit, per-shape production reach and `win`
+  (`direct-upstream-diff` when the starter is production's kernel source, else `adoption`).
 
 ## 3. Production, starter, inputs, reference, tolerance
 - Production's kernel per shape: replay both layers at the image's pin: the engine's routing (which library: aiter,

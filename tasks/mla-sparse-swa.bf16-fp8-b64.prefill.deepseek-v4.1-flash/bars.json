@@ -3,48 +3,92 @@
  "shapes": {
   "c1-chunk16384-pf0": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "production",
     "library": "triton",
-    "kernel": "production"
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_sparse_mla_fwd",
+    "environment": {
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91",
+     "name": "vllm-656af39d-dsv4"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q, kv [pages, 32, 584], indptr, indices, 512**-0.5, out_mxfp8=(out, out_scale))",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, TP8, DP8, DSpark 6)",
+     "site": "models/deepseek_v41/amd/rocm.py -> rocm_aiter_ops.rocm_aiter_ops.triton_sparse_mla_fwd"
+    }
    },
    "launch": null,
    "launch_from": null,
-   "external": {
-    "callable": "external_vllm_sparse_mla_fwd",
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp2ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
     "library": "triton",
-    "environment": {
-     "name": "vllm-656af39d-dsv4",
-     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
-    },
-    "production": {
-     "engine": "vLLM (DeepSeek-V4.1-Flash, TP8, DP8, DSpark 6)",
-     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q, kv [pages, 32, 584], indptr, indices, 512**-0.5, out_mxfp8=(out, out_scale))",
-     "site": "models/deepseek_v41/amd/rocm.py -> rocm_aiter_ops.rocm_aiter_ops.triton_sparse_mla_fwd"
-    }
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
+   "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "library": "triton",
+    "repository": "aiter"
    }
   },
   "c1-chunk16384-pf1": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
+    "kernel": "production",
     "library": "triton",
-    "kernel": "production"
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_vllm_sparse_mla_fwd",
+    "environment": {
+     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91",
+     "name": "vllm-656af39d-dsv4"
+    },
+    "library": "triton",
+    "production": {
+     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q, kv [pages, 32, 584], indptr, indices, 512**-0.5, out_mxfp8=(out, out_scale))",
+     "engine": "vLLM (DeepSeek-V4.1-Flash, TP8, DP8, DSpark 6)",
+     "site": "models/deepseek_v41/amd/rocm.py -> rocm_aiter_ops.rocm_aiter_ops.triton_sparse_mla_fwd"
+    }
    },
    "launch": null,
    "launch_from": null,
-   "external": {
-    "callable": "external_vllm_sparse_mla_fwd",
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-tp2ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "launch": {},
     "library": "triton",
-    "environment": {
-     "name": "vllm-656af39d-dsv4",
-     "manifest": "313fd4721475f11b090502e0be0fc87b0dd1ede64da2769a1ff9f2a487dcaa91"
-    },
-    "production": {
-     "engine": "vLLM (DeepSeek-V4.1-Flash, TP8, DP8, DSpark 6)",
-     "call": "aiter.ops.triton.attention.sparse_mla.sparse_mla_fwd(q, kv [pages, 32, 584], indptr, indices, 512**-0.5, out_mxfp8=(out, out_scale))",
-     "site": "models/deepseek_v41/amd/rocm.py -> rocm_aiter_ops.rocm_aiter_ops.triton_sparse_mla_fwd"
-    }
+    "repository": "aiter",
+    "row": null,
+    "table": null
+   },
+   "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "kernel": "sparse_mla_fwd",
+    "library": "triton",
+    "repository": "aiter"
    }
   }
  },

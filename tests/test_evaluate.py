@@ -3,6 +3,7 @@ import math
 import pytest
 
 from fixtures import LAUNCH, run, task_json, write_task
+from flybench import agent as agent_module
 from flybench import bars as bars_module
 from flybench import evaluate, score
 
@@ -53,6 +54,40 @@ def test_a_public_timed_shape_whose_bar_cannot_run_is_unscorable(tmp_path):
     assert receipt.verdict == "unscorable" and "v0" in receipt.reason and "cannot run here" in receipt.reason
     assert receipt.task_score == 1.0 and receipt.unscorable and not [entry for entry in log if entry[0] == "call"]
     assert receipt.official
+
+
+def test_a_diagnostic_run_times_the_candidate_when_a_bar_cannot_run(tmp_path):
+    entry = external()
+    entry["external"]["environment"] = {"name": "env-a", "manifest": "a" * 64}
+    task = write_task(tmp_path, bars={"v0": entry, "v1": LAUNCH})
+    receipt, log, _ = run(task, diagnostic=True, unavailable={"v0": "environment: missing"},
+                          workers={"candidate": {"ns": 500}})
+    rows = {row["shape"]: row for row in receipt.per_shape}
+    assert receipt.verdict == "unscorable" and receipt.speedup is None and receipt.task_score == 1.0
+    assert rows["v0"]["bar_side"] is None and rows["v0"]["unjudged"] == "bar_dropped"
+    assert "environment: missing" in rows["v0"]["unjudged_reason"]
+    assert rows["v0"]["t_us"]["candidate"] == pytest.approx(0.5)
+    assert rows["v1"]["bar_side"] == "production" and rows["v1"]["speedup"] == pytest.approx(2.0)
+    called = {entry[1] for entry in log if entry[0] == "call"}
+    assert called == {"candidate", "production"} and "external" not in called, \
+        "the missing bar never starts a worker; the other shape's bar still runs"
+    compact = {row["shape"]: row for row in score.result(receipt)["shapes"]}
+    assert compact["v0"]["candidate_us"] == pytest.approx(0.5) and compact["v0"]["bar_us"] is None
+    assert "environment: missing" in compact["v0"]["unjudged"]
+    assert compact["v1"]["bar_us"] == pytest.approx(1.0) and compact["v1"]["speedup"] == pytest.approx(2.0)
+
+
+def test_a_diagnostic_run_with_no_bar_keeps_every_candidates_time(tmp_path):
+    entry = external()
+    entry["external"]["environment"] = {"name": "env-a", "manifest": "a" * 64}
+    task = write_task(tmp_path, bars={"v0": entry, "v1": entry})
+    receipt, log, _ = run(task, diagnostic=True, unavailable={"v0": "environment: missing", "v1": "environment: missing"},
+                          workers={"candidate": {"ns": 500}})
+    assert receipt.verdict == "unscorable" and receipt.speedup is None and receipt.task_score == 1.0
+    assert [row["shape"] for row in receipt.per_shape] == ["v0", "v1"]
+    assert all(row["t_us"]["candidate"] == pytest.approx(0.5) for row in receipt.per_shape)
+    assert all(row["bar_side"] is None for row in receipt.per_shape)
+    assert {entry[1] for entry in log if entry[0] == "call"} == {"candidate"}
 
 
 def _bars(task, **entries):
@@ -109,6 +144,69 @@ def test_the_result_file_has_one_row_per_shape(tmp_path):
     assert score.load(full).verdict == "scored"
 
 
+def test_a_single_slow_sample_is_visible_beside_the_mean_score(tmp_path):
+    """F213: the score is the mean over every kept sample (D3, D8), so one 10 ms sample among three 1 ms calls reads
+    its side 4x its median. The receipt and result.json carry the median and mean/median as diagnostics (the score
+    is unchanged), and `--time` warns before anyone reads the inflated ratio as a measurement."""
+    def durations(request_id, shape):
+        return 10_000_000 if request_id == "timed:v0:0:0" else 1_000_000
+
+    task = write_task(tmp_path, suite_protocol={"timing": {"pairs": 1, "max_calls": 3}})
+    receipt, _, _ = run(task, workers={"candidate": {"ns": 1_000_000},
+                                       "production": {"duration": durations}})
+    rows = {row["shape"]: row for row in receipt.per_shape}
+    assert rows["v0"]["t_us"]["production"] == pytest.approx(4000.0)
+    assert rows["v0"]["median_us"]["production"] == pytest.approx(1000.0)
+    assert rows["v0"]["mean_over_median"]["production"] == pytest.approx(4.0)
+    assert rows["v0"]["speedup"] == pytest.approx(4.0)
+    assert receipt.task_score == pytest.approx(4.0 ** 0.5), "the mean score is inflated; the diagnostic does not gate"
+    assert rows["v0"]["samples"]["production"] == [3]
+    compact = {row["shape"]: row for row in score.result(receipt)["shapes"]}
+    assert compact["v0"]["median_us"]["production"] == pytest.approx(1000.0)
+    assert compact["v0"]["mean_over_median"]["production"] == pytest.approx(4.0)
+    said = agent_module.render(task, receipt, 1.0)
+    assert "UNSTABLE" in said and "v0 production mean/median 4.00x" in said
+    stable = {row["shape"]: row for row in receipt.per_shape}
+    assert stable["v1"]["mean_over_median"]["production"] == pytest.approx(1.0)
+
+
+def test_the_result_reports_the_spans_behind_each_sides_mean(tmp_path):
+    """F260: the GPU MODE loop may stop a stable bar side at its three-call minimum while the candidate runs on, so
+    result.json carries each side's kept-span counts beside the mean the score uses. This is diagnostic only: the
+    score, the stop rule and every gate are unchanged."""
+    def noisy(request):
+        call = int(request.request_id.rsplit(":", 1)[1])
+        return {"event_us": 1.0 + 0.2 * (call % 2)}
+
+    task = write_task(tmp_path, suite_protocol={"timing": {"pairs": 1, "max_calls": 5}})
+    receipt, _, _ = run(task, workers={"candidate": {"online": noisy}})
+    rows = {row["shape"]: row for row in score.result(receipt)["shapes"]}
+    assert rows["v0"]["samples"] == {"candidate": [5], "production": [3]}
+    assert rows["v0"]["candidate_us"] == pytest.approx(1.0)
+    assert rows["v0"]["bar_us"] == pytest.approx(1.0)
+
+
+def test_a_candidate_loop_that_stops_at_the_three_call_minimum_is_reported(tmp_path):
+    """F264: the GPU MODE loop's three-call floor is the candidate side's too, so an official score can rest on three
+    candidate spans (rsi01057 c1-m256 kept 3 against an 868-span bar and published 1.6086x on that shape). Both sides'
+    counts sit in the row and the side's time stays the mean of what was kept: no gate, no re-time, no protocol
+    change."""
+    def noisy(request):
+        call = int(request.request_id.rsplit(":", 1)[1])
+        return {"event_us": 1.0 + 0.2 * (call % 2)}
+
+    task = write_task(tmp_path, suite_protocol={"timing": {"pairs": 1, "max_calls": 5}})
+    receipt, _, _ = run(task, workers={"production": {"online": noisy}})
+    rows = {row["shape"]: row for row in receipt.per_shape}
+    assert rows["v0"]["samples"] == {"candidate": [3], "production": [5]}, "the candidate stopped at the minimum"
+    assert receipt.checks["sampling"]["candidate"]["stop"] == {"rel_err": 2}, "one rel_err stop per timed shape"
+    assert receipt.checks["sampling"]["candidate"]["short"] == [], "a three-call stop is the floor, not a short loop"
+    compact = {row["shape"]: row for row in score.result(receipt)["shapes"]}
+    assert compact["v0"]["samples"] == {"candidate": [3], "production": [5]}
+    assert compact["v0"]["candidate_us"] == pytest.approx(1.0) and compact["v0"]["bar_us"] == pytest.approx(1.0)
+    assert compact["v0"]["speedup"] == pytest.approx(1.0), "the mean of the three kept spans is the side's time"
+
+
 def test_the_result_names_who_sets_each_bar(tmp_path):
     starter = {"bar": {"side": "launch", "set_by": "starting code"}, "launch": {}, "launch_from": "starter",
                "external": external()["external"]}
@@ -134,7 +232,9 @@ def test_the_host_side_time_of_eager_calls_is_an_advisory(tmp_path):
     assert receipt.checks["host_us"] == {"v0": {"candidate": 40.0, "bar": 6.0}, "v1": {"candidate": 40.0, "bar": 6.0}}
     assert receipt.task_score > 1.2, "never a gate"
     advisories = score.result(receipt)["advisories"]
-    assert set(advisories) == {"compile_s"}, "result.json keeps compile time only"
+    assert set(advisories) == {"compile_s", "visible_tests"}, \
+        "result.json keeps the compile time and self-test advisories"
+    assert advisories["visible_tests"] == {"passed": 1, "failed": 0, "skipped": 0}
     graph, _, _ = run(write_task(tmp_path, task_json(id="toynorm.bf16.decode", exec_mode="cold-graph")), workers=workers)
     assert graph.verdict == "scored" and "host_us" not in graph.checks, "a graph replay has no host launch to time"
 
@@ -391,6 +491,222 @@ def test_a_failed_check_without_a_measure_counts_as_inf_and_every_failure_is_lis
     assert failed["count"] >= 1 and all(item["side"] == "production" and item["shape"] == "v0" for item in failed["calls"])
 
 
+def test_a_failed_check_records_the_input_seed_its_call_drew(tmp_path):
+    """F331: a failed check names the input seed its call drew, in the receipt's `failed_checks`, in the receipt's
+    reason and in result.json, so a rare wrong output is replayable from the receipt alone (`flybench evaluate --replay`)."""
+    task = write_task(tmp_path)
+    receipt, _, evaluation = run(task, wrong=lambda side, request: side == "candidate"
+                                 and request.request_id.startswith("timed:v1"))
+    call = receipt.checks["failed_checks"]["calls"][0]
+    seen = {request.request_id: request for lane in evaluation.lanes if lane.side == "candidate"
+            for request in lane.worker.seen}
+    assert call["seed"] == seen[call["request"]].seed and isinstance(call["seed"], int)
+    assert call["sample_seed"] == seen[call["request"]].sample_seed
+    assert f"input seed {call['seed']}" in receipt.reason and "worst 0.05x the bound" in receipt.reason
+    compact = score.result(receipt)
+    assert compact["failed_checks"]["calls"][0]["seed"] == call["seed"]
+    assert f"input seed {call['seed']}" in compact["reason"]
+
+
+def test_a_failed_bar_check_records_its_input_seed_in_the_baseline_failure(tmp_path):
+    """A bar side's failed check names the same input seed: `baseline_failure` keeps it beside the call and shape."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, _, evaluation = run(task, wrong=lambda side, request: side == "external"
+                                 and request.request_id.startswith("timed:v0"))
+    failure = receipt.checks["baseline_failure"]
+    seeds = {request.request_id: request.seed for lane in evaluation.lanes if lane.side == "external"
+             for request in lane.worker.seen}
+    assert failure["seed"] == seeds[failure["call"]] and isinstance(failure["seed"], int)
+    assert f"input seed {failure['seed']}" in receipt.reason
+
+
+def test_a_replay_reruns_recorded_calls_on_their_input_seeds_and_is_never_a_score(tmp_path):
+    """`flybench evaluate --replay` (Evaluation.replay, F331): the named recorded calls run alone, on the seeds the receipt
+    recorded, checked whole against the oracle; the receipt is a diagnostic (never official, no timing, no score) and
+    lists each replayed call and its check."""
+    task = write_task(tmp_path)
+    staged = []
+    receipt, log, evaluation = run(task, replay=(("candidate", "timed:v1:0:7", 424242),),
+                                   gate_changes={"stage": lambda task, patch: (staged.append(patch) or True, "", [])})
+    assert staged == [b"patch"], "the replay runs the patched tree the recorded call ran"
+    assert receipt.verdict == "scored" and receipt.official is False and receipt.task_score == 1.0
+    assert "replay" in receipt.note and receipt.speedup is None and receipt.per_shape == []
+    assert receipt.checks["replay"] == [{"side": "candidate", "request": "timed:v1:0:7", "seed": 424242,
+                                         "ok": True, "worst": 0.05}]
+    calls = [entry for entry in log if entry[0] == "call"]
+    assert calls == [("call", "candidate", "timed:v1:0:7")], "no trial, warmup or timing call runs"
+    assert {request.request_id: request.seed for lane in evaluation.lanes
+            for request in lane.worker.seen} == {"timed:v1:0:7": 424242}
+    compact = score.result(receipt)
+    assert compact["replay"] == receipt.checks["replay"] and compact["official"] is False
+    assert "replay" in compact["note"]
+
+
+def test_a_replay_that_fails_is_incorrect_and_keeps_the_seed(tmp_path):
+    """A replayed call that fails is `incorrect` (D3's verdict for a failed check) with the seed in
+    `failed_checks` — the same record a scored run makes, and just as replayable."""
+    task = write_task(tmp_path)
+    receipt, _, _ = run(task, wrong=lambda side, request: side == "candidate",
+                        replay=(("candidate", "timed:v1:0:7", 424242),))
+    assert receipt.verdict == "incorrect" and receipt.official is False and receipt.task_score == 1.0
+    assert "input seed 424242" in receipt.reason and "failed" in receipt.reason
+    call = receipt.checks["failed_checks"]["calls"][0]
+    assert call["request"] == "timed:v1:0:7" and call["seed"] == 424242
+    assert receipt.checks["replay"][0]["ok"] is False and receipt.checks["replay"][0]["seed"] == 424242
+
+
+def test_a_replay_names_an_unknown_side_or_shape_and_stops(tmp_path):
+    task = write_task(tmp_path)
+    receipt, log, _ = run(task, replay=(("nobody", "timed:v1:0:7", 1),))
+    assert receipt.verdict == "unscorable" and "no side 'nobody'" in receipt.reason
+    assert not [entry for entry in log if entry[0] == "call"]
+    receipt, log, _ = run(task, replay=(("candidate", "timed:zzz:0:0", 1),))
+    assert receipt.verdict == "unscorable" and "not a timed shape" in receipt.reason
+    assert not [entry for entry in log if entry[0] == "call"]
+
+
+def test_a_failed_check_records_its_element_fraction_and_worst_ratio(tmp_path):
+    """A failed check names the failing element fraction and its worst error over the bound, in the receipt and in
+    result.json, so a verdict at the margin is inspectable without the evaluator's scratch tree."""
+    task = write_task(tmp_path)
+    receipt, _, _ = run(task, wrong=lambda side, request: side == "candidate",
+                        counts=lambda side, request: (1072, 100663296))
+    call = receipt.checks["failed_checks"]["calls"][0]
+    assert call["side"] == "candidate" and call["mismatched"] == 1072 and call["elements"] == 100663296
+    assert call["fraction"] == pytest.approx(1072 / 100663296)
+    result = score.result(receipt)
+    assert result["failed_checks"]["calls"][0]["fraction"] == pytest.approx(1072 / 100663296)
+    assert result["failed_checks"]["calls"][0]["worst"] == pytest.approx(0.05)
+
+
+def test_a_bars_fill_dated_before_its_window_does_not_fail_the_run(tmp_path):
+    """rsi00471: the bar's own zeroing fill, enqueued inside the call, can be dated ending a little before the opening
+    marker (the profiler's lag on back-to-back dispatches; 1.8 us on v3-099). A fill cannot hide a kernel: it is timed
+    from its raw start (D5) and the run scores, instead of a false unscorable on the candidate."""
+    from fixtures import TORCH
+    from flybench import attribution as at
+
+    def early_fill(now):
+        # the call's opening marker is at `now - ns - 3` (FakeWorker's layout, ns=1000) and ends 1 ns later; the
+        # fill is dated as ending at the marker's end
+        return at.Dispatch("kernel", "vectorized_elementwise_kernel<8,FillFunctor<BFloat16>>",
+                           now - 1003, now - 1002, queue=0, code_object_id=TORCH.code_object_id)
+
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, _, _ = run(task, workers={"production": {"ns": 1000, "extra": early_fill}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+
+
+def test_a_bar_call_whose_window_holds_no_flydsl_dispatch_is_remeasured_in_a_fresh_worker(tmp_path):
+    """rsi01470: one launch-bar call out of 2,359 had a trace window with no FlyDSL dispatch ("no FlyDSL kernel ran in
+    the call") and ended the whole evaluation unscorable, while the same tree scored 1.8394x in job and every other
+    bar call was clean. That call is re-measured once in a fresh worker with the same request and seed, and its fresh
+    span replaces the empty window instead of losing the run; the sample is replaced, never dropped."""
+    task = write_task(tmp_path, bars={"v0": LAUNCH, "v1": LAUNCH})
+    drop = lambda request_id, shape, lane, instance: lane == 1 and request_id == "timed:v1:0:0"  # noqa: E731
+    receipt, log, _ = run(task, workers={"production": {"missing_kernel": drop}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    (record,) = receipt.checks["attribution_remeasure"]
+    assert record["side"] == "production" and record["shapes"] == ["v1"]
+    assert [item["request"] for item in record["calls"]] == ["timed:v1:0:0"]
+    assert record["calls"][0]["violations"] == ["no FlyDSL kernel ran in the call"]
+    assert score.result(receipt)["attribution_remeasure"] == receipt.checks["attribution_remeasure"]
+    assert "re-measured in a fresh process" in receipt.reason
+    # the call ran twice (the pair's worker and the fresh one); the warmup before it did too
+    assert sum(1 for entry in log if entry == ("call", "production", "timed:v1:0:0")) == 2
+    assert sum(1 for entry in log if entry == ("call", "production", "warmup:v1:0:0")) == 2
+    rows = {row["shape"]: row for row in receipt.per_shape}
+    assert rows["v1"]["samples"]["production"] == [3, 3, 3], "the re-measured span is kept, not dropped"
+    assert rows["v1"]["t_us"]["production"] == pytest.approx(1.0)
+
+
+def test_a_bar_trial_call_whose_window_holds_no_flydsl_dispatch_is_remeasured_too(tmp_path):
+    """The correctness pass is judged the same way: a bar trial call whose window held no FlyDSL dispatch (its output
+    was produced and checked) is re-measured once in a fresh worker and the run goes on."""
+    task = write_task(tmp_path, bars={"v0": LAUNCH, "v1": LAUNCH})
+    drop = lambda request_id, shape, lane, instance: lane == 0 and request_id == "trial:v1:0:1"  # noqa: E731
+    receipt, log, _ = run(task, workers={"production": {"missing_kernel": drop}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    (record,) = receipt.checks["attribution_remeasure"]
+    assert [item["request"] for item in record["calls"]] == ["trial:v1:0:1"]
+    assert sum(1 for entry in log if entry == ("call", "production", "trial:v1:0:1")) == 2
+
+
+def test_a_bar_kernel_dated_before_its_window_is_remeasured_without_blaming_the_candidate(tmp_path):
+    """Without enqueue order in the trace, a bar kernel the profiler dated before its call's opening marker leaves the
+    window with no FlyDSL dispatch and the kernel outside every call window (F230's timestamp lag on the bar side).
+    The call is re-measured once in a fresh worker, and the outside-work comparison is not run on the defective bar
+    trace for it, so the candidate is never blamed for the bar's early timestamp."""
+    task = write_task(tmp_path, bars={"v0": LAUNCH, "v1": LAUNCH})
+    early = lambda request_id, shape, lane, instance: lane == 1 and request_id == "timed:v1:0:0"  # noqa: E731
+    receipt, _, _ = run(task, workers={"production": {"early_kernel": early}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    (record,) = receipt.checks["attribution_remeasure"]
+    violations = record["calls"][0]["violations"]
+    assert any("no FlyDSL kernel ran in the call" in item for item in violations) and len(violations) == 2, violations
+    assert any("outside every call window" in item for item in violations)
+
+
+def test_a_bar_call_still_without_a_flydsl_dispatch_after_the_remeasure_is_bar_unavailable(tmp_path):
+    """A fresh-worker re-measure that again finds no FlyDSL dispatch in the call leaves the run `bar_unavailable`
+    (unscorable), never the candidate's result, with the first reason and the re-measure kept in result.json."""
+    task = write_task(tmp_path, bars={"v0": LAUNCH, "v1": LAUNCH})
+    drop = lambda request_id, shape, lane, instance: request_id == "timed:v1:0:0"  # noqa: E731
+    receipt, _, _ = run(task, workers={"production": {"missing_kernel": drop}})
+    assert receipt.verdict == "unscorable" and receipt.reason.startswith("bar_unavailable:")
+    assert receipt.task_score == 1.0 and receipt.speedup is None
+    unavailable = receipt.checks["bar_unavailable"]
+    assert unavailable["side"] == "production" and "no FlyDSL kernel ran in the call" in unavailable["reason"]
+    assert unavailable["remeasure"]["calls"][0]["request"] == "timed:v1:0:0"
+    assert receipt.checks["attribution_remeasure"][0]["calls"][0]["request"] == "timed:v1:0:0"
+    assert "after a fresh-worker re-measure" in receipt.reason
+    assert score.result(receipt)["bar_unavailable"] == unavailable
+
+
+def test_a_launch_bars_other_attribution_failure_is_not_remeasured(tmp_path):
+    """Only a call whose window held no FlyDSL dispatch is re-measured: a bar call that held its kernel beside
+    another violation (a kernel of its own on another queue that ran before the window opened) is `bar_unavailable`
+    at once, with no fresh worker started."""
+    from flybench import attribution as at
+
+    def escaping(now):   # on another queue, from before the opening marker to after it
+        return at.Dispatch("kernel", "ext_side", now - 1_500, now + 50, queue=7, code_object_id=1)
+
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, log, _ = run(task, workers={"production": {"extra": escaping}})
+    assert receipt.verdict == "unscorable" and receipt.reason.startswith("bar_unavailable:")
+    assert "attribution_remeasure" not in receipt.checks
+    assert sum(1 for entry in log if entry == ("call", "production", "trial:v1:0:0")) == 1, "no fresh worker ran"
+
+
+def test_a_candidate_call_whose_window_holds_no_flydsl_dispatch_stays_foreign(tmp_path):
+    """The candidate must run its own FlyDSL kernel in every call: an empty window there is `foreign_kernels`, never
+    re-measured."""
+    task = write_task(tmp_path)
+    drop = lambda request_id, shape, lane, instance: request_id == "timed:v1:0:0"  # noqa: E731
+    receipt, _, _ = run(task, workers={"candidate": {"missing_kernel": drop}})
+    assert receipt.verdict == "foreign_kernels" and "no FlyDSL kernel ran in the call" in receipt.reason
+    assert "attribution_remeasure" not in receipt.checks
+
+
+def test_a_launch_bars_kernel_that_escapes_is_bar_unavailable_not_the_candidates(tmp_path):
+    """A launch bar whose kernel the trace cannot time (it ran before its window opened) is the bar's failure: the run
+    is unscorable with the distinct `bar_unavailable` a driver can retry on another card, never a candidate result."""
+    from flybench import attribution as at
+
+    def escaping(now):   # on another queue, from before the opening marker to after it
+        return at.Dispatch("kernel", "ext_side", now - 1_500, now + 50, queue=7, code_object_id=1)
+
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, _, _ = run(task, workers={"production": {"extra": escaping}})
+    assert receipt.verdict == "unscorable" and receipt.reason.startswith("bar_unavailable:")
+    assert receipt.task_score == 1.0 and not receipt.scored and receipt.speedup is None
+    unavailable = receipt.checks["bar_unavailable"]
+    assert unavailable["side"] == "production" and unavailable["shapes"] == ["v1"]
+    assert "before the call's window opened" in unavailable["reason"]
+    assert score.result(receipt)["bar_unavailable"] == unavailable
+
+
 def test_a_bar_whose_work_runs_before_its_window_opens_fails_the_run_closed_and_is_dropped_only_in_a_calibration(
         tmp_path):
     """D12: production's own kernel with work that ran before its call's window opened (during the
@@ -398,7 +714,7 @@ def test_a_bar_whose_work_runs_before_its_window_opens_fails_the_run_closed_and_
     from flybench import attribution as at
 
     def escaping(now):   # a dispatch on another queue that started before the call's window opened (`now` is after it)
-        return at.Dispatch("kernel", "ext_side", now - 1_500, now + 50, queue=7, code_object_id=3)
+        return at.Dispatch("kernel", "ext_side", now - 1_500, now + 50, queue=7, code_object_id=1)
 
     task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
     receipt, _, _ = run(task, workers={"external": {"extra": escaping}})
@@ -550,3 +866,372 @@ def test_a_validation_run_drops_a_bar_that_cannot_build_a_shape(tmp_path):
     assert receipt.verdict == "scored" and rows["v1"]["unjudged"] == "bar_dropped" and rows["v0"].get("speedup")
     scored, _, _ = run(write_task(tmp_path / "s", bars={"v0": external(), "v1": external()}), workers=broken)
     assert scored.verdict == "unscorable"
+
+
+def test_a_pinned_seed_file_must_be_private(tmp_path, monkeypatch):
+    """F80/RULES anti-cheat: a seed file pins every call's inputs, so it must be the evaluator's own private file,
+    outside the agent's workspace. A missing, group/world-readable or workspace-local file fails closed instead of
+    silently drawing a fresh seed (a fallback would hide a misconfigured scored run)."""
+    seed = tmp_path / "seed"
+    seed.write_text("pinned\n")
+    seed.chmod(0o600)
+    monkeypatch.delenv(evaluate.Secrets.SEED_ENV, raising=False)
+    monkeypatch.setenv(evaluate.Secrets.SEED_FILE_ENV, str(seed))
+    monkeypatch.delenv("JOB_WORKDIR", raising=False)
+    assert evaluate.Secrets.draw().seed_value == "pinned"
+
+    seed.chmod(0o644)
+    with pytest.raises(evaluate.SeedError) as excinfo:
+        evaluate.Secrets.draw()
+    assert "0600" in str(excinfo.value)
+
+    seed.chmod(0o600)
+    monkeypatch.setenv("JOB_WORKDIR", str(tmp_path / "job"))
+    (tmp_path / "job").mkdir()
+    (tmp_path / "job").chmod(0o755)
+    workspace_seed = tmp_path / "job" / "evaluator.seed"
+    workspace_seed.write_text("pinned\n")
+    workspace_seed.chmod(0o600)
+    monkeypatch.setenv(evaluate.Secrets.SEED_FILE_ENV, str(workspace_seed))
+    with pytest.raises(evaluate.SeedError) as excinfo:
+        evaluate.Secrets.draw()
+    assert "workspace" in str(excinfo.value)
+
+    monkeypatch.setenv(evaluate.Secrets.SEED_FILE_ENV, str(tmp_path / "missing.seed"))
+    with pytest.raises(evaluate.SeedError) as excinfo:
+        evaluate.Secrets.draw()
+    assert "cannot be read" in str(excinfo.value)
+
+
+def test_an_oracle_crash_on_a_candidates_output_is_incorrect_and_keeps_its_diagnostic(tmp_path):
+    """A check the oracle child aborts on twice is the side's failed check, not a silent evaluator `unscorable`: the
+    candidate is `incorrect` (D3, task_score 1.0), and result.json keeps the request, seed and the child's log tails."""
+    task = write_task(tmp_path)
+    receipt, _, _ = run(task, crash=lambda side, request: side == "candidate"
+                        and request.request_id.startswith("trial:v1"))
+    assert receipt.verdict == "incorrect" and receipt.task_score == 1.0
+    calls = receipt.checks["failed_checks"]["calls"]
+    assert len(calls) == 1 and calls[0]["side"] == "candidate" and calls[0]["shape"] == "v1"
+    diagnostic = calls[0]["diagnostic"]
+    assert diagnostic["request"].startswith("trial:v1") and isinstance(diagnostic["seed"], int)
+    assert [item["exit"] for item in diagnostic["attempts"]] == [-6, -6]
+    assert "aborted" in diagnostic["attempts"][0]["log_tail"]
+    result = score.result(receipt)
+    assert result["failed_checks"]["calls"][0]["diagnostic"] == diagnostic
+
+
+def test_an_oracle_crash_on_a_bars_output_breaks_the_baseline(tmp_path):
+    """The same crash on a bar side is the task's defect: `baseline_failure`, and the runner makes it baseline_broken."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, _, _ = run(task, crash=lambda side, request: side == "external"
+                        and request.request_id.startswith("trial:v0"))
+    assert receipt.verdict == "unscorable" and receipt.task_score == 1.0
+    failure = receipt.checks["baseline_failure"]
+    assert failure["side"] == "external" and failure["shape"] == "v0" and failure["public"] is True
+    assert evaluate.broken_baseline(receipt, task)["shape"] == "v0"
+    assert receipt.checks["failed_checks"]["calls"][0]["diagnostic"]["side"] == "external"
+
+
+def test_a_worker_that_stops_answering_is_unscorable_and_names_the_call(tmp_path):
+    """A run/dump no-reply is a run-level timeout, not a wrong output: the evaluation is `unscorable` (out of N),
+    and `failed_checks` names the shape and call with the child's log tail, never `incorrect` with a silent count 0."""
+    receipt, _, _ = run(write_task(tmp_path), workers={"candidate": {"timeout":
+                        lambda request: request.request_id.startswith("timed:v1")}})
+    assert receipt.verdict == "unscorable" and not receipt.scored and receipt.task_score == 1.0
+    failed = receipt.checks["failed_checks"]
+    assert failed["count"] == 1
+    call = failed["calls"][0]
+    assert call["side"] == "candidate" and call["shape"] == "v1"
+    assert call["request"].startswith("timed:v1:")
+    assert call["diagnostic"]["request"] == call["request"]
+    assert call["diagnostic"]["side"] == "candidate"
+    assert call["diagnostic"]["call"] == call["request"].rsplit(":", 1)[-1]
+    assert "stuck_in_here" in call["diagnostic"]["log_tail"]
+    compact = score.result(receipt)
+    assert compact["verdict"] == "unscorable" and compact["scored"] is False
+    assert compact["failed_checks"]["count"] == 1
+    assert compact["failed_checks"]["calls"][0]["shape"] == "v1"
+
+
+def test_a_bar_worker_that_stops_answering_is_unscorable_not_baseline_broken(tmp_path):
+    """A no-reply is not evidence that the bar is broken: the run is `unscorable` and the call is listed, without
+    `baseline_failure` (which would make it the task's defect, `baseline_broken`)."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, _, _ = run(task, workers={"external": {"timeout":
+                        lambda request: request.request_id.startswith("timed:v0")}})
+    assert receipt.verdict == "unscorable" and receipt.speedup is None
+    assert "baseline_failure" not in receipt.checks
+    failed = receipt.checks["failed_checks"]["calls"]
+    assert len(failed) == 1 and failed[0]["side"] == "external" and failed[0]["shape"] == "v0"
+
+
+@pytest.mark.parametrize("kind", ["timeout", "crash"])
+def test_a_bar_workers_process_failure_in_prepare_is_retried_once_on_a_fresh_worker(tmp_path, kind):
+    """A bar side's prepare child that stops answering or dies is a tool failure, not the bar's build failing: it is
+    retried once on a fresh worker (as SharedOracle retries a crashed check), and the run goes on."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, _, evaluation = run(task, workers={"external": {"prepare_failures": [kind]}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    assert "bar_unavailable" not in receipt.checks
+    assert len([lane for lane in evaluation.lanes if lane.side == "external" and lane.index == 0]) == 2, \
+        "the timed-out worker was replaced by a fresh one"
+
+
+def test_a_bar_workers_prepare_failure_twice_is_bar_unavailable_with_both_logs(tmp_path):
+    """A second process failure on a bar side prepares nothing: the run is `unscorable` (never the candidate's), the
+    reason is a distinct `bar_unavailable`, and receipt/result.json keep both attempts' prepare command and log tail."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    failures = ["timeout", "crash"]
+    receipt, log, _ = run(task, workers={"external": {"prepare_failures": failures}})
+    assert receipt.verdict == "unscorable" and receipt.speedup is None and receipt.task_score == 1.0
+    assert receipt.reason.startswith("bar_unavailable:")
+    assert not [entry for entry in log if entry[0] == "call"]
+    unavailable = receipt.checks["bar_unavailable"]
+    assert unavailable["side"] == "external" and unavailable["shapes"] == ["v0"]
+    assert [item["kind"] for item in unavailable["attempts"]] == ["timeout", "crash"]
+    assert [item["exit"] for item in unavailable["attempts"]] == [None, -6]
+    assert all(item["command"]["op"] == "prepare" for item in unavailable["attempts"])
+    assert all("prepare child of external" in item["log_tail"] for item in unavailable["attempts"])
+    compact = score.result(receipt)
+    assert compact["bar_unavailable"] == unavailable
+
+
+def test_a_candidate_workers_prepare_failure_twice_stays_a_build_failure_with_both_logs(tmp_path):
+    """The candidate's own build process failing twice is its build failure (D3, task_score 1.0), and the receipt and
+    result.json still keep both attempts' prepare command and log tail instead of losing them with the scratch."""
+    receipt, _, _ = run(write_task(tmp_path), workers={"candidate": {"prepare_failures": ["timeout", "timeout"]}})
+    assert receipt.verdict == "compile_failed" and receipt.task_score == 1.0
+    failure = receipt.checks["prepare_failure"]
+    assert failure["side"] == "candidate" and failure["shapes"] == ["v0", "v1"]
+    assert [item["kind"] for item in failure["attempts"]] == ["timeout", "timeout"]
+    assert all("prepare child of candidate" in item["log_tail"] for item in failure["attempts"])
+    assert score.result(receipt)["prepare_failure"] == failure
+
+
+def test_a_bars_own_prepare_error_is_not_retried(tmp_path):
+    """A failed reply from the bar's worker is the bar's build failing, not a process-level tool failure: no retry and
+    no `bar_unavailable` (the run is still `unscorable`, never the candidate's)."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, _, evaluation = run(task, workers={"external": {"prepare_failures": ["error"]}})
+    assert receipt.verdict == "unscorable" and not receipt.reason.startswith("bar_unavailable:")
+    assert "bar_unavailable" not in receipt.checks
+    assert len([lane for lane in evaluation.lanes if lane.side == "external"]) == 1, "no fresh worker"
+
+
+def test_a_bar_workers_accelerator_failure_in_prepare_is_retried_once_on_a_fresh_worker(tmp_path):
+    """A bar side's worker-reported accelerator/HIP runtime failure while preparing (F317: rsi01637's `external failed
+    to compile: RuntimeError: shape c1-m6: AcceleratorError: HIP error: unspecified launch failure`) is a device
+    failure, not the frozen bar's build failing: it is retried once on a fresh worker, the run scores, and the retry
+    is kept in the receipt and result.json (`prepare_retry`)."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, log, evaluation = run(task, workers={"external": {"prepare_failures": ["accelerator"]}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    assert "bar_unavailable" not in receipt.checks
+    (record,) = receipt.checks["prepare_retry"]
+    assert record["side"] == "external" and record["ok"] is True and record["shapes"] == ["v0"]
+    assert [item["kind"] for item in record["attempts"]] == ["error"]
+    assert "AcceleratorError: HIP error: unspecified launch failure" in record["attempts"][0]["reason"]
+    assert "accelerator" in record["attempts"][0]["log_tail"]
+    assert score.result(receipt)["prepare_retry"] == receipt.checks["prepare_retry"]
+    assert len([lane for lane in evaluation.lanes if lane.side == "external" and lane.index == 0]) == 2, \
+        "the failed worker was replaced by a fresh one"
+    assert [entry for entry in log if entry[0] == "call" and entry[1] == "external"], "the bar still ran its calls"
+
+
+def test_a_bar_workers_accelerator_failure_in_a_timing_lane_is_retried_and_the_replaced_lane_is_not_judged(tmp_path):
+    """The one retry also covers a timing lane's prepare (every pair's fresh process builds the shapes again), and the
+    failed lane is marked `replaced`: its trace directory holds the fresh worker's trace now, so the timing pass
+    judges only the fresh lane (F317)."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, log, evaluation = run(task, workers={"external": {"prepare_failures": [None, "accelerator"]}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    (record,) = receipt.checks["prepare_retry"]
+    assert record["side"] == "external" and record["lane"] == 1 and record["ok"] is True
+    lanes = [lane for lane in evaluation.lanes if lane.side == "external" and lane.index == 1]
+    assert [lane.replaced for lane in lanes] == [True, False]
+    assert lanes[0].calls == [] and lanes[1].calls, "only the fresh worker ran the lane's calls"
+    assert score.result(receipt)["prepare_retry"] == receipt.checks["prepare_retry"]
+
+
+def test_a_bar_workers_accelerator_failure_twice_is_bar_unavailable_with_both_attempts(tmp_path):
+    """A second accelerator failure on a bar side prepares nothing: the run is `unscorable` with the distinct
+    `bar_unavailable` reason (never the candidate's), and receipt/result.json keep both attempts' errors."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, log, _ = run(task, workers={"external": {"prepare_failures": ["accelerator", "accelerator"]}})
+    assert receipt.verdict == "unscorable" and receipt.speedup is None and receipt.task_score == 1.0
+    assert receipt.reason.startswith("bar_unavailable:")
+    assert not [entry for entry in log if entry[0] == "call"]
+    unavailable = receipt.checks["bar_unavailable"]
+    assert unavailable["side"] == "external" and unavailable["shapes"] == ["v0"]
+    assert [item["kind"] for item in unavailable["attempts"]] == ["error", "error"]
+    assert all("AcceleratorError" in item["reason"] for item in unavailable["attempts"])
+    assert "prepare_retry" not in receipt.checks
+    assert score.result(receipt)["bar_unavailable"] == unavailable
+
+
+def test_a_candidates_accelerator_failure_in_prepare_is_never_retried(tmp_path):
+    """A candidate's own accelerator failure is its build failure (D3, task_score 1.0): never retried, and no
+    `prepare_retry` (only a bar side's device failure is re-measured)."""
+    receipt, _, evaluation = run(write_task(tmp_path),
+                                 workers={"candidate": {"prepare_failures": ["accelerator"]}})
+    assert receipt.verdict == "compile_failed" and receipt.task_score == 1.0
+    assert "AcceleratorError" in receipt.reason
+    assert "prepare_retry" not in receipt.checks
+    assert len([lane for lane in evaluation.lanes if lane.side == "candidate"]) == 1, "no fresh worker"
+
+
+def test_a_candidates_accelerator_failure_in_a_timing_call_is_retried_once_with_fresh_seeds(tmp_path):
+    """F318: a candidate timing call whose worker reports an AcceleratorError/HIP launch failure is a device failure of
+    that process, not a wrong output (D3): the failed lane is replaced by a fresh process that draws fresh seeds (a
+    block past the pair's own), the group is timed again and the run scores; the retry is kept in receipt/result.json
+    (`timing_retry`)."""
+    failed = {}
+
+    def call_failures(request, lane, instance):
+        if lane == 1 and instance == 2 and request.request_id.startswith("timed:v1") and not failed:
+            failed.update(request=request.request_id, seed=request.seed)
+            return "accelerator"
+        return None
+
+    receipt, log, evaluation = run(write_task(tmp_path), workers={"candidate": {"call_failures": call_failures}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    (record,) = receipt.checks["timing_retry"]
+    assert record["side"] == "candidate" and record["ok"] is True and record["shape"] == "v1"
+    assert record["request"] == failed["request"] and record["seed"] == failed["seed"]
+    assert record["seed_block"] == 3, "the retry draws its seeds past the pair's own blocks (pairs=3)"
+    assert [item["kind"] for item in record["attempts"]] == ["error"]
+    assert "AcceleratorError: HIP error: unspecified launch failure" in record["attempts"][0]["reason"]
+    assert record["attempts"][0]["request"] == failed["request"]
+    assert "AcceleratorError" in record["attempts"][0]["traceback"]
+    assert "call child of candidate accelerator" in record["attempts"][0]["log_tail"]
+    assert score.result(receipt)["timing_retry"] == receipt.checks["timing_retry"]
+    lanes = [lane for lane in evaluation.lanes if lane.side == "candidate" and lane.index == 1]
+    assert [lane.replaced for lane in lanes] == [True, False], "the failed lane is replaced by the fresh one"
+    fresh = lanes[1]
+    assert fresh.calls and all(request_id.split(":")[2] == "3" for request_id, _ in fresh.requests), \
+        "the fresh process drew every call from the retry seed block"
+    index = int(failed["request"].rsplit(":", 1)[-1])
+    assert f"timed:v1:3:{index}" in [request_id for request_id, _ in fresh.requests]
+    assert evaluation.secrets.seed("timed", "v1", 3, index) != failed["seed"], "the retry's seed is fresh (D11)"
+
+
+def test_a_candidates_accelerator_failure_twice_in_a_timing_call_is_unscorable_with_both_attempts(tmp_path):
+    """F318: when the fresh process fails the same way, the run is `unscorable` with reason prefix
+    `accelerator_failure` (a device failure is not a wrong output, D3), never `incorrect`, and receipt/result.json
+    keep both attempts with their own fresh seeds."""
+    def call_failures(request, lane, instance):
+        return "accelerator" if request.request_id.startswith("timed:v1") else None
+
+    receipt, _, evaluation = run(write_task(tmp_path), workers={"candidate": {"call_failures": call_failures}})
+    assert receipt.verdict == "unscorable" and not receipt.scored and receipt.task_score == 1.0
+    assert receipt.reason.startswith("accelerator_failure:")
+    assert receipt.speedup is None
+    failure = receipt.checks["accelerator_failure"]
+    assert failure["side"] == "candidate" and failure["shape"] == "v1"
+    assert failure["request"].startswith("timed:v1:")
+    assert [item["kind"] for item in failure["attempts"]] == ["error", "error"]
+    assert [item["attempt"] for item in failure["attempts"]] == [1, 2]
+    assert all("AcceleratorError" in item["reason"] for item in failure["attempts"])
+    assert failure["attempts"][0]["request"] != failure["attempts"][1]["request"], \
+        "the fresh process drew fresh seeds"
+    assert failure["attempts"][0]["seed"] != failure["attempts"][1]["seed"]
+    assert "timing_retry" not in receipt.checks
+    assert score.result(receipt)["accelerator_failure"] == failure
+    lanes = [lane for lane in evaluation.lanes if lane.side == "candidate" and lane.index == 1]
+    assert [lane.replaced for lane in lanes] == [True, False], "one fresh process was tried"
+
+
+def test_a_candidates_wrong_output_in_a_timing_call_is_still_incorrect_and_not_retried(tmp_path):
+    """Fail-closed (D3): a wrong output in a timed call is `incorrect` and is never retried as a device failure."""
+    receipt, _, evaluation = run(write_task(tmp_path), wrong=lambda side, request: side == "candidate"
+                                 and request.request_id.startswith("timed:v1"))
+    assert receipt.verdict == "incorrect" and receipt.task_score == 1.0
+    assert "timing_retry" not in receipt.checks and "accelerator_failure" not in receipt.checks
+    assert len([lane for lane in evaluation.lanes if lane.side == "candidate" and lane.index == 1]) == 1
+
+
+def test_a_candidates_accelerator_failure_in_the_correctness_pass_is_incorrect_and_not_retried(tmp_path):
+    """The correctness pass stays fail-closed: an accelerator failure on a trial call is the candidate's failed check
+    (`incorrect`), never retried and never `unscorable` (F318 covers the timing loop only)."""
+    def call_failures(request, lane, instance):
+        return "accelerator" if lane == 0 and request.request_id.startswith("trial:v1") else None
+
+    receipt, _, evaluation = run(write_task(tmp_path), workers={"candidate": {"call_failures": call_failures}})
+    assert receipt.verdict == "incorrect" and receipt.task_score == 1.0
+    assert "AcceleratorError" in receipt.reason
+    assert "timing_retry" not in receipt.checks and "accelerator_failure" not in receipt.checks
+    assert len([lane for lane in evaluation.lanes if lane.side == "candidate"]) == 1, "no fresh process"
+
+
+def test_a_candidates_crash_in_a_timing_call_is_still_incorrect_and_not_retried(tmp_path):
+    """A worker process that dies (kind `crash`) is a failed check (D3): only a reported accelerator/HIP runtime
+    failure is retried, so a repeatable crash still fails the submission."""
+    def call_failures(request, lane, instance):
+        return "crash" if lane == 1 and instance == 2 and request.request_id.startswith("timed:v1") else None
+
+    receipt, _, evaluation = run(write_task(tmp_path), workers={"candidate": {"call_failures": call_failures}})
+    assert receipt.verdict == "incorrect" and receipt.task_score == 1.0
+    assert "timing_retry" not in receipt.checks and "accelerator_failure" not in receipt.checks
+    assert len([lane for lane in evaluation.lanes if lane.side == "candidate" and lane.index == 1]) == 1
+
+
+def test_a_bar_workers_accelerator_failure_in_a_timing_call_is_retried_once(tmp_path):
+    """The same device-failure retry covers a bar side's timing call (F317's call-time case): a recovered retry scores
+    and is kept in `timing_retry`."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    failed = {}
+
+    def call_failures(request, lane, instance):
+        if lane == 1 and instance == 2 and request.request_id.startswith("timed:v0") and not failed:
+            failed["request"] = request.request_id
+            return "accelerator"
+        return None
+
+    receipt, _, evaluation = run(task, workers={"external": {"call_failures": call_failures}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    (record,) = receipt.checks["timing_retry"]
+    assert record["side"] == "external" and record["ok"] is True and record["shape"] == "v0"
+    assert record["request"] == failed["request"]
+    assert "bar_unavailable" not in receipt.checks
+    lanes = [lane for lane in evaluation.lanes if lane.side == "external" and lane.index == 1]
+    assert [lane.replaced for lane in lanes] == [True, False]
+
+
+def test_a_bar_workers_accelerator_failure_twice_in_a_timing_call_is_bar_unavailable(tmp_path):
+    """A bar side's second timing accelerator failure is `bar_unavailable` (unscorable, both attempts kept), like a bar
+    prepare failure: never the candidate's result."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+
+    def call_failures(request, lane, instance):
+        return "accelerator" if request.request_id.startswith("timed:v0") else None
+
+    receipt, _, _ = run(task, workers={"external": {"call_failures": call_failures}})
+    assert receipt.verdict == "unscorable" and receipt.speedup is None and receipt.task_score == 1.0
+    assert receipt.reason.startswith("bar_unavailable:")
+    unavailable = receipt.checks["bar_unavailable"]
+    assert unavailable["side"] == "external" and unavailable["shapes"] == ["v0"]
+    assert [item["kind"] for item in unavailable["attempts"]] == ["error", "error"]
+    assert "timing_retry" not in receipt.checks
+    assert score.result(receipt)["bar_unavailable"] == unavailable
+
+
+def test_a_timing_retry_re_runs_a_shared_group_with_fresh_seeds_without_solo(tmp_path):
+    """Without `timing.solo` a group holds every side at once: a candidate timing accelerator failure re-runs the
+    group (all its sides) in fresh processes with fresh seeds and the run still scores (F318)."""
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH},
+                      suite_protocol={"timing": {"pairs": 1, "max_calls": 5, "solo": False}})
+    failed = {}
+
+    def call_failures(request, lane, instance):
+        if lane == 1 and instance == 2 and request.request_id.startswith("timed:v1") and not failed:
+            failed["request"] = request.request_id
+            return "accelerator"
+        return None
+
+    receipt, _, evaluation = run(task, workers={"candidate": {"call_failures": call_failures}})
+    assert receipt.verdict == "scored" and receipt.speedup is not None
+    (record,) = receipt.checks["timing_retry"]
+    assert record["side"] == "candidate" and record["ok"] is True and record["seed_block"] == 1
+    lanes = [lane for lane in evaluation.lanes if lane.index == 1]
+    assert {lane.side for lane in lanes if lane.replaced} == {"production", "external", "candidate"}
+    assert {lane.side for lane in lanes if not lane.replaced} == {"production", "external", "candidate"}

@@ -1,0 +1,72 @@
+{
+ "aa": {
+  "geomean": 1.00185,
+  "noise": 0.0544,
+  "pairs": 1,
+  "worst_shape": "c1-m8192",
+  "worst_shape_aa": 0.9456
+ },
+ "measured": "validation run, FlyDSL 0.5.5",
+ "shapes": {
+  "c1-m288": {
+   "aa": 1.00594,
+   "bar_us": 3.6803,
+   "starter_us": 3.6111
+  },
+  "c1-m6": {
+   "aa": 1.0102,
+   "bar_us": 3.5634,
+   "starter_us": 3.5484
+  },
+  "c1-m8192": {
+   "aa": 0.9456,
+   "bar_us": 12.2458,
+   "starter_us": 12.5685
+  },
+  "c1-m96": {
+   "aa": 1.01348,
+   "bar_us": 3.6537,
+   "starter_us": 3.6128
+  },
+  "c2-m288": {
+   "aa": 1.02105,
+   "bar_us": 3.6681,
+   "starter_us": 3.603
+  },
+  "c2-m6": {
+   "aa": 0.98575,
+   "bar_us": 3.4703,
+   "starter_us": 3.5901
+  },
+  "c2-m8192": {
+   "aa": 0.99677,
+   "bar_us": 7.9632,
+   "starter_us": 8.187
+  },
+  "c2-m96": {
+   "aa": 1.01656,
+   "bar_us": 3.6364,
+   "starter_us": 3.6249
+  },
+  "c3-m288": {
+   "aa": 1.04088,
+   "bar_us": 3.8873,
+   "starter_us": 4.3826
+  },
+  "c3-m6": {
+   "aa": 0.98885,
+   "bar_us": 3.6191,
+   "starter_us": 3.5676
+  },
+  "c3-m8192": {
+   "aa": 1.00728,
+   "bar_us": 22.5246,
+   "starter_us": 24.7015
+  },
+  "c3-m96": {
+   "aa": 0.99287,
+   "bar_us": 3.6162,
+   "starter_us": 3.6591
+  }
+ }
+}

@@ -20,6 +20,10 @@ Per call: `logits` `[R, W]` fp32 (row pitch `stride(0)` >= W, inner stride 1) an
   only), rows from the middle of a step (`T` > R), padded rows (`PAD` 2: pitch W rounded up to 256); they read `K` as
   512 below 1024 else 2048 
 - Columns outside every window hold +3e38: a kernel that reads them selects them and fails.
+- Input values: one standard-normal draw per call (`task.py`'s `make_inputs`, RULES D11); the windows and the
+  +3e38 positions are the shape's. Production feeds this kernel the indexer's structured scores
+  (`sum_h w_h relu(q_h . k)`; vLLM's DeepSeek-V4.1 indexer also writes -inf to about 7 of every 8 logits of
+  a 128k candidate row), not standard normal.
 - Correctness, whole outputs, exact: per row the logits at the returned columns, sorted, equal the window's K largest
   (fp32, no tolerance); columns distinct and in the window; exactly K - min(K, n) slots hold -1.
 - Timed region: the one call above on logits written just before it (as the indexer's logits kernel writes them in

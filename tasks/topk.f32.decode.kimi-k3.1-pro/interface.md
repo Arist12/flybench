@@ -21,6 +21,9 @@ inside the window.
   1048704), which picks the kernel; `B` requests of R / B rows (the draft tokens of one request), live lengths from
   the deployments' served contexts (request b's `L - (b L) // (2 B)`, a request's rows one shorter each).
 - Columns outside every window hold +3e38: a kernel that reads them selects them and fails.
+- Input values: one standard-normal draw per call (`task.py`'s `make_inputs`, RULES D11); the windows and the
+  +3e38 positions are the shape's. Production feeds this kernel the indexer's structured scores
+  (`sum_h w_h relu(q_h . k)`), not standard normal.
 - Correctness, whole outputs, exact: per row the logits at the returned columns, sorted, equal the window's K largest
   (fp32, no tolerance); columns distinct and in the window; exactly K - min(K, n) slots hold -1; each value equals its
   column's logit.

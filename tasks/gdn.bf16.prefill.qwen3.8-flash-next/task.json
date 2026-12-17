@@ -1,19 +1,10 @@
 {
- "schema": "flybench.task/1",
- "id": "gdn.bf16.prefill.qwen3.8-flash-next",
- "title": "Gated DeltaNet chunked prefill, bf16 operands, states read from and written back to a slot pool",
- "family": "linear-attention",
- "starter_origin": "upstream",
- "models": [
-  "Qwen3.8-Flash-Next"
- ],
- "entry": {
-  "module": "kernels.aiter.gdn_fused_prefill",
-  "symbols": [
-   "gdn_fused_prefill_fwd"
-  ],
-  "call": "direct"
+ "attribution": {
+  "allowed_foreign": []
  },
+ "dtypes": [
+  "bf16"
+ ],
  "editable": [
   "kernels/aiter/gdn_fused_prefill.py",
   "kernels/aiter/kernels/gdr_prefill/gdn_fused_prefill.py",
@@ -26,9 +17,98 @@
   "kernels/aiter/kernels/kernels_common.py",
   "kernels/aiter/kernels/gdr_common.py"
  ],
- "subtree": [
-  "kernels/aiter/"
+ "entry": {
+  "call": "direct",
+  "module": "kernels.aiter.gdn_fused_prefill",
+  "symbols": [
+   "gdn_fused_prefill_fwd"
+  ]
+ },
+ "exec_mode": "cold",
+ "family": "linear-attention",
+ "id": "gdn.bf16.prefill.qwen3.8-flash-next",
+ "models": [
+  "Qwen3.8-Flash-Next"
  ],
+ "requires": {},
+ "schema": "flybench.task/1",
+ "shapes": {
+  "dispatch": {
+   "c1-m16384": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "chunk_gated_delta_rule",
+    "launch": {},
+    "library": "triton",
+    "repository": "sglang",
+    "row": null,
+    "table": null
+   }
+  },
+  "excluded": {},
+  "phase": {
+   "c1-m16384": "prefill"
+  },
+  "provenance": {
+   "c1-m16384": [
+    {
+     "basis": "derived",
+     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
+     "engine": "SGLang",
+     "model": "Qwen3.8-Flash-Next",
+     "phase": "prefill",
+     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
+    }
+   ]
+  },
+  "served": {
+   "c1-m16384": [
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, chosen)",
+     "tp": 1
+    },
+    {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp8",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "ep": 1,
+     "m_range": [
+      16384,
+      16384
+     ],
+     "recipe": "qwen3.8next-fp8-mi355x-sglang (SGLang FP8 TP1 arm)",
+     "tp": 1
+    }
+   ]
+  },
+  "timed": [
+   "c1-m16384"
+  ],
+  "visible": [
+   {
+    "B": 1,
+    "F": 1,
+    "G": 3,
+    "HK": 16,
+    "I": 2,
+    "L": 16384,
+    "dtype": "bf16",
+    "id": "c1-m16384"
+   }
+  ]
+ },
  "source_files": [
   "kernels/aiter/gdn_fused_prefill.py",
   "kernels/aiter/kernels/gdr_prefill/gdn_fused_prefill.py",
@@ -41,21 +121,31 @@
   "kernels/aiter/kernels/kernels_common.py",
   "kernels/aiter/kernels/gdr_common.py"
  ],
+ "starter": {
+  "commit": "7a8a0a37453763f7ad95c5e99b81f5e1c5bf3bcd",
+  "origin": "upstream",
+  "path": "kernels/aiter/gdn_fused_prefill.py, kernels/aiter/kernels/gdr_prefill/gdn_fused_prefill.py, kernels/aiter/gdn_fused_prefill_f32pool.py, kernels/aiter/kernels/gdr_prefill/gdn_fused_prefill_f32pool.py, kernels/aiter/kernels/gdr_prefill/__init__.py, kernels/aiter/kernels/gdr_prefill/chunk_gated_delta_h.py, kernels/aiter/kernels/gdr_prefill/gdn_prepare.py, kernels/aiter/kernels/tensor_shim.py, kernels/aiter/kernels/kernels_common.py, kernels/aiter/kernels/gdr_common.py",
+  "production_reach": {
+   "c1-m16384": "other-backend"
+  },
+  "repo": "ROCm/aiter",
+  "win": "adoption"
+ },
+ "starter_origin": "upstream",
  "stock_patches": [
   {
    "file": "aiter-flydsl-7a8a0a37.patch",
-   "sha256": "fd6bcad2d3c0a512d19c43752db66e63b26f8747c6adf8c17f85ea2236aad783"
+   "sha256": "a969263ae63f3868e7675e8a1e35a5ea74cef6189ae433c9caed9d95807aebd3"
   },
   {
    "file": "aiter-flydsl-linattn-7a8a0a37.patch",
    "sha256": "145f6b54fb8958af16691e2b208dc318989c801634d6ea83b36a359e4ef1e8bb"
   }
  ],
- "requires": {},
+ "subtree": [
+  "kernels/aiter/"
+ ],
  "tests": {
-  "visible": [
-   "tests/flybench/test_aiter_gdn_prefill.py"
-  ],
   "expect": {
    "passed": 5,
    "skipped": 0
@@ -63,64 +153,29 @@
   "own": {
    "file": "visible_test.py",
    "helper": "flybench_task_gdn_prefill.py"
-  }
- },
- "dtypes": [
-  "bf16"
- ],
- "tolerance": {
-  "metric": "allclose",
-  "values": {
-   "bf16": {
-    "atol": 0.01,
-    "rtol": 0.01
-   }
   },
-  "family": "other",
+  "visible": [
+   "tests/flybench/test_aiter_gdn_prefill.py"
+  ]
+ },
+ "title": "Gated DeltaNet chunked prefill, bf16 operands, states read from and written back to a slot pool",
+ "tolerance": {
   "base": 0.01,
-  "level": 0.01,
+  "family": "other",
   "ladder": [
    0.01,
    0.02,
    0.05,
    0.1
   ],
-  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)"
- },
- "exec_mode": "cold",
- "attribution": {
-  "allowed_foreign": []
- },
- "shapes": {
-  "visible": [
-   {
-    "id": "c1-m16384",
-    "L": 16384,
-    "B": 1,
-    "I": 2,
-    "HK": 16,
-    "G": 3,
-    "F": 1,
-    "dtype": "bf16"
+  "level": 0.01,
+  "metric": "allclose",
+  "source": "GPU MODE recheck tolerance for other ops: rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; element-wise |out - ref| <= atol + rtol |ref| (F10); the starting code and production's kernel both pass; clean-release level 0.01 (D11 ladder)",
+  "values": {
+   "bf16": {
+    "atol": 0.01,
+    "rtol": 0.01
    }
-  ],
-  "timed": [
-   "c1-m16384"
-  ],
-  "phase": {
-   "c1-m16384": "prefill"
-  },
-  "provenance": {
-   "c1-m16384": [
-    {
-     "model": "Qwen3.8-Flash-Next",
-     "engine": "SGLang",
-     "configuration": "agentx-sglang-tp1-mxfp4-mtp-w4",
-     "phase": "prefill",
-     "basis": "derived",
-     "recipe": "AgentX | SGLang Qwen3.8-Flash-Next recipe qwen3.8next-fp4-mi355x-sglang-agentic (run 47581187386, 2026-12-06, image lmsysorg/sglang-rocm:v1.0.0-rocm10-mi35x-20261202@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674); TP1/DP1/EP1; config derived from config.json + SGLang model code, cro"
-    }
-   ]
   }
  }
 }

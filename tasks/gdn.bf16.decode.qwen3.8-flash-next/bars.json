@@ -3,123 +3,151 @@
  "shapes": {
   "c1-m320": {
    "bar": {
-    "side": "launch",
-    "set_by": "starting code",
-    "library": "flydsl",
-    "kernel": "the task's FlyDSL kernel at its default launch"
-   },
-   "external": {
-    "callable": "external_sglang_gdn_verify",
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
     "library": "triton",
-    "environment": {
-     "name": "sglang-08e2fbd5",
-     "manifest": "7651547ce2e5e238b41ccce7d5ceba34adca88723658295f18879a36a4ad498b"
-    },
-    "production": {
-     "engine": "SGLang",
-     "site": "SGLang's GDN target verify: TritonGDNKernel.target_verify -> fused_sigmoid_gating_delta_rule_update (python/sglang/kernels/ops/attention/linear/fused_sigmoid_gating_recurrent.py)",
-     "call": "fused_sigmoid_gating_delta_rule_update(A_log, a, dt_bias, q, k, v, b, initial_state_source=pool, initial_state_indices=idx, use_qk_l2norm_in_kernel=True, cu_seqlens, is_kda=False, disable_state_update=True, intermediate_states_buffer=snap, intermediate_state_indices=pos, cache_steps=T)"
-    }
-   },
-   "launch": {},
-   "launch_from": "starter",
-   "production_kernel": {
-    "commit": "none (the image's sglang 0.0.0.dev0 build of sglang-qwen-next)",
-    "entry": "sglang TritonGDNKernel.packed_decode -> fused_recurrent_gated_delta_rule_packed_decode",
-    "image": "lmsysorg/sglang-rocm:qwen38flashnext@sha256:f2e3928c (resolved 2026-12-04)",
-    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel (SGLang Triton, cookbook qwen38flashnext image)",
-    "library": "triton",
-    "repository": "sglang"
-   },
-   "production_side": {
-    "bar": {
-     "side": "external",
-     "set_by": "production kernel",
-     "library": "triton",
-     "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel (SGLang Triton, cookbook qwen38flashnext image)"
-    },
-    "launch": {},
-    "launch_from": null
-   },
-   "opportunity": {
-    "production_us": 988.9183,
-    "flydsl_us": 863.1193,
-    "run": "clean-release calibration"
-   }
-  },
-  "c1-m4": {
-   "bar": {
-    "side": "launch",
-    "set_by": "starting code",
-    "library": "flydsl",
-    "kernel": "the task's FlyDSL kernel at its default launch"
-   },
-   "external": {
-    "callable": "external_sglang_gdn_verify",
-    "library": "triton",
-    "environment": {
-     "name": "sglang-08e2fbd5",
-     "manifest": "7651547ce2e5e238b41ccce7d5ceba34adca88723658295f18879a36a4ad498b"
-    },
-    "production": {
-     "engine": "SGLang",
-     "site": "SGLang's GDN target verify: TritonGDNKernel.target_verify -> fused_sigmoid_gating_delta_rule_update (python/sglang/kernels/ops/attention/linear/fused_sigmoid_gating_recurrent.py)",
-     "call": "fused_sigmoid_gating_delta_rule_update(A_log, a, dt_bias, q, k, v, b, initial_state_source=pool, initial_state_indices=idx, use_qk_l2norm_in_kernel=True, cu_seqlens, is_kda=False, disable_state_update=True, intermediate_states_buffer=snap, intermediate_state_indices=pos, cache_steps=T)"
-    }
-   },
-   "launch": {},
-   "launch_from": "starter",
-   "production_kernel": {
-    "commit": "none (the image's sglang 0.0.0.dev0 build of sglang-qwen-next)",
-    "entry": "sglang TritonGDNKernel.packed_decode -> fused_recurrent_gated_delta_rule_packed_decode",
-    "image": "lmsysorg/sglang-rocm:qwen38flashnext@sha256:f2e3928c (resolved 2026-12-04)",
-    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel (SGLang Triton, cookbook qwen38flashnext image)",
-    "library": "triton",
-    "repository": "sglang"
-   },
-   "production_side": {
-    "bar": {
-     "side": "external",
-     "set_by": "production kernel",
-     "library": "triton",
-     "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel (SGLang Triton, cookbook qwen38flashnext image)"
-    },
-    "launch": {},
-    "launch_from": null
-   },
-   "opportunity": {
-    "production_us": 23.2083,
-    "flydsl_us": 16.2916,
-    "run": "clean-release calibration"
-   }
-  },
-  "c1-m48": {
-   "bar": {
-    "side": "external",
     "set_by": "production kernel",
-    "library": "triton",
-    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel (SGLang Triton, cookbook qwen38flashnext image)"
+    "side": "external"
    },
    "external": {
     "callable": "external_sglang_gdn_verify",
-    "library": "triton",
     "environment": {
-     "name": "sglang-08e2fbd5",
-     "manifest": "7651547ce2e5e238b41ccce7d5ceba34adca88723658295f18879a36a4ad498b"
+     "manifest": "7651547ce2e5e238b41ccce7d5ceba34adca88723658295f18879a36a4ad498b",
+     "name": "sglang-08e2fbd5"
     },
+    "library": "triton",
     "production": {
+     "call": "fused_sigmoid_gating_delta_rule_update(A_log, a, dt_bias, q, k, v, b, initial_state_source=pool, initial_state_indices=idx, use_qk_l2norm_in_kernel=True, cu_seqlens, is_kda=False, disable_state_update=True, intermediate_states_buffer=snap, intermediate_state_indices=pos, cache_steps=T)",
      "engine": "SGLang",
-     "site": "SGLang's GDN target verify: TritonGDNKernel.target_verify -> fused_sigmoid_gating_delta_rule_update (python/sglang/kernels/ops/attention/linear/fused_sigmoid_gating_recurrent.py)",
-     "call": "fused_sigmoid_gating_delta_rule_update(A_log, a, dt_bias, q, k, v, b, initial_state_source=pool, initial_state_indices=idx, use_qk_l2norm_in_kernel=True, cu_seqlens, is_kda=False, disable_state_update=True, intermediate_states_buffer=snap, intermediate_state_indices=pos, cache_steps=T)"
+     "site": "SGLang's GDN target verify: TritonGDNKernel.target_verify -> fused_sigmoid_gating_delta_rule_update (python/sglang/kernels/ops/attention/linear/fused_sigmoid_gating_recurrent.py)"
     }
    },
    "launch": {},
    "launch_from": null,
+   "opportunity": {
+    "flydsl_us": 863.1193,
+    "production_us": 988.9183,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
+    "launch": {},
+    "library": "triton",
+    "repository": "sglang",
+    "row": null,
+    "table": null
+   },
    "production_kernel": {
-    "commit": "none (the image's sglang 0.0.0.dev0 build of sglang-qwen-next)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
     "entry": "sglang TritonGDNKernel.packed_decode -> fused_recurrent_gated_delta_rule_packed_decode",
     "image": "lmsysorg/sglang-rocm:qwen38flashnext@sha256:f2e3928c (resolved 2026-12-04)",
-    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel (SGLang Triton, cookbook qwen38flashnext image)",
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
+    "library": "triton",
+    "repository": "sglang"
+   }
+  },
+  "c1-m4": {
+   "bar": {
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
+    "library": "triton",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sglang_gdn_verify",
+    "environment": {
+     "manifest": "7651547ce2e5e238b41ccce7d5ceba34adca88723658295f18879a36a4ad498b",
+     "name": "sglang-08e2fbd5"
+    },
+    "library": "triton",
+    "production": {
+     "call": "fused_sigmoid_gating_delta_rule_update(A_log, a, dt_bias, q, k, v, b, initial_state_source=pool, initial_state_indices=idx, use_qk_l2norm_in_kernel=True, cu_seqlens, is_kda=False, disable_state_update=True, intermediate_states_buffer=snap, intermediate_state_indices=pos, cache_steps=T)",
+     "engine": "SGLang",
+     "site": "SGLang's GDN target verify: TritonGDNKernel.target_verify -> fused_sigmoid_gating_delta_rule_update (python/sglang/kernels/ops/attention/linear/fused_sigmoid_gating_recurrent.py)"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "opportunity": {
+    "flydsl_us": 16.2916,
+    "production_us": 23.2083,
+    "run": "clean-release calibration"
+   },
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
+    "launch": {},
+    "library": "triton",
+    "repository": "sglang",
+    "row": null,
+    "table": null
+   },
+   "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "entry": "sglang TritonGDNKernel.packed_decode -> fused_recurrent_gated_delta_rule_packed_decode",
+    "image": "lmsysorg/sglang-rocm:qwen38flashnext@sha256:f2e3928c (resolved 2026-12-04)",
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
+    "library": "triton",
+    "repository": "sglang"
+   }
+  },
+  "c1-m48": {
+   "bar": {
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
+    "library": "triton",
+    "set_by": "production kernel",
+    "side": "external"
+   },
+   "external": {
+    "callable": "external_sglang_gdn_verify",
+    "environment": {
+     "manifest": "7651547ce2e5e238b41ccce7d5ceba34adca88723658295f18879a36a4ad498b",
+     "name": "sglang-08e2fbd5"
+    },
+    "library": "triton",
+    "production": {
+     "call": "fused_sigmoid_gating_delta_rule_update(A_log, a, dt_bias, q, k, v, b, initial_state_source=pool, initial_state_indices=idx, use_qk_l2norm_in_kernel=True, cu_seqlens, is_kda=False, disable_state_update=True, intermediate_states_buffer=snap, intermediate_state_indices=pos, cache_steps=T)",
+     "engine": "SGLang",
+     "site": "SGLang's GDN target verify: TritonGDNKernel.target_verify -> fused_sigmoid_gating_delta_rule_update (python/sglang/kernels/ops/attention/linear/fused_sigmoid_gating_recurrent.py)"
+    }
+   },
+   "launch": {},
+   "launch_from": null,
+   "production": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "sglang-tp1ep1-fp4",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
+    "launch": {},
+    "library": "triton",
+    "repository": "sglang",
+    "row": null,
+    "table": null
+   },
+   "production_kernel": {
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "SGLang",
+    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+    "entry": "sglang TritonGDNKernel.packed_decode -> fused_recurrent_gated_delta_rule_packed_decode",
+    "image": "lmsysorg/sglang-rocm:qwen38flashnext@sha256:f2e3928c (resolved 2026-12-04)",
+    "kernel": "fused_recurrent_gated_delta_rule_packed_decode_kernel",
     "library": "triton",
     "repository": "sglang"
    }

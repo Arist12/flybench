@@ -12,7 +12,7 @@ Sparse (DSA top-k) MLA prefill, bf16 query over an fp8_ds_mla latent cache, bf16
   itself) while p < 2048, else the 2,048 its indexer picked; neighbouring rows share most of their picks.
 - `output`: `[M, H, 512]` bf16, `softmax(scale * q[t, h] . k_i) . v_i` over row t's valid indices.
 - The bench passes `softmax_scale = 1/sqrt(192)`. GPU work must be FlyDSL kernels; allocation is allowed. Calls run
-  eagerly after a 512 MiB cache flush.
+  eagerly after a 768 MiB cache flush.
 - Timed shapes: SGLang chunks (up to 16,384 rows; its HIP kernel up to 4,096, Triton above) and vLLM prefill rows
   (up to 16,384), incremental turns on a cached ~107K-token prefix and long-prompt chunks. The bar per shape is
   production's kernel (`C` 1: SGLang HIP `sparse_mla_prefill_gfx950`; 2: SGLang Triton `triton_sparse_mla_fwd`; 3:

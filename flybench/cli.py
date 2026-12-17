@@ -7,7 +7,8 @@
     flybench validate TASK [--scenario NAME ...] [--pairs N] --out DIR
     flybench aggregate RESULT_DIR ...
     flybench freeze TASK RECEIPT [--write]
-    flybench check
+    flybench selftest TASK
+    flybench check [--live-bars FILE]
     flybench report [--write]
 
 `evaluate` writes `receipt.json` (everything the evaluator recorded) and `result.json` (the score, and per timed
@@ -30,10 +31,11 @@ import re
 import shutil
 import signal
 import sys
+import tempfile
 import time
 from pathlib import Path
 
-from . import agent, bars, brief, catalog, freeze, paths, report, runner, sandbox, score, validate
+from . import agent, bars, brief, catalog, freeze, livebars, paths, reach, report, runner, sandbox, score, validate
 
 
 def _span(task: catalog.Task) -> str:
@@ -89,7 +91,22 @@ def _workspace(args) -> int:
 
 def _setup(args, scratch: Path) -> runner.Setup:
     return runner.Setup(scratch=scratch, card=args.card,
-                        deadline=time.time() + args.deadline_s if args.deadline_s else None)
+                        deadline=time.time() + args.deadline_s if args.deadline_s else None,
+                        replay=replay_requests(getattr(args, "replay", None)))
+
+
+def replay_requests(items) -> tuple[tuple[str, str, int], ...]:
+    """`--replay SIDE:REQUEST_ID=SEED` entries as `(side, request id, seed)` (F331). The request id is the receipt's
+    `checks.failed_checks.calls[].request` (`purpose:shape:block:index`); the side is its `.side`."""
+    out: list[tuple[str, str, int]] = []
+    for item in items or ():
+        spec, sep, seed = str(item).rpartition("=")
+        side, sep2, request_id = spec.partition(":")
+        if not sep or not sep2 or not request_id or not seed.lstrip("-").isdigit():
+            raise runner.RunnerError(f"--replay takes SIDE:REQUEST_ID=SEED "
+                                     f"(e.g. candidate:timed:c1-m24:0:106=12345), got {item!r}")
+        out.append((side, request_id, int(seed)))
+    return tuple(out)
 
 
 class DeadlineExceeded(Exception):
@@ -159,6 +176,9 @@ def _evaluate(args) -> int:
             observed = {}
         score.write(receipt, out, task_info={"flydsl": task.suite.flydsl["version"]})
         (out / "observed.json").write_text(json.dumps(observed, indent=1, sort_keys=True, default=str) + "\n")
+        # The scratch tree (with the workers' and oracle's stderr, where a no-reply timeout dumps its stacks) is
+        # removed before the caller sees `out`: pack the logs beside the receipt so a hang stays diagnosable.
+        runner.pack_logs(scratch, out / "logs.tar.gz")
         if not args.keep_scratch:
             runner._writable(scratch)
             shutil.rmtree(scratch, ignore_errors=True)
@@ -233,6 +253,91 @@ def release_documents(root: Path, tasks) -> list[str]:
         text = document.read_text() if document.is_file() else ""
         problems += [f"{name}: the placeholder {item} is still there" for item in PLACEHOLDERS if item in text]
     return problems
+
+
+def visible_test_problems(root: Path, tasks) -> list[str]:
+    """Every task's own visible test uses the task layer's current API.
+
+    A visible test is installed beside the task's `task.py` (as the helper its `task.json` names) and is the agent's
+    self-test (D1): a call that the task layer no longer accepts, or a name it no longer defines, fails the test
+    before the kernel runs and makes the shipped self-test lie about its declared `tests.expect` count. The task
+    layer's `make_inputs` signature is exactly `(shape, seed, device)` (construction/CONVERSION.md); every
+    `task.<name>` the test uses must be defined at the top level of `task.py`; and a `task.make_inputs` call must
+    pass that many positional arguments.
+    """
+    import ast
+
+    def bindings(tree: ast.Module) -> set[str]:
+        names: set[str] = set()
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names.add(node.name)
+            elif isinstance(node, ast.Assign):
+                names |= {item.id for target in node.targets for item in ast.walk(target)
+                          if isinstance(item, ast.Name)}
+            elif isinstance(node, ast.AnnAssign):
+                names |= {item.id for item in ast.walk(node.target) if isinstance(item, ast.Name)}
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                names |= {alias.asname or alias.name.split(".")[0] for alias in node.names}
+        return names
+
+    out: list[str] = []
+    for task in tasks:
+        if not task.own_test:
+            continue
+        relative = task.directory.relative_to(root) / task.own_test["file"]
+        path = task.directory / task.own_test["file"]
+        if not path.is_file():
+            out.append(f"{relative}: the task's own visible test is missing")
+            continue
+        try:
+            test_tree = ast.parse(path.read_text(), filename=str(path))
+        except SyntaxError as exc:
+            out.append(f"{relative}: does not parse: {exc}")
+            continue
+        exports, parameters = set(), None
+        if task.own_test.get("helper") and task.task_py.is_file():
+            try:
+                layer = ast.parse(task.task_py.read_text(), filename=str(task.task_py))
+            except SyntaxError as exc:
+                out.append(f"{task.task_py.relative_to(root)}: does not parse: {exc}")
+                continue
+            exports = bindings(layer)
+            for node in layer.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "make_inputs":
+                    parameters = node.args
+                    break
+            if parameters is None:
+                out.append(f"{task.task_py.relative_to(root)}: defines no make_inputs")
+            else:
+                positional = [item.arg for item in parameters.posonlyargs + parameters.args]
+                if positional != ["shape", "seed", "device"] or parameters.vararg or parameters.kwonlyargs:
+                    out.append(f"{task.task_py.relative_to(root)}: make_inputs is {positional}, not "
+                               f"(shape, seed, device)")
+        for node in ast.walk(test_tree):
+            if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                    and node.value.id == "task" and exports and node.attr not in exports):
+                out.append(f"{relative}:{node.lineno}: uses task.{node.attr}, which "
+                           f"{task.task_py.relative_to(root)} does not define")
+        for node in ast.walk(test_tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "make_inputs" and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "task"):
+                continue
+            if parameters is None:
+                continue
+            expected = len(parameters.posonlyargs) + len(parameters.args)
+            if any(isinstance(item, ast.Starred) for item in node.args) or any(
+                    item.arg is None for item in node.keywords):
+                continue
+            supplied = len(node.args) + len(node.keywords)
+            if supplied != expected:
+                out.append(f"{relative}:{node.lineno}: calls task.make_inputs with {supplied} arguments; "
+                           f"{task.task_py.relative_to(root)} defines {expected} (shape, seed, device)")
+            names = {item.arg for item in parameters.posonlyargs + parameters.args}
+            out += [f"{relative}:{node.lineno}: task.make_inputs has no parameter {item.arg!r}" for item in node.keywords
+                    if item.arg not in names]
+    return out
 
 
 def address_keys(root: Path) -> list[str]:
@@ -319,7 +424,11 @@ def _check(args) -> int:
     every external bar's environment listed for it in docker/environments.json), its patches match their sha256, its
     brief fits, its `times.json` holds the bar's time for every timed shape and the task's A/A reading;
     docs/validation.json records every task's validation run on its current timed shapes, no release document holds a
-    placeholder, and every generated document matches the catalog."""
+    placeholder, and every generated document matches the catalog.
+
+    With `--live-bars FILE` it also compares every published bar with the pool's live readings (`flybench/livebars.py`,
+    F304): a bar more than 10% (or the task's noise, where that is larger) from the shape's live median is reported
+    for re-measurement as a whole pair on another card before the freeze. A pre-freeze diagnostic, not a gate."""
     problems = []
     environments = json.loads((paths.root() / "docker" / "environments.json").read_text())["environments"]
     known = {task.task_id for task in catalog.load_all()}
@@ -355,13 +464,20 @@ def _check(args) -> int:
             if named.get("name") and recorded and named.get("manifest") != recorded:
                 problems.append(f"{task.task_id}.{shape}: environment {named['name']} named with manifest "
                                 f"{str(named.get('manifest'))[:12]}, docker/environments.json records {recorded[:12]}")
+        problems += reach.problems(task, table)
         times = task.directory / "times.json"
-        found = (json.loads(times.read_text()).get("shapes") or {}) if times.is_file() else {}
+        record = json.loads(times.read_text()) if times.is_file() else {}
+        found = record.get("shapes") or {}
         missing = [shape for shape in task.timed_shapes if not (found.get(shape) or {}).get("bar_us")]
         if missing:
             problems.append(f"{task.task_id}: times.json lacks the bar's time of {', '.join(missing)}")
         if brief.noise(task) is None:
             problems.append(f"{task.task_id}: times.json lacks the task's A/A reading (`aa`, its published noise)")
+        readings = [abs(float(row["aa"]) - 1.0) for row in found.values() if row.get("aa") is not None]
+        published = (record.get("aa") or {}).get("noise")
+        if readings and (published is None or round(float(published), 5) != round(max(readings), 5)):
+            problems.append(f"{task.task_id}: times.json aa.noise {published} is not the worst per-shape A/A "
+                            f"distance {max(readings):.5f}")
         for item in task.stock_patches:
             path = paths.patches() / item["file"]
             if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
@@ -374,9 +490,43 @@ def _check(args) -> int:
     problems += release_documents(paths.root(), catalog.load_all())
     problems += base_environments_problems(paths.root(), catalog.load_all())
     problems += address_keys(paths.root())
+    problems += visible_test_problems(paths.root(), catalog.load_all())
     problems += report.check()
+    rows = None
+    if getattr(args, "live_bars", None):
+        try:
+            live = livebars.load(args.live_bars)
+        except livebars.LiveBarsError as exc:
+            problems.append(str(exc))
+        else:
+            rows, live_problems = livebars.compare(catalog.load_all(), live, max_age_s=args.max_age_s)
+            problems += live_problems
     print("\n".join(problems) or "release ok")
+    if rows is not None:
+        print(livebars.summary(rows))
     return 1 if problems else 0
+
+
+def _selftest(args) -> int:
+    """Run one task's own visible tests as the evaluator installs them (beside the task layer they load) and compare
+    the counts with the task's declared `tests.expect`; a self-test that does not run is a release defect (D1)."""
+    task = catalog.load_task(args.task)
+    scratch = Path(tempfile.mkdtemp(prefix="flybench-selftest-"))
+    try:
+        setup = runner.Setup(scratch=scratch, card=args.card, tests_timeout_s=args.timeout_s)
+        found = runner.run_visible_tests(task, setup, runner.stage_trees(task, setup).candidate)
+        log = scratch / "tests" / "pytest.log"
+        detail = log.read_text(errors="replace")[-8000:] if log.is_file() else ""
+    finally:
+        runner._writable(scratch)
+        shutil.rmtree(scratch, ignore_errors=True)
+    expected = task.tests_expect
+    ok = not found.get("failed") and {key: found.get(key) for key in ("passed", "skipped")} == expected
+    report = {"task": task.task_id, "expected": expected, "found": found, "ok": ok}
+    if detail and not ok:
+        report["pytest_log_tail"] = detail
+    print(json.dumps(report, indent=1))
+    return 0 if ok else 1
 
 
 def _freeze(args) -> int:
@@ -419,14 +569,29 @@ def main(argv=None) -> int:
         if name == "evaluate":
             item.add_argument("--patch", required=True)
             item.add_argument("--keep-scratch", action="store_true")
+            item.add_argument("--replay", action="append", metavar="SIDE:REQUEST_ID=SEED",
+                              help="re-run a recorded call on its input seed (a receipt's failed_checks.calls[] entry: "
+                                   "side and request, plus seed); a diagnostic, never a score, repeatable")
         else:
             item.add_argument("--scenario", action="append", choices=[s.name for s in validate.SCENARIOS])
             item.add_argument("--pairs", type=int, help="override the process pairs (timing.pairs)")
         item.set_defaults(run=run)
+    selftest = sub.add_parser("selftest")
+    selftest.add_argument("task")
+    selftest.add_argument("--card", type=int, default=0)
+    selftest.add_argument("--timeout-s", type=float)
+    selftest.set_defaults(run=_selftest)
     aggregate = sub.add_parser("aggregate")
     aggregate.add_argument("results", nargs="+")
     aggregate.set_defaults(run=_aggregate)
-    sub.add_parser("check").set_defaults(run=_check)
+    check = sub.add_parser("check")
+    check.add_argument("--live-bars", type=Path, metavar="FILE",
+                       help="a flybench.live-bars/1 document of the pool's live readings: compare every published "
+                            "bar with them before a freeze (a pre-freeze diagnostic, not a gate)")
+    check.add_argument("--max-age-s", type=float, default=livebars.DEFAULT_MAX_AGE_S, metavar="SECONDS",
+                       help="a live reading older than this is left out of the pool median (default 6 h; 0 keeps "
+                            "every reading)")
+    check.set_defaults(run=_check)
     frozen = sub.add_parser("freeze")
     frozen.add_argument("task")
     frozen.add_argument("receipt", help="the release validation's aa/receipt.json (flybench validate --scenario aa)")

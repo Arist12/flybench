@@ -1,0 +1,31 @@
+{
+ "aa": {
+  "geomean": 0.99468,
+  "noise": 0.01285,
+  "pairs": 1,
+  "worst_shape": "c1-m4",
+  "worst_shape_aa": 0.98715
+ },
+ "measured": "validation run, FlyDSL 0.5.5 (rc4 review: D11 ladder, release timing, D4)",
+ "shapes": {
+  "c1-m16384": {
+   "aa": 1.00176,
+   "bar_us": 28.9252,
+   "starter_us": 29.9744
+  },
+  "c1-m320": {
+   "bar_us": 3.8472,
+   "starter_us": 3.8472
+  },
+  "c1-m4": {
+   "aa": 0.98715,
+   "bar_us": 3.6118,
+   "starter_us": 3.6776
+  },
+  "c1-m48": {
+   "aa": 0.99517,
+   "bar_us": 3.6232,
+   "starter_us": 3.682
+  }
+ }
+}

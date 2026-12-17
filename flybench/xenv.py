@@ -21,9 +21,11 @@ Its manifest (`fbt-xenv.json`, schema `fbt.xenv/1`: file and schema names fixed 
 
 The evaluator finds an environment under `FLYBENCH_EXTERNALS/<name>`, and uses it only when its manifest
 has the sha256 the baseline names and the directory holds exactly the listed files with those bytes (bytecode caches
-aside); otherwise the shapes that need it drop their external kernel, as a missing checkout does, and the rest of the
-task still runs. Shapes of one task on different environments run in different external workers (a process
-imports one aiter and one Triton), each its own side of the evaluation (`external_sides`).
+and aiter's own JIT build scratch in a source tree aside: `jit/build/**` and `jit/module_*.so`, which an `import aiter`
+without `AITER_JIT_DIR` writes there and no worker loads); otherwise the shapes that need it drop their external
+kernel, as a missing checkout does, and the rest of the task still runs. Shapes of one task on different environments
+run in different external workers (a process imports one aiter and one Triton), each its own side of the evaluation
+(`external_sides`).
 """
 
 from __future__ import annotations
@@ -55,6 +57,10 @@ RESERVED = frozenset({"PATH", "HOME", "LANG", "TMPDIR", "PYTHONPATH", "PYTHONDON
                       "FLYDSL_AUTOTUNE_CACHE_DIR", "FLYDSL_RUNTIME_ENABLE_CACHE", "FLYDSL_RUNTIME_RUN_ONLY",
                       "FLYDSL_COMPILE_OPT_LEVEL", "PYTORCH_TUNABLEOP_ENABLED"})
 SKIP = ("__pycache__",)
+#: aiter's JIT build scratch in its own source tree: what `import aiter` writes beside the package when AITER_JIT_DIR
+#: is unset or points at the package: the build tree `jit/build/**`, the module `jit/module_*.so` aiter installs
+#: there, and an interrupted install's temporary (`jit/.<module>.<random>.tmp`, `jit/utils/jit_cache.atomic_copy`).
+JIT_SCRATCH = re.compile(r"(?:^|/)jit/(?:build/|module_[^/]*\.so$|\.[^/]+\.tmp$)")
 
 
 class ManifestError(ValueError):
@@ -84,6 +90,40 @@ def walk(root: Path) -> Iterable[str]:
 def file_digest(path: Path) -> str:
     """A file's sha256, or `link:<target>` for a symlink (never followed)."""
     return f"link:{os.readlink(path)}" if path.is_symlink() else sha256_file(path)
+
+
+def jit_scratch(root: Path, document: dict[str, Any], relative: str) -> bool:
+    """Whether `relative` is aiter's own JIT build scratch in an environment's source tree, never loaded (F306).
+
+    aiter builds a module into `AITER_JIT_DIR` when that is set; a process that imports the environment's aiter
+    without it (an agent's analysis script, `aiter/jit/core.py::get_user_jit_dir`) writes `jit/build/**` and
+    `jit/module_*.so` into the source package's own `jit/` instead. Every evaluator worker has an `AITER_JIT_DIR` of
+    its own (`evaluate.worker_env`, and `private_jit` for the environment's prebuilt modules), so this scratch is
+    never read: tolerating it as an extra keeps an accidental import from voiding the bar's manifest proof. The
+    environment's own `AITER_JIT_DIR` is not scratch: an unlisted file there is still a manifest violation."""
+    if not JIT_SCRATCH.search(relative):
+        return False
+    jit = (document.get("environ") or {}).get("AITER_JIT_DIR")
+    if not jit:
+        return True
+    path = Path(jit.replace("{root}", str(root)))
+    if not path.is_absolute():
+        path = root / path
+    try:
+        (root / relative).resolve().relative_to(path.resolve())
+    except (ValueError, OSError):
+        return True
+    return False
+
+
+def manifest_files(root: Path) -> set[str] | None:
+    """The files the manifest at `root` lists, or None when it is absent or unreadable (a bare tree, as in a unit
+    test): the private JIT directory links only listed files, so an extra module in the environment is never
+    loaded."""
+    try:
+        return set(parse(json.loads((root / MANIFEST).read_text()))["files"])
+    except (OSError, ManifestError, json.JSONDecodeError):
+        return None
 
 
 def parse(document: Any) -> dict[str, Any]:
@@ -121,7 +161,8 @@ def locate(name: str, given: dict[str, Path | str] | None = None) -> Path:
 
 def prove(root: Path, name: str, manifest: str) -> str | None:
     """Why `root` cannot stand for environment `name` with manifest sha256 `manifest`, or None when it can: the
-    manifest is that file, names `name`, and the directory holds exactly its files with their bytes."""
+    manifest is that file, names `name`, and the directory holds exactly its files with their bytes (bytecode caches
+    and aiter's JIT build scratch in a source tree apart, `jit_scratch`)."""
     path = root / MANIFEST
     if not path.is_file():
         return f"no external environment {name} at {root} (no {MANIFEST})"
@@ -136,7 +177,9 @@ def prove(root: Path, name: str, manifest: str) -> str | None:
         return f"{path} names environment {document['name']}, not {name}"
     listed = document["files"]
     present = set(walk(root))
-    extra, missing = sorted(present - set(listed)), sorted(set(listed) - present)
+    extra = sorted(relative for relative in present - set(listed)
+                   if not jit_scratch(root, document, relative))
+    missing = sorted(set(listed) - present)
     if extra or missing:
         return (f"{root} does not hold exactly its manifest's files ({len(extra)} more, e.g. {extra[:2]}; "
                 f"{len(missing)} missing, e.g. {missing[:2]})")
@@ -168,14 +211,24 @@ def private_jit(environ: dict[str, str], root: Path, where: Path) -> dict[str, s
         return environ
     source = Path(jit)
     try:
-        source.resolve().relative_to(root.resolve())
+        relative = source.resolve().relative_to(root.resolve())
     except ValueError:
         return environ
     where.mkdir(parents=True, exist_ok=True)
+    listed = manifest_files(root)
+    prefix = "" if relative.as_posix() in (".", "") else relative.as_posix().rstrip("/") + "/"
     if source.is_dir():
         for item in sorted(source.iterdir()):
-            if item.name != "build" and not (where / item.name).exists():
-                (where / item.name).symlink_to(item)
+            if item.name == "build" or (where / item.name).exists():
+                continue
+            if listed is not None:
+                path = f"{prefix}{item.name}"
+                if item.is_dir():
+                    if not any(name.startswith(path + "/") for name in listed):
+                        continue
+                elif path not in listed:
+                    continue
+            (where / item.name).symlink_to(item)
     (where / "build").mkdir(exist_ok=True)
     return {**environ, "AITER_JIT_DIR": str(where)}
 

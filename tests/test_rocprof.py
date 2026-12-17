@@ -101,7 +101,8 @@ def test_find_takes_the_one_result_file_under_the_output_directory(tmp_path):
 
 
 def test_a_real_gfx950_trace_parses_and_only_a_hashed_flydsl_code_object_counts():
-    """Trimmed from rocprofv3 1.1.0 on MI355X: code object 0 is a placeholder, torch's are memory-backed too."""
+    """Trimmed from rocprofv3 1.1.0 on MI355X: code object 0 is a placeholder, torch's are memory-backed too. The
+    HIP runtime's two copy blits are legal inside the call (RULES), timed in its span (D5)."""
     document = json.loads((Path(__file__).parent / "data" / "rocprofv3-gfx950.json").read_text())
     flydsl_uri = "memory://549#offset=0x7f7994018000&size=7624"
 
@@ -122,7 +123,9 @@ def test_a_real_gfx950_trace_parses_and_only_a_hashed_flydsl_code_object_counts(
                                   if item["start_timestamp"] != 5786792256551594]
     trace, call = judge(document)
     assert call.flydsl_dispatches == 1 and call.busy_ns > 0
-    assert call.violations and all("__amd_rocclr_copyBuffer" in item for item in call.violations)
+    assert call.ok and not call.violations, call.violations
+    assert [item.name for item in trace.dispatches if item.name.startswith("__amd_rocclr_copyBuffer")] == [
+        "__amd_rocclr_copyBuffer", "__amd_rocclr_copyBuffer"]
     assert [item.bytes for item in trace.dispatches if item.kind == "copy"] == [524288]
 
 

@@ -2,8 +2,9 @@
 
 Prefill rows of Qwen4's sparse attention: each row attends its own selection (every whole block while it sees at most
 512, then the open block's causal tail, -1 after; positions mapped to pool slots by req_to_token), rows of a fresh
-prompt and of a chunk after a prefix, group sizes 8 and 12, against an fp64 reference. The scored evaluation adds
-drawn shapes, seeds, distributions and production-size pools.
+prompt and of a chunk after a prefix, group sizes 8 and 12, against an fp64 reference, at the task's tolerance
+(task.json: fp8 allclose, atol = rtol = 1e-1). The scored evaluation adds drawn shapes, seeds, distributions and
+production-size pools.
 """
 
 import pytest
@@ -14,6 +15,9 @@ from kernels.aiter.qsa_sparse_decode import flydsl_qsa_sparse_decode, recommende
 # rows, request token counts (rows split evenly, the last request taking the rest), query heads, KV heads
 CASES = [(64, [64], 16, 2), (300, [150, 9000], 24, 2), (130, [65, 2100], 8, 1)]
 SCALE = 256 ** -0.5
+#: The task's tolerance (task.json: fp8 allclose, atol = rtol = 1e-1; D11's mixed-mla family value), the same
+#: bound the scored gate applies: a candidate inside the gate must pass the self-test.
+TOLERANCE = 0.1
 
 
 def _selection(seen, K=2051):
@@ -53,4 +57,4 @@ def test_gqa_sparse_fp8_prefill_matches_attention(M, L, H, G):
             logits = (q[r, g * group:(g + 1) * group].double() @ kc.view(torch.uint8)[slots, g].view(torch.float8_e4m3fn).double().T) * SCALE
             want = torch.softmax(logits, -1) @ vc.view(torch.uint8)[slots, g].view(torch.float8_e4m3fn).double()
             got = out[r, g * group:(g + 1) * group].double()
-            assert ((got - want).abs() <= 2 ** -8 + 2 ** -6 * want.abs()).all()
+            assert ((got - want).abs() <= TOLERANCE + TOLERANCE * want.abs()).all()

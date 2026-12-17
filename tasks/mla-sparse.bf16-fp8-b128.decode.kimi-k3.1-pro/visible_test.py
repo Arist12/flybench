@@ -1,8 +1,8 @@
 """Visible semantics test for the fp8_ds_mla sparse MLA decode task (FlyDSL tree; no aiter needed).
 
 Kimi-K3.1-Pro geometries: per-row top-k lists over a pool of 656-byte records, -1 padding, 12 and 96 heads, the
-row LSE, against an fp64 reference. The scored evaluation adds drawn shapes, seeds, distributions and
-production-size pools.
+row LSE, against an fp64 reference, at the task's tolerance (task.json: fp8 allclose, atol = rtol = 1e-1). The
+scored evaluation adds drawn shapes, seeds, distributions and production-size pools.
 """
 
 import pytest
@@ -12,6 +12,9 @@ from kernels.attention.mla_sparse_b128_decode import mla_sparse_b128_decode
 
 CASES = [(6, 12, 2048, 2048, 200000), (10, 96, 2048, 256, 100000), (5, 16, 2048, 37, 50000)]
 SCALE = 192 ** -0.5
+#: The task's tolerance (task.json: fp8 allclose, atol = rtol = 1e-1; D11's mixed-mla family value), the same
+#: bound the scored gate applies: a candidate inside the gate must pass the self-test.
+TOLERANCE = 0.1
 
 
 def _records(S):
@@ -48,5 +51,6 @@ def test_mla_sparse_b128_decode_matches_attention(M, H, K, N, S):
         k = _keys(rec[indices[t][indices[t] >= 0].long()])
         logits = (q[t].double() @ k.T) * SCALE
         want = torch.softmax(logits, -1) @ k[:, :512]
-        assert ((out[t].double() - want).abs() <= 2 ** -8 + 2 ** -6 * want.abs()).all()
-        assert ((lse[t].double() - torch.logsumexp(logits, -1)).abs() <= 1e-3).all()
+        assert ((out[t].double() - want).abs() <= TOLERANCE + TOLERANCE * want.abs()).all()
+        want_lse = torch.logsumexp(logits, -1)
+        assert ((lse[t].double() - want_lse).abs() <= TOLERANCE + TOLERANCE * want_lse.abs()).all()

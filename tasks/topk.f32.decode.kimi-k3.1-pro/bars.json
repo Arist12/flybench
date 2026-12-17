@@ -3,10 +3,10 @@
  "shapes": {
   "c1-m1536": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "hip",
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6"
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_topk_sampled",
@@ -17,8 +17,10 @@
     "library": "hip",
     "production": {
      "call": "vLLM dsa.py _select: top_k_per_row_prefill_sampled(logits, starts, lengths, out, None, rows, stride0, 1, k, workspace=scratch)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
      "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
      "evidence": "task.py external_* at the configuration pin",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
      "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
      "key": [
       1536,
@@ -27,45 +29,60 @@
      ],
      "level": "dispatched",
      "library": "hip",
-     "repository": "aiter",
-     "table": "aiter.ops.topk",
      "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py `_select` -> aiter.ops.topk.top_k_per_row_prefill_sampled; aiter 90ee93a6 aiter/ops/topk.py (`_should_use_sampled_prefill`: wide rows, k in range -> the sampled kernels)",
+     "repository": "aiter",
      "site": "vllm/models/kimi_k3/amd/dsa.py KimiK3DSAIndexer._select (decode/verify rows) -> aiter.ops.topk.top_k_per_row_prefill_sampled",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+     "table": "aiter.ops.topk"
     }
    },
-   "launch": null,
+   "launch": {},
+   "launch_from": "production",
    "production": {
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "flydsl_radix_topk_one_block_decode",
     "key": [
      1536,
      142016,
      2048
     ],
+    "launch": {},
     "level": "dispatched",
-    "library": "hip",
+    "library": "flydsl",
+    "pinned_commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
     "repository": "aiter",
-    "table": "aiter.ops.topk",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    "row": {
+     "key": [
+      1536,
+      142016,
+      2048
+     ],
+     "level": "dispatched"
+    },
+    "table": "aiter.ops.topk"
    },
    "production_kernel": {
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6",
-    "library": "hip",
-    "repository": "aiter",
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.topk.top_k_per_row_prefill_sampled -> aiter.jit.module_top_k_per_row_sampled",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
-   },
-   "launch_from": null
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
   },
   "c1-m16384": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "hip",
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6"
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_topk_sampled",
@@ -76,8 +93,10 @@
     "library": "hip",
     "production": {
      "call": "vLLM dsa.py _select: top_k_per_row_prefill_sampled(logits, starts, lengths, out, None, rows, stride0, 1, k, workspace=scratch)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
      "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
      "evidence": "task.py external_* at the configuration pin",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
      "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
      "key": [
       16384,
@@ -86,45 +105,60 @@
      ],
      "level": "dispatched",
      "library": "hip",
-     "repository": "aiter",
-     "table": "aiter.ops.topk",
      "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py `_select` -> aiter.ops.topk.top_k_per_row_prefill_sampled; aiter 90ee93a6 aiter/ops/topk.py (`_should_use_sampled_prefill`: wide rows, k in range -> the sampled kernels)",
+     "repository": "aiter",
      "site": "vllm/models/kimi_k3/amd/dsa.py KimiK3DSAIndexer._select (decode/verify rows) -> aiter.ops.topk.top_k_per_row_prefill_sampled",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+     "table": "aiter.ops.topk"
     }
    },
-   "launch": null,
+   "launch": {},
+   "launch_from": "production",
    "production": {
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "flydsl_radix_topk_one_block_decode",
     "key": [
      16384,
      142016,
      2048
     ],
+    "launch": {},
     "level": "dispatched",
-    "library": "hip",
+    "library": "flydsl",
+    "pinned_commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
     "repository": "aiter",
-    "table": "aiter.ops.topk",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    "row": {
+     "key": [
+      16384,
+      142016,
+      2048
+     ],
+     "level": "dispatched"
+    },
+    "table": "aiter.ops.topk"
    },
    "production_kernel": {
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6",
-    "library": "hip",
-    "repository": "aiter",
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.topk.top_k_per_row_prefill_sampled -> aiter.jit.module_top_k_per_row_sampled",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
-   },
-   "launch_from": null
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
   },
   "c1-m256": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "hip",
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6"
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_topk_sampled",
@@ -135,8 +169,10 @@
     "library": "hip",
     "production": {
      "call": "vLLM dsa.py _select: top_k_per_row_prefill_sampled(logits, starts, lengths, out, None, rows, stride0, 1, k, workspace=scratch)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
      "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
      "evidence": "task.py external_* at the configuration pin",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
      "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
      "key": [
       256,
@@ -145,45 +181,60 @@
      ],
      "level": "dispatched",
      "library": "hip",
-     "repository": "aiter",
-     "table": "aiter.ops.topk",
      "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py `_select` -> aiter.ops.topk.top_k_per_row_prefill_sampled; aiter 90ee93a6 aiter/ops/topk.py (`_should_use_sampled_prefill`: wide rows, k in range -> the sampled kernels)",
+     "repository": "aiter",
      "site": "vllm/models/kimi_k3/amd/dsa.py KimiK3DSAIndexer._select (decode/verify rows) -> aiter.ops.topk.top_k_per_row_prefill_sampled",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+     "table": "aiter.ops.topk"
     }
    },
-   "launch": null,
+   "launch": {},
+   "launch_from": "production",
    "production": {
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "flydsl_radix_topk_one_block_decode",
     "key": [
      256,
      142016,
      2048
     ],
+    "launch": {},
     "level": "dispatched",
-    "library": "hip",
+    "library": "flydsl",
+    "pinned_commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
     "repository": "aiter",
-    "table": "aiter.ops.topk",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    "row": {
+     "key": [
+      256,
+      142016,
+      2048
+     ],
+     "level": "dispatched"
+    },
+    "table": "aiter.ops.topk"
    },
    "production_kernel": {
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6",
-    "library": "hip",
-    "repository": "aiter",
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.topk.top_k_per_row_prefill_sampled -> aiter.jit.module_top_k_per_row_sampled",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
-   },
-   "launch_from": null
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
   },
   "c1-m64": {
    "bar": {
-    "side": "external",
-    "set_by": "production kernel",
-    "library": "hip",
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6"
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "set_by": "production launch",
+    "side": "launch"
    },
    "external": {
     "callable": "external_aiter_topk_sampled",
@@ -194,8 +245,10 @@
     "library": "hip",
     "production": {
      "call": "vLLM dsa.py _select: top_k_per_row_prefill_sampled(logits, starts, lengths, out, None, rows, stride0, 1, k, workspace=scratch)",
+     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
      "engine": "vLLM (Kimi-K3.1-Pro TP8; InferenceX AgentX kimik3.1-fp4-mi355x-vllm-agentic-dspark, image kimi-k31-278c367)",
      "evidence": "task.py external_* at the configuration pin",
+     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
      "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
      "key": [
       64,
@@ -204,38 +257,53 @@
      ],
      "level": "dispatched",
      "library": "hip",
-     "repository": "aiter",
-     "table": "aiter.ops.topk",
      "read_at": "vLLM vllm/models/kimi_k3/amd/dsa.py `_select` -> aiter.ops.topk.top_k_per_row_prefill_sampled; aiter 90ee93a6 aiter/ops/topk.py (`_should_use_sampled_prefill`: wide rows, k in range -> the sampled kernels)",
+     "repository": "aiter",
      "site": "vllm/models/kimi_k3/amd/dsa.py KimiK3DSAIndexer._select (decode/verify rows) -> aiter.ops.topk.top_k_per_row_prefill_sampled",
-     "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-     "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+     "table": "aiter.ops.topk"
     }
    },
-   "launch": null,
+   "launch": {},
+   "launch_from": "production",
    "production": {
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled)",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "config": "vllm-pd-tp8ep8-to-tp8ep1",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "flydsl_radix_topk_one_block_decode",
     "key": [
      64,
      142016,
      2048
     ],
+    "launch": {},
     "level": "dispatched",
-    "library": "hip",
+    "library": "flydsl",
+    "pinned_commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
     "repository": "aiter",
-    "table": "aiter.ops.topk",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288"
+    "row": {
+     "key": [
+      64,
+      142016,
+      2048
+     ],
+     "level": "dispatched"
+    },
+    "table": "aiter.ops.topk"
    },
    "production_kernel": {
-    "kernel": "aiter top_k_per_row_prefill_sampled (HIP sampled) at aiter 90ee93a6",
-    "library": "hip",
-    "repository": "aiter",
-    "commit": "90ee93a6ca42c29209ec5f9dc9ebe89fd58cb288",
+    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "commit": "7a4c26ba12bfa563409880402546258782ff9259",
+    "engine": "vLLM",
+    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
     "entry": "aiter.ops.topk.top_k_per_row_prefill_sampled -> aiter.jit.module_top_k_per_row_sampled",
-    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2"
-   },
-   "launch_from": null
+    "image": "vllm/vllm-openai-rocm:kimi-k31-278c367@sha256:b600bb42f82e3ce0102eb10a8deb80d83b7f4f300da19e65271b828e1925b6d2",
+    "kernel": "flydsl_radix_topk_one_block_decode",
+    "library": "flydsl",
+    "repository": "aiter"
+   }
   }
  },
  "task": "topk.f32.decode.kimi-k3.1-pro"

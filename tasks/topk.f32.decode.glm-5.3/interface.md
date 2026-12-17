@@ -23,9 +23,12 @@ inside the window.
   Drawn shapes clamp `B <= R`, `L <= W`, read `K` as 512 below 1024 else 2048, write `values` only with `E` 2, and
   cap R so a call holds at most 2 GiB of logits (`task.py`).
 - Columns outside every window hold +3e38: a kernel that reads them selects them and fails.
+- Input values: one standard-normal draw per call (`task.py`'s `make_inputs`, RULES D11); the windows and the
+  +3e38 positions are the shape's. Production feeds this kernel the indexer's structured scores
+  (`sum_h w_h relu(q_h . k)`), not standard normal.
 - Correctness, whole outputs, exact: per row the logits at the returned columns, sorted, equal the window's K largest
   (fp32, no tolerance); columns distinct and in the window; exactly K - min(K, n) slots hold -1; each value equals its
   column's logit. Same-seed repeats may order or break ties differently and must each pass.
 - Timed region: the one call above on logits written just before it (as the indexer's logits kernel writes them in
-  serving), no cache flush. GPU work must be FlyDSL kernels; allocation is allowed, compute through torch, HIP,
+  serving), after a 768 MiB read flush. GPU work must be FlyDSL kernels; allocation is allowed, compute through torch, HIP,
   Triton or CK is not. The bar runs the same call on the same inputs.

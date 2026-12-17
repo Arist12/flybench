@@ -19,7 +19,7 @@ recommended_num_splits(M, G, 2051)` and `softmax_scale = 1/16`; a candidate may 
   causal tail, -1 after. `seq_lens`: `[M]` int32; an entry is attended iff `0 <= pos < seq_lens[r]`.
 - `out`: `[M, H, 256]` bf16, `out[r, h] = softmax(scale * q[r, h] . K[i]) . V[i]` over row r's attended positions,
   K and V of KV head h // (H / G); the fp8 codes convert to bf16 exactly.
-- Calls run eagerly after a 512 MiB read flush. Allocation is allowed; GPU work must be FlyDSL kernels; a host read
+- Calls run eagerly after a 768 MiB read flush. Allocation is allowed; GPU work must be FlyDSL kernels; a host read
   of device data inside the call is allowed but counts in its time.
 - Timed shapes are the InferenceX Qwen3.8 HiCache points' prefill chunks (16,384 tokens, fresh and after AgentX-
   length prefixes, several short prompts, and a partial chunk).

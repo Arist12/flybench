@@ -18,7 +18,7 @@ writes `output`:
 - `output`: `[M, H, 512]` bf16, `output[t, h] = softmax(scale * q[t, h] . kv[i]) . kv[i, :512]` over row t's valid
   indices i. Scales are unit (no q or kv scale).
 - The bench passes `softmax_scale = 1/16`. GPU work must be FlyDSL kernels; allocation is allowed. Calls run eagerly
-  after a 512 MiB cache flush.
+  after a 768 MiB cache flush.
 - Timed shapes are production's prefill chunks (`M` rows after `O` tokens of the same request): incremental turns of
   64-2,048 rows on a cached ~107K-token prefix, and 8K-32K-row chunks of long prompts (first chunk at `O` 0).
 - The bar per shape is production's kernel for its deployment (`C` 1: SGLang TileLang `tilelang_sparse_fwd`; 2:

@@ -32,7 +32,7 @@ upstream pull request.
 - **Speedup** per shape: the bar's time over the submission's, both timed in the same evaluation on the same GPU,
   each in its own fresh process.
 - **Task score**: the geometric mean of the speedups over every shape, all weighted equally, as GPU MODE ranks its AMD
-  problems. The suite score is the geometric mean of the task scores.
+  problems. The suite score is the geometric mean of the task scores over the tasks not out of N.
 - **Correctness**: one wrong output on any checked call fails the submission, which then scores 1.0, as if unchanged.
 - **Noise**: each task publishes its bar timed against itself on every shape ([per task](docs/VALIDATION.md)); the
   worst shape's distance from 1 is the task's noise, so a shape-level win or regression inside the rerun spread is not
@@ -45,13 +45,13 @@ last column says where each one comes from.
 
 | rule | flybench | source |
 |---|---|---|
-| Reference | PyTorch on the GPU, on the operands the kernel gets, cast to the output dtype: bf16 with fp32 accumulation where bf16 holds the operands exactly and runs faster, fp32 otherwise (norms, index outputs, fp8 block-scaled GEMM) | GPU MODE's 2025 AMD problems (PyTorch references in bf16 and fp16); the choice of bf16 or fp32 measured per family on MI355X |
-| Tolerance | per element `\|out - ref\| <= t + t \|ref\|`, or the scale-aware `t \|ref\| + t S` where an element sums many terms (S its own scale); t starts at the family's GPU MODE value and steps up 1e-2, 2e-2, 5e-2, 1e-1 until production's kernel and the starting code pass; index outputs exact | values and steps: `mxfp4-mm`, `moe-mxfp4`, `mixed-mla` (2026), `moe`, `mla-decode` (2025); the scale-aware form is flybench's: correct fp8 block-scaled GEMMs miss the plain form even at 1e-1 |
+| Reference | PyTorch on the GPU, on the operands the kernel gets, cast to the output dtype: bf16 with fp32 accumulation where bf16 holds the operands exactly and runs faster, fp32 otherwise (norms, index outputs, fp8 block-scaled GEMM); the oracle compares the output and reference element-wise in fp64 | GPU MODE's 2025 AMD problems (PyTorch references in bf16 and fp16); the choice of bf16 or fp32 measured per family on MI355X |
+| Tolerance | per element `\|out - ref\| <= t + t \|ref\|`, the scale-aware `t \|ref\| + t S` where an element sums many terms (S its own scale), or an indexer's separable `t F_r G_j`; t starts at the family's GPU MODE value and steps up 1e-2, 2e-2, 5e-2, 1e-1 until production's kernel and the starting code pass; index outputs are exact sets with the task's tie handling | values and steps: `mxfp4-mm`, `moe-mxfp4`, `mixed-mla` (2026), `moe`, `mla-decode` (2025); the scale-aware form is flybench's: correct fp8 block-scaled GEMMs miss the plain form even at 1e-1 |
 | Inputs | fresh `torch.randn` inputs on every call, from a seed the candidate cannot predict; every warmup and timed call is checked | GPU MODE's input generators and recheck |
 | Cache | a 768 MiB read flush before every call, so every operand comes from HBM | cold, as GPU MODE times (in serving, weights and KV cache are cold too); 768 MiB measured on MI355X: the smallest flush within 1% of fully cold |
-| Time | the call's span on the GPU in a rocprofv3 trace, from its first kernel's start to its last kernel's end, gaps included; decode calls replay a HIP graph, prefill calls run eagerly | GPU time, as aiter's tests measure; graph and eager as the engines run each phase |
-| Samples | one warmup call, then 3 to 1000 timed calls until the mean is stable to 0.1% (at most 50 s of GPU time or 120 s in all); clocks are not locked | GPU MODE 2026 `eval.py` |
-| Isolation | the candidate runs in its own processes; inside a call only FlyDSL kernels it compiled may run | GPU MODE's separate processes; FlyDSL-only is flybench's, since a task measures FlyDSL |
+| Time | the call's span on the GPU in a rocprofv3 trace, from its first GPU op's start to its last GPU op's end (kernels, the runtime's copies and fills), gaps included; decode calls replay a HIP graph, prefill calls run eagerly; the score reads this span | GPU time, as aiter's tests measure; graph and eager as the engines run each phase |
+| Samples | one warmup call, then 3 to 1000 timed calls until the standard error of their CUDA-event times is under 0.1% of their mean (at most 50 s of that GPU time or 120 s wall; the wall cap can end a loop earlier); clocks are not locked | GPU MODE 2026 `eval.py` |
+| Isolation | the candidate runs in its own processes; inside a call only FlyDSL kernels it compiled (and the HIP runtime's copy and fill kernels) may run | GPU MODE's separate processes; FlyDSL-only is flybench's, since a task measures FlyDSL |
 
 Every rule and constant with its source: [docs/RULES.md](docs/RULES.md).
 

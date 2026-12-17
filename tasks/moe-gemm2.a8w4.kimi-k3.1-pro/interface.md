@@ -25,6 +25,6 @@ persist=False, out_dtype="bf16")` accumulates into `out`.
 - `out[t, :] += sum_s w[t, s] * dequant(a2[t, s]) @ dequant(W2[e])^T` over the routes of token `t`, into a
   bf16 `[M, K]` output the adapter zeroes first; the order of the additions is free.
 - With E odd the last expert is a shared expert every token routes to in its last slot, with weight 1.
-- Error bound per element: `|out - ref| <= t (|ref| + S)`, `ref` the fp32 result on the exact codes and scales, `S = sqrt(sum_s w_s^2 sum_k (a_sk W_k)^2)` over the element's routes, `t = 5e-2` (`task.json`). No other constant.
+- Error bound per element: `|out - ref| <= t (|ref| + S)`, `ref` the fp32 result on the exact codes and scales, `S = sqrt(sum_s w_s^2 sum_k (a_sk W_k)^2)` over the element's routes, `t = 1e-1` (`task.json`; the D11 ladder moved from the family's 5e-2). No other constant.
 - GPU work must be FlyDSL kernels; allocation and fills are allowed, compute through torch, HIP, Triton or CK
   kernels is not.

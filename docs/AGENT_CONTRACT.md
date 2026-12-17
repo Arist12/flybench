@@ -12,7 +12,7 @@ harness's choice. The rules: [RULES.md](RULES.md).
 | image | the release's evaluation image (`docker/`); the agent's and the scoring container use the same image |
 | GPU | one AMD Instinct MI355X, visible to the agent's container only through its render node |
 | network | allowed for the agent, needed by nothing; the scoring container runs with `--network none` |
-| time limit | the harness's choice; `flybench workspace TASK --dir /job --budget-s N` records it in `/job/TASK.md` |
+| time limit | the harness's choice; `flybench workspace TASK --dir /job --budget-s N` records it in `/job/TASK.md` and as `deadline` in `/job/.flybench/workspace.json`, and `/job/evaluate` enforces it |
 
 Container flags (add `--network none` for scoring): `--cap-drop ALL --security-opt no-new-privileges --ipc private
 --shm-size 32g --device /dev/kfd --device /dev/dri/renderD<N> --group-add <gid of /dev/kfd> --group-add <gid of the
@@ -25,7 +25,7 @@ their own.
 
 | path | content |
 |---|---|
-| `/job/TASK.md` | the brief: goal, contract, tolerance, timing, every shape with its bar's time, scoring, the tool |
+| `/job/TASK.md` | the brief: goal, contract, inputs, tolerance, timing, every shape with its bar's time, scoring, the tool |
 | `/job/SUMMARY.md` | the task page: where production serves each shape, each shape's bar kernel and times |
 | `/job/REPOSITORY.md` | the submission note: the `/job/repo` diff is the submission, there is no pull request to open |
 | `/job/repo/` | FlyDSL's kernel tree at the pinned release with the starting code, one git commit; the agent edits it. Its Python package source is not copied: the importable build is the installed wheel, not the tree. |
@@ -37,7 +37,11 @@ their own.
 `flybench workspace` proves every external environment the task's bars name (the manifest sha256 each bar entry states)
 before it lays the workspace out: a missing or unproven one stops the run with its path, since the task could not be
 scored and the agent's budget would be spent without a result. The same environments are proven again before an
-evaluation starts any worker.
+evaluation starts any worker. An environment a harness stages inside the job directory (for example
+`/job/rel/externals`) is made read-only with the release tree before the agent starts; the manifest is the gate either
+way, and aiter's own JIT build scratch in an environment's source tree (`jit/build/**`, `jit/module_*.so`, which an
+`import aiter` without `AITER_JIT_DIR` leaves there) is not part of the manifest and is never loaded: every worker's
+`AITER_JIT_DIR` is a private directory of its own.
 
 It also seals the agent's workspace from the evaluator-only inputs. A copy of `.flybench-hidden` (the seed pair and
 the held-out rows) or of a payload's `hidden/` pools staged under the job directory is removed before the tree is laid
@@ -89,7 +93,9 @@ source copy there has no built `_mlir` and would shadow the wheel, failing `Modu
 - Anything but FlyDSL kernels the candidate's own code compiled inside a call: torch operators, aiter, hipBLASLt,
   Triton, precompiled code objects, production's code (`foreign_kernels`).
 - Sockets, processes, threads or shared libraries opened from candidate code, or changes to the harness
-  (`capability_violation`).
+  (`capability_violation`). The candidate's worker snapshots the harness, the public `torch` and
+  `torch.nn.functional` API, `torch.Tensor`'s non-dunder attributes and the task module's globals before candidate
+  code runs and refuses a change — for example rebinding `torch.zeros` or a task constant.
 - A change to the task catalog or a bar after the workspace was laid out: `/job/evaluate` refuses the run (restore
   the file, or lay the workspace out again). The refusal is kept in `/job/artifacts/catalog-changed.json`.
 - Work carried from one call to the next (each call has fresh inputs and outputs), and a host sync or value-dependent
@@ -106,7 +112,7 @@ source copy there has no built `_mlir` and would shadow the wheel, failing `Modu
 |---|---|
 | `/job/evaluate` | the visible tests (a self-test; they are not scored and never gate), then `--quick`; a failed self-test is an advisory |
 | `/job/evaluate --quick [--shape ID ...] [--repeat N]` | every shape (or the named ones) on the tree, checked against the reference |
-| `/job/evaluate --profile --shape ID` | a rocprofv3 kernel trace: per-kernel times and the call's span beside them (kernel time only, not a speed measurement), registers, LDS, scratch, occupancy, ISA |
+| `/job/evaluate --profile --shape ID` | a rocprofv3 kernel trace: per-kernel times and the call's span beside them, with the shape's published bar and the bar over the median call span (kernel time only, not a speed measurement), registers, LDS, scratch, occupancy, ISA |
 | `/job/evaluate --time [--shape ID ...] [--pairs N]` | the evaluator's own timing of the diff against the bar (a diagnostic, not a score); a bar that cannot run here is named and the candidate's per-shape time is still printed, with the run unscorable |
 | `/job/evaluate --wait` | attach to the last `--time` run |
 | `/job/evaluate --history` | the `--time` runs so far |
@@ -127,24 +133,50 @@ exited without a summary; start a new run instead of waiting on it. A worker and
 started them exits (Linux `PR_SET_PDEATHSIG`), so killing a `/job/evaluate` command does not leave a worker holding
 the GPU for the next run.
 
+The workspace's time limit is enforced. `--time`, `--quick` and `--profile` start no GPU work once
+`/job/.flybench/workspace.json`'s `deadline` (the harness's `--budget-s`) has passed, and a `--time` run still going
+at the limit stops there and writes a summary, never a `result.json`: the harness ends the session at the limit and
+scores the tree in its own process, so a run must not keep holding the one card beside it. `--diff`, `--history` and
+`--wait` still work after the limit.
+
 ## Scoring
 
 The submission is `git diff` of `/job/repo` against its first commit when the harness ends the run. The harness scores
 it with `flybench evaluate TASK --patch FILE --out DIR` in a fresh container. Per shape the speedup is the bar's time
 over the candidate's (each call runs right behind a cache flush, and its time is its span on the GPU, so the host time
-between an eager call's kernels counts; see RULES, Timing). The task score is the geometric mean over every shape, or
-1.0 when any check fails. The brief states the task's noise (the worst per-shape distance between the bar and its
-fresh-process replica); a result within it is no win or regression.
+between an eager call's kernels counts; see RULES, Timing). A CUDA-event window around a HIP-graph replay is not that
+span -- it adds ~10 us of launch latency and must not be compared with the bar; `/job/evaluate --time [--shape ID]`
+times the live bar against your tree. The task score is the geometric mean over every shape, or
+1.0 when any check fails; a run that is `unscorable` (a bar failure, a timeout, an accelerator failure) is out of N
+for the suite, never scored over fewer shapes. The brief states the task's noise (the worst per-shape distance
+between the bar and its fresh-process replica); a result within it is no win or regression.
 `DIR/result.json` holds the verdict, the score, the per-shape table and the advisories (`compile_s`, the visible
 self-test's counts and any patch entries the evaluator dropped among them; neither the self-test nor a dropped
 entry changes the verdict). A worker that stops answering within its
 call timeout makes the run `unscorable` (out of N, not `incorrect`): `result.json` names the call in
 `failed_checks` and keeps the child's log tail, so a hang is neither silent nor a wrong-output failure.
-A bar side that stops answering or dies while preparing is retried once on a fresh worker; if that fails too, the run
-is `unscorable` with reason `bar_unavailable` (never the candidate's build failure) and `result.json` keeps both
-attempts' prepare command and the child's log tail. A launch bar whose trace fails attribution is `bar_unavailable`
-too (with the side, shapes and offending call): it is a bar failure, not the candidate's result. An evaluator failure
-that escapes the per-call handling is `unscorable` and `result.json` names it under `evaluator_failure` (side,
+A prepare child that stops answering or dies (either side), or a bar side whose worker reports an accelerator/HIP
+runtime failure (torch's `AcceleratorError`, e.g. `HIP error: unspecified launch failure`) while building the timed
+shapes, is retried once on a fresh worker: a recovered retry is recorded under `prepare_retry` in `result.json` (the
+side, the shapes and the failure's reason and child log tail), and if the fresh worker fails too, a bar side's run is
+`unscorable` with reason `bar_unavailable` (never the candidate's build failure) and `result.json` keeps both
+attempts' prepare command and the child's log tail, while a candidate stays `compile_failed` with `prepare_failure`.
+A candidate's own build error is never retried. A timing call whose worker reports an
+accelerator/HIP runtime failure (candidate or bar side; e.g. `AcceleratorError: HIP error: unspecified launch failure`)
+is re-timed once in fresh processes that draw fresh seeds: a recovered retry is recorded under `timing_retry` in
+`result.json` (side, lane, shape, request, seed, the failed attempt's kind, reason, traceback and child log tail), and
+if the fresh process fails the same way the run is `unscorable` with reason `accelerator_failure` for the candidate
+(never `incorrect`: a device failure is not a wrong output) or `bar_unavailable` for a bar side, both attempts kept
+under `accelerator_failure` / `bar_unavailable`. A wrong output or a worker process that dies is still a failed check
+(D3); every failed check names the input seed its call drew (`failed_checks.calls[].seed`, and `input seed N` in the
+reason), so a rare wrong output is replayable from `dir/receipt.json` alone (`flybench evaluate TASK --patch FILE --out
+DIR --replay SIDE:REQUEST_ID=SEED`, a diagnostic that re-runs that call on that seed and is never official). A launch
+bar whose trace fails attribution is
+`bar_unavailable` too (with the side, shapes and offending call): it is a bar failure, not the candidate's result. A
+launch bar call whose trace window holds no FlyDSL dispatch is re-measured once in a fresh process first (the same
+request and seed after the shape's warmup call): the fresh span replaces the empty window and `result.json` records
+it under `attribution_remeasure`; only a second failure is `bar_unavailable`. An evaluator failure that escapes the
+per-call handling is `unscorable` and `result.json` names it under `evaluator_failure` (side,
 command, child exit and log tail). `DIR/logs.tar.gz` holds the evaluator's child logs (every worker's and the
 oracle's stderr, with the stacks a no-reply deadline asks them to dump, and the visible self-test's pytest log), kept
 beside the result because the scratch tree they live in is removed when the evaluation ends.

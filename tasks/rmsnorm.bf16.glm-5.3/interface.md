@@ -24,15 +24,9 @@ weight_dtype_str=None, ...)` returns a launcher, typically a `@flyc.jit` functio
   wave64 per row, a multi-wave block, strided or contiguous per-lane chunks); Kahan summation is not
   required. Rounding `x * rrms` to bf16 before the weight multiply (framework-native double rounding: vLLM
   `RMSNorm.forward_native`, HF Llama) is out of contract and fails.
-- Error bound per element against the fp64 reference, every output finite:
-  `|out - ref| <= 0.5 ulp_out(|ref| + t |ref|) + t |ref|`, `ulp_out` the output dtype's; t by output dtype
-  in the table below (`task.json` tolerance).
-  Inputs are drawn `normal` and `heavy_tail` (1-4 channels of 320-400 in one row of every call and in
-  about 1/8 of the others).
-
-| output dtype | bf16 | fp16 | fp32 |
-|---|---|---|---|
-| t | 6.04e-7 | 6.4e-7 | 7.38e-7 |
+- Bound per element against the fp32 reference, every output finite: `|out - ref| <= atol + rtol |ref|` with
+  atol = rtol = 1e-2 (`task.json` tolerance, the family value; D11). Inputs are one standard-normal draw per call
+  (GPU MODE style, D11).
 
 - `N` is fixed when the launcher is built; `M` varies per call. Every M >= 1 and
   every N >= 1 must be handled, including N that is not a multiple of any

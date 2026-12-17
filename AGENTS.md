@@ -37,6 +37,15 @@ For agents (and people) who maintain this benchmark. The rules every task, bar a
   each task's row in `docs/validation.json`, then `flybench report --write` regenerates `docs/CATALOG.md`,
   `docs/VALIDATION.md`, `docs/OPPORTUNITIES.md`, the figures and the blocks of README.md and BENCHMARK_CARD.md between
   `<!-- generated:NAME -->` and `<!-- /generated:NAME -->` (edit the text around them, never inside).
+- **Check the published bars before a freeze:** `flybench check --live-bars READINGS.json` compares every published
+  bar with the evaluation pool's live readings (a `flybench.live-bars/1` document, one reading per shape and node;
+  readings older than 6 h are left out): a bar more than 10%, its task's noise, or the pool's re-scored spread
+  (where larger) from the shape's live median is reported for re-measurement as a whole pair on another card before
+  the freeze. A release diagnostic, not a gate (F304).
+- **Replay a failed official check:** a receipt's `checks.failed_checks.calls[]` (or `checks.baseline_failure`) names
+  the call's `side`, `request` and input `seed`; `flybench evaluate TASK --patch FILE --out DIR --replay
+  SIDE:REQUEST_ID=SEED` re-runs that call alone on that seed and checks it whole against the oracle (a diagnostic,
+  never a score: the receipt is unofficial and carries `checks.replay`).
 - **Check before any commit:** `pytest` and `flybench check` (must print `release ok`).
 
 ## Images

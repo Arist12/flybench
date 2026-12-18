@@ -56,6 +56,7 @@ the same task layer also ran after the same call, the same work (staging, dumps)
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import hashlib
 import hmac
@@ -68,7 +69,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
-from . import attribution, paths, sandbox, stats
+from . import attribution, concurrency, paths, residency, sandbox, stats
 from .bars import Bars, external_sides, is_external, is_replica, role, same_code
 from .catalog import Task
 from .score import UNISOLATED, Receipt
@@ -80,6 +81,11 @@ WHOLE_ELEMENTS = 1 << 62
 #: and `_baselines_first`'s per-block lanes (100..), so its trace directory and env are its own and, being above 0,
 #: it shares the side's correctness worker's compile cache (`runner.shared_cache`).
 REMEASURE_LANE = 1000
+#: The lane index the concurrency gate's fresh worker starts under (`_concurrency_pass`): past every other lane, so
+#: its trace directory and env are its own. Being above 0, a candidate concurrency worker starts from a private copy
+#: of the sealed snapshot of its correctness worker's compile cache (`runner.seeded_cache`) and a bar side's shares
+#: its correctness worker's cache (`runner.shared_cache`): the gate compiles nothing it has already compiled.
+CONCURRENCY_LANE = 2000
 #: Failed checks a receipt lists by side, shape and call (`checks.failed_checks`; the count is always whole).
 FAILED_LISTED = 400
 _ASIDE = re.compile(r"^the (\S+) baseline fails ")
@@ -460,6 +466,8 @@ class Worker(Protocol):
 
     def call(self, request: Request) -> None: ...
 
+    def concurrency(self, command: dict, timeout_s: float) -> dict: ...
+
     def stop(self) -> None: ...
 
     def trace(self) -> attribution.Trace: ...
@@ -481,6 +489,10 @@ class Gates:
     stage: Callable[[Task, bytes], tuple[bool, str, list[dict]]] | None = None
     visible_tests: Callable[[Task], dict | None] | None = None
     baselines: Callable[[], dict[str, str]] | None = None
+    #: The concurrency gate's source scan (the candidate's editable files, `flybench/concurrency.py::scan_sources`).
+    source_scan: Callable[[Task], dict] | None = None
+    #: The post-kill device health probe (`flybench/concurrency.py::device_health`), run after a concurrency hang.
+    device_health: Callable[[], dict] | None = None
 
     def need(self, name: str):
         stage = getattr(self, name)
@@ -557,8 +569,17 @@ class Evaluation:
         max_workers: int | None = None,
         worker_limit: Mapping[str, Any] | None = None,
         replay: Sequence[tuple[str, str, int]] = (),
+        measure_residency: bool = False,
+        residency_only: bool = False,
     ):
         self.task = task
+        #: A dedicated residency measurement (`flybench residency TASK`): only the candidate (the starting code) runs
+        #: the correctness pass and the gate — no bar side, no timing — so the level measurement is cheap.
+        self.residency_only = residency_only
+        #: Validation / residency runs (`flybench validate --scenario aa`, `flybench residency`): the concurrency gate
+        #: measures each gate shape's residency level on the starter (strict first, relaxed when strict hangs) and
+        #: records it in `checks.concurrency.residency` for `flybench freeze --write` (owner decision 95).
+        self.measure_residency = measure_residency
         #: At most this many workers hold the GPU at once in the correctness pass (lane 0), the oracle aside: its
         #: sides run in groups of this size, the bars' first and the candidate's last (`_correctness_pass`); None
         #: runs every side at once. `worker_limit` says how it was set (`gpustate.worker_limit`), for the receipt.
@@ -626,6 +647,18 @@ class Evaluation:
         #: Every check of every call the evaluation ran (trials, warmup and timed calls): `checks.worst`, the margin,
         #: is read over all of them.
         self.all_checks: list[Check] = []
+        #: Per side and timed shape, the largest CTA grid its correctness trace reported for a call of that shape
+        #: (`rocprof` `grid_size`): the concurrency gate's critical-shape choice and `grid == 1` stress exemption.
+        self.grids: dict[str, dict[str, int]] = {}
+        #: Per side, the compiled code objects its correctness worker's FlyDSL compile hook saved (`code_objects` in
+        #: its prepare reply): the concurrency gate's ISA scan.
+        self.code_objects: dict[str, dict] = {}
+        #: Per side and shape, the candidate kernel's resident CTAs per CU from the prepare reply (`occupancy`):
+        #: the concurrency gate sizes its residency background from it.
+        self.occupancy: dict[str, dict[str, int | None]] = {}
+        #: Per side and shape, the kernels' resources (block threads, VGPRs, LDS bytes) from the code objects'
+        #: AMDGPU metadata: how many candidate CTAs fit beside one background CTA.
+        self.resources: dict[str, dict[str, list[dict]]] = {}
         #: Per bar side, the code objects FlyDSL's compile path made in its correctness worker (and, under
         #: `timing.compile_cache`, in any of its timing workers, which share that worker's cache). The candidate's
         #: workers share no cache: each is held to its own record.
@@ -752,14 +785,18 @@ class Evaluation:
     def receipt(self, verdict: str, reason: str, **fields) -> Receipt:
         checks = fields.get("checks")
         if isinstance(checks, dict) and "start" in self.marks:
-            # the evaluation's cost: the builds, the correctness pass, the timing pairs (per group of sides that ran
-            # alone: `checks.cost`), the whole
+            # the evaluation's cost: the builds, the correctness pass, the concurrency gate (its own wall time is
+            # `checks.concurrency.wall_s`), the timing pairs (per group of sides that ran alone: `checks.cost`), the
+            # whole
             now, marks = self.clock(), self.marks
             correctness = marks.get("correctness")
+            gate = checks.get("concurrency", {}).get("wall_s") if isinstance(checks, dict) else None
+            gate_s = float(gate) if isinstance(gate, (int, float)) else 0.0
             checks["wall_s"] = {
                 "compile": round(sum(sum(found.values()) for found in self.compile_s.values()), 1),
                 **({"correctness": round(correctness - marks["start"], 1)} if correctness else {}),
-                **({"timing": round(marks["timing"] - correctness, 1)} if correctness and "timing" in marks else {}),
+                **({"timing": round(marks["timing"] - correctness - gate_s, 1)}
+                   if correctness and "timing" in marks else {}),
                 **({"timing_by_side": {side: round(value, 1) for side, value in self.group_s.items()}}
                    if self.group_s else {}),
                 "total": round(now - marks["start"], 1)}
@@ -910,6 +947,7 @@ class Evaluation:
         trials = [request for shape in shapes for request in self.requests("trial", shape, 3)]
         self._attribute(self._correctness_pass(shapes, trials, checks), checks)
         self.marks["correctness"] = self.clock()
+        self._concurrency_pass(checks)
         self._compile_advisory(checks)
         if int(self.task.settings["timing"]["pairs"]) == 0:
             return self._correct_only(timed, checks)
@@ -1028,6 +1066,22 @@ class Evaluation:
                                    if shape not in self.sizes})
             if index == 0 and isinstance(built, dict) and built.get("compile_s"):
                 self.compile_s[side] = {shape: float(value) for shape, value in built["compile_s"].items()}
+            if index == 0 and isinstance(built, dict) and isinstance(built.get("code_objects"), dict):
+                self.code_objects[side] = dict(built["code_objects"])
+            # Merge, never overwrite: the concurrency lane prepares only the gate shapes, so its reply must not
+            # drop the timed shapes' occupancy/resources from the correctness lane (and vice versa).
+            if (index == 0 or index == CONCURRENCY_LANE) and isinstance(built, dict) and isinstance(built.get("occupancy"), dict):
+                merged = dict(self.occupancy.get(side) or {})
+                for shape, count in built["occupancy"].items():
+                    if count is not None or shape not in merged:
+                        merged[shape] = int(count) if count else None
+                self.occupancy[side] = merged
+            if (index == 0 or index == CONCURRENCY_LANE) and isinstance(built, dict) and isinstance(built.get("resources"), dict):
+                merged = dict(self.resources.get(side) or {})
+                for shape, value in built["resources"].items():
+                    if isinstance(value, list) and (value or shape not in merged):
+                        merged[shape] = list(value)
+                self.resources[side] = merged
             if self.clock() - started > budget:
                 raise _Verdict(self._failed(side, "compile_timeout", f"{self.who(side)} compiled for more than "
                                                                      f"{budget}s", checks))
@@ -1227,6 +1281,8 @@ class Evaluation:
         starts. Every request still meets the bars before the candidate, and the checks gather across the groups."""
         chosen = [side for side in self.sides if any(self.serves(side, shape) for shape in shapes)
                   and not is_replica(side)]
+        if self.residency_only:
+            chosen = [side for side in chosen if candidate_code(side)]
         size = self.max_workers if self.max_workers and self.max_workers > 0 else max(1, len(chosen))
         if len(chosen) <= size:
             groups: list[Sequence[str] | None] = [None]
@@ -1282,6 +1338,583 @@ class Evaluation:
             raise _Verdict(self.receipt(
                 "incorrect", "output does not change with the inputs: two seeds returned the same output on every "
                              "checked shape (D17)", checks=checks))
+
+    def _record_grids(self, lane: Lane, trace: attribution.Trace) -> None:
+        """Per side and timed shape, the largest CTA grid the lane's trace reports for a call (`rocprof` `grid_size`):
+        the concurrency gate's critical-shape choice and its `grid == 1` stress exemption. A trace without grid sizes
+        (a profiler that does not report them, a test's fixture) leaves the map empty and the gate falls back to the
+        shape's numeric volume."""
+        try:
+            found, _code = attribution.windows(trace, MARKER)
+        except attribution.TraceError:
+            return
+        calls = [window for position, window in enumerate(found)
+                 if position >= attribution.FENCES and position not in set(lane.harness)]
+        lookup = attribution.Windows(calls)
+        position = {id(window): number for number, window in enumerate(calls)}
+        for item in trace.dispatches:
+            if item.kind != "kernel" or item.grid is None:
+                continue
+            for window in lookup.held(item):
+                number = position.get(id(window))
+                if number is None or number >= len(lane.calls):
+                    continue
+                shape = lane.calls[number][1]
+                found_grids = self.grids.setdefault(lane.side, {})
+                found_grids[shape] = max(found_grids.get(shape, 0), int(item.grid))
+
+    def _concurrency_pass(self, checks: dict) -> None:
+        """The concurrency gate (owner decisions 81, 82 and 95, RULES "Concurrency"), after the correctness pass and
+        before timing.
+
+        Runs at the task's gate shapes (`concurrency.gate_selection`: per phase and per distinct production
+        dispatch/launch row, the smallest and the largest timed shape, at most `max_shapes`). Every gate shape runs
+        at the **residency level stored with the task** (`flybench/residency.py`, measured on the starter at freeze):
+        `strict` (free slots on every XCD, fewer than the shape's grid) or `relaxed` (the one-wave room the starter
+        needs), in the 3-stream, graph and stress tests alike. A candidate can shift the gate selection onto a timed
+        shape the starter's freeze did not pick: that shape follows the starter's grid — a measured shape of the same
+        CTA grid first (`source="same_grid"`, relaxed when any is relaxed), else relaxed for a one-wave grid
+        (`G <= CUs`, `source="unmeasured_one_wave"`) and strict for a multi-wave one (`source="unmeasured"`);
+        unknown resources always run relaxed (`unknown_resources`) and never leave zero free CUs. In a validation run (`calibrate` / `replicas`) or a dedicated `flybench residency` run
+        the starter's level is *measured* here instead (strict first, relaxed when the starter hangs at strict) and
+        recorded under `checks.concurrency.residency`.
+
+        The candidate is always gated; in validation every bar side that serves a gate shape is gated too, so a bar
+        that does not finish is `bar_unavailable`. Every sub-test runs in a fresh worker process (compile cache
+        seeded from the correctness worker) and `hang_s` bounds the concurrent wait alone; the device's health is
+        probed after a kill and at the end of the gate, and recorded. Results go to `checks.concurrency` (per side:
+        scan, each gate shape and its sub-tests, the residency level and the background's blocks/free slots,
+        occupancy, resources, timings, worst)."""
+        settings = dict(self.task.settings.get("concurrency") or {})
+        started = self.clock()
+        hang_s = float(settings.get("hang_s", concurrency.DEFAULTS["hang_s"]))
+        grids = self.grids.get("candidate") or {}
+        selection = concurrency.gate_selection(
+            self.task, grids, max_shapes=int(settings.get("max_shapes", concurrency.DEFAULTS["max_shapes"])))
+        picks = selection["shapes"]
+        stored = residency.levels(self.task.residency)
+        record: dict[str, Any] = {
+            "hang_s": hang_s,
+            "shapes": [item["shape"] for item in picks],
+            "selection": picks,
+            "shapes_dropped": selection["dropped"],
+            "rows": selection["rows"], "timed_shapes": selection["timed"],
+            "max_shapes": selection["max_shapes"],
+            "candidate": self.task.task_id, "sides": {},
+            "xcds": concurrency.DEFAULT_XCDS,
+            "all_grids": {shape: int(grid) for shape, grid in grids.items() if grid is not None},
+            "residency_source": ("measured_on_starter" if self.measure_residency
+                                 else ("task" if stored else "missing")),
+            "residency_levels": dict(stored),
+            "protocol": {key: settings.get(key, value) for key, value in concurrency.DEFAULTS.items()},
+        }
+        checks["concurrency"] = record
+        if not picks:
+            record["skipped"] = "the task has no timed shape"
+            record["wall_s"] = round(self.clock() - started, 3)
+            return
+        source = self._source_scan()
+        record["source_scan"] = source
+        sides = ["candidate"]
+        if not self.residency_only and (self.calibrate or self.replicas):
+            sides += [side for side in self.sides
+                      if not candidate_code(side) and not is_replica(side)
+                      and any(self.serves(side, item["shape"]) for item in picks)]
+        try:
+            for side in sides:
+                served = [item["shape"] for item in picks if self.serves(side, item["shape"])]
+                if not served:
+                    continue
+                side_record: dict[str, Any] = {"side": side, "shapes": served, "tests": {}}
+                record["sides"][side] = side_record
+                if self.measure_residency and candidate_code(side):
+                    self._concurrency_measure(side_record, side, served, settings, checks, hang_s)
+                    record["residency_levels"] = {
+                        shape: entry.get("level") for shape, entry in (record.get("residency") or {}).items()
+                        if entry.get("level")}
+                else:
+                    self._concurrency_side(side_record, side, served, source, settings, checks, hang_s)
+            health = record.get("device_health")
+            if not health:
+                health = self._device_health()
+                health.setdefault("stage", "gate_end")
+                record["device_health"] = health
+                checks.setdefault("concurrency", {})["device_health"] = health
+            if health.get("checked") and health.get("ok") is False:
+                raise _Verdict(self.receipt(
+                    "unscorable", f"device_health: the card did not answer at the end of the gate: "
+                                  f"{health.get('reason') or 'health probe failed'}", checks=checks))
+        finally:
+            record["wall_s"] = round(self.clock() - started, 3)
+
+    def _source_scan(self) -> dict:
+        """The concurrency gate's source scan (the candidate's editable files), or a record saying it was not wired."""
+        scan = self.gates.source_scan
+        if scan is None:
+            return {"ran": False, "flagged": False, "findings": [], "reason": "the source scan is not wired"}
+        try:
+            found = scan(self.task)
+        except Exception as exc:  # noqa: BLE001 - a broken scan is recorded, never a candidate failure
+            return {"ran": False, "flagged": False, "findings": [], "error": f"{type(exc).__name__}: {exc}"}
+        return dict(found) if isinstance(found, dict) else {"ran": False, "flagged": False, "findings": []}
+
+    def _concurrency_side(self, record: dict, side: str, shapes: list[str], source: dict,
+                          settings: dict, checks: dict, hang_s: float) -> dict:
+        """One side's concurrency gate, filled into `record`: source + ISA scan (flags), then for every gate shape the
+        3-stream test, the 2-graph test (graph-mode shapes) and — for a flagged kernel whose grid is not 1 — the
+        partial-residency stress, each at the shape's stored residency level (`checks.concurrency.residency_levels`;
+        unknown resources run relaxed and say so). One worker process (`CONCURRENCY_LANE`) runs the side's sub-tests
+        in order, its compile cache seeded from the correctness worker; a sub-test that times out is killed and the
+        next one starts in a fresh process. A candidate failure is `incorrect` (`concurrency_mismatch`,
+        `concurrency_graph_mismatch` or `concurrency_deadlock`); a bar side's is `bar_unavailable`."""
+        isa = concurrency.scan_code_dir((self.code_objects.get(side) or {}).get("dir"))
+        record["scan"] = {
+            "source": (source if candidate_code(side) else
+                       {"ran": False, "flagged": False, "findings": [], "reason": "a bar side's source is not scanned"}),
+            "isa": isa,
+        }
+        # Fail closed on an incomplete ISA scan: code objects the worker reported but the scan could not read (no
+        # objdump, a missing directory, an unparsed object) treat the side as flagged so the stress still runs, and
+        # the record says why. A side with no code objects at all (a non-FlyDSL candidate) has nothing to scan.
+        reported = int((self.code_objects.get(side) or {}).get("count") or 0)
+        incomplete = bool(isa.get("unparsed")) or (reported > 0 and not isa.get("ran")) \
+            or bool(isa.get("ran") and not isa.get("complete", True))
+        flagged = bool((record["scan"]["source"] or {}).get("flagged") or isa.get("flagged") or incomplete)
+        record["flagged"] = flagged
+        if incomplete:
+            record["scan_incomplete"] = isa.get("reason") or f"unparsed code objects: {isa.get('unparsed')}"
+        grids = self.grids.get(side) or {}
+        occupancy = self.occupancy.get(side) or {}
+        resources = self.resources.get(side) or {}
+        record["grids"] = {shape: grids.get(shape) for shape in shapes}
+        record["occupancy"] = {shape: occupancy.get(shape) for shape in shapes}
+        record["resources"] = {shape: resources.get(shape) for shape in shapes}
+        lanes = self._lanes(CONCURRENCY_LANE, shapes, checks, sides=[side])
+        lane = lanes.get(side)
+        if lane is None:
+            record["skipped"] = "the side serves no gate shape"
+            return record
+        # The concurrency lane's own build reply carries the occupancy and resources of the code objects it actually
+        # launches (A5): prefer it over the correctness lane's snapshot when it is complete.
+        if isinstance(self.occupancy.get(side), dict):
+            occupancy = self.occupancy[side]
+        if isinstance(self.resources.get(side), dict):
+            resources = self.resources[side]
+        record["occupancy"] = {shape: occupancy.get(shape) for shape in shapes}
+        record["resources"] = {shape: resources.get(shape) for shape in shapes}
+        # The levels a side runs at: freshly measured on the starter in a validation/residency run, the task's
+        # stored levels in an evaluation. The receipt says which (`residency.source`), and an unmeasured shape (a
+        # candidate-shifted gate selection) is resolved from the starter's stored grid (`residency.for_shape`).
+        levels = residency.levels(self.task.residency)
+        measured_levels = ({name: value for name, value in
+                            ((checks.get("concurrency") or {}).get("residency_levels") or {}).items() if value}
+                           if self.measure_residency else {})
+        levels.update(measured_levels)
+        try:
+            for shape in shapes:
+                grid = grids.get(shape)
+                if shape in measured_levels:
+                    level, level_source = measured_levels[shape], "measured_on_starter"
+                elif shape in levels:
+                    level, level_source = levels[shape], "task"
+                else:
+                    level, level_source = residency.for_shape(self.task.residency, shape)
+                levels[shape] = level
+                entry: dict[str, Any] = {
+                    "shape": shape, "phase": self.task.phase(shape), "grid": grid,
+                    "occupancy": occupancy.get(shape),
+                    "resources": resources.get(shape) or [],
+                    "residency": {"level": level, "source": level_source},
+                    "stress_planned": bool(flagged and grid != 1),
+                    "tests": {},
+                }
+                record["tests"][shape] = entry
+                if flagged and grid == 1:
+                    entry["stress_exempt"] = "grid == 1"
+                tests = [("streams", shape)]
+                if self.task.is_graph(shape):
+                    tests.append(("graphs", shape))
+                else:
+                    entry["graphs"] = {"applicable": False, "reason": "not_applicable: eager (prefill) shape"}
+                if flagged and grid != 1:
+                    tests.append(("stress", shape))
+                else:
+                    entry["stress"] = {"ran": False, "reason": ("grid == 1 (exempt)" if flagged else "not flagged")}
+                for test, target in tests:
+                    self._concurrency_test(lane, side, test, target, settings, record, checks, hang_s,
+                                           grid=grid, occupancy=occupancy.get(shape),
+                                           resources=resources.get(shape), level=level)
+                    if shape in self.starter_failed:
+                        break
+        finally:
+            with contextlib.suppress(Exception):
+                self._end(lane)
+        return record
+
+    def _concurrency_measure(self, record: dict, side: str, shapes: list[str], settings: dict, checks: dict,
+                             hang_s: float) -> dict:
+        """Measure each gate shape's residency level on the starter (owner decision 95).
+
+        For each gate shape the shape's sub-tests run at `strict`; when the starter finishes them, the shape's level
+        is `strict`; otherwise they run at `relaxed` (the one-wave room the starter needs) and the level is
+        `relaxed`. A starter that fails at relaxed too is recorded in `checks.starter_failed`. Every attempt is
+        recorded under `checks.concurrency.residency[shape]` (the level, the strict and relaxed backgrounds and the
+        test that failed strict); `flybench freeze --write` stores it in the task's `residency.json`."""
+        isa = concurrency.scan_code_dir((self.code_objects.get(side) or {}).get("dir"))
+        source = self._source_scan() if candidate_code(side) else {
+            "ran": False, "flagged": False, "findings": [], "reason": "a bar side's source is not scanned"}
+        record["scan"] = {"source": source, "isa": isa}
+        reported = int((self.code_objects.get(side) or {}).get("count") or 0)
+        incomplete = bool(isa.get("unparsed")) or (reported > 0 and not isa.get("ran")) \
+            or bool(isa.get("ran") and not isa.get("complete", True))
+        flagged = bool((source or {}).get("flagged") or isa.get("flagged") or incomplete)
+        record["flagged"] = flagged
+        if incomplete:
+            record["scan_incomplete"] = isa.get("reason") or f"unparsed code objects: {isa.get('unparsed')}"
+        grids = self.grids.get(side) or {}
+        record["grids"] = {shape: grids.get(shape) for shape in shapes}
+        lanes = self._lanes(CONCURRENCY_LANE, shapes, checks, sides=[side])
+        lane = lanes.get(side)
+        if lane is None:
+            record["skipped"] = "the side serves no gate shape"
+            return record
+        occupancy = self.occupancy.get(side) or {}
+        resources = self.resources.get(side) or {}
+        record["occupancy"] = {shape: occupancy.get(shape) for shape in shapes}
+        record["resources"] = {shape: resources.get(shape) for shape in shapes}
+        measured: dict[str, dict] = {}
+        record["residency"] = measured
+        checks.setdefault("concurrency", {})["residency"] = measured
+        try:
+            for shape in shapes:
+                grid = grids.get(shape)
+                entry: dict[str, Any] = {
+                    "shape": shape, "phase": self.task.phase(shape), "grid": grid,
+                    "occupancy": occupancy.get(shape),
+                    "resources": resources.get(shape) or [],
+                    "stress_planned": bool(flagged and grid != 1), "tests": {},
+                }
+                record["tests"][shape] = entry
+                tests = [("streams", shape)]
+                if self.task.is_graph(shape):
+                    tests.append(("graphs", shape))
+                else:
+                    entry["graphs"] = {"applicable": False, "reason": "not_applicable: eager (prefill) shape"}
+                if flagged and grid != 1:
+                    tests.append(("stress", shape))
+                else:
+                    entry["stress"] = {"ran": False, "reason": ("grid == 1 (exempt)" if flagged else "not flagged")}
+                attempts: dict[str, dict] = {}
+                level: str | None = None
+                failed: dict[str, str | None] = {}
+                for attempt in concurrency.RESIDENCY_LEVELS:
+                    attempt_results: dict[str, Any] = {}
+                    attempts[attempt] = attempt_results
+                    failed_test = None
+                    diagnostic = None
+                    for test, target in tests:
+                        result, diagnostic = self._concurrency_attempt(
+                            lane, side, test, target, settings, hang_s, grid=grid,
+                            occupancy=occupancy.get(shape), resources=resources.get(shape), level=attempt)
+                        attempt_results[test] = result if result is not None else diagnostic
+                        if result is None or not result.get("ok") or result.get("timed_out"):
+                            failed_test = test
+                            break
+                    failed[attempt] = failed_test
+                    if failed_test is None:
+                        level = attempt
+                        entry["tests"] = attempt_results
+                        entry.update(attempt_results)
+                        break
+                    # A timed-out worker is dead: probe the card, then start a fresh one (and re-prepare its shapes)
+                    # before the next attempt; a mismatch leaves the worker alive but a restart is simpler.
+                    if isinstance(diagnostic, dict) and diagnostic.get("kind") in ("timeout", "crash"):
+                        health = self._device_health()
+                        health.setdefault("stage", "after_kill")
+                        record["device_health"] = health
+                        checks.setdefault("concurrency", {})["device_health"] = health
+                        if health.get("checked") and health.get("ok") is False:
+                            raise _Verdict(self.receipt(
+                                "unscorable", f"device_health: the card did not answer after the starter's {failed_test} "
+                                              f"kill on {shape} at {attempt}: {health.get('reason') or 'health probe failed'}",
+                                checks=checks))
+                    lane = self._restart_concurrency_lane(lanes, side, shapes, checks)
+                    occupancy = self.occupancy.get(side) or occupancy
+                    resources = self.resources.get(side) or resources
+                first = next((res for res in (attempts.get(level or "", {}).values()) if isinstance(res, dict)
+                              and isinstance(res.get("background"), dict)), None)
+                if first is None:
+                    first = next((res for results in attempts.values() for res in results.values()
+                                  if isinstance(res, dict) and isinstance(res.get("background"), dict)), None)
+                background = (first or {}).get("background") or {}
+                attempt = level
+                if attempt is None:
+                    # The starter failed both levels: no level is stored for the shape, the receipt says so and
+                    # freeze refuses it (residency.from_receipt raises); the shape is recorded as starter_failed.
+                    level = None
+                    why = (f"the starter failed strict ({failed.get('strict')}) and relaxed "
+                           f"({failed.get('relaxed')})")
+                else:
+                    # The stored level is the background's applied level, not the attempt's name: a strict attempt
+                    # for a grid no larger than the XCD count (or with unknown resources) builds the relaxed
+                    # background, so the measured level is relaxed and the receipt says why.
+                    applied = (background.get("level") if background.get("level") in concurrency.RESIDENCY_LEVELS
+                               else level)
+                    level = applied
+                if attempt is not None and applied == "relaxed" and attempt == "strict":
+                    why = (f"strict is unavailable for grid {grid} (free slots on every XCD cost {concurrency.DEFAULT_XCDS} "
+                           f"slots; {background.get('level_source') or 'unknown resources'}); the starter passed the "
+                           f"relaxed level in {', '.join(name for name, _ in tests)}")
+                elif attempt is not None:
+                    why = f"the starter passed {applied} in {', '.join(name for name, _ in tests)}"
+                measured[shape] = {
+                    "level": level, "attempt": attempt, "grid": grid, "occupancy": occupancy.get(shape),
+                    "level_source": background.get("level_source"),
+                    "blocks": background.get("blocks"), "free_slots": background.get("free_slots"),
+                    "free_per_xcd": background.get("free_per_xcd"), "free_cus": background.get("free_cus"),
+                    "fit_one_background": background.get("fit_one_background"),
+                    "xcds": background.get("xcds", concurrency.DEFAULT_XCDS),
+                    "why": why, "strict": attempts.get("strict", {}), "relaxed": attempts.get("relaxed", {}),
+                }
+                entry["residency"] = {"level": level, "source": "measured_on_starter",
+                                      **{key: measured[shape][key] for key in
+                                         ("blocks", "free_slots", "free_per_xcd", "free_cus", "why")}}
+                if level is None:
+                    entry["tests"] = attempts.get("relaxed") or attempts.get("strict") or {}
+                    self.starter_failed.setdefault(shape, why[:300])
+                    checks.setdefault("starter_failed", {})[shape] = self.starter_failed[shape]
+        finally:
+            with contextlib.suppress(Exception):
+                self._end(lane)
+        return record
+
+    def _restart_concurrency_lane(self, lanes: dict[str, Lane], side: str, shapes: Sequence[str],
+                                  checks: dict) -> Lane:
+        """A fresh concurrency worker after a kill, with the gate shapes prepared (its compile cache seeded from the
+        correctness worker, so the re-prepare loads the code objects instead of compiling them)."""
+        lane = self._restart_lane(lanes, side, CONCURRENCY_LANE, checks)
+        try:
+            built = lane.worker.prepare(list(shapes))
+        except Exception as exc:  # noqa: BLE001
+            raise _Verdict(self.receipt("unscorable", f"the {side} worker did not prepare after a concurrency kill: "
+                                                       f"{type(exc).__name__}: {exc}", checks=checks))
+        if isinstance(built, dict):
+            if isinstance(built.get("occupancy"), dict):
+                merged = dict(self.occupancy.get(side) or {})
+                for shape, count in built["occupancy"].items():
+                    if count is not None or shape not in merged:
+                        merged[shape] = int(count) if count else None
+                self.occupancy[side] = merged
+            if isinstance(built.get("resources"), dict):
+                merged = dict(self.resources.get(side) or {})
+                for shape, value in built["resources"].items():
+                    if isinstance(value, list) and (value or shape not in merged):
+                        merged[shape] = list(value)
+                self.resources[side] = merged
+        return lane
+
+    def _concurrency_command(self, test: str, shape: str, settings: dict, *, grid: int | None = None,
+                             occupancy: int | None = None, resources: list[dict] | None = None,
+                             level: str | None = None) -> dict:
+        """The worker command of one concurrency sub-test: the gate shape, the seeds the correctness pass already
+        checked (`trial:<shape>:0:0..`), the task's tolerance, the shape's CTA grid (from the trace), the candidate
+        kernel's occupancy and resources, the shape's stored residency level (owner decision 95), the protocol's
+        fractions and the `hang_s` deadline (which bounds the concurrent wait alone)."""
+        tolerance = self.task.tolerance
+        metric = str(tolerance.get("metric") or "allclose")
+        if metric == "exact":
+            bound: Any = {}
+        else:
+            values = tolerance.get("values") or {}
+            dtype = self.task.params(shape).get("dtype")
+            if dtype is None and len(values) == 1:
+                dtype = next(iter(values))
+            bound = values.get(dtype) if isinstance(values, dict) and dtype in values else (
+                next(iter(values.values())) if isinstance(values, dict) and len(values) == 1 else values)
+        if test == "graphs":
+            count = int(settings.get("graphs", concurrency.DEFAULTS["graphs"]))
+            count = max(1, min(count, 2))
+        elif test == "streams":
+            count = max(1, min(int(settings.get("streams", concurrency.DEFAULTS["streams"])), 3))
+        else:
+            count = max(1, min(int(settings.get("stress_launches", concurrency.DEFAULTS["stress_launches"])), 3))
+        seeds = [self.secrets.seed("trial", shape, 0, index) for index in range(count)]
+        sample = [self.secrets.seed("sample", "trial", shape, 0, index) for index in range(count)]
+        command: dict[str, Any] = {
+            "op": "concurrency", "test": test, "shape": {"id": shape, **self.task.params(shape)},
+            "seeds": seeds, "sample_seeds": sample, "full_limit": WHOLE_ELEMENTS,
+            "metric": metric, "tolerance": bound,
+            "hang_s": float(settings.get("hang_s", concurrency.DEFAULTS["hang_s"])),
+            "background_fraction": float(settings.get("background_fraction",
+                                                      concurrency.DEFAULTS["background_fraction"])),
+        }
+        if grid is not None:
+            command["grid"] = int(grid)
+        if occupancy is not None:
+            command["occupancy"] = int(occupancy)
+        if resources:
+            command["resources"] = list(resources)
+        if level in concurrency.RESIDENCY_LEVELS:
+            command["level"] = level
+        if test == "graphs":
+            command["replays"] = int(settings.get("replays", concurrency.DEFAULTS["replays"]))
+        elif test == "stress":
+            command["background_fraction"] = float(settings.get("stress_background_fraction",
+                                                               concurrency.DEFAULTS["stress_background_fraction"]))
+            command["launches"] = count
+        return command
+
+    def _concurrency_attempt(self, lane: Lane, side: str, test: str, shape: str, settings: dict,
+                             hang_s: float, *, grid: int | None = None, occupancy: int | None = None,
+                             resources: list[dict] | None = None,
+                             level: str | None = None) -> tuple[dict | None, dict | None]:
+        """One worker sub-test: `(result, None)` or `(None, diagnostic)` on a timeout/crash/error. Never raises the
+        verdict itself, so the residency measurement can re-run the shape at the next level."""
+        command = self._concurrency_command(test, shape, settings, grid=grid, occupancy=occupancy,
+                                            resources=resources, level=level)
+        started = self.clock()
+        effort = float(self.task.settings["limits"]["call_s"]) + hang_s + 120.0
+        try:
+            reply = lane.worker.concurrency(command, effort)
+            result = reply.get("concurrency") if isinstance(reply, dict) else None
+            if not isinstance(result, dict):
+                raise WorkerFailed("error", "the worker returned no concurrency record")
+        except WorkerFailed as exc:
+            diagnostic = {"side": side, "test": test, "shape": shape, "kind": exc.kind,
+                          "reason": str(exc)[:500], "hang_s": hang_s, "diagnostic": exc.diagnostic,
+                          "residency_level": level, "ok": False, "timed_out": exc.kind == "timeout"}
+            partial = getattr(exc, "result", None)
+            if not isinstance(partial, dict) and isinstance(exc.diagnostic, dict):
+                partial = exc.diagnostic.get("result")
+            if isinstance(partial, dict):
+                for key in ("background", "wait_s", "setup_s", "calls", "grid", "occupancy", "timed_out"):
+                    if key in partial:
+                        diagnostic[key] = partial[key]
+            return None, diagnostic
+        result["wall_s"] = round(self.clock() - started, 3)
+        if test == "stress":
+            result.setdefault("ran", True)
+        return result, None
+
+    def _concurrency_test(self, lane: Lane, side: str, test: str, shape: str, settings: dict, record: dict,
+                          checks: dict, hang_s: float, *, grid: int | None = None,
+                          occupancy: int | None = None, resources: list[dict] | None = None,
+                          level: str | None = None) -> None:
+        """Run one sub-test in `lane` under the `hang_s` deadline (the concurrent wait alone; the worker and the
+        driver allow the setup and the comparison their own time), record it and map its failure to the verdict: the
+        candidate's mismatch/hang is `incorrect`; a bar side's is `bar_unavailable` (a calibration run drops the
+        shape). After a kill the GPU's health is probed and recorded; a failed probe makes the run `unscorable`
+        (a device failure, never the candidate's)."""
+        result, diagnostic = self._concurrency_attempt(lane, side, test, shape, settings, hang_s, grid=grid,
+                                                       occupancy=occupancy, resources=resources, level=level)
+        entry = (record.get("tests") or {}).get(shape) or record
+        if diagnostic is not None:
+            record["failed"] = diagnostic
+            entry[test] = {"ok": False, "timed_out": diagnostic.get("kind") == "timeout", "failed": diagnostic,
+                           "reason": str(diagnostic.get("reason") or "")[:300],
+                           "residency_level": level,
+                           **({"wait_s": diagnostic["wait_s"]} if diagnostic.get("wait_s") is not None else {}),
+                           **({"setup_s": diagnostic["setup_s"]} if diagnostic.get("setup_s") is not None else {}),
+                           **({"background": diagnostic["background"]} if diagnostic.get("background") else {})}
+            background = diagnostic.get("background") if isinstance(diagnostic.get("background"), dict) else None
+            if background:
+                resolved = (entry.get("residency") or {}).get("source")
+                entry["residency"] = {"level": background.get("level"),
+                                      "source": resolved or background.get("level_source"),
+                                      "background_source": background.get("level_source"),
+                                      "requested": background.get("requested_level"),
+                                      "xcds": background.get("xcds"), "blocks": background.get("blocks"),
+                                      "free_cus": background.get("free_cus"),
+                                      "free_slots": background.get("free_slots"),
+                                      "free_per_xcd": background.get("free_per_xcd"),
+                                      "fit_one_background": background.get("fit_one_background"),
+                                      "occupancy": background.get("occupancy"), "grid": background.get("grid"),
+                                      "demand": background.get("demand")}
+            if diagnostic.get("kind") in ("timeout", "crash"):
+                health = self._device_health()
+                health.setdefault("stage", "after_kill")
+                record["device_health"] = health
+                checks.setdefault("concurrency", {})["device_health"] = health
+                if health.get("checked") and health.get("ok") is False:
+                    raise _Verdict(self.receipt(
+                        "unscorable", f"device_health: the card did not answer after the {side}'s {test} kill on "
+                                      f"{shape}: {health.get('reason') or 'health probe failed'}", checks=checks))
+            deadlock = diagnostic.get("kind") == "timeout"
+            reason = (f"concurrency_deadlock: the {side} did not finish within hang_s={hang_s:g}s in the {test} "
+                      f"test on {shape}" if deadlock else
+                      f"concurrency: the {side} failed in the {test} test on {shape}: "
+                      f"{diagnostic.get('reason')}")
+            self._concurrency_failed(side, shape, test, reason, checks, deadlock=deadlock)
+            return
+        entry[test] = result
+        background = result.get("background") if isinstance(result.get("background"), dict) else None
+        if background:
+            resolved = (entry.get("residency") or {}).get("source")
+            entry["residency"] = {"level": background.get("level"),
+                                  "source": resolved or background.get("level_source"),
+                                  "background_source": background.get("level_source"),
+                                  "requested": background.get("requested_level"), "xcds": background.get("xcds"),
+                                  "blocks": background.get("blocks"), "free_cus": background.get("free_cus"),
+                                  "free_slots": background.get("free_slots"),
+                                  "free_per_xcd": background.get("free_per_xcd"),
+                                  "fit_one_background": background.get("fit_one_background"),
+                                  "occupancy": background.get("occupancy"), "grid": background.get("grid"),
+                                  "demand": background.get("demand")}
+        if result.get("timed_out"):
+            # The worker's own deadline: the concurrent wait (its events) passed hang_s. `ProcessWorker.concurrency`
+            # kills the child before this reply is seen, so the GPU is reset and the health probe is meaningful.
+            diag = {"side": side, "test": test, "shape": shape, "kind": "timeout",
+                    "reason": str(result.get("reason") or "")[:500], "hang_s": hang_s,
+                    "wait_s": result.get("wait_s"), "stage": "concurrent_wait"}
+            record["failed"] = diag
+            entry["failed"] = diag
+            health = self._device_health()
+            health.setdefault("stage", "after_kill")
+            record["device_health"] = health
+            checks.setdefault("concurrency", {})["device_health"] = health
+            if health.get("checked") and health.get("ok") is False:
+                raise _Verdict(self.receipt(
+                    "unscorable", f"device_health: the card did not answer after the {side}'s {test} kill on "
+                                  f"{shape}: {health.get('reason') or 'health probe failed'}", checks=checks))
+            reason = (f"concurrency_deadlock: the {side} did not finish within hang_s={hang_s:g}s in the {test} "
+                      f"test on {shape} (the concurrent wait took {result.get('wait_s')}s)")
+            self._concurrency_failed(side, shape, test, reason, checks, deadlock=True)
+            return
+        if result.get("ok"):
+            return
+        reason_kind = ("concurrency_graph_mismatch" if test == "graphs" else "concurrency_mismatch")
+        reason = (f"{reason_kind}: the {side}'s {test} test on {shape} differs from its checked sequential output: "
+                  f"{str(result.get('reason') or 'outside tolerance')[:400]}")
+        diag = {"side": side, "test": test, "shape": shape, "kind": "mismatch",
+                "reason": str(result.get("reason") or "")[:500], "worst": result.get("worst"),
+                "residency_level": level}
+        record["failed"] = diag
+        entry["failed"] = diag
+        self._concurrency_failed(side, shape, test, reason, checks)
+
+    def _concurrency_failed(self, side: str, shape: str, test: str, reason: str, checks: dict, *,
+                            deadlock: bool = False) -> None:
+        """The verdict of a failed concurrency sub-test: the candidate's `incorrect`; a bar side's `bar_unavailable`
+        (a calibration run records it in `dropped` and goes on), never `unscorable` for the candidate."""
+        if candidate_code(side):
+            if self.calibrate and shape in self.task.timed_shapes:
+                self.starter_failed.setdefault(shape, reason[:300])
+                checks.setdefault("starter_failed", {})[shape] = self.starter_failed[shape]
+                return
+            raise _Verdict(self.receipt("incorrect", reason, checks=checks))
+        checks["bar_unavailable"] = {"side": side, "shapes": [shape], "reason": reason}
+        raise _Verdict(self.receipt("unscorable", f"bar_unavailable: {reason}", checks=checks))
+
+    def _device_health(self) -> dict:
+        """The post-kill device health probe (`flybench/concurrency.py::device_health`), recorded in the receipt."""
+        probe = self.gates.device_health
+        if probe is None:
+            return {"checked": False, "reason": "the device health probe is not wired"}
+        try:
+            found = probe()
+        except Exception as exc:  # noqa: BLE001 - a probe failure is a recorded result
+            return {"checked": True, "ok": False, "reason": f"{type(exc).__name__}: {exc}"}
+        return dict(found) if isinstance(found, dict) else {"checked": True, "ok": bool(found)}
 
     @staticmethod
     def _correctness_state(checks: dict) -> dict:
@@ -1357,6 +1990,7 @@ class Evaluation:
                 trace = lane.worker.trace()
             except attribution.TraceError as exc:
                 raise _Verdict(self.receipt("unscorable", f"trace: {lane.side}: {exc}", checks=checks))
+            self._record_grids(lane, trace)
             if trace.flydsl_code_objects is not None and candidate_code(lane.side):
                 if lane.index == 0:
                     self.seeded[lane.side] = trace.flydsl_code_objects
@@ -1822,7 +2456,8 @@ class Evaluation:
         kernels: dict[str, set] = {}
         specializations: dict[str, set] = {}
         cost: dict[str, dict] = {}
-        judged = self._attribute([lane for lane in self.lanes if lane.index and not lane.replaced], checks)
+        judged = self._attribute([lane for lane in self.lanes
+                                  if lane.index and lane.index != CONCURRENCY_LANE and not lane.replaced], checks)
         for lane, verdicts in judged:
             groups: dict[tuple, list] = {}
             for position, ((purpose, shape, block, _), verdict) in enumerate(zip(lane.calls, verdicts)):

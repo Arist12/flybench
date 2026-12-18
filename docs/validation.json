@@ -54,34 +54,34 @@
     "worst_shape_noise": 0.0011
    },
    {
-    "aa": 0.9961,
-    "noise": 0.01498,
+    "aa": 1.01566,
+    "noise": 0.02692,
     "pairs": 1,
     "result": "pass",
     "task": "gemm.bf16.deepseek-v4.1-flash",
-    "timed": 8,
-    "worst_shape": "c2-m1536",
-    "worst_shape_noise": 0.01498
+    "timed": 4,
+    "worst_shape": "c2-m6144",
+    "worst_shape_noise": 0.02692
    },
    {
-    "aa": 1.00511,
-    "noise": 0.03366,
+    "aa": 1.00626,
+    "noise": 0.03732,
     "pairs": 1,
     "result": "pass",
     "task": "gemm.bf16.kimi-k3.1-pro",
-    "timed": 48,
+    "timed": 15,
     "worst_shape": "c21-m256",
-    "worst_shape_noise": 0.03366
+    "worst_shape_noise": 0.03732
    },
    {
-    "aa": 1.00051,
-    "noise": 0.02263,
+    "aa": 1.01241,
+    "noise": 0.03279,
     "pairs": 1,
     "result": "pass",
     "task": "gemm.bf16.qwen3.8-flash-next",
-    "timed": 11,
-    "worst_shape": "c3-m4",
-    "worst_shape_noise": 0.02263
+    "timed": 6,
+    "worst_shape": "c2-m48",
+    "worst_shape_noise": 0.03279
    },
    {
     "aa": 0.98392,
@@ -244,14 +244,14 @@
     "worst_shape_noise": 0.00225
    },
    {
-    "aa": 1.00128,
-    "noise": 0.0029,
+    "aa": 1.01536,
+    "noise": 0.02265,
     "pairs": 1,
     "result": "pass",
     "task": "moe-gemm2.a8w4.kimi-k3.1-pro",
-    "timed": 3,
-    "worst_shape": "c1-decode-ep1-m256",
-    "worst_shape_noise": 0.0029
+    "timed": 2,
+    "worst_shape": "c1-decode-ep1-m64",
+    "worst_shape_noise": 0.02265
    },
    {
     "aa": 1.00343,
@@ -354,14 +354,14 @@
     "worst_shape_noise": 0.0038
    },
    {
-    "aa": 0.98175,
-    "noise": 0.06454,
+    "aa": 0.99559,
+    "noise": 0.00574,
     "pairs": 1,
     "result": "pass",
     "task": "topk.f32.prefill.kimi-k3.1-pro",
-    "timed": 4,
+    "timed": 3,
     "worst_shape": "c1-m16384",
-    "worst_shape_noise": 0.06454
+    "worst_shape_noise": 0.00574
    }
   ],
   "tasks": 36

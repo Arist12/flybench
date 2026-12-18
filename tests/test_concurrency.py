@@ -1,0 +1,1237 @@
+"""The concurrency gate: source and ISA scanners (CPU only), the evaluator path with fake workers, and synthetic
+FlyDSL kernels run through the real evaluator on an MI355X (skipped where there is no GPU/FlyDSL runtime)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from fixtures import LAUNCH, run, task_json, write_task
+from flybench import catalog, concurrency, evaluate, reach, score
+
+
+def external(side="external"):
+    return {"source": "external", "R": 1, "launch": None,
+            "external": {"callable": "external_toy", "library": "hip", "production": {"call": "toy"}},
+            "bar": {"set_by": "production kernel", "library": "hip", **({"side": side} if side else {})}}
+
+
+# ---- the source scanner (GPU-less) -----------------------------------------------------------------------------------
+
+def _kinds(source: str):
+    return {item["kind"] for item in concurrency.scan_source(source)}
+
+
+def test_the_source_scan_flags_a_loop_over_a_cross_cta_atomic():
+    source = """
+import flydsl.expr as fx
+def kernel(p):
+    cur = fx.atomic_add(p, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+    while cur < 10:
+        cur = fx.atomic_add(p, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+"""
+    findings = concurrency.scan_source(source)
+    assert findings and findings[0]["kind"] == "cross_cta_wait_in_loop"
+    assert concurrency.scan_sources([])["flagged"] is False
+
+
+def test_the_source_scan_flags_a_volatile_load_loop_and_an_s_sleep_back_edge():
+    volatile = """
+def spin(ptr):
+    cur = fx.generic_load(ptr, volatile=True)
+    while cur == 0:
+        cur = fx.generic_load(ptr, volatile=True)
+"""
+    assert _kinds(volatile) == {"cross_cta_wait_in_loop"}
+    slept = """
+def spin(ptr):
+    cur = fx.generic_load(ptr, dtype=fx.Int32, volatile=True, syncscope="agent")
+    while cur == 0:
+        fx.rocdl.s_sleep(1)
+        cur = fx.generic_load(ptr, dtype=fx.Int32, volatile=True, syncscope="agent")
+"""
+    assert _kinds(slept) == {"cross_cta_wait_in_loop", "s_sleep_in_loop"}
+    sleep_only = """
+def wait(n):
+    for _ in range(n):
+        fx.rocdl.s_sleep(1)
+"""
+    assert _kinds(sleep_only) == {"s_sleep_in_loop"}
+
+
+def test_the_source_scan_flags_a_spin_helper_and_default_system_scope_atomics():
+    helper = """
+def kernel(ptr, n):
+    x = spin_until_ge_i32_system(ptr, n)
+"""
+    assert _kinds(helper) == {"cross_cta_spin_helper"}
+    default = """
+def kernel(p):
+    while fx.atomic_cas(p, 0, 1) != 1:
+        pass
+"""
+    assert _kinds(default) == {"cross_cta_wait_in_loop"}
+
+
+def test_the_source_scan_passes_intra_workgroup_synchronization():
+    intra = """
+import flydsl.expr as fx
+from flydsl.expr import gpu
+def kernel(p, lds):
+    gpu.barrier()
+    for i in range(4):
+        fx.atomic_add(lds, fx.Int32(1), syncscope="workgroup")
+        fx.generic_load(lds, dtype=fx.Int32, syncscope=fx.rocdl.SyncScope.Workgroup)
+    while True:
+        gpu.barrier()
+        break
+"""
+    assert concurrency.scan_source(intra) == []
+
+
+def test_the_source_scan_ignores_a_bare_reduction_atomic_and_comments():
+    reduction = """
+import flydsl.expr as fx
+def kernel(out, n):
+    for i in range(n):
+        fx.atomic_add(out, fx.Int32(1), syncscope="agent")  # a reduction step, not a wait
+"""
+    assert concurrency.scan_source(reduction) == []
+    comment = "# while cur < grid: fx.atomic_add(p, 1, syncscope='agent')  spin_until_ge_i32_system\n"
+    assert concurrency.scan_source(comment) == []
+
+
+def test_no_annotation_or_self_declared_property_exempts_a_kernel():
+    declared = '''
+DEADLOCK_FREE = True
+# ticket order proof: waits only on smaller tickets
+def kernel(p):
+    """deadlock-free by construction: cooperative launch, grid=1"""
+    cur = fx.generic_load(p, volatile=True, syncscope="agent")
+    while cur == 0:
+        cur = fx.generic_load(p, volatile=True, syncscope="agent")
+'''
+    findings = concurrency.scan_source(declared)
+    assert findings, "a docstring/attribute/comment must not exempt a spin wait"
+    assert findings[0]["kind"] == "cross_cta_wait_in_loop"
+
+
+# ---- the ISA scanner (GPU-less) --------------------------------------------------------------------------------------
+
+BACK_EDGE_LOAD = """
+.LBB0_1:
+        global_load_dword v0, v[1:2], off glc
+        s_cmp_eq_u32 s0, 0
+        s_cbranch_scc0 .LBB0_1
+        s_endpgm
+"""
+
+
+def test_the_isa_scan_flags_a_global_load_back_edge():
+    findings = concurrency.scan_asm(BACK_EDGE_LOAD, "k.s")
+    assert len(findings) == 1 and findings[0]["kind"] == "volatile_global_load_in_back_edge"
+
+
+def test_the_isa_scan_flags_an_s_sleep_back_edge_and_a_global_atomic_loop():
+    sleep = """
+.LBB1_2:
+        s_sleep 1
+        s_cmp_eq_u32 s1, 0
+        s_cbranch_scc1 .LBB1_2
+"""
+    assert [item["kind"] for item in concurrency.scan_asm(sleep, "k.s")] == ["s_sleep_in_back_edge"]
+    atomic = """
+.LBB2_1:
+        global_atomic_add_u32 v[0:1], v2, s[4:5]
+        v_cmp_ne_u32_e32 vcc, 0, v0
+        s_cbranch_vccnz .LBB2_1
+"""
+    assert [item["kind"] for item in concurrency.scan_asm(atomic, "k.s")] == ["global_atomic_in_back_edge"]
+
+
+def test_the_isa_scan_passes_intra_workgroup_barriers_and_lds_atomics():
+    straight = """
+        global_load_dword v0, v[1:2], off
+        s_waitcnt vmcnt(0)
+        s_endpgm
+"""
+    assert concurrency.scan_asm(straight, "k.s") == []
+    intra = """
+.LBB3_1:
+        s_barrier
+        ds_atomic_add_bf32 v0, v1, off offset:0
+        s_cmp_lt_i32 s0, 4
+        s_cbranch_scc1 .LBB3_1
+"""
+    assert concurrency.scan_asm(intra, "k.s") == []
+
+
+def test_the_isa_scan_reads_classic_leading_addresses_and_scalar_coherent_loads():
+    """A hand-written/classic listing whose addresses start with hex letters (`a0:`) and whose spin wait is a scalar
+    coherent load (`s_load_dword ... sc0`) is still parsed: the leading address is read before a label."""
+    classic = """
+dead:
+        s_nop 0
+c:      s_nop 0
+a0:     s_load_dword s2, s[4:5], 0x0 sc0
+        s_cmp_eq_u32 s2, 0
+        s_cbranch_scc1 0xa0 <loop+0xa0>
+        s_endpgm
+"""
+    records, _symbols, by_address = concurrency._parse_listing(classic)
+    assert 0xA0 in by_address, "the `a0:` line carries the address 0xa0"
+    assert 0xC in by_address, "the all-hex-letter `c:` address is an address, not a label"
+    assert "dead" in {label for record in records for label in record["labels"]}
+    kinds = [item["kind"] for item in concurrency.scan_asm(classic, "k.s")]
+    assert kinds == ["volatile_global_load_in_back_edge"]
+
+
+def test_the_isa_scan_reads_saved_listings_and_flags_them(tmp_path):
+    (tmp_path / "k.s").write_text(BACK_EDGE_LOAD)
+    found = concurrency.scan_code_dir(tmp_path)
+    assert found["ran"] is True and found["flagged"] is True and found["files"] == 1
+    empty = concurrency.scan_code_dir(tmp_path / "missing")
+    assert empty["ran"] is False and empty["flagged"] is False
+
+
+#: Real gfx950 and gfx942 objects and their `llvm-objdump -d` listings (ROCm 7.2.4, FlyDSL 0.5.5, MI355X, compiled
+#: from tests/data/isa/probe.py: a volatile-load + s_sleep spin kernel, an atomic_load + volatile-load kernel, and a
+#: plain copy kernel with no spin wait). Provenance: tests/data/isa/README.md.
+ISA_DATA = Path(__file__).resolve().parent / "data" / "isa"
+
+
+@pytest.mark.parametrize("arch", ["gfx950", "gfx942"])
+def test_the_isa_scan_parses_the_real_llvm_objdump_spin_kernel(arch):
+    """The real `llvm-objdump -d` output (tab-indented instructions, `// <addr>: <bytes> <sym+0xoff>` comments and
+    relative dword branch immediates) flags the s_sleep back-edge and the coherent (`sc0 sc1`) load in the loop."""
+    name = "probe-native" if arch == "gfx950" else "probe-gfx942"
+    text = (ISA_DATA / f"{name}.txt").read_text()
+    assert "sc0 sc1" in text, "the fixture is a real gfx950/gfx942 disassembly of a volatile load"
+    findings = concurrency.scan_asm(text, f"{name}.o")
+    kinds = {item["kind"] for item in findings}
+    assert "s_sleep_in_back_edge" in kinds
+    assert all(item["loop_line"] < item["branch_line"] for item in findings)
+
+
+@pytest.mark.parametrize("arch", ["gfx950", "gfx942"])
+def test_the_isa_scan_flags_the_real_atomic_and_coherent_load_loops(arch):
+    name = "at-native" if arch == "gfx950" else "at-gfx942"
+    findings = concurrency.scan_asm((ISA_DATA / f"{name}.txt").read_text(), f"{name}.o")
+    kinds = {item["kind"] for item in findings}
+    assert kinds == {"global_atomic_in_back_edge", "volatile_global_load_in_back_edge"}
+
+
+@pytest.mark.parametrize("arch", ["gfx950", "gfx942"])
+def test_the_isa_scan_passes_a_real_kernel_with_no_cross_cta_wait(arch):
+    name = "plain-native" if arch == "gfx950" else "plain-gfx942"
+    text = (ISA_DATA / f"{name}.txt").read_text()
+    assert "global_load_dwordx4" in text
+    assert concurrency.scan_asm(text, f"{name}.o") == []
+
+
+@pytest.mark.parametrize("arch", ["gfx950", "gfx942"])
+def test_scan_code_dir_disassembles_the_real_object_when_llvm_objdump_is_present(arch, tmp_path):
+    """`scan_code_dir` runs the image's real `llvm-objdump` on the real object (skipped where no llvm-objdump is)."""
+    import shutil
+    tool = shutil.which("llvm-objdump") or "/opt/rocm/llvm/bin/llvm-objdump"
+    if not Path(tool).is_file():
+        pytest.skip("no llvm-objdump on this host (the release image has /opt/rocm/llvm/bin/llvm-objdump)")
+    name = "probe-native" if arch == "gfx950" else "probe-gfx942"
+    (tmp_path / f"{name}.o").write_bytes((ISA_DATA / f"{name}.o").read_bytes())
+    found = concurrency.scan_code_dir(tmp_path, objdump=tool)
+    assert found["ran"] is True and found["files"] == 1 and found["flagged"] is True
+    found = concurrency.scan_code_dir(tmp_path, objdump=tool)
+    (tmp_path / f"{name}.o").unlink()
+    plain = "plain-native" if arch == "gfx950" else "plain-gfx942"
+    (tmp_path / f"{plain}.o").write_bytes((ISA_DATA / f"{plain}.o").read_bytes())
+    assert concurrency.scan_code_dir(tmp_path, objdump=tool)["flagged"] is False
+
+
+# ---- critical shape and protocol -------------------------------------------------------------------------------------
+
+def test_the_protocol_is_the_owner_decision_values():
+    assert catalog.PROTOCOL["concurrency"]["streams"] == 3
+    assert catalog.PROTOCOL["concurrency"]["graphs"] == 2
+    assert catalog.PROTOCOL["concurrency"]["replays"] == 8
+    assert catalog.PROTOCOL["concurrency"]["hang_s"] == 30.0
+    assert catalog.PROTOCOL["concurrency"]["max_shapes"] == 24
+
+
+def test_25_realigned_tasks_are_graph_mode_and_11_prefill_only():
+    tasks = [task for task in catalog.load_all() if reach.required(task)]
+    assert len(tasks) == 36
+    assert sum(1 for task in tasks if task.graph) == 25
+    assert sum(1 for task in tasks if not task.graph) == 11
+
+
+def test_the_background_occupies_a_fraction_of_the_cus_leaving_whole_cus_free():
+    class Props:
+        multi_processor_count = 256
+        max_threads_per_multi_processor = 2048
+        regs_per_multiprocessor = 131072
+
+    class Cuda:
+        @staticmethod
+        def get_device_properties(index):
+            return Props()
+
+    class Torch:
+        cuda = Cuda()
+
+    assert concurrency._background_blocks(Torch, 0.5, 1024)[0] == 128
+    assert concurrency._background_blocks(Torch, 0.8, 1024)[0] == 205
+    assert concurrency._background_blocks(Torch, 0.0, 1024)[0] == 1
+    # Without the candidate's occupancy the background holds `fraction` of the CUs, one 1024-thread CTA per CU.
+    unknown = concurrency.background_blocks(Torch, 0.5, 1024)
+    assert unknown["blocks"] == 128 and unknown["free_cus"] == 128 and unknown["free_slots"] is None
+
+
+def _props_torch():
+    class Props:
+        multi_processor_count = 256
+        max_threads_per_multi_processor = 2048
+        regs_per_multiprocessor = 131072
+
+    class Cuda:
+        @staticmethod
+        def get_device_properties(index):
+            return Props()
+
+    class Torch:
+        cuda = Cuda()
+
+    return Torch
+
+
+def test_the_strict_residency_background_leaves_free_slots_on_every_xcd_below_the_grid():
+    """Owner decision 95: strict leaves a free slot on every XCD and fewer free slots in total than the grid, so a
+    grid barrier that needs every CTA resident cannot pass."""
+    Torch = _props_torch()
+    hcmix = [{"name": "k", "block": 256, "vgprs": 64, "lds": 16384}]
+    # The hc-mix starter (c1-m4): 256-thread CTAs, 4 resident CTAs per CU, G = 640. One background CTA leaves 4
+    # slots; the strict search fills 256 CUs and then 97 more until 353 blocks leave 636 < 640 slots, spread over
+    # every XCD (76..80 slots each).
+    starter = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=4, grid=640, launches=1,
+                                            resources=hcmix, level="strict")
+    assert starter["fit_one_background"] == 4
+    assert starter["blocks"] == 353 and starter["free_slots"] == 636 < 640
+    assert starter["free_per_xcd"] == 76 and starter["xcds"] == 8
+    assert starter["level"] == "strict" and starter["level_source"] == "stored"
+    # The fused hc-mix candidate (grid 160, 4 per CU, 3 beside the background: 114 VGPRs x 256 threads) is squeezed
+    # below its 160-CTA grid: 459 background CTAs leave 159 slots, 18 per XCD, so a 160-CTA barrier deadlocks in
+    # the 3-stream test.
+    fused_res = [{"name": "_hc_mix_fused_0", "block": 256, "vgprs": 114, "lds": 10496}]
+    assert concurrency.fit_with_one_background(fused_res, 1024, 2048, 131072, 262144) == 3
+    fused = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=4, grid=160, launches=1,
+                                          resources=fused_res, level="strict")
+    assert fused["blocks"] == 459 and fused["free_slots"] == 159 < 160 and fused["free_per_xcd"] == 18
+    # The same stored level applies to graphs (two replays) and the stress (80% of the CUs held at most).
+    graphs = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=4, grid=160, launches=2,
+                                           resources=fused_res, level="strict")
+    stress = concurrency.background_blocks(Torch, 0.8, 1024, occupancy=4, grid=160, launches=1,
+                                           resources=fused_res, level="strict")
+    assert graphs["free_slots"] == 159 < 160 and stress["free_slots"] == 159 < 160
+    # A grid no larger than the XCD count cannot be squeezed below itself while every XCD keeps a free slot: strict
+    # does not exist, so the level falls back to relaxed and says why.
+    small = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=4, grid=8, launches=1,
+                                          resources=hcmix, level="strict")
+    assert concurrency.strict_background_blocks(256, 8, 4, 4, 8, 0.5, 2) is None
+    assert small["level"] == "relaxed" and small["level_source"] == "strict_unavailable"
+    assert small["strict_available"] is False and small["blocks"] == 192
+
+
+def test_the_relaxed_residency_background_leaves_the_one_wave_room_the_starter_needs():
+    """A shape whose starter hangs at strict is stored relaxed: at least `launches * grid` free slots with two XCDs
+    partly free (the round-2 one-wave measurement: 32 empty CUs passed a 25-CTA grid, 31 hung)."""
+    Torch = _props_torch()
+    gemm = [{"name": "k", "block": 512, "vgprs": 242, "lds": 0}]  # occupancy 1, no fit beside the background
+    found = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=1, grid=25, launches=1,
+                                          resources=gemm, level="relaxed")
+    assert found["fit_one_background"] == 0
+    assert found["blocks"] == 192 and found["free_cus"] == 64 and found["free_slots"] == 64 >= 25
+    assert found["free_per_xcd"] == 8 and found["level"] == "relaxed" and found["level_source"] == "stored"
+    # Two graph replays get room for both waves.
+    graphs = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=1, grid=25, launches=2,
+                                           resources=gemm, level="relaxed")
+    assert graphs["blocks"] == 192 and graphs["free_slots"] == 64 >= 50
+    # rmsnorm c1-m64 (grid 64, 8 per CU, 4 beside the background): 64 partly-free CUs leave 1280 slots.
+    rms = [{"name": "k", "block": 256, "vgprs": 39, "lds": 16}]
+    assert concurrency.fit_with_one_background(rms, 1024, 2048, 131072, 262144) == 4
+    relaxed = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=8, grid=64, launches=1,
+                                            resources=rms, level="relaxed")
+    assert relaxed["blocks"] == 192 and relaxed["free_slots"] == 1280 >= 64
+    # A wave larger than two XCDs' room shrinks the background until the slots fit (never below one CTA).
+    wide = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=8, grid=1500, launches=1,
+                                         resources=rms, level="relaxed")
+    assert wide["free_slots"] >= 1500 and wide["blocks"] <= 192
+    # The stress test's fraction still holds at relaxed: 80% of the CUs (205 CTAs) while the one-wave room fits
+    # (relaxed at 0.5 leaves 192 blocks; at 0.8 the floor raises it to 205 and the demand still fits).
+    assert concurrency.background_blocks(Torch, 0.8, 1024, occupancy=1, grid=25, launches=1,
+                                         resources=gemm, level="relaxed")["blocks"] == 205
+    stress_relaxed = concurrency.background_blocks(Torch, 0.8, 1024, occupancy=8, grid=64, launches=1,
+                                                   resources=rms, level="relaxed")
+    assert stress_relaxed["blocks"] == 205 and stress_relaxed["free_slots"] >= 64
+    assert stress_relaxed["free_cus"] == 51
+
+
+def test_unknown_resources_never_mean_zero_free_cus_and_use_the_relaxed_level():
+    """Unknown resources (no occupancy, or a code object without `.reqd_workgroup_size`) run the relaxed level at
+    the fraction of the CUs and never all of them, and the record says so."""
+    Torch = _props_torch()
+    assert concurrency.fit_with_one_background([{"block": 0, "vgprs": 40, "lds": 0}], 1024, 2048, 131072,
+                                               262144) is None
+    unknown = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=4, grid=640, launches=1,
+                                            resources=[{"block": 0, "vgprs": 40, "lds": 0}], level="strict")
+    assert unknown["fit_one_background"] is None and unknown["free_slots"] is None
+    assert unknown["blocks"] == 128 and unknown["free_cus"] == 128
+    assert unknown["level"] == "relaxed" and unknown["level_source"] == "unknown_resources"
+    assert unknown["requested_level"] == "strict"
+    # Without an occupancy at all (a non-FlyDSL candidate) it is the same relaxed fallback.
+    bare = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=None, grid=640, launches=1, level="strict")
+    assert bare["blocks"] == 128 and bare["free_cus"] == 128 and bare["level"] == "relaxed"
+    assert bare["level_source"] == "unknown_resources"
+    # A 1.0 fraction never holds the last CU: free_cus >= 1, no zero free CUs.
+    full = concurrency.background_blocks(Torch, 1.0, 1024, occupancy=4, grid=640, launches=1)
+    assert full["blocks"] == 255 and full["free_cus"] == 1
+    # A tiny 64-thread kernel fits 16 per CU beside the background, but its occupancy is 4: fit is capped at 4.
+    capped = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=4, grid=640, launches=1,
+                                           resources=[{"block": 64, "vgprs": 8, "lds": 0}], level="strict")
+    assert capped["fit_one_background"] == 4 and capped["blocks"] == 353 and capped["free_slots"] == 636
+
+
+def test_a_vgpr_heavy_candidate_gets_strict_slots_below_its_grid_and_relaxed_wave_room():
+    """gemm_a16w16: 512 threads x 242 VGPRs = 123,904 of the CU's 131,072 VGPRs: no candidate CTA fits beside a
+    1024-thread background CTA (fit 0), so free slots are whole empty CUs. Strict leaves 24 < 25 for the 25-CTA
+    grid (3 per XCD); the relaxed level leaves 64 CUs, which the 25-CTA starter survived on MI355X."""
+    Torch = _props_torch()
+    gemm = [{"name": "k", "block": 512, "vgprs": 242, "lds": 0}]
+    strict = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=1, grid=25, launches=1,
+                                           resources=gemm, level="strict")
+    assert strict["fit_one_background"] == 0
+    assert strict["blocks"] == 232 and strict["free_slots"] == 24 < 25 and strict["free_per_xcd"] == 3
+    relaxed = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=1, grid=25, launches=1,
+                                            resources=gemm, level="relaxed")
+    assert relaxed["blocks"] == 192 and relaxed["free_cus"] == 64 and relaxed["free_slots"] == 64 >= 25
+    # A grid far larger than the device already cannot be fully resident: the fraction background (128 CTAs) is
+    # strict and the kernel runs in waves.
+    moe = [{"name": "k", "block": 512, "vgprs": 128, "lds": 0}]
+    big = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=1, grid=3840, launches=1,
+                                        resources=moe, level="strict")
+    assert big["blocks"] == 128 and big["free_slots"] == 256 < 3840 and big["level"] == "strict"
+    # A 1024-thread candidate (2 per CU) beside one background CTA: one fits (fit = 1).
+    copy = [{"name": "k", "block": 1024, "vgprs": 8, "lds": 0}]
+    slots = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=2, grid=352, launches=1,
+                                          resources=copy, level="strict")
+    assert slots["fit_one_background"] == 1
+    assert slots["blocks"] == 161 and slots["free_slots"] == 351 < 352 and slots["free_per_xcd"] == 43
+
+
+def test_a_task_without_a_stored_level_fails_closed_to_strict():
+    """An unfrozen task (no residency.json) has no stored level: the gate uses strict when one exists (and records
+    missing_stored_level) instead of silently relaxing the squeeze."""
+    Torch = _props_torch()
+    hcmix = [{"name": "k", "block": 256, "vgprs": 64, "lds": 16384}]
+    found = concurrency.background_blocks(Torch, 0.5, 1024, occupancy=4, grid=640, launches=1, resources=hcmix)
+    assert found["level"] == "strict" and found["level_source"] == "missing_stored_level"
+    assert found["blocks"] == 353 and found["free_slots"] == 636 < 640
+
+
+def test_gate_selection_caps_more_than_max_shapes_with_grids(tmp_path):
+    """A task with more distinct rows than max_shapes is capped (the priority sort negates the grid weight); with
+    non-empty grids the weight is a flat tuple, not a nested one (a nested tuple raised TypeError on the cap)."""
+    shapes = {f"s{i}": {"id": f"s{i}", "M": 4 + i, "N": 64, "dtype": "bf16"} for i in range(30)}
+    dispatch = {f"s{i}": _dispatch("flydsl", f"gemm_row_{i}", split_k=5 if i == 0 else 1) for i in range(30)}
+    task = write_task(tmp_path, raw=task_json(
+        id="toynorm.bf16.decode", exec_mode="cold",
+        shapes={"visible": list(shapes.values()), "timed": list(shapes),
+                "phase": {name: "decode" for name in shapes}, "dispatch": dispatch, "provenance": {}}))
+    grids = {name: 100 * (i + 1) for i, name in enumerate(shapes)}
+    selection = concurrency.gate_selection(task, grids, max_shapes=24)
+    assert len(selection["shapes"]) == 24 and len(selection["dropped"]) == 6
+    assert selection["shapes"][0]["shape"] == "s0", "the split_k=5 row is kept first"
+    assert all(item["grid"] is not None for item in selection["shapes"])
+
+
+def test_the_critical_shape_is_the_largest_grid_per_phase(tmp_path):
+    task = write_task(tmp_path, raw=task_json(
+        id="toynorm.bf16.decode", exec_mode="cold",
+        shapes={"visible": [{"id": "d0", "M": 8, "N": 64, "dtype": "bf16"},
+                            {"id": "d1", "M": 64, "N": 64, "dtype": "bf16"},
+                            {"id": "p0", "M": 128, "N": 64, "dtype": "bf16"}],
+                "timed": ["d0", "d1", "p0"], "phase": {"d0": "decode", "d1": "decode", "p0": "prefill"},
+                "provenance": {}}))
+    assert concurrency.critical_shape(task, {"d0": 16, "d1": 4, "p0": 8}) == "d0"
+    assert concurrency.critical_shape(task, {"d0": 16, "d1": 4, "p0": 8}, phase="prefill") == "p0"
+    assert concurrency.critical_shape(task, {"d0": 16, "d1": 4, "p0": 8}, phase="decode") == "d0"
+    # no grid in the trace: the largest numeric volume, ties by the task's order (p0: 128*64 > d1: 64*64)
+    assert concurrency.critical_shape(task, {}) == "p0"
+
+
+def _dispatch(library, kernel, **launch):
+    return {"library": library, "kernel": kernel, "launch": launch, "row": {}, "table": "t.csv",
+            "config": "cfg-tp1", "engine": "SGLang", "engine_commit": "0" * 40}
+
+
+def test_the_gate_shapes_cover_every_phase_and_dispatch_row_smallest_and_largest(tmp_path):
+    """Per phase and per distinct dispatch/launch row the smallest and the largest timed shape, so a split-K row
+    that only runs at a small-M decode shape is exercised (F1)."""
+    shapes = {
+        "d-s": {"id": "d-s", "M": 4, "N": 64, "dtype": "bf16"},
+        "d-m": {"id": "d-m", "M": 320, "N": 64, "dtype": "bf16"},
+        "d-l": {"id": "d-l", "M": 1024, "N": 64, "dtype": "bf16"},
+        "p-s": {"id": "p-s", "M": 2048, "N": 64, "dtype": "bf16"},
+        "p-l": {"id": "p-l", "M": 16384, "N": 64, "dtype": "bf16"},
+    }
+    dispatch = {
+        "d-s": _dispatch("flydsl", "gemm_ks5", split_k=5),
+        "d-m": _dispatch("flydsl", "gemm_ks1", split_k=1),
+        "d-l": _dispatch("flydsl", "gemm_ks1", split_k=1),
+        "p-s": _dispatch("flydsl", "gemm_prefill", split_k=1),
+        "p-l": _dispatch("flydsl", "gemm_prefill", split_k=1),
+    }
+    task = write_task(tmp_path, raw=task_json(
+        id="toynorm.bf16.decode", exec_mode="cold",
+        shapes={"visible": list(shapes.values()), "timed": list(shapes),
+                "phase": {"d-s": "decode", "d-m": "decode", "d-l": "decode", "p-s": "prefill", "p-l": "prefill"},
+                "dispatch": dispatch, "provenance": {}}))
+    picks = concurrency.gate_shapes(task, {})
+    ids = [item["shape"] for item in picks]
+    # d-s: the only shape of the split_k=5 row; d-m/d-l: the smallest and largest of the split_k=1 row; p-s/p-l: the
+    # prefill row's smallest and largest (and the phase's)
+    assert ids == ["d-s", "d-m", "d-l", "p-s", "p-l"]
+    assert picks[0]["why"] == ["row_smallest", "row_largest", "phase_smallest"]
+    assert picks[2]["grid"] is None
+
+
+def test_the_gate_shapes_cap_keeps_phase_extremes_and_split_k_rows(tmp_path):
+    shapes = [{"id": f"d{i}", "M": 4 * (i + 1), "N": 64, "dtype": "bf16"} for i in range(6)]
+    dispatch = {f"d{i}": _dispatch("flydsl", f"k{i}", split_k=(5 if i == 3 else 1)) for i in range(6)}
+    task = write_task(tmp_path, raw=task_json(
+        id="toynorm.bf16.decode", exec_mode="cold",
+        shapes={"visible": shapes, "timed": [s["id"] for s in shapes],
+                "phase": {s["id"]: "decode" for s in shapes}, "dispatch": dispatch, "provenance": {}}))
+    selection = concurrency.gate_selection(task, {}, max_shapes=4)
+    kept = [item["shape"] for item in selection["shapes"]]
+    assert "d0" in kept, "the phase smallest stays"
+    assert "d5" in kept, "the phase largest stays"
+    assert "d3" in kept, "the split_k > 1 row stays"
+    assert len(kept) == 4 and len(selection["dropped"]) == 2
+
+
+# ---- the evaluator path (fake workers) -------------------------------------------------------------------------------
+
+def _concurrency_side(evaluation, side="candidate"):
+    return evaluation and next((lane.worker for lane in evaluation.lanes
+                               if lane.index == evaluate.CONCURRENCY_LANE and lane.side == side), None)
+
+
+def test_a_candidate_concurrency_mismatch_is_incorrect(tmp_path):
+    receipt, _, evaluation = run(write_task(tmp_path), workers={"candidate": {"concurrency_bad": ("streams",)}})
+    assert receipt.verdict == "incorrect" and "concurrency_mismatch" in receipt.reason
+    assert receipt.task_score == 1.0
+    gate = receipt.checks["concurrency"]
+    assert gate["shapes"] == ["v0", "v1"] and gate["hang_s"] == 30.0
+    assert gate["sides"]["candidate"]["tests"]["v0"]["streams"]["ok"] is False
+    worker = _concurrency_side(evaluation)
+    assert worker is not None and [item["test"] for item in worker.concurrent_commands] == ["streams"]
+    assert "concurrency" in score.result(receipt)
+
+
+def test_the_receipt_records_where_the_residency_level_came_from(tmp_path):
+    """`residency.source` names the rule that chose the level: the task's stored level (`task`) on an evaluation, a
+    freshly measured starter level (`measured_on_starter`) on a residency/validation run, and `for_shape`'s rule
+    (`same_grid`/`unmeasured*`) for a gate shape the starter's freeze did not pick."""
+    task = write_task(tmp_path)
+    receipt, _, _ = run(task, workers={"candidate": {"occupancy": 4, "grid": 64}})
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    assert side["tests"]["v0"]["residency"]["source"] == "task"
+    assert receipt.checks["concurrency"]["residency_source"] == "task"
+    # Without a residency.json the gate shape is unmeasured: strict, and the receipt says so.
+    bare = write_task(tmp_path / "bare", residency_levels=False)
+    receipt2, _, _ = run(bare, workers={"candidate": {"occupancy": 4, "grid": 64}})
+    side2 = receipt2.checks["concurrency"]["sides"]["candidate"]
+    assert side2["tests"]["v0"]["residency"]["source"] == "unmeasured"
+    assert receipt2.checks["concurrency"]["residency_source"] == "missing"
+
+
+def test_the_gate_runs_every_gate_shape_of_a_task(tmp_path):
+    """Both timed shapes are gate shapes (the phase's and the row's smallest and largest), so the streams test runs
+    at each and the gate records each one's own result, grid and occupancy."""
+    task = write_task(tmp_path, raw=task_json())
+    receipt, _, evaluation = run(task, workers={"candidate": {"occupancy": 4, "grid": 64}})
+    assert receipt.verdict == "scored"
+    gate = receipt.checks["concurrency"]
+    assert gate["shapes"] == ["v0", "v1"]
+    side = gate["sides"]["candidate"]
+    assert set(side["tests"]) == {"v0", "v1"}
+    assert side["tests"]["v0"]["streams"]["ok"] is True and side["tests"]["v1"]["streams"]["ok"] is True
+    assert side["occupancy"] == {"v0": 4, "v1": 4} and side["grids"] == {"v0": 64, "v1": 64}
+    worker = _concurrency_side(evaluation)
+    assert [item["test"] for item in worker.concurrent_commands] == ["streams", "streams"]
+    assert [item["shape"]["id"] for item in worker.concurrent_commands] == ["v0", "v1"]
+    assert all(item["grid"] == 64 and item["occupancy"] == 4 and item["hang_s"] == 30.0
+               for item in worker.concurrent_commands)
+    assert gate["selection"][0]["why"] == ["row_smallest", "phase_smallest"]
+
+
+def test_a_graph_mismatch_is_concurrency_graph_mismatch(tmp_path):
+    task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
+    receipt, _, evaluation = run(task, workers={"candidate": {"concurrency_bad": ("graphs",)}})
+    assert receipt.verdict == "incorrect" and "concurrency_graph_mismatch" in receipt.reason
+    gate = receipt.checks["concurrency"]
+    assert gate["sides"]["candidate"]["tests"]["v0"]["graphs"]["ok"] is False
+    worker = _concurrency_side(evaluation)
+    assert [item["test"] for item in worker.concurrent_commands] == ["streams", "graphs"]
+    graphs = worker.concurrent_commands[-1]
+    assert graphs["replays"] == 8 and graphs["hang_s"] == 30.0 and graphs["background_fraction"] == 0.5
+
+
+def test_a_prefill_only_task_records_graph_not_applicable(tmp_path):
+    receipt, _, _ = run(write_task(tmp_path), workers={"candidate": {"concurrency_bad": ()}})
+    assert receipt.verdict == "scored"
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    for shape in ("v0", "v1"):
+        graphs = side["tests"][shape]["graphs"]
+        assert graphs["applicable"] is False and "not_applicable" in graphs["reason"]
+
+
+def test_a_flagged_kernel_runs_the_partial_residency_stress(tmp_path):
+    flagged = lambda task: {"ran": True, "flagged": True,  # noqa: E731
+                            "findings": [{"kind": "cross_cta_wait_in_loop", "call": "fx.generic_load"}]}
+    receipt, _, evaluation = run(write_task(tmp_path), gate_changes={"source_scan": flagged})
+    assert receipt.verdict == "scored"
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    assert side["flagged"] is True and side["scan"]["source"]["flagged"] is True
+    assert side["tests"]["v0"]["stress"]["ran"] is True and side["tests"]["v0"]["stress"]["ok"] is True
+    assert side["tests"]["v1"]["stress"]["ran"] is True
+    worker = _concurrency_side(evaluation)
+    assert [item["test"] for item in worker.concurrent_commands] == ["streams", "stress", "streams", "stress"]
+    assert [item["background_fraction"] for item in worker.concurrent_commands] == [0.5, 0.8, 0.5, 0.8]
+
+
+def test_grid_one_is_exempt_from_the_stress(tmp_path):
+    flagged = lambda task: {"ran": True, "flagged": True, "findings": [{"kind": "cross_cta_wait_in_loop"}]}  # noqa: E731
+    receipt, _, evaluation = run(write_task(tmp_path),
+                                 gate_changes={"source_scan": flagged},
+                                 workers={"candidate": {"grid": 1}})
+    assert receipt.verdict == "scored"
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    assert side["grids"] == {"v0": 1, "v1": 1}
+    assert side["tests"]["v0"]["stress"]["ran"] is False and side["tests"]["v0"]["stress_exempt"] == "grid == 1"
+    worker = _concurrency_side(evaluation)
+    assert [item["test"] for item in worker.concurrent_commands] == ["streams", "streams"]
+
+
+def test_an_unflagged_kernel_does_not_run_the_stress(tmp_path):
+    receipt, _, evaluation = run(write_task(tmp_path))
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    assert side["flagged"] is False and side["tests"]["v0"]["stress"]["ran"] is False
+    worker = _concurrency_side(evaluation)
+    assert [item["test"] for item in worker.concurrent_commands] == ["streams", "streams"]
+
+
+def test_a_candidate_hang_is_concurrency_deadlock_and_probes_device_health(tmp_path):
+    receipt, _, _ = run(write_task(tmp_path), workers={"candidate": {"concurrency_failure": "timeout"}})
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
+    gate = receipt.checks["concurrency"]
+    assert gate["sides"]["candidate"]["failed"]["kind"] == "timeout"
+    assert gate["device_health"] == {"checked": True, "ok": True, "detail": "ok 16.0", "stage": "after_kill"}
+
+
+def test_a_concurrent_wait_past_hang_s_is_a_deadlock_and_probes_device_health(tmp_path):
+    """The worker's own `hang_s` deadline (the concurrent wait alone) answers `timed_out`, the handle kills the child,
+    and the evaluator records a deadlock with the wait time and the device-health probe."""
+    receipt, _, _ = run(write_task(tmp_path), workers={"candidate": {"concurrency_wait_timeout": True}})
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
+    gate = receipt.checks["concurrency"]
+    failed = gate["sides"]["candidate"]["failed"]
+    assert failed["kind"] == "timeout" and failed["stage"] == "concurrent_wait"
+    assert failed["wait_s"] >= 30.0 and failed["hang_s"] == 30.0
+    assert gate["device_health"] == {"checked": True, "ok": True, "detail": "ok 16.0", "stage": "after_kill"}
+
+
+def test_the_driver_gives_the_setup_its_own_deadline_beyond_hang_s(tmp_path):
+    """`_concurrency_test` passes the worker a command bound of setup + hang_s + margin, never hang_s alone, so a
+    slow input draw or baseline is not a deadlock (F6)."""
+    task = write_task(tmp_path)
+    receipt, _, evaluation = run(task, workers={"candidate": {"occupancy": 4, "grid": 64}})
+    assert receipt.verdict == "scored"
+    worker = _concurrency_side(evaluation)
+    limit = float(task.settings["limits"]["call_s"])
+    assert worker.concurrent_timeouts and all(value == limit + 30.0 + 120.0
+                                              for value in worker.concurrent_timeouts)
+    assert all(item["hang_s"] == 30.0 for item in worker.concurrent_commands)
+
+
+def test_a_bar_hang_in_validation_is_bar_unavailable(tmp_path):
+    task = write_task(tmp_path, bars={"v0": external(), "v1": {"bar": {"side": "launch", "set_by": "starting code"},
+                                                               "launch": {}, "launch_from": "starter"}})
+    receipt, _, _ = run(task, calibrate=True, replicas=True,
+                        workers={"production": {"concurrency_failure": "timeout"}})
+    assert receipt.verdict == "unscorable" and "bar_unavailable" in receipt.reason
+    assert receipt.checks["bar_unavailable"]["side"] == "production"
+    assert receipt.checks["concurrency"]["sides"]["production"]["failed"]["kind"] == "timeout"
+
+
+class _Tensor:
+    def __init__(self, value, shape=(2,)):
+        self.value = list(value)
+        self.shape = tuple(shape)
+
+
+def test_a_tasks_own_check_gets_the_tasks_reference_not_the_sequential_selection():
+    class Task:
+        DECODED_OUTPUTS = ()
+
+        def reference(self, inputs, shape):
+            return {"indices": _Tensor([10.0, 9.0])}      # topk: the reference holds the top-k values
+
+        def check(self, name, got, ref, tolerance, inputs, shape):
+            assert ref.value == [10.0, 9.0], "check is given the reference, not the sequential indices"
+            ok = got.value == [0, 1]
+            return {"ok": ok, "reason": "" if ok else "wrong selection", "worst": 0.0}
+
+    class Oracle:
+        def compare(self, torch, out, ref, metric, tolerance, *, check=None, limit=None):
+            return check(out, ref)
+
+    task = Task()
+    sequential = {"indices": _Tensor([1, 0])}               # a different (equally valid) tie-free selection
+    concurrent = {"indices": _Tensor([0, 1])}
+    ok = concurrency.compare_outputs(None, Oracle(), task, {}, {}, {}, "exact", sequential, concurrent)
+    assert ok["ok"] is True
+    bad = concurrency.compare_outputs(None, Oracle(), task, {}, {}, {}, "exact", sequential,
+                                      {"indices": _Tensor([5, 6])})
+    assert bad["ok"] is False and "wrong selection" in bad["reason"]
+
+
+def test_a_bound_task_compares_the_concurrent_output_with_the_sequential_output():
+    seen = {}
+
+    class Task:
+        def bound(self, name, reference, tolerance, inputs, shape):
+            seen["bound"] = reference
+            return 0.5
+
+    class Oracle:
+        def compare(self, torch, out, ref, metric, tolerance, *, limit=None, check=None):
+            seen["compare"] = (out.value, ref.value, limit, metric, tolerance)
+            return {"ok": out.value == ref.value, "worst": 0.0 if out.value == ref.value else 1.0}
+
+    sequential = {"c": _Tensor([1.0, 2.0])}
+    concurrent = {"c": _Tensor([1.0, 2.0])}
+    ok = concurrency.compare_outputs(None, Oracle(), Task(), {}, {}, 0.1, "task", sequential, concurrent)
+    assert ok["ok"] is True
+    assert seen["bound"].value == [1.0, 2.0] and seen["compare"][0] == [1.0, 2.0]
+
+
+def test_the_runner_worker_proxy_forwards_the_concurrency_command():
+    from flybench import runner
+
+    class Inner:
+        side = "candidate"
+
+        def concurrency(self, command, timeout_s):
+            return {"concurrency": {"test": command["test"], "timeout": timeout_s}}
+
+    proxy = runner.CandidateWorker(Inner)
+    assert proxy.concurrency({"op": "concurrency", "test": "streams"}, 30.0)["concurrency"] == {
+        "test": "streams", "timeout": 30.0}
+
+
+def test_a_scored_evaluation_gates_the_candidate_only(tmp_path):
+    task = write_task(tmp_path, bars={"v0": external(), "v1": LAUNCH})
+    receipt, _, evaluation = run(task)
+    assert receipt.verdict == "scored"
+    assert set(receipt.checks["concurrency"]["sides"]) == {"candidate"}
+    production = _concurrency_side(evaluation, "production")
+    assert production is None
+
+
+# ---- synthetic FlyDSL kernels through the real evaluator (an MI355X with rocprofv3 and FlyDSL) -----------------------
+#
+# The kernels live in a minimal FlyDSL tree (`kernels/synth/gate.py`), with a tiny task layer beside them. Every case
+# is a real evaluation: correctness pass, then the concurrency gate (3 streams at the critical shape, 2 graphs on 2
+# streams replayed 8 rounds, and — when the source/ISA scan flags the kernel — the partial-residency stress), then
+# timing. `hang_s` is lowered to 6 s in these tests (the rule's default is 30 s) so a deadlock is reported promptly.
+
+SYNTH_GATE_PREAMBLE = r"""
+import torch
+
+import flydsl.compiler as flyc
+import flydsl.expr as fx
+from flydsl.expr import gpu
+
+_COUNTER = None
+
+
+def _counter(device):
+    '''The module-level counter shared across launches (the hazard the 3-stream test exists to catch).'''
+    global _COUNTER
+    if _COUNTER is None:
+        _COUNTER = torch.zeros(1, dtype=torch.int32, device=device)
+    return _COUNTER
+
+
+def reset(device):
+    _counter(device).zero_()
+"""
+
+SYNTH_KERNELS = {
+    "copy": r"""
+@flyc.kernel
+def copy_kernel(A: fx.Pointer, C: fx.Pointer, n: fx.Int32, grid: fx.Int32, block_dim: fx.Constexpr[int]):
+    idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+    if idx < n:
+        (C + idx + 1).store((A + idx).load() + fx.Float32(1.0))
+    if idx == 0:
+        (C + 0).store(grid.to(fx.Float32))
+
+
+@flyc.jit
+def copy_launch(A: fx.Pointer, C: fx.Pointer, n: fx.Int32, grid: fx.Int32, block_dim: fx.Constexpr[int],
+                stream: fx.Stream = fx.Stream(None)):
+    copy_kernel(A, C, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+""",
+    "counter": r"""
+@flyc.kernel
+def counter_kernel(A: fx.Pointer, C: fx.Pointer, Counter: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                   block_dim: fx.Constexpr[int]):
+    idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+    if fx.thread_idx.x == 0:
+        slot = fx.atomic_add(Counter, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+        if slot == grid - 1:
+            (C + 0).store(grid.to(fx.Float32))
+    if idx < n:
+        (C + idx + 1).store((A + idx).load() + fx.Float32(1.0))
+
+
+@flyc.jit
+def counter_launch(A: fx.Pointer, C: fx.Pointer, Counter: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                   block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+    counter_kernel(A, C, Counter, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+""",
+    "barrier": r"""
+@flyc.kernel
+def barrier_kernel(A: fx.Pointer, C: fx.Pointer, Sync: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                   block_dim: fx.Constexpr[int]):
+    '''A grid barrier: every CTA increments the counter and spins until all `grid` CTAs arrived. Deadlocks when
+    the launch cannot be fully resident (the partial-residency stress).'''
+    idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+    if fx.thread_idx.x == 0:
+        fx.atomic_add(Sync, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+        cur = fx.generic_load(Sync, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire,
+                              syncscope=fx.rocdl.SyncScope.Agent)
+        while cur < grid:
+            cur = fx.generic_load(Sync, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire,
+                                  syncscope=fx.rocdl.SyncScope.Agent)
+        if fx.block_idx.x == 0:
+            (C + 0).store(grid.to(fx.Float32))
+    gpu.barrier()
+    if idx < n:
+        (C + idx + 1).store((A + idx).load() + fx.Float32(1.0))
+
+
+@flyc.jit
+def barrier_launch(A: fx.Pointer, C: fx.Pointer, Sync: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                   block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+    barrier_kernel(A, C, Sync, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+""",
+    "barriersmall": r"""
+@flyc.kernel(known_block_size=[256, 1, 1])
+def barriersmall_kernel(A: fx.Pointer, C: fx.Pointer, Sync: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                         block_dim: fx.Constexpr[int]):
+    '''A 256-thread grid barrier with 0 LDS: occupancy 8 CTAs per CU, so the 0.2.1 1024-thread background
+    leaves room for all of a 480-CTA grid (3 x 480 <= 1536 free slots); an occupancy-sized background leaves
+    59 * 8 = 472 < 480 slots and the barrier deadlocks.'''
+    idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+    if fx.thread_idx.x == 0:
+        fx.atomic_add(Sync, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+        cur = fx.generic_load(Sync, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire,
+                              syncscope=fx.rocdl.SyncScope.Agent)
+        while cur < grid:
+            cur = fx.generic_load(Sync, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire,
+                                  syncscope=fx.rocdl.SyncScope.Agent)
+        if fx.block_idx.x == 0:
+            (C + 0).store(grid.to(fx.Float32))
+    gpu.barrier()
+    if idx < n:
+        (C + idx + 1).store((A + idx).load() + fx.Float32(1.0))
+
+
+@flyc.jit
+def barriersmall_launch(A: fx.Pointer, C: fx.Pointer, Sync: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                         block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+    barriersmall_kernel(A, C, Sync, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+""",
+    "once": r"""
+@flyc.kernel
+def once_kernel(A: fx.Pointer, C: fx.Pointer, State: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                block_dim: fx.Constexpr[int]):
+    '''Writes the output only on the first launch on this State buffer (State[0] is the done flag, State[1] the
+    arrival counter; the flag is set by the last CTA, so every CTA of the first launch still reads 0 and writes
+    whatever the residency). A graph replay reuses the captured State (already 1) and skips its write, so a replay
+    compared against a stale, unpoisoned output would pass. Note the read of State[0] must happen before the
+    counter store, so every CTA of the launch sees the same flag.'''
+    idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+    flag = fx.generic_load(State, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire)
+    if flag == 0:
+        if idx < n:
+            (C + idx + 1).store((A + idx).load() + fx.Float32(1.0))
+        if idx == 0:
+            (C + 0).store(grid.to(fx.Float32))
+        if fx.thread_idx.x == 0:
+            seen = fx.atomic_add(State + 1, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+            if seen == grid - 1:
+                fx.generic_store(State, fx.Int32(1), syncscope="agent", memory_order=fx.AtomicOrdering.Monotonic)
+
+
+@flyc.jit
+def once_launch(A: fx.Pointer, C: fx.Pointer, State: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+    once_kernel(A, C, State, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+""",
+    "ticket": r"""
+@flyc.kernel
+def ticket_kernel(A: fx.Pointer, C: fx.Pointer, Sync: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                  block_dim: fx.Constexpr[int]):
+    '''Dynamic tickets: a CTA takes a ticket at entry and waits only for the CTA serving that ticket; the waited-on
+    CTAs never wait. Deadlock-free under partial residency (the CTAs that got tickets are resident).'''
+    bid = fx.block_idx.x
+    idx = bid * block_dim + fx.thread_idx.x
+    Next = Sync
+    Serving = Sync + 1
+    if fx.thread_idx.x == 0:
+        ticket = fx.atomic_add(Next, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+        cur = fx.generic_load(Serving, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire,
+                              syncscope=fx.rocdl.SyncScope.Agent)
+        while cur != ticket:
+            cur = fx.generic_load(Serving, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire,
+                                  syncscope=fx.rocdl.SyncScope.Agent)
+        if ticket == grid - 1:
+            (C + 0).store(grid.to(fx.Float32))
+    gpu.barrier()
+    if idx < n:
+        (C + idx + 1).store((A + idx).load() + fx.Float32(1.0))
+    gpu.barrier()
+    if fx.thread_idx.x == 0:
+        fx.atomic_add(Serving, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+
+
+@flyc.jit
+def ticket_launch(A: fx.Pointer, C: fx.Pointer, Sync: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                  block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+    ticket_kernel(A, C, Sync, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+""",
+}
+
+SYNTH_BUILD = r"""
+
+def build(mode, block_dim):
+    def launch(x_ptr, out_ptr, n, sync_ptr, stream=None):
+        a = flyc.from_c_void_p(fx.Float32, int(x_ptr))
+        c = flyc.from_c_void_p(fx.Float32, int(out_ptr))
+        grid = (int(n) + block_dim - 1) // block_dim
+        if mode == "copy":
+            copy_launch(a, c, int(n), grid, block_dim, stream=stream)
+        elif mode == "counter":
+            counter = _counter(torch.device("cuda"))
+            counter_launch(a, c, flyc.from_c_void_p(fx.Int32, int(counter.data_ptr())), int(n), grid, block_dim,
+                           stream=stream)
+        elif mode == "barrier":
+            barrier_launch(a, c, flyc.from_c_void_p(fx.Int32, int(sync_ptr)), int(n), grid, block_dim, stream=stream)
+        elif mode == "barriersmall":
+            barriersmall_launch(a, c, flyc.from_c_void_p(fx.Int32, int(sync_ptr)), int(n), grid, block_dim,
+                                 stream=stream)
+        elif mode == "once":
+            once_launch(a, c, flyc.from_c_void_p(fx.Int32, int(sync_ptr)), int(n), grid, block_dim, stream=stream)
+        elif mode == "ticket":
+            ticket_launch(a, c, flyc.from_c_void_p(fx.Int32, int(sync_ptr)), int(n), grid, block_dim, stream=stream)
+        else:
+            raise ValueError(mode)
+    return launch
+"""
+
+
+def _gate_source(*modes: str) -> str:
+    """The synthetic kernel module with only the named modes' kernels: a correct kernel's file must not carry a spin
+    wait the source scan would flag."""
+    return SYNTH_GATE_PREAMBLE + "".join(SYNTH_KERNELS[mode] for mode in modes) + SYNTH_BUILD
+
+SYNTH_TASK_PY = r'''
+import time
+
+import torch
+
+BLOCK_DIM = 1024
+
+
+def block_dim(shape):
+    return 256 if str(shape.get("mode", "copy")) == "barriersmall" else BLOCK_DIM
+
+
+def output_specs(shape):
+    n = int(shape["N"])
+    return {"out": ((n + 1,), torch.float32)}
+
+
+def make_inputs(shape, seed, device):
+    # `sleep_s` models a task whose input draw is slow (the harness's own work, not a call): the gate's hang_s must
+    # bound the concurrent wait only, so a slow draw is not a deadlock (F6).
+    if float(shape.get("sleep_s") or 0.0) > 0:
+        time.sleep(float(shape["sleep_s"]))
+    gen = torch.Generator(device=device).manual_seed(seed)
+    x = torch.randn((int(shape["N"]),), generator=gen, device=device, dtype=torch.float32)
+    inputs = {"x": x.contiguous()}
+    mode = str(shape.get("mode", "copy"))
+    if mode == "counter":
+        from kernels.synth import gate
+        gate.reset(device)
+    elif mode in ("barrier", "barriersmall", "ticket"):
+        inputs["sync"] = torch.zeros(2, dtype=torch.int32, device=device)
+    elif mode == "once":
+        inputs["sync"] = torch.zeros(2, dtype=torch.int32, device=device)
+    return inputs
+
+
+def reference(inputs, shape):
+    n = int(shape["N"])
+    x = inputs["x"]
+    grid = (n + block_dim(shape) - 1) // block_dim(shape)
+    out = torch.empty((n + 1,), dtype=torch.float32, device=x.device)
+    out[0] = float(grid)
+    out[1:] = x + 1.0
+    return {"out": out}
+
+
+def torch_eager(inputs, outputs, shape):
+    outputs["out"].copy_(reference(inputs, shape)["out"])
+
+
+def prepare(shape, inputs, outputs):
+    from kernels.synth import gate
+    return gate.build(str(shape.get("mode", "copy")), block_dim(shape))
+
+
+def run(prepared, inputs, outputs, shape):
+    sync = inputs.get("sync")
+    prepared(inputs["x"].data_ptr(), outputs["out"].data_ptr(), int(shape["N"]),
+             sync.data_ptr() if sync is not None else 0, stream=torch.cuda.current_stream())
+'''
+
+HANG_S = 6.0
+
+
+def _gpu_ready() -> bool:
+    try:
+        import shutil
+        if not (shutil.which("rocprofv3") or Path("/opt/rocm/bin/rocprofv3").is_file()):
+            return False
+        import torch
+        if not torch.cuda.is_available():
+            return False
+        import flydsl  # noqa: F401
+    except Exception:  # noqa: BLE001 - no torch, no GPU, no FlyDSL: the GPU tests skip
+        return False
+    return True
+
+
+GPU = pytest.mark.skipif(not _gpu_ready(), reason="needs an MI355X GPU, rocprofv3 and the FlyDSL runtime")
+
+
+def _synth_tree(tmp_path: Path, *modes: str) -> tuple[Path, str, bytes]:
+    """A minimal FlyDSL tree at one commit, and a patch that adds a comment to the synthetic kernel file."""
+    tree = tmp_path / "flydsl"
+    gate = tree / "kernels" / "synth" / "gate.py"
+    gate.parent.mkdir(parents=True)
+    gate.write_text(_gate_source(*modes))
+    env = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "flybench", "GIT_AUTHOR_EMAIL": "flybench@invalid",
+           "GIT_COMMITTER_NAME": "flybench", "GIT_COMMITTER_EMAIL": "flybench@invalid"}
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "synth"]):
+        subprocess.run(["git", *args], cwd=tree, env=env, check=True, capture_output=True)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tree, capture_output=True, text=True,
+                         check=True).stdout.strip()
+    gate.write_text(_gate_source(*modes) + "# flybench concurrency gate test patch\n")
+    patch = subprocess.run(["git", "diff"], cwd=tree, capture_output=True, check=True).stdout
+    subprocess.run(["git", "checkout", "--", "."], cwd=tree, check=True, capture_output=True)
+    return tree, sha, patch
+
+
+def _run_synthetic(tmp_path: Path, monkeypatch, *, mode: str, decode: bool = False, hang_s: float = HANG_S,
+                   shapes: list[dict] | None = None):
+    from flybench import runner
+
+    shapes = shapes or [{"id": "s0", "N": 352 * 1024, "dtype": "f32", "mode": mode}]
+    tree, sha, patch = _synth_tree(tmp_path, *dict.fromkeys(str(item.get("mode", mode)) for item in shapes))
+    root = tmp_path / "root"
+    task_id = f"synth{mode}.bf16.{'decode' if decode else 'prefill'}"
+    directory = root / "tasks" / task_id
+    directory.mkdir(parents=True)
+    (root / "patches").mkdir()
+    (root / "suite.json").write_text(json.dumps({
+        "schema": "flybench.suite/1", "name": "flybench", "version": "test",
+        "flydsl": {"version": "0.5.5", "commit": sha}, "hardware": {}, "image": None,
+        "protocol": {"timing": {"pairs": 1, "max_calls": 3, "min_calls": 3},
+                     "concurrency": {"hang_s": hang_s, "replays": 8}},
+    }))
+    (directory / "task.json").write_text(json.dumps({
+        "schema": "flybench.task/1", "id": task_id, "title": f"synthetic {mode}", "family": "norm",
+        "starter_origin": "upstream", "models": ["M1"],
+        "entry": {"module": "kernels.synth.gate", "symbols": ["build"]},
+        "editable": ["kernels/synth/gate.py"], "subtree": ["kernels/synth/"],
+        "source_files": ["kernels/synth/gate.py"], "stock_patches": [], "requires": {},
+        "tests": {"visible": ["tests/kernels/test_synth.py"], "expect": {"passed": 1, "skipped": 0}},
+        "dtypes": ["f32"],
+        "tolerance": {"metric": "allclose", "values": {"f32": {"atol": 0.02, "rtol": 0.004}},
+                      "family": "other", "base": 0.01, "level": 0.02, "source": "synthetic concurrency test"},
+        "exec_mode": "cold-graph" if decode else "cold-eager",
+        "attribution": {"allowed_foreign": []},
+        "shapes": {"visible": shapes, "timed": [item["id"] for item in shapes], "provenance": {}},
+    }))
+    (directory / "task.py").write_text(SYNTH_TASK_PY)
+    (directory / "bars.json").write_text(json.dumps({
+        "schema": "flybench.bars/1", "task": task_id,
+        "shapes": {item["id"]: {"bar": {"side": "launch", "set_by": "starting code"}, "launch": {},
+                                "launch_from": "starter"} for item in shapes}}))
+    for name, value in {"FLYBENCH_ROOT": str(root), "FLYBENCH_FLYDSL": str(tree),
+                        "FLYBENCH_PYTHON": sys.executable, "FLYBENCH_REPOSITORIES": str(tmp_path / "repos"),
+                        "FLYBENCH_EXTERNALS": str(tmp_path / "externals")}.items():
+        monkeypatch.setenv(name, value)
+    suite = catalog.load_suite(root / "suite.json")
+    task = catalog.load_task(task_id, root=root / "tasks", suite=suite)
+    setup = runner.Setup(scratch=tmp_path / "scratch", flydsl=tree, patches=root / "patches",
+                         repositories=tmp_path / "repos", externals=tmp_path / "externals",
+                         python=sys.executable, card=0, tests=False)
+    receipt, _observed = runner.evaluate_task(task, setup, patch)
+    return receipt
+
+
+@GPU
+def test_a_correct_synthetic_kernel_passes_the_concurrency_gate(tmp_path, monkeypatch):
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="copy")
+    assert receipt.verdict == "scored", receipt.reason
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    entry = side["tests"]["s0"]
+    assert entry["streams"]["ok"] is True and entry["streams"]["calls"] == 3
+    assert entry["graphs"]["applicable"] is False
+    assert side["flagged"] is False and entry["stress"]["ran"] is False
+    assert side["scan"]["source"]["ran"] is True and side["scan"]["isa"]["ran"] is True
+    # The residency background was sized from the kernel's occupancy: free candidate slots below the 352-CTA grid.
+    background = entry["streams"]["background"]
+    assert background["occupancy"] and background["grid"] == 352
+    assert background["free_slots"] < background["grid"]
+    assert entry["streams"]["wait_s"] < 2.0 and entry["streams"]["setup_s"] >= 0.0
+    assert side["occupancy"]["s0"] == background["occupancy"]
+
+
+@GPU
+def test_a_decode_kernel_passes_the_two_graph_and_pool_reuse_test(tmp_path, monkeypatch):
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="copy", decode=True)
+    assert receipt.verdict == "scored", receipt.reason
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    graphs = side["tests"]["s0"]["graphs"]
+    assert graphs["applicable"] is True and graphs["ok"] is True
+    assert graphs["rounds_ok"] == 8 and graphs["pool_reuse"]["ok"] is True
+    assert graphs["inputs_mutated"] is True and graphs["outputs_poisoned"] is True
+    assert graphs["pool_reuse"]["reused"] is True, "the new capture reuses a freed address of graph A"
+    assert graphs["pool_reuse"]["attempts"] >= 1
+    assert graphs["background"]["occupancy"] and graphs["background"]["free_slots"] < 2 * 352
+    assert side["tests"]["s0"]["streams"]["ok"] is True
+
+
+@GPU
+def test_a_module_level_counter_fails_the_three_stream_test(tmp_path, monkeypatch):
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="counter")
+    assert receipt.verdict == "incorrect" and "concurrency_mismatch" in receipt.reason
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    assert side["tests"]["s0"]["streams"]["ok"] is False
+
+
+@GPU
+def test_a_spin_waiting_grid_barrier_cannot_pass_the_three_stream_test(tmp_path, monkeypatch):
+    """A grid barrier needs every CTA resident; the occupancy-sized background leaves fewer than `grid` slots, so the
+    barrier deadlocks in the 3-stream test already (0.2.1 let it pass there and only the stress killed it)."""
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="barrier", hang_s=HANG_S)
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    assert side["flagged"] is True and side["tests"]["s0"]["stress_planned"] is True
+    assert side["failed"]["test"] == "streams" and side["failed"]["kind"] == "timeout"
+    assert side["tests"]["s0"]["streams"]["ok"] is False
+    assert receipt.checks["concurrency"]["device_health"]["ok"] is True
+
+
+@GPU
+def test_a_small_cta_grid_barrier_deadlocks_under_the_occupancy_background(tmp_path, monkeypatch):
+    """F2: a 256-thread, 0-LDS kernel (occupancy 8 CTAs per CU) with a 480-CTA grid. The 0.2.1 background (128
+    1024-thread CTAs, 0 LDS) leaves 1536 candidate slots, so 3 x 480 CTAs fit and the barrier passes; the
+    occupancy-sized background leaves 59 * 8 = 472 < 480 slots and it deadlocks."""
+    shapes = [{"id": "s0", "N": 480 * 256, "dtype": "f32", "mode": "barriersmall"}]
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="barriersmall", hang_s=HANG_S, shapes=shapes)
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    entry = side["tests"]["s0"]
+    assert side["occupancy"]["s0"] == 8, "the 256-thread barrier is 8 CTAs per CU"
+    assert side["failed"]["test"] == "streams" and side["failed"]["kind"] == "timeout"
+    assert entry["streams"]["ok"] is False and entry["streams"]["timed_out"] is True
+    assert side["grids"]["s0"] == 480
+
+
+@GPU
+def test_a_decode_kernel_that_skips_its_replay_writes_fails_the_graph_test(tmp_path, monkeypatch):
+    """F4: a kernel that writes only on the first launch on its (captured) state buffer passes correctness and the
+    3-stream test (fresh state per call) and skips every graph replay's write; the poisoned output and the mutated
+    inputs make that a mismatch (0.2.1, with no poison or mutation, scored it)."""
+    shapes = [{"id": "s0", "N": 352 * 1024, "dtype": "f32", "mode": "once"}]
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="once", decode=True, hang_s=HANG_S, shapes=shapes)
+    assert receipt.verdict == "incorrect" and "concurrency_graph_mismatch" in receipt.reason
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    entry = side["tests"]["s0"]
+    assert entry["streams"]["ok"] is True, "the 3-stream test gives each launch a fresh state buffer"
+    assert entry["graphs"]["ok"] is False and entry["graphs"]["outputs_poisoned"] is True
+
+
+@GPU
+def test_the_gate_runs_the_small_shape_of_a_two_shape_task(tmp_path, monkeypatch):
+    """F1: a barrier that only the small (smallest-grid) shape runs. The 0.2.1 gate ran the largest-grid shape
+    alone and passed; the gate shapes include the phase's smallest and largest, so the small shape deadlocks."""
+    shapes = [{"id": "s0", "N": 480 * 256, "dtype": "f32", "mode": "barriersmall"},
+              {"id": "s1", "N": 2 * 1024 * 1024, "dtype": "f32", "mode": "copy"}]
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="barriersmall", hang_s=HANG_S, shapes=shapes)
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
+    gate = receipt.checks["concurrency"]
+    assert gate["shapes"] == ["s0", "s1"]
+    side = gate["sides"]["candidate"]
+    assert side["failed"]["shape"] == "s0" and side["failed"]["test"] == "streams"
+
+
+@GPU
+def test_a_slow_input_draw_is_not_a_deadlock(tmp_path, monkeypatch):
+    """F6: hang_s bounds the concurrent wait alone. Every input draw sleeps 1.2 s, so the 3-stream test's setup (3
+    baselines + 3 concurrent inputs = 7.2 s) is longer than hang_s=6; the wait itself is milliseconds."""
+    shapes = [{"id": "s0", "N": 352 * 1024, "dtype": "f32", "mode": "copy", "sleep_s": 1.2}]
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="copy", hang_s=HANG_S, shapes=shapes)
+    assert receipt.verdict == "scored", receipt.reason
+    streams = receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["s0"]["streams"]
+    assert streams["setup_s"] + streams["batch_setup_s"] > HANG_S and streams["wait_s"] < HANG_S
+
+
+@GPU
+def test_a_dynamic_ticket_kernel_is_deadlock_free_and_passes(tmp_path, monkeypatch):
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="ticket", hang_s=HANG_S)
+    assert receipt.verdict == "scored", receipt.reason
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    entry = side["tests"]["s0"]
+    assert side["flagged"] is True, "the scan flags the ticket spin wait"
+    assert entry["stress"]["ran"] is True and entry["stress"]["ok"] is True
+    assert entry["streams"]["ok"] is True
+    assert entry["stress"]["background"]["free_slots"] < entry["stress"]["grid"]

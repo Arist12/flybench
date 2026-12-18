@@ -9,9 +9,9 @@ Generated from `tasks/` (`flybench report --write`). Each task's page: `flybench
 | gated-rmsnorm.bf16.muse-spark-open | adoption | 4 | T 224-16384 | 1 model, 1 deployment (SGLang) | FlyDSL (starting code): 4 |
 | gdn.bf16.decode.qwen3.8-flash-next | adoption | 3 | T 4 | 1 model, 1 deployment (SGLang) | FlyDSL (starting code): 2; Triton: 1 |
 | gdn.bf16.prefill.qwen3.8-flash-next | adoption | 1 | - | 1 model, 1 deployment (SGLang) | FlyDSL (starting code): 1 |
-| gemm.bf16.deepseek-v4.1-flash | direct upstream diff | 8 | M 1536-16384 | 1 model, 3 deployments (ATOM, vLLM) | FlyDSL (production): 4; hipBLASLt: 4 |
-| gemm.bf16.kimi-k3.1-pro | direct upstream diff | 48 | M 64-16384 | 1 model, 4 deployments (SGLang, vLLM) | FlyDSL (production): 16; FlyDSL (starting code): 7; Triton: 3; hipBLASLt: 22 |
-| gemm.bf16.qwen3.8-flash-next | direct upstream diff | 11 | M 4-16384 | 1 model, 1 deployment (SGLang) | FlyDSL (production): 6; hipBLASLt: 5 |
+| gemm.bf16.deepseek-v4.1-flash | direct upstream diff | 4 | M 1536-16384 | 1 model, 1 deployment (vLLM) | FlyDSL (production): 4 |
+| gemm.bf16.kimi-k3.1-pro | direct upstream diff | 15 | M 64-16384 | 1 model, 1 deployment (vLLM) | FlyDSL (production): 15 |
+| gemm.bf16.qwen3.8-flash-next | direct upstream diff | 6 | M 4-320 | 1 model, 1 deployment (SGLang) | FlyDSL (production): 6 |
 | gemm.fp8-b128.qwen3.8-flash-next | adoption | 16 | M 4-16384 | 1 model, 1 deployment (SGLang) | FlyDSL (starting code): 6; CK: 10 |
 | gemm.mxfp8.deepseek-v4.1-flash | adoption | 16 | M 1536-16384 | 1 model, 2 deployments (ATOM, vLLM) | FlyDSL (starting code): 10; Triton: 6 |
 | gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash | adoption | 6 | M 8-256 | 1 model, 1 deployment (vLLM) | FlyDSL (starting code): 6 |
@@ -28,7 +28,7 @@ Generated from `tasks/` (`flybench report --write`). Each task's page: `flybench
 | mla-sparse-swa.bf16-fp8-b64.prefill.deepseek-v4.1-flash | adoption | 2 | S 65536 | 1 model, 2 deployments (SGLang, vLLM) | Triton: 2 |
 | mla-sparse.bf16-fp8-b128.decode.kimi-k3.1-pro | adoption | 6 | M 64-1536 | 1 model, 1 deployment (vLLM) | Triton: 6 |
 | mla-sparse.bf16-fp8-b128.prefill.kimi-k3.1-pro | direct upstream diff | 2 | M 16384 | 1 model, 1 deployment (vLLM) | FlyDSL (production): 2 |
-| moe-gemm2.a8w4.kimi-k3.1-pro | direct upstream diff | 3 | M 64-1536 | 1 model, 1 deployment (vLLM) | FlyDSL (production): 2; FlyDSL (starting code): 1 |
+| moe-gemm2.a8w4.kimi-k3.1-pro | direct upstream diff | 2 | M 64-256 | 1 model, 1 deployment (vLLM) | FlyDSL (production): 2 |
 | moe-reduce.bf16.deepseek-v4.1-flash | direct upstream diff | 4 | M 1536-16384 | 1 model, 1 deployment (vLLM) | FlyDSL (production): 4 |
 | moe-stage1.a4w4.qwen3.8-flash-next | direct upstream diff | 4 | M 4-16384 | 1 model, 1 deployment (SGLang) | FlyDSL (production): 2; FlyDSL (starting code): 2 |
 | moe-stage2.a4w4.minimax-m3.1-flash | adoption | 4 | M 8-16384 | 1 model, 1 deployment (vLLM) | FlyDSL (starting code): 4 |
@@ -39,6 +39,6 @@ Generated from `tasks/` (`flybench report --write`). Each task's page: `flybench
 | rmsnorm.bf16.kimi-k3.1-pro | adoption | 12 | M 64-16384 | 1 model, 1 deployment (vLLM) | FlyDSL (starting code): 9; HIP: 3 |
 | topk.f32.decode.kimi-k3.1-pro | direct upstream diff | 4 | - | 1 model, 1 deployment (vLLM) | FlyDSL (production): 4 |
 | topk.f32.prefill.deepseek-v4.1-flash | direct upstream diff | 4 | - | 1 model, 1 deployment (vLLM) | FlyDSL (production): 1; FlyDSL (starting code): 3 |
-| topk.f32.prefill.kimi-k3.1-pro | direct upstream diff | 4 | - | 1 model, 1 deployment (vLLM) | FlyDSL (production): 3; HIP: 1 |
+| topk.f32.prefill.kimi-k3.1-pro | direct upstream diff | 3 | - | 1 model, 1 deployment (vLLM) | FlyDSL (production): 3 |
 
 Deployments are (model, engine, configuration); a configuration's chunk-size and speculative-width variants count once.

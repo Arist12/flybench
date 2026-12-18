@@ -108,6 +108,40 @@ def _handle(value: Any) -> int:
     return int(value or 0)
 
 
+def _dims(value: Any) -> list[int] | None:
+    """A rocprofv3 dispatch dimension: a {x, y, z} object, a list or a bare number, as a list of ints."""
+    if isinstance(value, dict):
+        parts = [value.get("x", value.get("X")), value.get("y", value.get("Y")), value.get("z", value.get("Z"))]
+    elif isinstance(value, (list, tuple)):
+        parts = list(value)
+    elif isinstance(value, int) and not isinstance(value, bool):
+        return [value]
+    else:
+        return None
+    try:
+        numbers = [int(part) for part in parts if part is not None]
+    except (TypeError, ValueError):
+        return None
+    return numbers or None
+
+
+def _grid(info: dict) -> int | None:
+    """A dispatch's CTA (workgroup) count from rocprofv3's `dispatch_info`: `grid_size` and `workgroup_size` in
+    work-items (this profiler reports grid_size as grid x block: a 32-workgroup, 64-thread launch reads 2048 and
+    64), so the CTAs are `grid_size / workgroup_size`. A profiler that reports no workgroup size falls back to the
+    product of `grid_size`."""
+    grid = _dims(info.get("grid_size"))
+    if not grid:
+        return None
+    work = _dims(info.get("workgroup_size"))
+    if work and len(work) == len(grid) and all(part for part in work) and all(g % w == 0 for g, w in zip(grid, work)):
+        grid = [g // w for g, w in zip(grid, work)]
+    total = 1
+    for number in grid:
+        total *= number
+    return total
+
+
 def _kernel_name(symbol: dict) -> str:
     for field in _NAME_FIELDS:
         value = symbol.get(field)
@@ -164,6 +198,7 @@ def normalise(
                 "end_ns": int(item["end_timestamp"]),
                 "queue": _handle(info.get("queue_id")),
                 "code_object_id": int(symbol["code_object_id"]),
+                **({"grid": grid} if (grid := _grid(info)) is not None else {}),
                 **_issuer(item),
             }
         )

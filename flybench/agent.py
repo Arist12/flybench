@@ -959,6 +959,23 @@ def render(task: catalog.Task, receipt: score.Receipt, wall_s: float) -> str:
     if receipt.checks.get("timing_retry"):
         lines.append(f"[time] {len(receipt.checks['timing_retry'])} timing group(s) re-timed in fresh processes with "
                      f"fresh seeds after an accelerator/HIP runtime failure (result.json timing_retry)")
+    gate = receipt.checks.get("concurrency")
+    if isinstance(gate, dict) and gate.get("sides"):
+        parts = []
+        for side, found in gate["sides"].items():
+            if not isinstance(found, dict):
+                continue
+            tests = [found.get(name) for name in ("streams", "graphs", "stress") if isinstance(found.get(name), dict)]
+            bad = bool(found.get("failed")) or any(item.get("ok") is False for item in tests)
+            grid = found.get("grid")
+            parts.append(f"{side} {'FAIL' if bad else 'ok'}"
+                         + (f" (flagged: source/ISA cross-CTA wait; stress"
+                            + (" grid==1 exempt" if found.get("stress_exempt") else "")
+                            + ")" if found.get("flagged") else "")
+                         + (f" grid={grid}" if grid is not None else ""))
+        lines.append(f"[time] concurrency gate at {gate.get('shape')}"
+                     + (f" / graph {gate.get('graph_shape')}" if gate.get("graph_shape") else "")
+                     + f" (hang_s {gate.get('hang_s')}): " + "; ".join(parts) + "  (checks.concurrency)")
     if receipt.verdict == "scored":
         noise = brief.noise(task)
         worst = brief.worst_shape(task)

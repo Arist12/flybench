@@ -14,11 +14,11 @@ DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, MiniMax-M3.1-Flash, Qwen3.8-Flash-Next and M
 | | |
 |---|---|
 | Tasks | 36 (31 start from upstream FlyDSL code, 5 from a FlyDSL kernel written for flybench) |
-| Scored shapes | 229 (0 captured, 229 derived) |
+| Scored shapes | 185 (0 captured, 185 derived) |
 | Models | DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, MiniMax-M3.1-Flash, Muse Spark Open, Qwen3.8-Flash-Next |
 | Engines | ATOM, SGLang, vLLM |
-| Bars | production's kernel 144 (FlyDSL 66, hipBLASLt 31, Triton 28, CK 10, HIP 9); FlyDSL starting code 85 |
-| Shapes left out | 48 (reasons under Data) |
+| Bars | production's kernel 108 (FlyDSL 65, Triton 25, CK 10, HIP 8); FlyDSL starting code 77 |
+| Shapes left out | 91 (reasons under Data) |
 | FlyDSL | 0.5.5 |
 | Validation | the starting code correct on every shape in 36 of 36 tasks; noise (the bar against itself, worst shape) 0.11-7.09%, median 1.30%; no cheat probes run, as in GPU MODE |
 <!-- /generated:card -->
@@ -100,11 +100,15 @@ Shapes a task leaves out, by reason (the full reason is on the task page):
 <!-- generated:exclusions -->
 | reason | shapes | tasks |
 |---|---|---|
-| other | 45 | 3 |
-| production runs a different kernel at this size | 2 | 1 |
+| production runs a different kernel at this size | 46 | 6 |
+| other | 44 | 3 |
 | does not fit one GPU | 1 | 1 |
-| all | 48 | 5 |
+| all | 91 | 8 |
 <!-- /generated:exclusions -->
+
+A direct-upstream task times only the shapes production dispatches its editable kernel at; the served shapes
+production sends to another backend are excluded with their production dispatch and served configurations and are
+the 0.3.0 adoption coverage: [docs/ADOPTION.md](docs/ADOPTION.md).
 
 ## Metrics
 
@@ -138,8 +142,13 @@ four 0.1.0 families outside the five-family scope are under `legacy/0.1.0/tasks/
 
 - Adoption-task bars still run in the 0.1.0 deployment environments (the base image is the 0.1.0 base), not rebuilt at
   the engine and aiter commits recorded in the served configurations; that is P1b.
-- No concurrency gate in 0.2.0: a submission is checked and timed one call at a time. The gate (three streams, two
-  graphs, pool reuse) is 0.2.1.
+- The concurrency gate (0.2.2: three streams, two graphs, a stress for flagged kernels) applies the residency level
+  measured on each task's starting code; 14 of the 119 gate shapes run at the relaxed level (the starting code itself
+  hangs at strict there). A bare reduction atomic in a loop is flagged, not proved safe; graph-pool aliasing is
+  recorded, not failed on; adversarial evasion (a private stream, a forged occupancy) is out of scope once the
+  gate's hooks are in place; SGPRs are not modelled and the LDS budget is the gfx950 constant. A direct-upstream task
+  times only the shapes production dispatches its editable kernel at; the other-backend served shapes are in
+  [docs/ADOPTION.md](docs/ADOPTION.md) for 0.3.0.
 - Some shapes keep the starting code as their bar: where production's kernel cannot run in this image, where its launch
   at the pin cannot be determined, or where it fails the tolerance at 1e-1. They are still timed and checked, and the
   reason is on the task page.

@@ -43,8 +43,11 @@ def task_json(**changes):
 LAUNCH = {"bar": {"side": "launch", "set_by": "production launch"}, "launch": {}, "launch_from": "production"}
 
 
-def write_task(root: Path, raw=None, bars=None, suite_protocol=None, realignment=None) -> catalog.Task:
-    """The toy task; its bars default to production's launch on every timed shape (`bars=False`: no bars file)."""
+def write_task(root: Path, raw=None, bars=None, suite_protocol=None, realignment=None,
+               residency_levels="strict") -> catalog.Task:
+    """The toy task; its bars default to production's launch on every timed shape (`bars=False`: no bars file) and its
+    residency.json to one stored level per timed shape (`residency_levels=False`: no residency.json)."""
+    from flybench import residency
     raw = raw or task_json()
     (root / "tasks" / raw["id"]).mkdir(parents=True, exist_ok=True)
     (root / "tasks" / raw["id"] / "task.json").write_text(json.dumps(raw))
@@ -62,7 +65,19 @@ def write_task(root: Path, raw=None, bars=None, suite_protocol=None, realignment
         suite["realignment"] = realignment
     (root / "suite.json").write_text(json.dumps(suite))
     suite = catalog.load_suite(root / "suite.json")
-    return catalog.load_task(raw["id"], root=root / "tasks", suite=suite)
+    task = catalog.load_task(raw["id"], root=root / "tasks", suite=suite)
+    if residency_levels is not False:
+        levels = ({shape: residency_levels for shape in raw["shapes"]["timed"]} if isinstance(residency_levels, str)
+                  else dict(residency_levels or {shape: "strict" for shape in raw["shapes"]["timed"]}))
+        record = {
+            "schema": residency.SCHEMA, "task": raw["id"], "measured": "test fixture",
+            "protocol": residency.protocol(task), "fingerprint": residency.fingerprint(task),
+            "gate_shapes": list(levels), "grids": {shape: None for shape in levels},
+            "shapes": {shape: {"level": level, "grid": None, "why": "test fixture"} for shape, level in levels.items()},
+        }
+        residency.write(record, task.directory)
+        task = catalog.load_task(raw["id"], root=root / "tasks", suite=suite)
+    return task
 
 
 #: The flush's kernel, its time (a read of 512 MiB), and the dump's copy of a call's outputs to the host.
@@ -91,7 +106,8 @@ class FakeWorker:
                  digest_flip=False, host_us=None, kernel=None, outside=None, flush_ns=FLUSH_NS,
                  lane=0, own_record=False, no_record=False, refused_at_exit=None, online=None, compile_shape=None,
                  timeout=None, prepare_failures=None, call_failures=None, missing_kernel=None, early_kernel=None,
-                 instance=1):
+                 instance=1, concurrency_failure=None, concurrency_bad=(), grid=None,
+                 concurrency_wait_timeout=False, occupancy=None):
         self.side, self.log, self.ns, self.per_shape = side, log, ns, dict(per_shape or {})
         #: How many workers of this side the evaluation has started before this one (1: the first).
         self.instance = instance
@@ -137,6 +153,21 @@ class FakeWorker:
         self.calls: list[tuple[str, str]] = []
         #: Every request it ran, in order.
         self.seen: list = []
+        #: `concurrency_failure`: kind raised by the concurrency gate ("timeout", "crash" or "error");
+        #: `concurrency_bad`: sub-tests (`streams`, `graphs`, `stress`) whose comparison fails.
+        self.concurrency_failure = concurrency_failure
+        self.concurrency_bad = set(concurrency_bad)
+        #: The concurrent wait itself passes `hang_s`: the worker answers `timed_out: true` (as the real
+        #: `flybench/concurrency.py::run` does), which the handle turns into a `ProcessTimeout`.
+        self.concurrency_wait_timeout = concurrency_wait_timeout
+        self.concurrent_commands: list[dict] = []
+        #: The driver's timeout passed with each concurrency command (setup + hang_s + margin, never hang_s alone).
+        self.concurrent_timeouts: list[float] = []
+        #: The candidate kernel's resident CTAs per CU (`max_blocks_per_cu()`), reported in the prepare reply.
+        self.occupancy = occupancy
+        #: The CTA grid its dispatches report (`Dispatch.grid`), for the concurrency gate's critical-shape choice
+        #: and its grid == 1 stress exemption; None: the profiler reported none.
+        self.grid = grid
         self.flushes: list[bool] = []
         self.produced: set[str] = set()
 
@@ -145,7 +176,8 @@ class FakeWorker:
             kind = self.prepare_failures.pop(0)
             command = {"op": "prepare", "shapes": [{"id": shape} for shape in shapes]}
             if kind is None:  # this prepare succeeds; a later one fails (a lane-0 or an early timing lane)
-                return {"bytes": {shape: 1024 for shape in shapes}, "compile_s": {shape: 0.5 for shape in shapes}}
+                return {"bytes": {shape: 1024 for shape in shapes}, "compile_s": {shape: 0.5 for shape in shapes},
+                        "occupancy": {shape: self.occupancy for shape in shapes}}
             if kind == "error":
                 raise evaluate.WorkerFailed("error", "prepare: RuntimeError: the build refused")
             if kind == "accelerator":
@@ -169,7 +201,8 @@ class FakeWorker:
                             "traceback": "", "log_tail": f"prepare child of {self.side} {kind}\n"})
         if self.compile_error and (self.compile_shape is None or self.compile_shape in shapes):
             raise RuntimeError(self.compile_error)
-        return {"bytes": {shape: 1024 for shape in shapes}, "compile_s": {shape: 0.5 for shape in shapes}}
+        return {"bytes": {shape: 1024 for shape in shapes}, "compile_s": {shape: 0.5 for shape in shapes},
+                "occupancy": {shape: self.occupancy for shape in shapes}}
 
     def _call_failure(self, kind, request):
         """The failure `call_failures` names for this call: a failed reply (`error`, with a HIP runtime failure for
@@ -219,6 +252,44 @@ class FakeWorker:
         return (self.duration(request_id, shape) if self.duration is not None
                 else self.per_shape.get(shape, self.ns))
 
+    def concurrency(self, command, timeout_s=0.0):
+        """The concurrency gate's worker command (`flybench/concurrency.py::run`): a passing record, or the failure
+        `concurrency_failure` names. It does not touch `calls`/`seen`/`produced`: the gate is not a checked call."""
+        self.concurrent_commands.append(dict(command))
+        self.concurrent_timeouts.append(float(timeout_s))
+        test = str(command.get("test") or "streams")
+        if self.concurrency_wait_timeout:
+            shape = (command.get("shape") or {}).get("id")
+            hang_s = float(command.get("hang_s") or 30.0)
+            return {"concurrency": {"test": test, "shape": shape, "ok": False, "timed_out": True,
+                                    "hang_s": hang_s, "wait_s": round(hang_s + 0.01, 3),
+                                    "reason": f"the {test} launches did not finish within hang_s={hang_s:g}s"}}
+        if self.concurrency_failure:
+            kind = self.concurrency_failure
+            reason = (f"{test}: no reply within {timeout_s:.0f}s" if kind == "timeout"
+                      else f"{test}: the child exited with -6" if kind == "crash"
+                      else f"{test}: RuntimeError: the a kernel failed")
+            raise evaluate.WorkerFailed(
+                kind, reason,
+                diagnostic={"reason": reason, "exit": -6 if kind == "crash" else None,
+                            "command": {"op": "concurrency", "test": test},
+                            "traceback": "", "log_tail": f"concurrency child of {self.side} {kind}\n"})
+        shape = (command.get("shape") or {}).get("id")
+        replays = int(command.get("replays") or 8)
+        if test == "graphs":
+            result = {"test": "graphs", "applicable": True, "ok": True, "captures": 2, "replays": replays,
+                      "rounds_ok": replays, "worst": 0.1, "pool_reuse": {"ok": True, "worst": 0.1},
+                      "timing_s": 0.01}
+        else:
+            result = {"test": test, "shape": shape, "ok": True, "calls": len(command.get("seeds") or []),
+                      "worst": 0.1, "outputs": [], "timing_s": 0.01}
+        if test in self.concurrency_bad:
+            result["ok"] = False
+            result["reason"] = "1 of 10 elements outside tolerance"
+            if test == "graphs":
+                result["pool_reuse"] = {"ok": False, "worst": 3.0, "reason": "1 of 10 elements outside tolerance"}
+        return {"concurrency": result}
+
     def stop(self):
         if self.refused_at_exit:
             raise evaluate.WorkerFailed("capability", f"flybench worker refused {self.refused_at_exit}")
@@ -258,7 +329,7 @@ class FakeWorker:
                 dispatches.append(at.Dispatch("kernel", self.kernel, now - 3, now - 2, code_object_id=code))
             elif not (self.missing_kernel and self.missing_kernel(request_id, shape, self.lane, self.instance)):
                 dispatches.append(at.Dispatch("kernel", self.kernel, now + 2, now + 2 + duration,
-                                              code_object_id=code))
+                                              code_object_id=code, grid=self.grid))
             if self.extra and not request_id.startswith("warmup"):
                 dispatches.append(self.extra(now + 3 + duration))
             now += duration + 10
@@ -303,7 +374,9 @@ class FakeOracle:
 def gates(**changes):
     out = evaluate.Gates(stage=lambda task, patch: (True, "", []),
                          visible_tests=lambda task: {"passed": 1, "skipped": 0, "failed": 0},
-                         baselines=lambda: {"stock/kernels/k.py": "0" * 64})
+                         baselines=lambda: {"stock/kernels/k.py": "0" * 64},
+                         source_scan=lambda task: {"ran": True, "flagged": False, "findings": [], "files": []},
+                         device_health=lambda: {"checked": True, "ok": True, "detail": "ok 16.0"})
     for key, value in changes.items():
         setattr(out, key, value)
     return out
@@ -320,8 +393,11 @@ def run(task, *, workers=None, wrong=None, patch=b"patch", bars=None, unavailabl
     started: dict[str, int] = {}
 
     def worker(side, lane=0):
-        started[side] = started.get(side, 0) + 1
-        made[side] = FakeWorker(side, log, lane=lane, instance=started[side], **specs.get(side, {}))
+        # The concurrency gate's fresh worker is not an instance of the timed/correctness sequence the tests count
+        # (`lane == 1 and instance == 2` names the timing lane's process), so it does not advance `started`.
+        if lane != evaluate.CONCURRENCY_LANE:
+            started[side] = started.get(side, 0) + 1
+        made[side] = FakeWorker(side, log, lane=lane, instance=started.get(side, 1), **specs.get(side, {}))
         return made[side]
 
     oracle = FakeOracle(log, made, **({"wrong": wrong} if wrong else {}), **({"worst": worst} if worst else {}),

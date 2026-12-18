@@ -4,10 +4,9 @@ launch function the task calls, first argument the output.
 
 diff --git a/kernels/aiter/kernels/sparse_pa_nvfp4_entry.py b/kernels/aiter/kernels/sparse_pa_nvfp4_entry.py
 new file mode 100644
-index 0000000..49244aa
 --- /dev/null
 +++ b/kernels/aiter/kernels/sparse_pa_nvfp4_entry.py
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,61 @@
 +# SPDX-License-Identifier: Apache-2.0
 +# Copyright (c) 2025 FlyDSL Project Contributors
 +
@@ -15,20 +14,46 @@ index 0000000..49244aa
 +
 +`compile_sparse_pa_nvfp4_decode(query_len, sm_scale)` / `compile_sparse_pa_nvfp4_prefill(sm_scale)` return a launch
 +function whose first argument is the output; the kernels are `sparse_pa_nvfp4_decode.py` / `_prefill.py`.
++
++The decode kernel's default split workspace is one per device (`_split_buffers`), so two launches that overlap on
++different streams share its tickets and partials and corrupt the output. The task layer primes a small pool of
++workspaces in `prepare` (outside graph capture, where the kernel refuses to allocate) and the decode launcher hands
++each call its own; `sparse_pa_nvfp4_decode` still accepts an explicit `workspace=` from a candidate that manages its
++own.
 +"""
++
++import itertools
 +
 +from kernels.aiter.kernels.sparse_pa_nvfp4_decode import sparse_pa_nvfp4_decode
 +from kernels.aiter.kernels.sparse_pa_nvfp4_prefill import sparse_pa_nvfp4_prefill
 +
-+__all__ = ["compile_sparse_pa_nvfp4_decode", "compile_sparse_pa_nvfp4_prefill"]
++__all__ = ["compile_sparse_pa_nvfp4_decode", "compile_sparse_pa_nvfp4_prefill", "prime_decode_workspaces"]
++
++#: Decode split workspaces per device (a list, round-robin across calls): one per concurrent launch.
++_DECODE_WORKSPACES: dict[int, list] = {}
++_DECODE_CALLS = itertools.count()
++
++
++def prime_decode_workspaces(device_index: int, count: int = 8) -> list:
++    """Allocate `count` decode split workspaces for `device_index`, once per process; call outside graph capture."""
++    workspaces = _DECODE_WORKSPACES.get(device_index)
++    if not workspaces:
++        from kernels.aiter.kernels.sparse_pa_nvfp4_decode import sparse_pa_nvfp4_decode_alloc
++
++        workspaces = _DECODE_WORKSPACES[device_index] = [
++            sparse_pa_nvfp4_decode_alloc(device_index) for _ in range(max(1, int(count)))
++        ]
++    return workspaces
 +
 +
 +def compile_sparse_pa_nvfp4_decode(query_len: int, sm_scale: float):
 +    """launch(out [M, 16, 128] bf16, q, kv_cache, topk_idx, block_table, seq_lens, k_scale, v_scale)."""
 +
 +    def launch(out, q, kv_cache, topk_idx, block_table, seq_lens, k_scale, v_scale):
++        workspaces = _DECODE_WORKSPACES.get(q.device.index)
++        workspace = workspaces[next(_DECODE_CALLS) % len(workspaces)] if workspaces else None
 +        sparse_pa_nvfp4_decode(q, kv_cache, topk_idx, block_table, seq_lens, sm_scale, out=out, k_scale=k_scale,
-+                               v_scale=v_scale, query_len=query_len)
++                               v_scale=v_scale, query_len=query_len, workspace=workspace)
 +        return out
 +
 +    return launch

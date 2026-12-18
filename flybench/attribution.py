@@ -99,6 +99,8 @@ class Dispatch:
     stream: int | None = None
     #: The host thread that enqueued it.
     thread: int | None = None
+    #: Total CTAs (grid_size x*y*z) the profiler reported for a kernel dispatch, where it reports one.
+    grid: int | None = None
 
 
 @dataclass(frozen=True)
@@ -140,6 +142,7 @@ def parse(document: dict) -> Trace:
             order=None if raw.get("order") is None else int(raw["order"]),
             stream=None if raw.get("stream") is None else int(raw["stream"]),
             thread=None if raw.get("thread") is None else int(raw["thread"]),
+            grid=None if raw.get("grid") is None else int(raw["grid"]),
         )
         if item.kind not in KINDS or item.end_ns < item.start_ns:
             raise TraceError(f"malformed dispatch {raw!r}")

@@ -35,7 +35,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import agent, bars, brief, catalog, freeze, livebars, paths, reach, report, runner, sandbox, score, validate
+from . import agent, bars, brief, catalog, freeze, livebars, paths, reach, report, residency, runner, sandbox, score, validate
 
 
 def _span(task: catalog.Task) -> str:
@@ -466,6 +466,7 @@ def _check(args) -> int:
                 problems.append(f"{task.task_id}.{shape}: environment {named['name']} named with manifest "
                                 f"{str(named.get('manifest'))[:12]}, docker/environments.json records {recorded[:12]}")
         problems += reach.problems(task, table)
+        problems += residency.problems(task)
         times = task.directory / "times.json"
         record = json.loads(times.read_text()) if times.is_file() else {}
         found = record.get("shapes") or {}
@@ -551,6 +552,48 @@ def _selftest(args) -> int:
     return 0 if ok else 1
 
 
+def _residency(args) -> int:
+    """Measure each gate shape's residency level on the starting code (owner decision 95), optionally writing the
+    task's `residency.json` (`--write`). Runs the correctness pass and the concurrency gate only: the candidate side
+    is the starting code (a comment-only patch), no bar side runs and no timing pair starts."""
+    _gpu(Path(args.out))
+    task = catalog.load_task(args.task)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    setup = dataclasses.replace(_setup(args, out / "scratch"), calibrate=True, replicas=False, pairs=0,
+                                tests=False, sensitivity=False, residency=True, residency_only=True)
+    trees = runner.stage_trees(task, dataclasses.replace(setup, scratch=setup.scratch / "base"))
+    scenario = next(item for item in validate.SCENARIOS if item.name == "aa")
+    patch = validate.make_patch(task, scenario, trees, setup.scratch / "patches" / "residency")
+    try:
+        try:
+            with deadline(args.deadline_s):
+                receipt, observed = runner.evaluate_task(task, setup, patch)
+        except DeadlineExceeded as exc:
+            receipt = score.Receipt(task=task.task_id, verdict="unscorable", reason=str(exc),
+                                    patch_sha256=hashlib.sha256(patch).hexdigest(), per_shape=[], checks={},
+                                    official=False)
+            observed = {}
+        score.write(receipt, out, task_info={"flydsl": task.suite.flydsl["version"]})
+        (out / "observed.json").write_text(json.dumps(observed, indent=1, sort_keys=True, default=str) + "\n")
+        runner.pack_logs(setup.scratch, out / "logs.tar.gz")
+        if not args.keep_scratch:
+            runner._writable(setup.scratch)
+            shutil.rmtree(setup.scratch, ignore_errors=True)
+    finally:
+        hand_back(out)
+    gate = (receipt.checks or {}).get("concurrency") or {}
+    measured = gate.get("residency") if isinstance(gate.get("residency"), dict) else {}
+    failed = {shape: entry.get("why") for shape, entry in measured.items() if not entry.get("level")}
+    written = None
+    if args.write and receipt.verdict == "scored" and measured and not failed:
+        written = str(residency.write(residency.from_receipt(receipt, task), task.directory))
+    print(json.dumps({"task": task.task_id, "verdict": "starter_failed" if failed else receipt.verdict,
+                      "levels": {shape: entry.get("level") for shape, entry in measured.items()},
+                      "failed": failed, "written": written, "reason": (receipt.reason or "")[:300]}, indent=1))
+    return 0 if receipt.verdict == "scored" and measured and not failed and (not args.write or written) else 1
+
+
 def _freeze(args) -> int:
     task = catalog.load_task(args.task)
     out = freeze.freeze(task, Path(args.receipt), write=args.write)
@@ -614,6 +657,15 @@ def main(argv=None) -> int:
                        help="a live reading older than this is left out of the pool median (default 6 h; 0 keeps "
                             "every reading)")
     check.set_defaults(run=_check)
+    resid = sub.add_parser("residency")
+    resid.add_argument("task")
+    resid.add_argument("--out", required=True)
+    resid.add_argument("--card", type=int, default=0)
+    resid.add_argument("--deadline-s", type=int)
+    resid.add_argument("--write", action="store_true",
+                       help="write the measured levels to the task's residency.json")
+    resid.add_argument("--keep-scratch", action="store_true")
+    resid.set_defaults(run=_residency)
     frozen = sub.add_parser("freeze")
     frozen.add_argument("task")
     frozen.add_argument("receipt", help="the release validation's aa/receipt.json (flybench validate --scenario aa)")

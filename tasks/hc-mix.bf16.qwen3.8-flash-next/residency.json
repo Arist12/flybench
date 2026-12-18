@@ -1,0 +1,52 @@
+{
+ "fingerprint": "66369f415ac3e5e6d28596da2a0788a01d7e6d46bf617c143e531cd7e06c2e8e",
+ "gate_shapes": [
+  "c1-m4",
+  "c1-m48"
+ ],
+ "grids": {
+  "c1-m4": 640,
+  "c1-m48": 640
+ },
+ "measured": "validation run, FlyDSL 0.5.5",
+ "protocol": {
+  "background_fraction": 0.5,
+  "graphs": 2,
+  "hang_s": 30.0,
+  "max_shapes": 24,
+  "replays": 8,
+  "streams": 3,
+  "stress_background_fraction": 0.8,
+  "stress_launches": 3
+ },
+ "schema": "flybench.residency/1",
+ "shapes": {
+  "c1-m4": {
+   "blocks": 353,
+   "fit_one_background": 4,
+   "free_cus": 0,
+   "free_per_xcd": 76,
+   "free_slots": 636,
+   "grid": 640,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 8,
+   "why": "the starter passed strict in streams, graphs",
+   "xcds": 8
+  },
+  "c1-m48": {
+   "blocks": 299,
+   "fit_one_background": 3,
+   "free_cus": 0,
+   "free_per_xcd": 78,
+   "free_slots": 639,
+   "grid": 640,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 4,
+   "why": "the starter passed strict in streams, graphs",
+   "xcds": 8
+  }
+ },
+ "task": "hc-mix.bf16.qwen3.8-flash-next"
+}

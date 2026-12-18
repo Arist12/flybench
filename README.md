@@ -14,11 +14,11 @@ One kernel, in one data format, for one model, with every shape that model's dep
 | part | rule | example: `gemm.bf16.deepseek-v4.1-flash` |
 |---|---|---|
 | Kernel and format | the op the engine calls, in one data format (operand widths and scale granularity); decode and prefill share a task unless the engine runs different kernels for them | bf16 GEMM |
-| Model | one deployment per model: the InferenceX MI355X recipe (SGLang, vLLM or ATOM; agentic traffic first) with the highest throughput per GPU at 50 tokens/s per user, else the engine's own MI355X recipe | DeepSeek-V4.1-Flash on ATOM, vLLM |
-| Shapes | every call site of the kernel there × 4 token counts: the smallest, median and largest decode batch of the recipe's sweep and the prefill chunk (attention: batch × KV length); every shape is scored | 8: 2 call sites × M 1536, 3072, 6144, 16384 |
+| Model | one deployment per model: the InferenceX MI355X recipe (SGLang, vLLM or ATOM; agentic traffic first) with the highest throughput per GPU at 50 tokens/s per user, else the engine's own MI355X recipe | DeepSeek-V4.1-Flash on vLLM (`dsv41flash-fp4-mi355x-vllm-agentic`) |
+| Shapes | every call site of the kernel there × 4 token counts: the smallest, median and largest decode batch of the recipe's sweep and the prefill chunk (attention: batch × KV length); every shape is scored | 4: 1 call site × M 1536, 3072, 6144, 16384 |
 | Starting code | the FlyDSL kernel upstream ships for the op, or a plain FlyDSL kernel written for flybench where upstream has none | `kernels/aiter/kernels/gemm_a16w16_gfx950.py` |
 | Submission | a patch to the task's subtree of FlyDSL's source tree | `kernels/aiter/` |
-| Bar | per shape, the faster of production's kernel and the starting code | production's hipBLASLt kernel on 4 shapes, production's FlyDSL kernel on 4 shapes |
+| Bar | per shape, the faster of production's kernel and the starting code | production's FlyDSL kernel on 4 shapes |
 | Tolerance | the family's GPU MODE value, raised along GPU MODE's steps until production's kernel and the starting code pass | 5e-2 (GPU MODE `mxfp4-mm`) |
 <!-- /generated:task -->
 
@@ -73,7 +73,8 @@ Every task with its shapes and bars: [task catalog](docs/CATALOG.md).
 - **Starter provenance.** Each task records the starting code's repository, path and commit, production's reach on
   every shape, and whether a win is a direct upstream diff or an adoption.
 - **Reach check at freeze time.** `flybench check` and `flybench freeze` fail when a shape, a bar or a production
-  commit no longer matches the recorded dispatch (`flybench/reach.py`).
+  commit no longer matches the recorded dispatch (`flybench/reach.py`), and when a direct-upstream task times a
+  shape whose production reach is not `production` (RULES: direct-upstream tasks).
 - **Five families, 36 tasks.** The six tasks this release retires (no served configuration reaches them) are in `heldback/tasks/`; the 34 tasks of
   the four 0.1.0 families outside the five-family scope are in `legacy/0.1.0/tasks/`. 0.1.0 reproduces from its tag.
   [Changelog](CHANGELOG.md).
@@ -82,14 +83,20 @@ Every task with its shapes and bars: [task catalog](docs/CATALOG.md).
 
 - Adoption-task bars still run in the 0.1.0 deployment environments (the base image is the 0.1.0 base), not rebuilt at
   the engine and aiter commits recorded in the served configurations; a later release rebuilds them.
-- No concurrency gate yet: a submission is checked and timed one call at a time. The gate (three streams, two graphs,
-  pool reuse) is not in this hotfix (0.2.1 is the D4 bar re-pick and the freeze-time starting-code check; the gate
-  moves to 0.2.2).
+- The concurrency gate (0.2.2: three streams, two graphs, a stress for flagged kernels) applies the residency level
+  measured on each task's starting code; 14 of the 119 gate shapes run at the relaxed level, where the starting code
+  itself hangs when the device is squeezed below its one-wave room, so a candidate may rely on one-wave co-residency
+  on exactly those shapes. A kernel whose cross-CTA wait is a bare reduction atomic is flagged by the source/ISA
+  scan, not proved safe: the stress decides. Graph-pool aliasing is recorded, not failed on; adversarial evasion (a
+  private stream, a forged occupancy) is out of scope once the gate's hooks are in place; SGPRs are not modelled
+  and the LDS budget is the gfx950 constant.
 - Bars are re-picked where production's dispatch is slower than the starting code at its default launch (38 shapes
   in 10 tasks, plus 4 launch bars in 2 tasks, 0.2.1); `flybench freeze` refuses and `flybench check` reports a
   validation run or task whose unchanged starting code already beats the bars production sets (its own kernels and
   its own launch of the task's FlyDSL kernel) beyond the published noise (RULES D4).
-- Other-backend shapes inside direct tasks are a known limit addressed in 0.2.2.
+- A direct-upstream task times only the shapes production dispatches its editable kernel at (0.2.2); the 44 served
+  shapes production sends to another backend are excluded with their production dispatch and are the 0.3.0 adoption
+  coverage ([docs/ADOPTION.md](docs/ADOPTION.md)), together with 2 hc-mix exclusions that carry no recorded dispatch.
 - Some shapes keep the starting code as their bar: where production's kernel cannot run in this image, where its launch
   at the pin cannot be determined, or where it fails the tolerance at 1e-1. The reason is on the task page.
 
@@ -115,7 +122,7 @@ Inside the container:
 ```bash
 flybench check                                   # release ok
 flybench list                                    # the 36 tasks
-flybench workspace gemm.bf16.deepseek-v4.1-flash --dir /job   # a task with 8 shapes
+flybench workspace gemm.bf16.deepseek-v4.1-flash --dir /job   # a task with 4 shapes
 /job/evaluate --quick                            # the starting code, checked on every shape
 echo "# an agent's edit" >> /job/repo/kernels/aiter/kernels/gemm_a16w16_gfx950.py
 /job/evaluate --diff > /out/my.patch             # the submission
@@ -123,10 +130,10 @@ flybench evaluate gemm.bf16.deepseek-v4.1-flash --patch /out/my.patch --out /out
 flybench validate gemm.bf16.deepseek-v4.1-flash --scenario aa --pairs 1 --out /out/aa
 ```
 
-`/out/run1/result.json` holds the score and each shape's times. The edit is a comment, so the score is 0.98:
-production's hipBLASLt kernel is the bar on 4 of the 8 shapes (the starting code 0.93-1.00x its speed), and on the
-other 4 the bar is production's launch on the starting code itself. `/out/aa` is the task's validation run (the bar
-against itself, and the starting code checked on every shape). An agent works in `/job` and calls `/job/evaluate`
+`/out/run1/result.json` holds the score and each shape's times. The edit is a comment, so the score is about 1: on
+every timed shape the bar is production's launch of the starting code itself (the 4 hipBLASLt-bar shapes were
+excluded as adoption coverage, [docs/ADOPTION.md](docs/ADOPTION.md)). `/out/aa` is the task's validation run (the
+bar against itself, and the starting code checked on every shape). An agent works in `/job` and calls `/job/evaluate`
 ([agent contract](docs/AGENT_CONTRACT.md)); an official score comes from a fresh container without network
 ([docker/README.md](docker/README.md#scoring)).
 
@@ -134,7 +141,8 @@ against itself, and the starting code checked on every shape). An agent works in
 
 [Rules](docs/RULES.md) · [Agent contract](docs/AGENT_CONTRACT.md) · [Benchmark card](BENCHMARK_CARD.md) ·
 [Task catalog](docs/CATALOG.md) · [Validation](docs/VALIDATION.md) ·
-[Starting code faster than production](docs/OPPORTUNITIES.md) · [Changelog](CHANGELOG.md) ·
+[Starting code faster than production](docs/OPPORTUNITIES.md) · [Adoption coverage](docs/ADOPTION.md) ·
+[Changelog](CHANGELOG.md) ·
 [Add a model or kernel](skills/flybench-add-task/SKILL.md) · [Images](docker/README.md) ·
 [Maintaining flybench](AGENTS.md)
 

@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.2.2 (2026-12-18)
+
+The concurrency gate (three streams, two graphs, residency calibrated to each task's starting code) and the
+direct-task reach rule (a direct-upstream task times only the shapes production dispatches its editable kernel at).
+
+- **Concurrency gate** (`flybench/concurrency.py`): every candidate evaluation runs it after the correctness pass
+  and before timing, at the task's gate shapes: for every phase and every production dispatch/launch row the
+  smallest and the largest timed shape, plus each phase's smallest and largest (at most 24 per task; a row the cap
+  drops is recorded). Sub-tests: three streams (three concurrent launches behind a stream blocker over a residency
+  background), two graphs on two streams (8 rounds; both inputs mutated and both outputs poisoned each round;
+  a pool-reuse capture is recorded), and a partial-residency stress for kernels the source/ISA scan flags for a
+  cross-CTA wait (80% of the CUs held, 3 launches; `grid == 1` exempt). Hang deadline 30 s on the concurrent wait
+  only; device-health probes after a kill and at gate end. Failures are `concurrency_mismatch`,
+  `concurrency_graph_mismatch` or `concurrency_deadlock`; a bar side that does not finish is `bar_unavailable`.
+- **Starter-calibrated residency levels** (`flybench/residency.py`, `tasks/*/residency.json`): at freeze each gate
+  shape's level is measured on the starter through the gate and stored with the task. `strict` leaves a free
+  candidate slot on every XCD and fewer free slots in total than the grid; `relaxed` is the one-wave room the
+  starter itself needs, where the starter hangs at strict. A candidate that hangs at the level the starter
+  survives is incorrect. Unknown resources never mean zero free CUs. `flybench check` holds the record to the
+  task's gate inputs. 119 gate shapes over the 36 tasks: 105 strict, 14 relaxed.
+- **Controls in the repo** (`controls/`): `manifest.json` (five real unsafe candidates, one safe negative control,
+  three single-mechanism controls that only one sub-test can catch), `run_controls.py` and `patches/`; every
+  control must meet its manifest expectation in 3/3 runs with the failing sub-test recorded.
+- **Direct-task reach rule** (`flybench/reach.py`): a direct-upstream task times only shapes whose
+  `starter.production_reach` is `production`; served other-backend or replaced shapes stay in `shapes.excluded`
+  with their production `dispatch`, a `reason` and an `adoption` pointer to `docs/ADOPTION.md`; `moved`/`none`
+  shapes are dropped with a reason. `flybench check` and `flybench freeze` refuse a violation.
+- **44 other-backend served shapes excluded in 5 direct tasks** (74 -> 30 timed; 36-task scored shapes 229 -> 185):
+  `gemm.bf16.kimi-k3.1-pro` 48 -> 15, `gemm.bf16.deepseek-v4.1-flash` 8 -> 4, `gemm.bf16.qwen3.8-flash-next`
+  11 -> 6, `moe-gemm2.a8w4.kimi-k3.1-pro` 3 -> 2, `topk.f32.prefill.kimi-k3.1-pro` 4 -> 3. The 30 kept bars are
+  unchanged; `docs/ADOPTION.md` lists the 44 with their production dispatch plus 2 earlier hc-mix exclusions for
+  0.3.0.
+- **Tolerance**: `gemm.bf16.qwen3.8-flash-next` 0.02 -> 0.05 (D11 ladder; 2 of 4 fresh-seed A/A runs missed 1 of
+  122,880 elements at c2-m48 at 0.02).
+- **Re-measured**: the 5 direct tasks re-validated (`flybench validate TASK --scenario aa --scenario correct
+  --pairs 1`, then `flybench freeze --write`) and their gate shapes re-measured on the starter (`flybench
+  residency`); `flybench report --write` regenerated the documents.
+- **Not in 0.2.2**: the oracle check device-exception retry stays out; the adoption tasks over the excluded
+  other-backend shapes are 0.3.0.
+- **No new image**: the 0.1.0 release image runs the repository at tag `v0.2.2` mounted over `/opt/flybench/src`.
+- **Known limits**: the 14 relaxed gate shapes (the starter itself hangs at strict there, so a candidate may rely
+  on one-wave co-residency there); a bare reduction atomic in a loop is flagged, not proved safe (the stress
+  decides); graph-pool aliasing is recorded, not failed on; adversarial evasion (a private stream, a forged
+  occupancy) is out of scope once the gate's hooks are in place; SGPRs are not modelled and the LDS budget is the
+  gfx950 constant; adoption-task bars still run in the 0.1.0 deployment environments; the published noise is one
+  process pair, which can understate a bimodal shape; two excluded hc-mix shapes have no recorded production
+  dispatch yet.
+
 ## 0.2.1 (2026-12-17)
 
 The 0.2.0 hotfix: the D4 bar re-pick on 38 shapes in 10 tasks and 4 launch bars in 2 tasks, and the freeze-time

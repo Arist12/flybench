@@ -473,12 +473,13 @@ def summary_md(task: Task) -> str:
     if note:
         lines += ["", note]
     untimed = len(task.visible_shapes) - len(task.timed_shapes)
-    excluded = task.raw.get("shapes", {}).get("excluded") or {}
+    excluded = task.excluded
     lines += ["", f"{untimed} more visible shapes in `task.json` are not timed."]
     if excluded:
         reasons: dict[str, list[str]] = {}
-        for shape, why in excluded.items():
-            reasons.setdefault(why, []).append(shape)
+        for shape, entry in excluded.items():
+            why = entry.get("reason") if isinstance(entry, dict) else str(entry)
+            reasons.setdefault(str(why), []).append(shape)
         lines += ["", "Production shapes left out of timing:", ""]
         lines += [f"- {', '.join(shapes)}: {why}" for why, shapes in reasons.items()]
     return "\n".join(lines) + "\n"

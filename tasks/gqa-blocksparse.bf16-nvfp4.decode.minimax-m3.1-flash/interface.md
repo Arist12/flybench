@@ -15,8 +15,9 @@ MI355X (gfx950).
   them), any order, -1 = none. `block_table`: `[requests, max_blocks]` int32, logical block -> page.
 - `out`: `[M, 16, 128]` bf16, `softmax(sm_scale * q . K) . V` over the listed blocks' tokens at positions <= the row's.
 - The bench passes `sm_scale = 128 ** -0.5`. The call is replayed in a HIP graph: no host reads of device values;
-  allocation is allowed (the stock kernel allocates its split workspace on the first, eager call); GPU work must be
-  FlyDSL kernels.
+  allocation is allowed (the task layer primes a pool of split workspaces in `prepare`, outside capture, and the
+  launcher passes each call its own `workspace=`; two launches that overlap on different streams must never share
+  one); GPU work must be FlyDSL kernels.
 - Timed shapes: ATOM verify (8 rows a request, 8-96 requests), SGLang (8 rows, 8-64 requests), vLLM InferenceX (8
   rows, 4-32 requests). The bar per shape is production's kernel (`C` 1 ATOM: this kernel at aiter a485545d3 / FlyDSL
   0.5.0; 3 SGLang Gluon; 4 amd_kernels FlyDSL) or, where faster, this task's starting kernel. vLLM recipes' decode, which takes

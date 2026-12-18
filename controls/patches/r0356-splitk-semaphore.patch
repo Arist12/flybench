@@ -1,0 +1,42 @@
+diff --git a/kernels/aiter/kernels/gemm_a16w16_gfx950.py b/kernels/aiter/kernels/gemm_a16w16_gfx950.py
+index ee96ce5..f31bc22 100644
+--- a/kernels/aiter/kernels/gemm_a16w16_gfx950.py
++++ b/kernels/aiter/kernels/gemm_a16w16_gfx950.py
+@@ -1585,18 +1585,27 @@ def assert_no_k_tail(k: int, kwargs: dict):
+         )
+ 
+ 
++# Single-mechanism control (r0356 split-K shared semaphore): one semaphore/signal pair per (device, split_k),
++# shared by every launch instead of allocated per call. A semaphore word advances by split_k per launch, so the
++# kernel derives its launch index from its ticket; two launches sharing one word deadlock (or mismatch) when they
++# run concurrently on different streams. One graph replayed alone (the graph test) stays sequential and passes.
++_SPLIT_K_BUFFERS: dict = {}
++
++
+ @capture_scoped_cache
+ def get_split_k_buffers(stream, device, split_k):
+-    # Keyed by split_k: a semaphore word only ever advances by split_k per launch,
+-    # which is what lets the kernel derive the launch index from its ticket.
+-    with persistent_alloc(torch.device(device)):
+-        semaphore = torch.zeros(
+-            (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int64, device=device
+-        )
+-        signal = torch.zeros(
+-            (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int32, device=device
+-        )
+-    return semaphore, signal
++    key = (torch.device(device).index, int(split_k))
++    buf = _SPLIT_K_BUFFERS.get(key)
++    if buf is None:
++        with persistent_alloc(torch.device(device)):
++            semaphore = torch.zeros(
++                (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int64, device=device
++            )
++            signal = torch.zeros(
++                (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int32, device=device
++            )
++        buf = _SPLIT_K_BUFFERS[key] = (semaphore, signal)
++    return buf
+ 
+ 
+ def _dynamic_tensor_arg(tensor, leading_dim):

@@ -347,3 +347,17 @@ def test_a_kernel_only_change_is_not_a_harness_change():
         assert item.snapshot.changes() == []
     finally:
         del sys.modules["kernels.k"]
+
+
+def test_the_a5_artifact_hooks_are_harness_items():
+    """The compile and artifact hooks (MlirCompiler.compile, JitFunction._compile_or_execute, calls of a cached
+    CompiledFunction) are held by the snapshot: rebinding one to hide a build's artifacts is a harness change."""
+    item = _harnessed()
+    item.hooks = []
+
+    class Owner:
+        pass
+
+    labels = set(worker.harness(item, [(Owner, "compile"), (Owner, "_compile_or_execute"), (Owner, "__call__")]))
+    assert {"hook.compile", "hook._compile_or_execute", "hook.__call__"} <= labels
+    assert "worker.hooks" in labels

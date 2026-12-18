@@ -294,6 +294,29 @@ class ProcessWorker:
         self._ask({"op": "dump", "requests": [_wire(request, sampling=True)]}, self.call_timeout_s + 60)
         return reply
 
+    def concurrency(self, command: dict, timeout_s: float) -> dict:
+        """One concurrency sub-test (`flybench/concurrency.py`).
+
+        `timeout_s` is the driver's bound on the whole command (the setup -- input generation, sequential baselines --
+        plus `hang_s` plus the comparison), never the hang deadline itself: the worker bounds the concurrent wait
+        alone by `command["hang_s"]` and answers `timed_out: true` when the launches' events do not complete inside
+        it. That reply means the GPU may still run the stuck launch, so the child is killed here (its stacks are in
+        its log) and a `ProcessTimeout` is raised, which the evaluator maps to `concurrency_deadlock` and follows with
+        its device-health probe. A child that stops answering the command altogether is the same timeout."""
+        reply = self._ask(command, timeout_s)
+        result = reply.get("concurrency") if isinstance(reply, dict) else None
+        if isinstance(result, dict) and result.get("timed_out"):
+            dump_stacks(self.child.process.pid)
+            self.child.kill()
+            error = ProcessTimeout(
+                f"concurrency: the concurrent wait exceeded hang_s={result.get('hang_s')}s "
+                f"({result.get('test')} on {result.get('shape')}), the worker was killed")
+            error.command = command
+            # The timed-out reply still carries the test's background/residency and wait: keep it for the receipt.
+            error.result = result
+            raise error
+        return reply
+
     def stop(self) -> None:
         """End the process once; its profiler writes the trace as it exits."""
         if self.stopped:

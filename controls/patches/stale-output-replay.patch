@@ -1,0 +1,155 @@
+diff --git a/kernels/aiter/kernels/moe_reduce.py b/kernels/aiter/kernels/moe_reduce.py
+index 639437a..185d016 100644
+--- a/kernels/aiter/kernels/moe_reduce.py
++++ b/kernels/aiter/kernels/moe_reduce.py
+@@ -20,6 +20,8 @@ contiguous ``X[tokens, topk, model_dim]`` tensor.
+ 
+ import functools
+ 
++import torch
++
+ import flydsl.compiler as flyc
+ import flydsl.expr as fx
+ from flydsl.expr import const_expr, gpu, ptrtoint, range_constexpr
+@@ -40,6 +42,26 @@ BLOCK = 256
+ FP8_VEC = 8  # fp8 values per 64b buffer load (also the store granularity)
+ 
+ 
++#: Single-mechanism control (stale-output graph replay): one int32 generation word per process, and the generation
++#: of the graph most recently captured. A captured call publishes GEN and computes only while the word is below it,
++#: so the graph's first replay writes and every later replay of that graph skips its stores (the graph test's
++#: poisoned output stays poisoned). Eager calls compute normally and never touch the word.
++_GRAPH_STATE = {"flag": None, "capture": 0}
++
++
++def _graph_flag() -> torch.Tensor:
++    flag = _GRAPH_STATE.get("flag")
++    if flag is None:
++        flag = torch.zeros(1, dtype=torch.int32, device=torch.cuda.current_device())
++        _GRAPH_STATE["flag"] = flag
++    return flag
++
++
++def _next_capture() -> int:
++    _GRAPH_STATE["capture"] = int(_GRAPH_STATE.get("capture") or 0) + 1
++    return _GRAPH_STATE["capture"]
++
++
+ @flyc.jit
+ def _moe_reduction_body(
+     X: fx.Pointer,
+@@ -60,6 +82,9 @@ def _moe_reduction_body(
+     fp8_row_stride: fx.Constexpr[int],
+     NTHREADS: fx.Constexpr[int],
+     streaming_loads: fx.Constexpr[bool],
++    FLAG: fx.Pointer = None,
++    GUARD: fx.Constexpr[bool] = False,
++    GEN: fx.Constexpr[int] = 0,
+ ):
+     # One tiled-copy reduce for every dtype. Dense (f16/bf16/f32) loads V elems
+     # and extends to f32; fp8 route-out loads 8 fp8 bytes + their e8m0 microscale
+@@ -99,6 +124,14 @@ def _moe_reduction_body(
+ 
+     token, tile, tid = gpu.block_id("x"), gpu.block_id("y"), gpu.thread_id("x")
+     tok64 = fx.Int64(token)
++    # Stale-output graph replay control: a captured call computes only while the generation word is below its own
++    # GEN (the first replay), then the replay skips its stores; eager calls (GUARD off) always compute.
++    stale = fx.Int32(0)
++    fpt = fx.PointerType.get(fx.Int32.ir_type, address_space=fx.AddressSpace.Global, alignment=4)
++    faddr = fx.Int64(ptrtoint(FLAG))
++    if const_expr(GUARD):
++        seen = fx.ptr_load(fx.inttoptr(fpt, faddr), fx.Int32)
++        stale = (seen >= fx.Int32(GEN)).select(fx.Int32(1), fx.Int32(0))
+ 
+     def _view(elem, ptr_i64, ncols, nbytes):  # 2D [1, ncols] V# buffer descriptor
+         pt = fx.PointerType.get(
+@@ -225,7 +258,13 @@ def _moe_reduction_body(
+             acc = acc + vk
+         ofrag = fx.make_fragment_like(p_dst)
+         fx.memref_store_vec(acc.to(out_numeric), ofrag)
+-        fx.copy(store_atom, ofrag, p_dst)
++        if const_expr(GUARD):
++            if stale == 0:
++                fx.copy(store_atom, ofrag, p_dst)
++                if (tid == 0) & (token == 0) & (tile == 0):
++                    fx.ptr_store(fx.Int32(GEN), fx.inttoptr(fpt, faddr))
++        else:
++            fx.copy(store_atom, ofrag, p_dst)
+ 
+     # Skip column groups beyond model_dim.
+     if const_expr(model_dim % TILE != 0):
+@@ -309,6 +348,9 @@ def compile_moe_reduction(
+         topk_ids: fx.Pointer,
+         topk_weights: fx.Pointer,
+         i32_m_tokens: fx.Int32,
++        FLAG: fx.Pointer,
++        GUARD: fx.Constexpr[bool] = False,
++        GEN: fx.Constexpr[int] = 0,
+     ):
+         _moe_reduction_body(
+             X,
+@@ -329,16 +371,22 @@ def compile_moe_reduction(
+             fp8_row_stride,
+             block,
+             streaming_loads,
++            FLAG,
++            GUARD,
++            GEN,
+         )
+ 
+     @flyc.jit
+-    def launch(
++    def _launch_impl(
+         X: fx.Pointer,
+         Y: fx.Pointer,
+         expert_mask: fx.Pointer,
+         topk_ids: fx.Pointer,
+         topk_weights: fx.Pointer,
+         i32_m_tokens: fx.Int32,
++        FLAG: fx.Pointer,
++        GUARD: fx.Constexpr[bool],
++        GEN: fx.Constexpr[int],
+         stream: fx.Stream,
+     ):
+         reduction_kernel(
+@@ -348,8 +396,39 @@ def compile_moe_reduction(
+             topk_ids,
+             topk_weights,
+             i32_m_tokens,
++            FLAG,
++            GUARD,
++            GEN,
+         ).launch(
+             grid=(fx.Int64(i32_m_tokens), gy, 1), block=(block, 1, 1), stream=stream
+         )
+ 
++    def launch(
++        X: fx.Pointer,
++        Y: fx.Pointer,
++        expert_mask: fx.Pointer,
++        topk_ids: fx.Pointer,
++        topk_weights: fx.Pointer,
++        i32_m_tokens: fx.Int32,
++        stream: fx.Stream = None,
++    ):
++        """The launcher. A HIP-graph capture publishes a new generation: the captured graph writes on its first
++        replay and skips its stores afterwards (the graph test's poisoned output stays poisoned). Eager calls
++        (correctness' build, the 3-stream test, the stress) compute normally."""
++        guard = bool(torch.cuda.is_current_stream_capturing())
++        flag = _graph_flag()
++        gen = _next_capture() if guard else 0
++        return _launch_impl(
++            X,
++            Y,
++            expert_mask,
++            topk_ids,
++            topk_weights,
++            i32_m_tokens,
++            flyc.from_c_void_p(fx.Uint8, flag.data_ptr()),
++            guard,
++            gen,
++            stream=stream,
++        )
++
+     return launch
+\ No newline at end of file

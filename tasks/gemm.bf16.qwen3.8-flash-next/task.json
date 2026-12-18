@@ -28,82 +28,6 @@
  "schema": "flybench.task/1",
  "shapes": {
   "dispatch": {
-   "c1-m320": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "sglang-tp1ep1-fp4",
-    "engine": "SGLang",
-    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
-    "kernel": "torch.matmul (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      320,
-      248320,
-      2560
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
-   },
-   "c1-m4": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "sglang-tp1ep1-fp4",
-    "engine": "SGLang",
-    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
-    "kernel": "torch.matmul (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      4,
-      248320,
-      2560
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
-   },
-   "c1-m48": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "sglang-tp1ep1-fp4",
-    "engine": "SGLang",
-    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
-    "kernel": "torch.matmul (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      48,
-      248320,
-      2560
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
-   },
-   "c2-m16384": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "sglang-tp1ep1-fp4",
-    "engine": "SGLang",
-    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
-    "kernel": "F.linear (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      16384,
-      2560,
-      2560
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
-   },
    "c2-m320": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
     "config": "sglang-tp1ep1-fp4",
@@ -205,25 +129,6 @@
      "tuned_at": 64
     },
     "table": "model_configs/qwen38_flash_next_bf16_tuned_gemm.csv"
-   },
-   "c3-m16384": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "sglang-tp1ep1-fp4",
-    "engine": "SGLang",
-    "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
-    "kernel": "F.linear (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      16384,
-      10240,
-      2560
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
    },
    "c3-m320": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
@@ -328,7 +233,123 @@
     "table": "model_configs/qwen38_flash_next_bf16_tuned_gemm.csv"
    }
   },
-  "excluded": {},
+  "excluded": {
+   "c1-m320": {
+    "adoption": "docs/ADOPTION.md#gemmbf16qwen38-flash-next",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "kernel": "torch.matmul (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       320,
+       248320,
+       2560
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: SGLang's lm_head (LogitsProcessor._get_logits) calls torch.matmul through hipBLASLt (dispatch record: table bf16_tuned_gemm, row level default), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   },
+   "c1-m4": {
+    "adoption": "docs/ADOPTION.md#gemmbf16qwen38-flash-next",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "kernel": "torch.matmul (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       4,
+       248320,
+       2560
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: SGLang's lm_head (LogitsProcessor._get_logits) calls torch.matmul through hipBLASLt (dispatch record: table bf16_tuned_gemm, row level default), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   },
+   "c1-m48": {
+    "adoption": "docs/ADOPTION.md#gemmbf16qwen38-flash-next",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "kernel": "torch.matmul (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       48,
+       248320,
+       2560
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: SGLang's lm_head (LogitsProcessor._get_logits) calls torch.matmul through hipBLASLt (dispatch record: table bf16_tuned_gemm, row level default), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   },
+   "c2-m16384": {
+    "adoption": "docs/ADOPTION.md#gemmbf16qwen38-flash-next",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "kernel": "F.linear (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       16384,
+       2560,
+       2560
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: aiter 7a4c26ba's bf16_tuned_gemm lookup has no bf16 row at this shape and falls back to its default, hipBLASLt F.linear (libtype torch), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   },
+   "c3-m16384": {
+    "adoption": "docs/ADOPTION.md#gemmbf16qwen38-flash-next",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "sglang-tp1ep1-fp4",
+     "engine": "SGLang",
+     "engine_commit": "4852556f65cdb6575aa189a7310d4601d8fdb243",
+     "kernel": "F.linear (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       16384,
+       10240,
+       2560
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: aiter 7a4c26ba's bf16_tuned_gemm lookup has no bf16 row at this shape and falls back to its default, hipBLASLt F.linear (libtype torch), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   }
+  },
   "phase": {
    "c1-m320": "decode",
    "c1-m4": "decode",
@@ -765,17 +786,12 @@
    ]
   },
   "timed": [
-   "c1-m4",
-   "c1-m48",
-   "c1-m320",
    "c2-m4",
    "c2-m48",
    "c2-m320",
-   "c2-m16384",
    "c3-m4",
    "c3-m48",
-   "c3-m320",
-   "c3-m16384"
+   "c3-m320"
   ],
   "visible": [
    {
@@ -913,21 +929,21 @@
    0.05,
    0.1
   ],
-  "level": 0.02,
+  "level": 0.05,
   "metric": "task",
-  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; clean-release level 0.02 (D11: the split-K / k-wave production rows pass with at least a 2x margin at this level)",
+  "source": "mxfp4-mm 2026 (GPU MODE AMD): rtol = atol = 1e-2; tolerance ladder 1e-2 -> 2e-2 -> 5e-2 -> 1e-1, started at the family value; 0.2.2 level 0.05 (D11: at 0.02 the unchanged starting code (1.023x the bound) and production's launch (1.013x) each missed the bound on one of 122,880 c2-m48 elements in fresh-seed runs)",
   "values": {
    "bf16": {
-    "atol": 0.02,
-    "rtol": 0.02
+    "atol": 0.05,
+    "rtol": 0.05
    },
    "bf16-f32out": {
-    "atol": 0.02,
-    "rtol": 0.02
+    "atol": 0.05,
+    "rtol": 0.05
    },
    "fp16": {
-    "atol": 0.02,
-    "rtol": 0.02
+    "atol": 0.05,
+    "rtol": 0.05
    }
   }
  }

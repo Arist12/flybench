@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator, Sequence
 
-from . import attribution, bars, catalog, deliverable, evaluate, gpustate, paths, sandbox, score, xenv
+from . import attribution, bars, catalog, concurrency, deliverable, evaluate, gpustate, paths, sandbox, score, xenv
 from .catalog import Task
 from .processes import ProcessError, ProcessOracle, ProcessTimeout, ProcessWorker
 from .score import Receipt
@@ -138,6 +138,11 @@ class Setup:
     #: Recorded calls to replay on their input seeds (`flybench evaluate --replay SIDE:REQUEST_ID=SEED`, F331):
     #: `(side, request id, seed)`. A replay is a diagnostic, never a score (`Evaluation.replay`).
     replay: tuple[tuple[str, str, int], ...] = ()
+    #: Residency measurement (`flybench residency TASK`): the concurrency gate measures each gate shape's residency
+    #: level on the starting code instead of applying a stored one (owner decision 95).
+    residency: bool = False
+    #: A dedicated residency measurement run: candidate side only (no bar sides, no timing).
+    residency_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -498,13 +503,26 @@ class CandidateWorker:
             # A deadline is not a wrong output: `timeout` keeps the process-level kind, so the evaluator records the
             # run as unscorable with the call named, never as `incorrect` (a failed check, D3).
             kind = "timeout" if isinstance(exc, ProcessTimeout) else "crash"
-            raise evaluate.WorkerFailed(kind, str(exc), diagnostic=exc.diagnostic()) from None
+            diagnostic = exc.diagnostic()
+            partial = getattr(exc, "result", None)
+            if isinstance(partial, dict):
+                # A concurrency sub-test that answered `timed_out` still carries its background/residency level and
+                # wait time: keep them for the receipt (telemetry on a failed test).
+                diagnostic["result"] = {key: partial[key] for key in
+                                        ("background", "wait_s", "setup_s", "timed_out", "calls", "grid", "occupancy",
+                                         "test", "shape", "residency_level") if key in partial}
+            raise evaluate.WorkerFailed(kind, str(exc), diagnostic=diagnostic) from None
 
     def prepare(self, shapes, build=True):
         return self._guard(self.inner.prepare, shapes, build)
 
     def call(self, request):
         return self._guard(self.inner.call, request)
+
+    def concurrency(self, command, timeout_s):
+        """One concurrency sub-test: `timeout_s` bounds the whole command (its setup, the `hang_s` concurrent wait
+        and the comparison); `ProcessWorker.concurrency` turns a wait past `hang_s` into a `ProcessTimeout`."""
+        return self._guard(self.inner.concurrency, command, timeout_s)
 
     def stop(self):
         return self._guard(self.inner.stop)
@@ -692,10 +710,22 @@ class Runner:
             return {f"{name}/{path}": value for name, (root, bytecode) in roots.items()
                     for path, value in tree_digest(root, bytecode=bytecode).items()}
 
+        def source_scan(task: Task) -> dict:
+            """The concurrency gate's source scan over the candidate's editable files (the files its patch may
+            change): cross-CTA spin waits only — no annotation or self-declared property counts."""
+            return concurrency.scan_sources([trees.candidate / path for path in trees.candidate_files(task.editable)])
+
+        def device_health() -> dict:
+            """After a concurrency kill: run a small kernel on the card and say whether it still works."""
+            return concurrency.device_health(
+                setup.python, env=_scratch_env(setup, trees.stock, "health"), cwd=setup.scratch)
+
         return evaluate.Gates(
             stage=stage,
             visible_tests=lambda task: run_visible_tests(task, setup, trees.candidate) if setup.tests else None,
             baselines=baselines,
+            source_scan=source_scan,
+            device_health=device_health,
         )
 
     def _seed_cache(self, seed: str, target: Path) -> None:
@@ -745,7 +775,7 @@ class Runner:
         command = evaluate.worker_command(
             python=setup.python, script=str(SCRIPTS / "worker.py"), side=side, task=task.task_py, dump=dump,
             trace_dir=traces, path=env.pop("PYTHONPATH"), editable=editable, audit=setup.audit,
-            rocprof=setup.rocprof, graph=task.graph,
+            rocprof=setup.rocprof, graph=task.graph and lane != evaluate.CONCURRENCY_LANE,
         )
         popen = {}
         if mine and self.sandboxed:
@@ -801,7 +831,7 @@ class Runner:
             max_workers=limit["max_alive"], worker_limit=limit,
             isolation=sandbox.describe(self.sandboxed, self.unsandboxed_why), replicas=setup.replicas,
             calibrate=setup.calibrate, diagnostic=setup.diagnostic, sensitivity=setup.sensitivity,
-            replay=setup.replay,
+            replay=setup.replay, measure_residency=setup.residency, residency_only=setup.residency_only,
             provenance={"flydsl": task.suite.flydsl, "flydsl_tree": source_commit(setup.flydsl),
                         "suite": f"{task.suite.name} {task.suite.version}", "image": task.suite.image,
                         **({"requires": {name: source_commit(path) for name, path in

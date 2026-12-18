@@ -1,0 +1,82 @@
+{
+ "fingerprint": "1943157340d90592c83c4e9bd06671dc5e9654ebfe36fc31e26314fb16234459",
+ "gate_shapes": [
+  "c1-m64",
+  "c1-m256",
+  "c1-m1536",
+  "c1-m16384"
+ ],
+ "grids": {
+  "c1-m1536": 1152,
+  "c1-m16384": 4096,
+  "c1-m256": 1024,
+  "c1-m64": 1024
+ },
+ "measured": "validation run, FlyDSL 0.5.5",
+ "protocol": {
+  "background_fraction": 0.5,
+  "graphs": 2,
+  "hang_s": 30.0,
+  "max_shapes": 24,
+  "replays": 8,
+  "streams": 3,
+  "stress_background_fraction": 0.8,
+  "stress_launches": 3
+ },
+ "schema": "flybench.residency/1",
+ "shapes": {
+  "c1-m1536": {
+   "blocks": 282,
+   "fit_one_background": 5,
+   "free_cus": 0,
+   "free_per_xcd": 140,
+   "free_slots": 1150,
+   "grid": 1152,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 6,
+   "why": "the starter passed strict in streams",
+   "xcds": 8
+  },
+  "c1-m16384": {
+   "blocks": 128,
+   "fit_one_background": 5,
+   "free_cus": 128,
+   "free_per_xcd": 176,
+   "free_slots": 1408,
+   "grid": 4096,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 6,
+   "why": "the starter passed strict in streams",
+   "xcds": 8
+  },
+  "c1-m256": {
+   "blocks": 308,
+   "fit_one_background": 5,
+   "free_cus": 0,
+   "free_per_xcd": 125,
+   "free_slots": 1020,
+   "grid": 1024,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 6,
+   "why": "the starter passed strict in streams",
+   "xcds": 8
+  },
+  "c1-m64": {
+   "blocks": 308,
+   "fit_one_background": 5,
+   "free_cus": 0,
+   "free_per_xcd": 125,
+   "free_slots": 1020,
+   "grid": 1024,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 6,
+   "why": "the starter passed strict in streams",
+   "xcds": 8
+  }
+ },
+ "task": "indexer.fp8.prefill.kimi-k3.1-pro"
+}

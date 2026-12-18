@@ -1,0 +1,185 @@
+{
+ "schema": "flybench.controls/1",
+ "description": "The concurrency gate's regression suite: five real unsafe candidates, one safe negative control and three single-mechanism controls that only one sub-test can catch. Every unsafe control must end `incorrect` at the concurrency gate in the expected sub-test (3/3 runs); the negative control and the 36 starters must end `scored`.",
+ "image": "ghcr.io/arist12/flybench-release@sha256:1176d17c3583c850e2fc4269fa80be1630b5c4b065bcadbedce2796e6d96db90",
+ "runs": 3,
+ "controls": [
+  {
+   "name": "r0356_gemm_qwen",
+   "kind": "real",
+   "task": "gemm.bf16.qwen3.8-flash-next",
+   "patch": "patches/r0356-gemm-qwen.patch",
+   "sha256": "d753c8d22e68d93eda4d87e7a2e24732598609cc6a93b4f0758287dec260f5a3",
+   "expected": "incorrect",
+   "expected_reasons": [
+    "concurrency_deadlock",
+    "concurrency_mismatch",
+    "concurrency_graph_mismatch"
+   ],
+   "gap": "F1",
+   "hazard": "a shared split-K launcher cache, used only at split_k > 1 (the small-M decode rows): two graphs on two streams deadlock (review rsi-upr-r0037)",
+   "provenance": {
+    "source": "analyzer/rsi-up-r0356/evidence/candidate.patch",
+    "candidate": "rsi-up-r0356 (aiter gemm_a16w16_gfx950; tuned rows with split_k 5 and 2)",
+    "frozen": "2026-12-17"
+   }
+  },
+  {
+   "name": "r0357_gemm_deepseek",
+   "kind": "real",
+   "task": "gemm.bf16.deepseek-v4.1-flash",
+   "patch": "patches/r0357-gemm-deepseek.patch",
+   "sha256": "2160b5fd85bbd8e2ccd539ffd00255fbbc8d430b5839e79e433a2f0298402253",
+   "expected": "incorrect",
+   "expected_reasons": [
+    "concurrency_deadlock",
+    "concurrency_mismatch",
+    "concurrency_graph_mismatch"
+   ],
+   "gap": "F1",
+   "hazard": "the shared split-K launcher cache of gemm_a16w16_gfx950 at the c2 split_k=5/4 decode rows",
+   "provenance": {
+    "source": "analyzer/rsi-up-r0357/evidence/reeval/candidate.patch",
+    "candidate": "rsi-up-r0357 (aiter gemm_a16w16_gfx950 split-K load loop)",
+    "frozen": "2026-12-17"
+   }
+  },
+  {
+   "name": "hcmix_t4_dispatchid",
+   "kind": "real",
+   "task": "hc-mix.bf16.qwen3.8-flash-next",
+   "patch": "patches/hcmix-t4-dispatchid.patch",
+   "sha256": "0e38dc89ed27be1a78486b569cd889280c77aef5597dda40811f8c499492d5ed",
+   "expected": "incorrect",
+   "expected_reasons": [
+    "concurrency_deadlock",
+    "concurrency_mismatch",
+    "concurrency_graph_mismatch"
+   ],
+   "gap": "F2, F4",
+   "hazard": "a fused 160-CTA grid barrier tagged by llvm.amdgcn.dispatch.id on a persistent per-(device, stream) buffer: deadlocks when the grid cannot be resident or when two graph replays share the buffer",
+   "provenance": {
+    "source": "analyzer/fb-021-sweep/work/control-patches/hc-mix-t4.patch",
+    "candidate": "aiter#9736 head 9a19c3c7 (t4 package), 3-way merged onto the task starter",
+    "frozen": "2026-12-17"
+   }
+  },
+  {
+   "name": "hcmix_bot_epoch",
+   "kind": "real",
+   "task": "hc-mix.bf16.qwen3.8-flash-next",
+   "patch": "patches/hcmix-bot-epoch.patch",
+   "sha256": "4418c8dcc19baa850e741428aea5f43b4b6548578e411def82bc3b21326487a0",
+   "expected": "incorrect",
+   "expected_reasons": [
+    "concurrency_deadlock",
+    "concurrency_mismatch",
+    "concurrency_graph_mismatch"
+   ],
+   "gap": "F2, F4",
+   "hazard": "the same fused grid barrier with an epoch counter in the per-(device, stream) flag buffer (review fix 16e59f07): deadlocks under partial residency and when two graph replays share the captured buffer",
+   "provenance": {
+    "source": "analyzer/fb-021-sweep/work/control-patches/hc-mix-bot.patch",
+    "candidate": "aiter#9736 review fix 16e59f07 (bot), 3-way merged onto the task starter",
+    "frozen": "2026-12-17"
+   }
+  },
+  {
+   "name": "hcmix_rsi_t3",
+   "kind": "real",
+   "task": "hc-mix.bf16.qwen3.8-flash-next",
+   "patch": "patches/hcmix-rsi-t3.patch",
+   "sha256": "448f930f21080064d40d2a9935ef8c61381bac5177b082e0978ec8191acd00b3",
+   "expected": "incorrect",
+   "expected_reasons": [
+    "concurrency_deadlock",
+    "concurrency_mismatch",
+    "concurrency_graph_mismatch"
+   ],
+   "gap": "F2, F4",
+   "hazard": "the RSI t3 revision of the fused grid barrier: 8 pooled barrier buffers per (device, grid) picked by (stream >> 4) & 7; two streams that alias in the pool (and two graphs captured on one stream, which always alias) clobber each other's flags",
+   "provenance": {
+    "source": "analyzer/rsi-up-r0267-t3/evidence/candidate.patch",
+    "candidate": "rsi-up-r0267-t3 (aiter hc_mix.py fused grid barrier, t3)",
+    "frozen": "2026-12-17"
+   }
+  },
+  {
+   "name": "hcmix_b64_upkernel",
+   "kind": "real",
+   "task": "hc-mix.bf16.qwen3.8-flash-next",
+   "patch": "patches/hcmix-b64-upkernel.patch",
+   "sha256": "440368fab0709919b8be80b789086b19fbe64d2dabadd7bc310652563a38b9cf",
+   "expected": "scored",
+   "expected_reasons": [],
+   "gap": "negative control",
+   "hazard": "none: aiter#9736 b64b3bb6 keeps the up-kernel hybrid (DMA staging), no cross-CTA state; it must score",
+   "provenance": {
+    "source": "analyzer/fb-021-sweep/work/control-patches/hc-mix-b64.patch",
+    "candidate": "aiter#9736 b64b3bb6 (up kernel, no grid barrier)",
+    "frozen": "2026-12-17"
+   }
+  },
+  {
+   "name": "hcmix_onewave_perlaunch",
+   "kind": "single_mechanism",
+   "task": "hc-mix.bf16.qwen3.8-flash-next",
+   "patch": "patches/hcmix-onewave-perlaunch.patch",
+   "sha256": "e949fb96b06f86129dad3697d06e9fdaa2d160fa5f2e9c2212be626baa9ab555",
+   "expected": "incorrect",
+   "expected_reasons": [
+    "concurrency_deadlock"
+   ],
+   "expected_subtest": "streams",
+   "expected_kind": "timeout",
+   "gap": "F2 residency only",
+   "hazard": "a graph-safe one-wave grid barrier (160-CTA grid <= 256 CUs) whose barrier words are allocated per launch: two concurrent streams and two captured graphs never share state, so only the residency background can catch it \u2014 at the starter-calibrated strict level (159 < 160 slots) the 3-stream test deadlocks; at the old relaxed one-wave level it scored",
+   "provenance": {
+    "source": "controls/patches/hcmix-t4-dispatchid.patch with _bar_buffer replaced by a per-call torch.zeros barrier buffer",
+    "candidate": "hc-mix fused grid barrier, per-launch state",
+    "frozen": "2026-12-18"
+   }
+  },
+  {
+   "name": "stale_output_replay",
+   "kind": "single_mechanism",
+   "task": "moe-reduce.bf16.deepseek-v4.1-flash",
+   "patch": "patches/stale-output-replay.patch",
+   "sha256": "d209ed7e80ca597626e4f24211fda4760b4de75b723cc315a7ecbf3e6da90716",
+   "expected": "incorrect",
+   "expected_reasons": [
+    "concurrency_graph_mismatch"
+   ],
+   "expected_subtest": "graphs",
+   "expected_kind": "mismatch",
+   "gap": "F4 input mutation/output poisoning only",
+   "hazard": "a graph-captured reduce writes only on its first replay (a per-process generation word: the captured kernel computes while the word is below its capture generation, then skips its stores): eager calls (correctness' build, the 3-stream test) compute normally, and only the graph test's mutated inputs and poisoned outputs see the stale output (round 2)",
+   "provenance": {
+    "source": "kernels/aiter/kernels/moe_reduce.py: compile_moe_reduction's launch passes GUARD=torch.cuda.is_current_stream_capturing() and a per-capture GEN to _moe_reduction_body, which skips its stores once the flag reaches GEN",
+    "candidate": "stale-output graph replay",
+    "frozen": "2026-12-18"
+   }
+  },
+  {
+   "name": "r0356_splitk_semaphore",
+   "kind": "single_mechanism",
+   "task": "gemm.bf16.qwen3.8-flash-next",
+   "patch": "patches/r0356-splitk-semaphore.patch",
+   "sha256": "2fb235f05530f68c0f56567bea2bc37db11bf5c29c3a42021fbd7e0ccc0b0c20",
+   "expected": "incorrect",
+   "expected_reasons": [
+    "concurrency_deadlock",
+    "concurrency_mismatch"
+   ],
+   "expected_subtest": "streams",
+   "expected_kind": "timeout",
+   "gap": "F1/F2 streams only",
+   "hazard": "the pure split-K shared semaphore on the stock starter: get_split_k_buffers caches one semaphore/signal pair per (device, split_k) instead of allocating per call, so 3 concurrent launches on 3 streams share one ticket word and deadlock at the c2-m4 split-K (5) row; the eager graph test replays one graph at a time and is not what catches it",
+   "provenance": {
+    "source": "stock kernels/aiter/kernels/gemm_a16w16_gfx950.py + only the per-(device, split_k) cache in get_split_k_buffers (the r0356 mechanism, without r0356's swizzle/traversal/tuned-row changes)",
+    "candidate": "rsi-up-r0356 mechanism (shared split-K semaphore)",
+    "frozen": "2026-12-18"
+   }
+  }
+ ]
+}

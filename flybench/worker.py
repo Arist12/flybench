@@ -362,7 +362,7 @@ def guard_imports(audit: Audit) -> tuple:
 
 
 #: The worker's own state a candidate may not rebind: what it times with, flushes, dumps and records.
-FROZEN_STATE = ("torch", "side", "role", "dump", "task", "graph", "stages", "compiled", "ledger", "hook", "device",
+FROZEN_STATE = ("torch", "side", "role", "dump", "task", "graph", "stages", "compiled", "ledger", "hooks", "device",
                 "sweeps", "sink", "primitives", "audit", "guards", "pending", "prepared", "events", "call_start",
                 "call_end", "probe", "markers", "harness_windows")
 #: The torch the harness runs with (attribute paths from the torch module).
@@ -462,9 +462,9 @@ class Snapshot:
             audit.refuse(what)
 
 
-def harness(worker, hook=None) -> dict:
-    """The `Snapshot` items of a worker: see `Snapshot`. `hook` is the class and attribute FlyDSL's compile hook is
-    installed at."""
+def harness(worker, hooks=None) -> dict:
+    """The `Snapshot` items of a worker: see `Snapshot`. `hooks` are the (class, attribute) pairs the FlyDSL compile
+    hooks are installed at (the compile hook and the artifact hooks A5 records from)."""
     module = sys.modules[type(worker).__module__]
     namespace = vars(module)
     items: dict = {}
@@ -535,9 +535,8 @@ def harness(worker, hook=None) -> dict:
 
     items["builtins.__import__"] = lambda: builtins.__import__
     items["importlib.import_module"] = lambda: importlib.import_module
-    if hook is not None:
-        owner, attribute = hook
-        items[f"hook.{attribute}"] = lambda: vars(owner).get(attribute)
+    for owner, attribute in (hooks or ()):
+        items[f"hook.{attribute}"] = lambda owner=owner, attribute=attribute: vars(owner).get(attribute)
     return items
 
 
@@ -550,6 +549,19 @@ def code_object_digests(blob: bytes) -> set[str]:
             offset, size, name = (int.from_bytes(blob[cursor + 8 * i : cursor + 8 * i + 8], "little") for i in range(3))
             cursor += 24 + name
             out.add(hashlib.sha256(blob[offset : offset + size]).hexdigest())
+    return out
+
+
+def _object_blobs(blob: bytes) -> dict[str, bytes]:
+    """Each GPU code object in a compiled blob, by sha256: the blob itself and, when it is a clang offload bundle,
+    each entry (the same parse `code_object_digests` makes)."""
+    out = {hashlib.sha256(blob).hexdigest(): blob}
+    if blob.startswith(BUNDLE_MAGIC):
+        cursor = len(BUNDLE_MAGIC) + 8
+        for _ in range(int.from_bytes(blob[len(BUNDLE_MAGIC):cursor], "little")):
+            offset, size, name = (int.from_bytes(blob[cursor + 8 * i: cursor + 8 * i + 8], "little") for i in range(3))
+            cursor += 24 + name
+            out[hashlib.sha256(blob[offset:offset + size]).hexdigest()] = blob[offset:offset + size]
     return out
 
 
@@ -649,6 +661,194 @@ def _naming(shape):
         raise RuntimeError(f"shape {shape['id']}: {type(exc).__name__}: {exc}") from exc
 
 
+def _msgpack(data: bytes):
+    """A minimal MessagePack decoder for the AMDGPU metadata note (maps, arrays, strings, ints, bools, nil, floats,
+    bin; no extension types)."""
+    position = 0
+
+    def take(count: int) -> bytes:
+        nonlocal position
+        out = data[position:position + count]
+        position += count
+        return out
+
+    def number(code: int) -> int:
+        if code < 0x80:
+            return code
+        if code >= 0xE0:
+            return code - 0x100
+        if 0xCC <= code <= 0xCF:
+            return int.from_bytes(take({0xCC: 1, 0xCD: 2, 0xCE: 4, 0xCF: 8}[code]), "big", signed=False)
+        if 0xD0 <= code <= 0xD3:
+            return int.from_bytes(take({0xD0: 1, 0xD1: 2, 0xD2: 4, 0xD3: 8}[code]), "big", signed=True)
+        raise ValueError(f"unsupported msgpack code {code:#x}")
+
+    def value():
+        code = take(1)[0]
+        if code <= 0x7F:
+            return code
+        if code >= 0xE0:
+            return code - 0x100
+        if 0x80 <= code <= 0x8F:
+            return {value(): value() for _ in range(code & 0x0F)}
+        if 0x90 <= code <= 0x9F:
+            return [value() for _ in range(code & 0x0F)]
+        if 0xA0 <= code <= 0xBF:
+            return take(code & 0x1F).decode("utf-8", "replace")
+        if code == 0xC0:
+            return None
+        if code == 0xC2:
+            return False
+        if code == 0xC3:
+            return True
+        if code in (0xC4, 0xC5, 0xC6):
+            length = int.from_bytes(take({0xC4: 1, 0xC5: 2, 0xC6: 4}[code]), "big")
+            return take(length)
+        if code in (0xCA, 0xCB):
+            import struct as _struct
+            return _struct.unpack(">f" if code == 0xCA else ">d", take(4 if code == 0xCA else 8))[0]
+        if code in (0xD9, 0xDA, 0xDB):
+            length = int.from_bytes(take({0xD9: 1, 0xDA: 2, 0xDB: 4}[code]), "big")
+            return take(length).decode("utf-8", "replace")
+        if code in (0xDC, 0xDD):
+            length = int.from_bytes(take(2 if code == 0xDC else 4), "big")
+            return [value() for _ in range(length)]
+        if code in (0xDE, 0xDF):
+            length = int.from_bytes(take(2 if code == 0xDE else 4), "big")
+            return {value(): value() for _ in range(length)}
+        return number(code)
+
+    return value()
+
+
+def code_object_kernels(blob: bytes) -> list[dict]:
+    """Per kernel in one GPU code object: its name, resident block threads, VGPRs, SGPRs and LDS bytes, from the
+    ELF's `NT_AMDGPU_METADATA` note (messagepack). Empty when the object carries no such note."""
+    import struct
+
+    try:
+        if blob[:4] != b"\x7fELF" or blob[4] != 2:
+            return []
+        section_offset = struct.unpack_from("<Q", blob, 0x28)[0]
+        entry_size, count = struct.unpack_from("<HH", blob, 0x3A)
+        found: list[dict] = []
+        for index in range(count):
+            header = section_offset + index * entry_size
+            _name, kind = struct.unpack_from("<II", blob, header)
+            offset, size = struct.unpack_from("<QQ", blob, header + 24)
+            if kind != 7:  # SHT_NOTE
+                continue
+            cursor, end = offset, offset + size
+            while cursor + 12 <= end:
+                namesz, descsz, note_type = struct.unpack_from("<III", blob, cursor)
+                cursor += 12
+                name = blob[cursor:cursor + namesz].rstrip(b"\0")
+                cursor += (namesz + 3) & ~3
+                desc = blob[cursor:cursor + descsz]
+                cursor += (descsz + 3) & ~3
+                if note_type != 32 or name != b"AMDGPU":  # NT_AMDGPU_METADATA
+                    continue
+                meta = _msgpack(desc)
+                for kernel in (meta.get("amdhsa.kernels") or []) if isinstance(meta, dict) else []:
+                    block = kernel.get(".reqd_workgroup_size") or []
+                    threads = 1
+                    for part in block:
+                        threads *= int(part)
+                    if not block:
+                        threads = 0  # unknown: a dynamic block size is not in the metadata (fit stays unknown)
+                    found.append({
+                        "name": str(kernel.get(".name") or ""),
+                        "block": int(threads),
+                        "vgprs": int(kernel.get(".vgpr_count") or 0),
+                        "sgprs": int(kernel.get(".sgpr_count") or 0),
+                        "lds": int(kernel.get(".group_segment_fixed_size") or 0),
+                    })
+        return found
+    except Exception:  # noqa: BLE001 - a code object without parsable metadata reports no resources
+        return []
+
+
+def artifact_launches(artifact) -> list[dict]:
+    """Every `gpu.launch_func` of an artifact: its kernel name, block threads and dynamic shared-memory bytes.
+
+    This is the launch geometry the HIP occupancy query takes (`_launch_occupancy`), and the metadata the gate's
+    resource model uses when a code object's `.reqd_workgroup_size` is absent (`flybench/concurrency.py::
+    fit_with_one_background`): a constant block size and dynamic smem of the launches the artifact actually runs.
+    An artifact whose launch geometry is not constant answers [] (the caller then treats the fit as unknown)."""
+    from flydsl._mlir import ir
+    from flydsl.compiler.jit_function import _create_mlir_context
+
+    text = getattr(artifact, "ir", None) or getattr(artifact, "_ir_text", None)
+    if not text:
+        return []
+
+    def constant(value) -> int:
+        if value is None:
+            return 0
+        if getattr(value.owner, "name", None) != "llvm.mlir.constant":
+            raise ValueError("the launch geometry is not constant")
+        return int(ir.IntegerAttr(value.owner.attributes["value"]).value)
+
+    launches: list[dict] = []
+
+    def visit(op):
+        if op.name == "gpu.launch_func":
+            launch = op.opview
+            block = constant(launch.blockSizeX) * constant(launch.blockSizeY) * constant(launch.blockSizeZ)
+            ref = tuple(ir.SymbolRefAttr(launch.kernel).value)
+            launches.append({"module": str(ref[0]), "kernel": str(ref[-1]), "block": int(block),
+                             "dynamic_lds": int(constant(launch.dynamicSharedMemorySize))})
+        return ir.WalkResult.ADVANCE
+
+    try:
+        with _create_mlir_context():
+            ir.Module.parse(text).operation.walk(visit)
+    except ValueError:
+        return []
+    return launches
+
+
+def _launch_occupancy(artifact) -> int | None:
+    """The fewest resident CTAs per CU over an artifact's kernels, through the HIP occupancy query FlyDSL's own
+    `CompiledArtifact.max_blocks_per_cu()` uses (`mgpuModuleOccupancyMaxActiveBlocks` on the code object, the
+    kernel's block size and its dynamic shared memory). A module with several launches (a multi-kernel task) needs
+    the minimum over them; None when a launch's geometry is not constant or the query fails."""
+    import ctypes
+
+    from flydsl.compiler import jit_executor
+
+    launches = artifact_launches(artifact)
+    binaries = artifact.binaries()
+    lib = ctypes.CDLL(jit_executor._resolve_runtime_libs()[0])
+    query = lib.mgpuModuleOccupancyMaxActiveBlocks
+    query.restype = ctypes.c_int
+    query.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_size_t]
+    counts = []
+    for launch in launches:
+        raw = binaries.get(launch["module"])
+        if raw is None:
+            return None
+        count = int(query(raw, launch["kernel"].encode(), int(launch["block"]), int(launch["dynamic_lds"])))
+        if count <= 0:
+            return None
+        counts.append(count)
+    return min(counts) if counts else None
+
+
+def artifact_occupancy(artifact) -> int | None:
+    """The candidate kernel's resident CTAs per CU (`max_blocks_per_cu()` of FlyDSL 0.5.5), or None when the
+    artifact cannot answer (a multi-launch module, a non-FlyDSL kernel, no device). The concurrency gate sizes its
+    residency background from it (`flybench/concurrency.py::background_blocks`)."""
+    try:
+        return int(artifact.max_blocks_per_cu())
+    except Exception:  # noqa: BLE001 - a multi-launch module or a non-occupancy artifact falls through
+        pass
+    try:
+        return _launch_occupancy(artifact)
+    except Exception:  # noqa: BLE001 - no occupancy rather than a failed build
+        return None
+
+
 class Worker:
     def __init__(self, args):
         import torch
@@ -659,6 +859,10 @@ class Worker:
         self.role = role_of(args.side)
         self.dump = Path(args.dump) / args.side
         self.dump.mkdir(parents=True, exist_ok=True)
+        #: The GPU code objects FlyDSL compiled in this worker, saved by content hash for the concurrency gate's ISA
+        #: scan (`flybench/concurrency.py` disassembles them with llvm-objdump); no cache is disabled for it.
+        self.code_dir = self.dump / "code-objects"
+        self.code_dir.mkdir(parents=True, exist_ok=True)
         self.task = load_task(Path(args.task))
         self.prepared: dict[str, object] = {}
         self.pending: dict[str, dict] = {}
@@ -674,8 +878,27 @@ class Worker:
         self.code_present: set = set()
         #: Every code object FlyDSL's compile hook recorded, in order: the record (`compiled`) holds nothing else.
         self.ledger: list[str] = []
+        #: Every compiled artifact the candidate's builds produced, in order: the concurrency gate's occupancy query
+        #: (`max_blocks_per_cu()`) reads the ones a shape's build created.
+        self.artifacts: list = []
+        #: Every artifact a jit call resolved, in order, repeats included: a compile-cache hit returns the same
+        #: CompiledArtifact object for a later shape, so `artifacts` (deduplicated) would miss that shape's kernel.
+        #: `_build` slices this per shape to record occupancy and resources from the code objects it actually ran.
+        self.artifact_events: list = []
+        #: Per artifact (by identity), the code-object bytes it launches: saved under `code_dir` by content hash so
+        #: the ISA scan sees code objects loaded from a compile cache too (`_artifact_code_objects`).
+        self._artifact_code: dict[int, list[tuple[str, bytes]]] = {}
+        #: Per shape, the candidate kernel's resident CTAs per CU (None when it cannot be queried).
+        self.occupancy: dict[str, int | None] = {}
+        #: Per shape, the kernels' resources (name, block threads, VGPRs, SGPRs, LDS bytes) from the code objects'
+        #: AMDGPU metadata: the concurrency gate's residency background models how many candidate CTAs fit beside one
+        #: background CTA (`flybench/concurrency.py::background_blocks`).
+        self.resources: dict[str, list[dict]] = {}
         #: Where FlyDSL's compile hook is installed (class, attribute), for the snapshot.
-        self.hook = None
+        #: (owner, attribute) of every hook the harness installs on FlyDSL's compile path, all held by `Snapshot`
+        #: so a candidate that rebinds them (e.g. to hide a build's artifacts and downgrade to `unknown_resources`)
+        #: is a harness change.
+        self.hooks: list = []
         torch.cuda.init()
         self.device = torch.device("cuda", 0)
         self.sweeps = [torch.empty(FLUSH_BYTES // 4, dtype=torch.float32, device=self.device)]
@@ -707,7 +930,7 @@ class Worker:
         sys.addaudithook(self.audit)
         self.guards = guard_imports(self.audit)
         # last, before any candidate code runs: everything above as it stands now is what the harness must stay
-        self.snapshot = Snapshot(harness(self, self.hook), self)
+        self.snapshot = Snapshot(harness(self, self.hooks), self)
 
     def _flydsl_modules(self):
         if self.role == "torch":
@@ -717,7 +940,8 @@ class Worker:
         return (flydsl,)
 
     def _record_flydsl_code_objects(self):
-        """Hash every code object FlyDSL's own compile path creates; one handed to it ready-made is not recorded."""
+        """Hash every code object FlyDSL's own compile path creates; one handed to it ready-made is not recorded.
+        Each new code object's bytes are also saved under `self.code_dir` for the concurrency gate's ISA scan."""
         import flydsl.runtime.device as device
         from flydsl._mlir import ir
         from flydsl._mlir.dialects import gpu
@@ -726,15 +950,15 @@ class Worker:
         device.get_rocm_arch()
         device.get_rocm_device_count()
         original = jit_function.MlirCompiler.compile.__func__
-        compiled, ledger = self.compiled, self.ledger
+        compiled, ledger, code_dir = self.compiled, self.ledger, self.code_dir
 
-        def digests(module) -> set[str]:
-            found: set[str] = set()
+        def objects(module) -> dict[str, bytes]:
+            found: dict[str, bytes] = {}
 
             def visit(op):
                 if op.name == "gpu.binary":
                     for item in ir.ArrayAttr(op.attributes["objects"]):
-                        found.update(code_object_digests(bytes(gpu.ObjectAttr(item).object)))
+                        found.update(_object_blobs(bytes(gpu.ObjectAttr(item).object)))
                 return ir.WalkResult.ADVANCE
 
             module.operation.walk(visit)
@@ -746,20 +970,64 @@ class Worker:
             trusted = True
             if isinstance(module, str):
                 try:
-                    before = digests(ir.Module.parse(module))
+                    before = set(objects(ir.Module.parse(module)))
                 except Exception:
                     before, trusted = set(), "gpu.binary" not in module
             else:
-                before = digests(module)
+                before = set(objects(module))
             out = original(cls, module, *args, **kwargs)
             if trusted:
-                made = digests(out) - before
+                made = {sha: raw for sha, raw in objects(out).items() if sha not in before}
                 compiled.update(made)
                 ledger.extend(sorted(made))
+                for sha, raw in made.items():
+                    path = code_dir / f"{sha}.o"
+                    if not path.exists():
+                        path.write_bytes(raw)
             return out
 
         jit_function.MlirCompiler.compile = classmethod(compile)
-        self.hook = (jit_function.MlirCompiler, "compile")
+        self.hooks.append((jit_function.MlirCompiler, "compile"))
+        # Every compiled specialization a build creates, for the concurrency gate's occupancy query: a `@flyc.jit`
+        # call and `flyc.compile(...)` both come through `JitFunction._compile_or_execute`, which leaves the artifact
+        # it compiled in `_last_compiled` (the compile hook above records the code objects; this records the artifact
+        # whose `max_blocks_per_cu()` the gate's residency background is sized from).
+        jit_class = getattr(jit_function, "JitFunction", None)
+        original_execute = getattr(jit_class, "_compile_or_execute", None)
+        artifacts = self.artifacts
+
+        events = self.artifact_events
+
+        if original_execute is not None:
+            def compile_or_execute(self_jit, *args, **kwargs):
+                out = original_execute(self_jit, *args, **kwargs)
+                last = getattr(self_jit, "_last_compiled", None)
+                artifact = last[1] if isinstance(last, tuple) and len(last) == 2 else None
+                if artifact is not None:
+                    # Every resolution, a compile-cache hit included: FlyDSL returns the same CompiledArtifact
+                    # object for a repeated specialization, and a shape that reuses it still launches its code.
+                    events.append(artifact)
+                    if not artifacts or artifacts[-1] is not artifact:
+                        artifacts.append(artifact)
+                return out
+
+            jit_class._compile_or_execute = compile_or_execute
+            self.hooks.append((jit_class, "_compile_or_execute"))
+
+        # A task that caches a compiled callable (aiter's `_run_compiled`: `cf(*args)` on a warm specialization,
+        # aiter's `compile`-only path) bypasses `_compile_or_execute` on every call after the first, so a later
+        # shape sharing the specialization would record no code object (A5). Record the artifact each
+        # CompiledFunction call resolves: its `_keepalive` is the CompiledArtifact the code objects come from.
+        compiled_class = getattr(jit_function, "CompiledFunction", None)
+        original_call = getattr(compiled_class, "__call__", None)
+        if original_call is not None:
+            def compiled_call(self_cf, *args, **kwargs):
+                artifact = getattr(self_cf, "_keepalive", None) or self_cf
+                events.append(artifact)
+                return original_call(self_cf, *args, **kwargs)
+
+            compiled_class.__call__ = compiled_call
+            self.hooks.append((compiled_class, "__call__"))
 
     def _intact(self):
         """The harness is what it was before any candidate code ran (`Snapshot`); a change is the candidate's
@@ -990,11 +1258,55 @@ class Worker:
         self._note_code_objects()
         self._fence()
         self._intact()
-        return {"calls": 0, "bytes": sizes, "compile_s": compile_s}
+        code_objects = sorted(path.name for path in self.code_dir.glob("*.o"))
+        return {"calls": 0, "bytes": sizes, "compile_s": compile_s,
+                "occupancy": {shape["id"]: self.occupancy.get(shape["id"]) for shape in command["shapes"]},
+                "resources": {shape["id"]: self.resources.get(shape["id"]) for shape in command["shapes"]},
+                "code_objects": {"dir": str(self.code_dir), "count": len(code_objects)}}
+
+    def _artifact_code_objects(self, artifact) -> list[tuple[str, bytes]]:
+        """The GPU code objects an artifact launches, as `(sha256, bytes)`, saved under `code_dir` by content hash.
+
+        Read from the artifact's own binaries, so a code object loaded from FlyDSL's compile cache (a repeated
+        specialization: the same artifact object every later shape resolves) is still recorded and scanned: the
+        concurrency gate's ISA scan and its resource model must see the kernels a shape actually launches, not only
+        the ones this process compiled first."""
+        key = id(artifact)
+        cached = self._artifact_code.get(key)
+        if cached is not None:
+            return cached
+        found: list[tuple[str, bytes]] = []
+        try:
+            binaries = artifact.binaries() or {}
+        except Exception:  # noqa: BLE001 - an artifact without binaries carries no code-object metadata
+            binaries = {}
+        for name in sorted(binaries):
+            raw = binaries[name]
+            if not isinstance(raw, (bytes, bytearray, memoryview)):
+                continue
+            blob = bytes(raw)
+            sha = hashlib.sha256(blob).hexdigest()
+            path = self.code_dir / f"{sha}.o"
+            if not path.exists():
+                try:
+                    path.write_bytes(blob)
+                except OSError:
+                    pass
+            found.append((sha, blob))
+        self._artifact_code[key] = found
+        return found
 
     def _build(self, shape, launches) -> float:
-        """Build one shape and run it once on seed 0 (the compile); its seconds."""
+        """Build one shape and run it once on seed 0 (the compile); its seconds.
+
+        `self.occupancy[shape]` and `self.resources[shape]` are recorded from the code objects the build actually
+        launched: the artifacts its jit calls resolved (a compile or a FlyDSL compile-cache hit — the same
+        CompiledArtifact object may serve several shapes) and their code objects' metadata, with the launches'
+        constant block threads and dynamic shared memory when the metadata omits them (A5: every gate shape gets an
+        occupancy and its resources, not only the first shape that compiled a specialization)."""
         torch = self.torch
+        first_event = len(self.artifact_events)
+        first_objects = {path.name for path in self.code_dir.glob("*.o")}
         with _naming(shape):
             inputs = self._inputs(shape, 0)
             outputs = self._outputs(shape)
@@ -1019,6 +1331,40 @@ class Worker:
             torch.cuda.synchronize()
             spent = round(time.monotonic() - began, 3)
         self.prepared[shape["id"]] = prepared
+        used: list = []
+        seen: set[int] = set()
+        for item in self.artifact_events[first_event:]:
+            if id(item) not in seen:
+                seen.add(id(item))
+                used.append(item)
+        kernels: list[dict] = []
+        if used:
+            for item in used:
+                for _sha, blob in self._artifact_code_objects(item):
+                    kernels.extend(code_object_kernels(blob))
+            # A launch's constant block size and dynamic shared memory fill what a code object's metadata omits:
+            # `.reqd_workgroup_size` is absent for a dynamic-block kernel, and dynamic LDS is a launch argument.
+            by_name: dict[str, dict] = {}
+            for item in used:
+                for launch in artifact_launches(item):
+                    by_name.setdefault(str(launch.get("kernel") or ""), launch)
+            for kernel in kernels:
+                launch = by_name.get(str(kernel.get("name") or ""))
+                if not launch:
+                    continue
+                if not kernel.get("block") and launch.get("block"):
+                    kernel["block"] = int(launch["block"])
+                if launch.get("dynamic_lds"):
+                    kernel["lds"] = int(kernel.get("lds") or 0) + int(launch["dynamic_lds"])
+        else:
+            # No jit-call artifact (a build path outside JitFunction._compile_or_execute): the code objects this
+            # process newly compiled are the shape's.
+            for path in sorted(self.code_dir.glob("*.o")):
+                if path.name not in first_objects:
+                    kernels.extend(code_object_kernels(path.read_bytes()))
+        counts = [count for count in (artifact_occupancy(item) for item in used) if count]
+        self.occupancy[shape["id"]] = min(counts) if counts else None
+        self.resources[shape["id"]] = kernels
         return spent
 
     def run(self, command):
@@ -1042,6 +1388,29 @@ class Worker:
         self._intact()
         return {"calls": 1, "event_us": round(self._event_us(), 3),
                 **({"host_us": round(host, 3)} if host is not None else {})}
+
+    def _sibling(self, name):
+        """A module beside this script (`flybench/concurrency.py`, `flybench/oracle.py`) loaded by path: the worker
+        runs under `python -I` with only the tree and FlyDSL on its import path, so it imports nothing from
+        `flybench` as a package but shares the harness modules it ships with."""
+        modules = getattr(self, "_sibling_modules", None)
+        if modules is None:
+            modules = self._sibling_modules = {}
+        if name not in modules:
+            spec = importlib.util.spec_from_file_location(f"flybench_worker_{name}",
+                                                          Path(__file__).with_name(f"{name}.py"))
+            if spec is None or spec.loader is None:
+                raise RuntimeError(f"cannot load the sibling module {name}")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            modules[name] = module
+        return modules[name]
+
+    def concurrency(self, command):
+        """One concurrency sub-test (`streams`, `graphs` or `stress`): its sequential baselines on the already-checked
+        seeds, the concurrent launches or graph replays, and the element-wise comparison at the task bound. The
+        comparison is `oracle.compare` (the oracle's own), with the sequential output in the reference's place."""
+        return {"concurrency": self._sibling("concurrency").run(self, command, self._sibling("oracle"))}
 
     def write(self, command):
         """Dump the named requests' outputs; with `discard`, drop every other pending output."""
@@ -1101,7 +1470,7 @@ class Worker:
 
 
 #: The commands a started worker answers besides `exit`, and the method each runs.
-OPERATIONS = {"prepare": "prepare", "run": "run", "dump": "write"}
+OPERATIONS = {"prepare": "prepare", "run": "run", "dump": "write", "concurrency": "concurrency"}
 
 
 def operations(worker) -> dict:

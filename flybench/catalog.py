@@ -9,6 +9,7 @@ carry. Its shapes are its timed shapes, every one scored. Several tasks may shar
 - `task.json`: the starter (entry point, editable files and the source subtree a patch may touch), the visible tests,
   the element-wise bound (one for every side), the timed deployment shapes (with where production serves them), the
   execution mode (`cold-graph` or `cold-eager`, see `EXEC_MODES`) and the starter patches the starter tree carries;
+  a direct-upstream task's other-backend served shapes are under `shapes.excluded` (`flybench/reach.py`);
 - `bars.json`: per timed shape, the bar: the faster of production's dispatch there (its launch on the task's FlyDSL
   code, or its own kernel) and the starting code at its default launch, frozen to one side (`launch` or `external`)
   and how the evaluator runs it (`flybench/bars.py`);
@@ -30,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import paths
+from . import paths, residency
 
 TASK_SCHEMA = "flybench.task/1"
 SUITE_SCHEMA = "flybench.suite/1"
@@ -97,6 +98,25 @@ PROTOCOL: dict[str, dict[str, Any]] = {
         # a side's timing workers reuse its correctness worker's compile cache: an implementation detail, no effect on
         # the measured kernel (the build runs outside every call window)
         "compile_cache": True,
+    },
+    #: The concurrency gate (owner decisions 81, 82 and 91, RULES "Concurrency"): every candidate evaluation runs it
+    #: after the correctness pass, at the task's gate shapes (per phase and per distinct dispatch/launch row, the
+    #: smallest and largest timed shape, at most `max_shapes`). 3 concurrent launches on 3 fresh streams released
+    #: together by a stream blocker while a background kernel sized from the candidate kernel's occupancy holds the
+    #: CUs a grid barrier needs free; 2 graphs captured on one stream, replayed together on 2 streams for 8 rounds
+    #: with the inputs mutated and the outputs poisoned every round, then graph-pool reuse (graph-mode shapes only);
+    #: a 30 s deadline on the concurrent wait alone; and a source + ISA scan for cross-CTA spin waits whose flagged
+    #: kernels also pass a partial-residency stress (3 concurrent launches of the shape's grid over a background
+    #: leaving at most `1 - stress_background_fraction` of the CUs free). `grid == 1` is exempt from the stress.
+    "concurrency": {
+        "streams": 3,
+        "graphs": 2,
+        "replays": 8,
+        "hang_s": 30.0,
+        "background_fraction": 0.5,
+        "stress_background_fraction": 0.8,
+        "stress_launches": 3,
+        "max_shapes": 24,
     },
     #: One compile, one test, one reference and one call timeout (F13), generous enough that production and the
     #: starting code never hit them; the values are in the constants table.
@@ -170,6 +190,13 @@ class Task:
     starter: dict[str, Any] = field(default_factory=dict)
     served: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     dispatch: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: Served shapes a direct-upstream task does not time (owner decision 93): `shape -> reason string` or, for a
+    #: shape production sends to another backend, `{dispatch, reason, adoption}` (`flybench/reach.py`).
+    excluded: dict[str, Any] = field(default_factory=dict)
+    #: Owner decision 95: per gate shape, the residency level measured on the starter at freeze and stored with the
+    #: task (`residency.json`): {"schema", "task", "protocol", "fingerprint", "shapes": {...}}. Empty before the
+    #: freeze; `flybench check` holds a task to a present and current record.
+    residency: dict[str, Any] = field(compare=False, repr=False, default_factory=dict)
 
     @property
     def settings(self) -> dict[str, dict[str, Any]]:
@@ -390,8 +417,10 @@ def parse_task(raw: dict[str, Any], directory: Path, suite: Suite) -> Task:
         provenance=dict(raw_shapes.get("provenance") or {}), directory=directory, suite=suite, raw=raw, phases=phases,
         starter=dict(raw.get("starter") or {}),
         served={shape: list(entries) for shape, entries in (raw_shapes.get("served") or {}).items()},
-        dispatch={shape: dict(entry) for shape, entry in (raw_shapes.get("dispatch") or {}).items()})
-    if task.starter or task.served or task.dispatch:
+        dispatch={shape: dict(entry) for shape, entry in (raw_shapes.get("dispatch") or {}).items()},
+        excluded=dict(raw_shapes.get("excluded") or {}),
+        residency=residency.load(directory))
+    if task.starter or task.served or task.dispatch or task.excluded:
         from . import reach
         found: list[str] = []
         reach._structural(task, found)

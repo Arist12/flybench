@@ -1,8 +1,8 @@
 # Starting code faster than production
 
-Generated from `tasks/` (`flybench report --write`): the 73 timed shapes where the task's FlyDSL starting code at its default launch was faster than the kernel production dispatches there when the bars were picked; on these shapes the starting code is the bar. A gain within the task's noise ([VALIDATION.md](VALIDATION.md)) is a tie; a larger one is a candidate routing change upstream.
+Generated from `tasks/` (`flybench report --write`): the 70 timed shapes where the task's FlyDSL starting code at its default launch was faster than the kernel production dispatches there when the bars were picked; on these shapes the starting code is the bar. A gain within the task's noise ([VALIDATION.md](VALIDATION.md)) is a tie; a larger one is a candidate routing change upstream.
 
-![The starting code against production's kernel on 73 shapes](figures/opportunities.svg)
+![The starting code against production's kernel on 70 shapes](figures/opportunities.svg)
 
 | task | shape | model (engine) | production kernel | library | production us | FlyDSL us | speedup |
 |---|---|---|---|---|---|---|---|
@@ -14,9 +14,6 @@ Generated from `tasks/` (`flybench report --write`): the 73 timed shapes where t
 | gdn.bf16.decode.qwen3.8-flash-next | c1-m4 | Qwen3.8-Flash-Next (SGLang) | `fused_recurrent_gated_delta_rule_packed_decode_kernel` | triton | 22.9 | 16.8 | 1.37x |
 | gdn.bf16.decode.qwen3.8-flash-next | c1-m320 | Qwen3.8-Flash-Next (SGLang) | `fused_recurrent_gated_delta_rule_packed_decode_kernel` | triton | 882.4 | 805.1 | 1.10x |
 | gdn.bf16.prefill.qwen3.8-flash-next | c1-m16384 | Qwen3.8-Flash-Next (SGLang) | `chunk_gated_delta_rule` | triton | 2106.8 | 819.9 | 2.57x |
-| gemm.bf16.kimi-k3.1-pro | c10-m16384 | Kimi-K3.1-Pro (vLLM) | `F.linear (hipBLASLt)` | hipblaslt | 1269.9 | 1117.5 | 1.14x |
-| gemm.bf16.kimi-k3.1-pro | c13-m16384 | Kimi-K3.1-Pro (vLLM) | `F.linear (hipBLASLt)` | hipblaslt | 517.0 | 446.0 | 1.16x |
-| gemm.bf16.kimi-k3.1-pro | c18-m16384 | Kimi-K3.1-Pro (vLLM) | `_ZN5aiter24bf16gemm_bf16_tn_256x256E` | asm | 277.8 | 277.6 | 1.00x |
 | gemm.fp8-b128.qwen3.8-flash-next | c1-m320 | Qwen3.8-Flash-Next (SGLang) | `gemm_a8w8_blockscale_ck` | ck | 77.5 | 34.9 | 2.22x |
 | gemm.fp8-b128.qwen3.8-flash-next | c1-m16384 | Qwen3.8-Flash-Next (SGLang) | `aiter.ops.triton.gemm.basic.gemm_a8w8_blockscale.gemm_a8w...` | triton | 3668.2 | 638.0 | 5.75x |
 | gemm.fp8-b128.qwen3.8-flash-next | c2-m16384 | Qwen3.8-Flash-Next (SGLang) | `aiter.ops.triton.gemm.basic.gemm_a8w8_blockscale.gemm_a8w...` | triton | 1381.4 | 233.1 | 5.93x |

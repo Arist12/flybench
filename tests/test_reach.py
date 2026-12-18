@@ -79,14 +79,31 @@ def test_a_timed_shape_without_a_served_configuration_or_dispatch_is_refused(tmp
     assert any("timed shape v1 has no shapes.dispatch" in item for item in problems)
 
 
-def test_a_served_or_dispatch_shape_that_is_not_timed_is_refused(tmp_path):
+def test_a_served_or_dispatch_shape_that_is_not_visible_is_refused(tmp_path):
     raw = _raw()
-    raw["shapes"]["served"]["v2"] = copy.deepcopy(raw["shapes"]["served"]["v0"])
+    raw["shapes"]["served"]["v9"] = copy.deepcopy(raw["shapes"]["served"]["v0"])
+    with pytest.raises(catalog.CatalogError, match="shapes.served names v9, which is not a visible shape"):
+        write_task(tmp_path / "s", raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+    raw = _raw()
+    raw["shapes"]["dispatch"]["v9"] = copy.deepcopy(raw["shapes"]["dispatch"]["v0"])
+    with pytest.raises(catalog.CatalogError, match="shapes.dispatch names v9, which is not a visible shape"):
+        write_task(tmp_path / "d", raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+
+
+def test_a_dispatch_for_a_visible_shape_that_is_not_timed_is_refused(tmp_path):
+    raw = _raw()
     raw["shapes"]["dispatch"]["v2"] = copy.deepcopy(raw["shapes"]["dispatch"]["v0"])
     task = write_task(tmp_path, raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+    assert any("shapes.dispatch names v2, which is not a timed shape" in item for item in reach.problems(task))
+
+
+def test_a_timed_shape_without_a_production_reach_entry_is_refused(tmp_path):
+    raw = _raw()
+    del raw["starter"]["production_reach"]["v1"]
+    task = write_task(tmp_path, raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
     problems = reach.problems(task)
-    assert any("shapes.served names v2, which is not a timed shape" in item for item in problems)
-    assert any("shapes.dispatch names v2, which is not a timed shape" in item for item in problems)
+    assert any("timed shape v1 has no starter.production_reach" in item for item in problems)
+    assert any("production_reach is None, not production" in item for item in problems)
 
 
 def test_a_dispatch_whose_config_or_commits_are_not_one_of_the_served_configs_is_refused(tmp_path):
@@ -180,9 +197,17 @@ def test_production_kernel_commit_drift_is_reported(tmp_path):
 
 
 
+def _residency_checks(task):
+    """The starter residency measurement a 0.2.2 validation receipt carries (owner decision 95); freeze refuses a
+    receipt without one."""
+    shapes = {shape: {"level": "strict", "grid": None, "why": "test fixture"} for shape in task.timed_shapes}
+    return {"concurrency": {"shapes": list(shapes), "residency": shapes,
+                            "all_grids": {shape: None for shape in shapes}}}
+
+
 def _bar_receipt(task, bars, rows, aa=1.0):
     receipt = score.Receipt(task=task.task_id, verdict="scored", reason="", patch_sha256="0", per_shape=rows,
-                            bars={"sha256": "0" * 64, "shapes": bars},
+                            bars={"sha256": "0" * 64, "shapes": bars}, checks=_residency_checks(task),
                             speedup={"geomean": 1.0, "shapes": len(rows), "pairs": 1, "aa": aa})
     score.write(receipt, task.directory.parent.parent / "receipt")
     return task.directory.parent.parent / "receipt" / "receipt.json"
@@ -368,3 +393,250 @@ def test_freeze_reads_launch_from_from_the_receipt_bars_summary(tmp_path):
     with pytest.raises(ValueError, match="1 shape\\(s\\) over 1 \\+ noise, worst v0 1.2000"):
         freeze.freeze(task, receipt, write=True)
     assert not (task.directory / "times.json").exists()
+
+
+# ---- owner decision 93: a direct-upstream task times only shapes production dispatches its editable kernel at ----
+
+
+def _other_backend_dispatch(shape):
+    return {**_entry(shape)["production"], "library": "hipblaslt", "kernel": "F.linear (hipBLASLt)", "launch": {},
+            "table": "bf16_tuned_gemm", "row": {"key": [64, 256, 1], "level": "default"}}
+
+
+def _excluded_direct_task(tmp_path):
+    """A direct-upstream task whose v1 production sends to hipBLASLt: v0 is timed, v1 is excluded with its
+    dispatch, reason and adoption pointer (owner decision 93)."""
+    raw = _raw()
+    raw["starter"]["production_reach"]["v1"] = "other-backend"
+    raw["shapes"]["timed"] = ["v0"]
+    del raw["shapes"]["dispatch"]["v1"]
+    raw["shapes"]["excluded"] = {
+        "v1": {
+            "dispatch": copy.deepcopy(_other_backend_dispatch("v1")),
+            "reason": "production runs a different kernel at this shape: hipBLASLt F.linear, not the task's "
+                      "FlyDSL kernel (starter.production_reach other-backend)",
+            "adoption": "docs/ADOPTION.md#toynormbf16prefill",
+        },
+    }
+    entries = {"v0": _entry("v0")}
+    entries["v1"] = {**_entry("v1"), "production": _other_backend_dispatch("v1"),
+                     "production_kernel": {"kernel": "F.linear (hipBLASLt)", "library": "hipblaslt",
+                                           "commit": "b" * 40}}
+    return write_task(tmp_path, raw, bars=entries)
+
+
+def test_a_direct_upstream_task_timing_an_other_backend_shape_is_refused(tmp_path):
+    """Owner decision 93 (RULES D14): a direct-upstream task times only shapes at which production dispatches the
+    task's editable kernel (`production_reach == production`)."""
+    raw = _raw()
+    raw["starter"]["production_reach"]["v1"] = "other-backend"
+    raw["shapes"]["dispatch"]["v1"].update(library="hipblaslt", kernel="F.linear (hipBLASLt)", launch={})
+    entries = {shape: _entry(shape) for shape in ("v0", "v1")}
+    entries["v1"]["production"].update(library="hipblaslt", kernel="F.linear (hipBLASLt)", launch={})
+    entries["v1"]["production_kernel"] = {"kernel": "F.linear (hipBLASLt)", "library": "hipblaslt",
+                                          "commit": "b" * 40}
+    task = write_task(tmp_path, raw, bars=entries)
+    problems = reach.problems(task, bars.Bars.build(task.task_id, entries))
+    assert any("v1: starter.win is direct-upstream-diff but production_reach is 'other-backend', not production"
+               in item and "owner decision 93" in item for item in problems)
+
+
+def test_a_direct_upstream_task_with_an_excluded_other_backend_shape_passes(tmp_path):
+    task = _excluded_direct_task(tmp_path)
+    assert reach.problems(task) == []
+
+
+def test_an_excluded_served_shape_must_carry_its_dispatch_reason_and_adoption_pointer(tmp_path):
+    for field, wanted in (("dispatch", "dispatch must be the production dispatch record"),
+                          ("reason", "reason must be a non-empty string"),
+                          ("adoption", "adoption must name the adoption coverage")):
+        raw = _raw()
+        raw["starter"]["production_reach"]["v1"] = "other-backend"
+        raw["shapes"]["timed"] = ["v0"]
+        del raw["shapes"]["dispatch"]["v1"]
+        entry = {"dispatch": copy.deepcopy(_other_backend_dispatch("v1")), "reason": "runs a different kernel",
+                 "adoption": "docs/ADOPTION.md#toy"}
+        del entry[field]
+        raw["shapes"]["excluded"] = {"v1": entry}
+        entries = {"v0": _entry("v0"),
+                   "v1": {**_entry("v1"), "production": _other_backend_dispatch("v1"),
+                          "production_kernel": {"kernel": "F.linear (hipBLASLt)", "library": "hipblaslt",
+                                                "commit": "b" * 40}}}
+        with pytest.raises(catalog.CatalogError, match=wanted):
+            write_task(tmp_path / field, raw, bars=entries)
+
+
+def test_an_excluded_other_backend_shape_recorded_as_a_reason_string_is_refused(tmp_path):
+    """A served shape production sends to another backend records its dispatch and adoption pointer, not just prose
+    (owner decision 93)."""
+    raw = _raw()
+    raw["starter"]["production_reach"]["v1"] = "other-backend"
+    raw["shapes"]["timed"] = ["v0"]
+    del raw["shapes"]["dispatch"]["v1"]
+    raw["shapes"]["excluded"] = {"v1": "production runs a different kernel at this shape"}
+    entries = {"v0": _entry("v0"),
+               "v1": {**_entry("v1"), "production": _other_backend_dispatch("v1"),
+                      "production_kernel": {"kernel": "F.linear (hipBLASLt)", "library": "hipblaslt",
+                                            "commit": "b" * 40}}}
+    task = write_task(tmp_path, raw, bars=entries)
+    problems = reach.problems(task)
+    assert any("v1: production_reach is 'other-backend'" in item and "not a reason string" in item
+               for item in problems)
+
+
+def test_a_non_production_shape_left_out_of_shapes_excluded_is_refused(tmp_path):
+    raw = _raw()
+    raw["starter"]["production_reach"]["v1"] = "other-backend"
+    raw["shapes"]["timed"] = ["v0"]
+    del raw["shapes"]["dispatch"]["v1"]
+    task = write_task(tmp_path, raw, bars={"v0": _entry("v0")})
+    problems = reach.problems(task)
+    assert any("v1: production_reach is 'other-backend' and the shape is not timed" in item
+               and "shapes.excluded" in item for item in problems)
+
+
+def test_an_excluded_shape_whose_reach_is_production_is_refused(tmp_path):
+    task = _excluded_direct_task(tmp_path)
+    raw = json.loads(task.directory.joinpath("task.json").read_text())
+    raw["starter"]["production_reach"]["v1"] = "production"
+    task = write_task(tmp_path / "prod", raw, bars={"v0": _entry("v0")})
+    problems = reach.problems(task)
+    assert any("v1: is in shapes.excluded but production_reach is production" in item for item in problems)
+
+
+def test_an_adoption_task_may_time_other_backend_shapes(tmp_path):
+    """The rule is a direct-upstream rule: an adoption task scores production's other-backend kernel deliberately."""
+    task = _external_task(tmp_path)
+    assert (task.starter or {}).get("win") == "adoption"
+    assert reach.problems(task) == []
+
+
+def test_freeze_refuses_a_direct_task_that_times_a_non_production_shape(tmp_path):
+    raw = _raw()
+    raw["starter"]["production_reach"]["v1"] = "other-backend"
+    raw["shapes"]["dispatch"]["v1"].update(library="hipblaslt", kernel="F.linear (hipBLASLt)", launch={})
+    entries = {shape: _entry(shape) for shape in ("v0", "v1")}
+    entries["v1"]["production"].update(library="hipblaslt", kernel="F.linear (hipBLASLt)", launch={})
+    entries["v1"]["production_kernel"] = {"kernel": "F.linear (hipBLASLt)", "library": "hipblaslt",
+                                          "commit": "b" * 40}
+    task = write_task(tmp_path, raw, bars=entries)
+    summary = bars.load(task).summary()["shapes"]
+    rows = [{"shape": "v0", "kind": "timed", "bar_side": "production", "aa": 1.0,
+             "t_us": {"production": 6.0, "production_replica": 6.0, "candidate": 6.0}},
+            {"shape": "v1", "kind": "timed", "bar_side": "production", "aa": 1.0,
+             "t_us": {"production": 6.0, "production_replica": 6.0, "candidate": 6.0}}]
+    receipt = _bar_receipt(task, summary, rows)
+    with pytest.raises(ValueError, match="owner decision 93"):
+        freeze.freeze(task, receipt, write=True)
+    assert not (task.directory / "times.json").exists()
+
+
+def test_catalog_refuses_a_malformed_excluded_record(tmp_path):
+    raw = _raw()
+    raw["shapes"]["excluded"] = {"v1": {"reason": "runs a different kernel", "dispatch": {}, "adoption": "a",
+                                        "notes": "not in the allowlist"}}
+    with pytest.raises(catalog.CatalogError, match="outside the allowlist"):
+        write_task(tmp_path, raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+    raw = _raw()
+    raw["shapes"]["excluded"] = {"v1": {"reason": "", "dispatch": {}, "adoption": "a"}}
+    with pytest.raises(catalog.CatalogError, match="reason must be a non-empty string"):
+        write_task(tmp_path / "b", raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+    raw = _raw()
+    raw["shapes"]["excluded"] = {"v1": {"reason": "r", "adoption": "a"}}
+    with pytest.raises(catalog.CatalogError, match="dispatch must be the production dispatch record"):
+        write_task(tmp_path / "c", raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+
+
+def test_a_served_shape_without_a_production_reach_entry_is_refused(tmp_path):
+    """Owner decision 93: every served shape records its reach, so a shape cannot leave the timed set (or be
+    downgraded to a reason string) without its reach still being on record."""
+    raw = _raw()
+    raw["shapes"]["served"]["v2"] = copy.deepcopy(raw["shapes"]["served"]["v0"])
+    task = write_task(tmp_path, raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+    problems = reach.problems(task)
+    assert any("v2: shapes.served names the shape but starter.production_reach records no reach" in item
+               for item in problems)
+
+
+def test_a_timed_shape_also_in_shapes_excluded_is_refused(tmp_path):
+    """The v0.2.1 c9-m1536 overlap: an excluded reason string for a timed shape is refused."""
+    raw = _raw()
+    raw["shapes"]["excluded"] = {"v1": "production runs a different kernel at this shape"}
+    task = write_task(tmp_path, raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+    problems = reach.problems(task)
+    assert any("v1: is timed and also in shapes.excluded" in item for item in problems)
+
+
+def test_an_excluded_object_with_a_null_dispatch_kernel_or_library_is_refused(tmp_path):
+    for key in ("kernel", "library"):
+        task = _excluded_direct_task(tmp_path / key)
+        document = json.loads(task.directory.joinpath("task.json").read_text())
+        document["shapes"]["excluded"]["v1"]["dispatch"][key] = None
+        task = write_task(tmp_path / key / "b", document, bars={"v0": _entry("v0")})
+        problems = reach.problems(task)
+        assert any(f"v1: shapes.excluded dispatch names no production {key}" in item for item in problems), problems
+
+
+def test_an_excluded_object_with_a_wrong_adoption_pointer_is_refused(tmp_path):
+    task = _excluded_direct_task(tmp_path)
+    document = json.loads(task.directory.joinpath("task.json").read_text())
+    document["shapes"]["excluded"]["v1"]["adoption"] = "docs/ADOPTION.md#some-other-task"
+    with pytest.raises(catalog.CatalogError, match="adoption must be docs/ADOPTION.md#toynormbf16prefill"):
+        write_task(tmp_path / "b", document, bars={"v0": _entry("v0")})
+
+
+def test_an_excluded_object_in_an_adoption_task_is_validated(tmp_path):
+    """The excluded-record check is not a direct-upstream-only rule: an adoption task's dispatch record must name
+    a visible, served, non-timed shape too."""
+    task = _external_task(tmp_path)
+    document = json.loads(task.directory.joinpath("task.json").read_text())
+    bars_v0 = json.loads(task.bars_path.read_text())["shapes"]["v0"]
+    document["starter"]["win"] = "adoption"
+    document["shapes"]["excluded"] = {"v1": {"dispatch": copy.deepcopy(document["shapes"]["dispatch"]["v1"]),
+                                             "reason": "production runs a different kernel at this shape",
+                                             "adoption": "docs/ADOPTION.md#toynormbf16prefill"}}
+    document["shapes"]["timed"] = ["v0"]
+    del document["shapes"]["dispatch"]["v1"]
+    task = write_task(tmp_path / "ok", document, bars={"v0": bars_v0})
+    assert reach.problems(task) == []
+    document["shapes"]["excluded"]["v1"]["dispatch"]["config"] = "not-served"
+    task = write_task(tmp_path / "bad", document, bars={"v0": bars_v0})
+    assert any("dispatch config 'not-served' is not one of the shape's served configurations" in item
+               for item in reach.problems(task))
+
+
+def test_a_moved_shape_may_be_excluded_with_a_reason_string(tmp_path):
+    """A shape production no longer calls the kernel at has no production kernel to dispatch: a reason string is
+    the record (RULES: dropped with its reason in shapes.excluded), not a dispatch record."""
+    raw = _raw()
+    raw["starter"]["production_reach"]["v1"] = "moved"
+    raw["shapes"]["timed"] = ["v0"]
+    del raw["shapes"]["dispatch"]["v1"]
+    raw["shapes"]["excluded"] = {"v1": "production no longer calls this kernel at this shape"}
+    task = write_task(tmp_path, raw, bars={"v0": _entry("v0")})
+    assert reach.problems(task) == []
+
+
+def test_an_excluded_dispatch_record_for_a_moved_shape_is_refused(tmp_path):
+    raw = _raw()
+    raw["starter"]["production_reach"]["v1"] = "moved"
+    raw["shapes"]["timed"] = ["v0"]
+    del raw["shapes"]["dispatch"]["v1"]
+    raw["shapes"]["excluded"] = {"v1": {"dispatch": copy.deepcopy(_other_backend_dispatch("v1")),
+                                        "reason": "production no longer calls this kernel at this shape",
+                                        "adoption": "docs/ADOPTION.md#toynormbf16prefill"}}
+    task = write_task(tmp_path, raw, bars={"v0": _entry("v0")})
+    problems = reach.problems(task)
+    assert any("v1: production_reach is 'moved': a shape production no longer calls the kernel at has no production "
+               "kernel to dispatch" in item for item in problems)
+
+
+def test_a_shape_with_a_provenance_record_but_no_served_configuration_is_refused(tmp_path):
+    """A shape's provenance is its derivation record: it cannot stay behind when the shape is dropped from
+    shapes.served and starter.production_reach."""
+    raw = _raw()
+    raw["shapes"]["provenance"] = {"v2": [{"basis": "derived", "model": "M1", "engine": "SGLang", "recipe": "r"}]}
+    task = write_task(tmp_path, raw, bars={shape: _entry(shape) for shape in ("v0", "v1")})
+    problems = reach.problems(task)
+    assert any("v2: shapes.provenance names the shape but shapes.served records no served configuration" in item
+               for item in problems)

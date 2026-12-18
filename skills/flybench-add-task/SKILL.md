@@ -52,6 +52,13 @@ from its prefill instance.
   row and launch). A shape no production configuration serves is dropped with its reason (`shapes.excluded`).
 - `starter` states the starting code's repository, path, commit, per-shape production reach and `win`
   (`direct-upstream-diff` when the starter is production's kernel source, else `adoption`).
+- A direct-upstream task times only shapes whose `starter.production_reach` is `production` (owner decision 93,
+  RULES: direct-upstream tasks). A served shape at which production sends the op to another backend
+  (`other-backend`) or replaces it (`replaced`) stays in `shapes.excluded` as an object with its production
+  `dispatch`, its `reason` and an `adoption` pointer (`docs/ADOPTION.md#<task>`); a shape production no longer
+  calls the kernel at (`moved`/`none`) is excluded with a reason string. `flybench check` and `flybench freeze`
+  refuse a direct-upstream task that times a non-production shape, and an excluded record without its dispatch,
+  reason or adoption pointer.
 
 ## 3. Production, starter, inputs, reference, tolerance
 - Production's kernel per shape: replay both layers at the image's pin: the engine's routing (which library: aiter,

@@ -1,76 +1,73 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 554" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Who sets the bar, per operator family">
 <rect width="1000" height="554" fill="#ffffff"/>
 <rect x="24" y="17" width="16" height="16" rx="3" fill="#6fa7ee"/>
-<text x="48" y="31" font-size="15" fill="#1f2328">production FlyDSL (66)</text>
+<text x="48" y="31" font-size="15" fill="#1f2328">production FlyDSL (65)</text>
 <rect x="24" y="43" width="16" height="16" rx="3" fill="#f59b62"/>
-<text x="48" y="57" font-size="15" fill="#1f2328">other production kernels: HIP, Triton, CK, hipBLASLt, asm (78)</text>
+<text x="48" y="57" font-size="15" fill="#1f2328">other production kernels: HIP, Triton, CK, hipBLASLt, asm (43)</text>
 <rect x="24" y="69" width="16" height="16" rx="3" fill="#9987e7"/>
-<text x="48" y="83" font-size="15" fill="#1f2328">FlyDSL starting code (85)</text>
+<text x="48" y="83" font-size="15" fill="#1f2328">FlyDSL starting code (77)</text>
 <line x1="190.0" y1="122" x2="190.0" y2="494" stroke="#9ca3af" stroke-width="1.5"/>
 <text x="190.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">0</text>
-<line x1="315.0" y1="122" x2="315.0" y2="494" stroke="#eaeef2" stroke-width="1"/>
-<text x="315.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">20</text>
-<line x1="440.0" y1="122" x2="440.0" y2="494" stroke="#eaeef2" stroke-width="1"/>
-<text x="440.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">40</text>
+<line x1="377.5" y1="122" x2="377.5" y2="494" stroke="#eaeef2" stroke-width="1"/>
+<text x="377.5" y="516" text-anchor="middle" font-size="15" fill="#6e7781">20</text>
 <line x1="565.0" y1="122" x2="565.0" y2="494" stroke="#eaeef2" stroke-width="1"/>
-<text x="565.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">60</text>
-<line x1="690.0" y1="122" x2="690.0" y2="494" stroke="#eaeef2" stroke-width="1"/>
-<text x="690.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">80</text>
-<line x1="815.0" y1="122" x2="815.0" y2="494" stroke="#eaeef2" stroke-width="1"/>
-<text x="815.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">100</text>
+<text x="565.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">40</text>
+<line x1="752.5" y1="122" x2="752.5" y2="494" stroke="#eaeef2" stroke-width="1"/>
+<text x="752.5" y="516" text-anchor="middle" font-size="15" fill="#6e7781">60</text>
 <line x1="940.0" y1="122" x2="940.0" y2="494" stroke="#eaeef2" stroke-width="1"/>
-<text x="940.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">120</text>
+<text x="940.0" y="516" text-anchor="middle" font-size="15" fill="#6e7781">80</text>
 <text x="178" y="144" text-anchor="end" font-size="16" font-weight="600" fill="#1f2328">GEMM</text>
 <text x="178" y="162" text-anchor="end" font-size="15" fill="#6e7781">6 tasks</text>
-<rect x="190.0" y="130" width="235.5" height="32" rx="3" fill="#6fa7ee"><title>GEMM: 38 production FlyDSL</title></rect>
-<text x="307.8" y="152" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">38</text>
-<rect x="427.5" y="130" width="310.5" height="32" rx="3" fill="#f59b62"><title>GEMM: 50 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
-<text x="582.8" y="152" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">50</text>
-<rect x="740.0" y="130" width="141.8" height="32" rx="3" fill="#9987e7"><title>GEMM: 23 FlyDSL starting code</title></rect>
-<text x="810.9" y="152" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">23</text>
-<text x="891.8" y="152" font-size="16" font-weight="700" fill="#1f2328">111</text>
+<rect x="190.0" y="130" width="344.9" height="32" rx="3" fill="#6fa7ee"><title>GEMM: 37 production FlyDSL</title></rect>
+<text x="362.4" y="152" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">37</text>
+<rect x="536.9" y="130" width="148.0" height="32" rx="3" fill="#f59b62"><title>GEMM: 16 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
+<text x="610.9" y="152" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">16</text>
+<rect x="686.9" y="130" width="148.0" height="32" rx="3" fill="#9987e7"><title>GEMM: 16 FlyDSL starting code</title></rect>
+<text x="760.9" y="152" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">16</text>
+<text x="844.9" y="152" font-size="16" font-weight="700" fill="#1f2328">69</text>
 <text x="178" y="198" text-anchor="end" font-size="16" font-weight="600" fill="#1f2328">MoE</text>
 <text x="178" y="216" text-anchor="end" font-size="15" fill="#6e7781">6 tasks</text>
-<rect x="190.0" y="184" width="54.2" height="32" rx="3" fill="#6fa7ee"><title>MoE: 9 production FlyDSL</title></rect>
-<text x="217.1" y="206" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">9</text>
-<rect x="246.2" y="184" width="85.5" height="32" rx="3" fill="#9987e7"><title>MoE: 14 FlyDSL starting code</title></rect>
-<text x="289.0" y="206" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">14</text>
-<text x="341.8" y="206" font-size="16" font-weight="700" fill="#1f2328">23</text>
+<rect x="190.0" y="184" width="82.4" height="32" rx="3" fill="#6fa7ee"><title>MoE: 9 production FlyDSL</title></rect>
+<text x="231.2" y="206" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">9</text>
+<rect x="274.4" y="184" width="119.9" height="32" rx="3" fill="#9987e7"><title>MoE: 13 FlyDSL starting code</title></rect>
+<text x="334.3" y="206" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">13</text>
+<text x="404.2" y="206" font-size="16" font-weight="700" fill="#1f2328">22</text>
 <text x="178" y="252" text-anchor="end" font-size="16" font-weight="600" fill="#1f2328">Attention</text>
 <text x="178" y="270" text-anchor="end" font-size="15" fill="#6e7781">10 tasks</text>
-<rect x="190.0" y="238" width="35.5" height="32" rx="3" fill="#6fa7ee"><title>Attention: 6 production FlyDSL</title></rect>
-<text x="207.8" y="260" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">6</text>
-<rect x="227.5" y="238" width="110.5" height="32" rx="3" fill="#f59b62"><title>Attention: 18 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
-<text x="282.8" y="260" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">18</text>
-<rect x="340.0" y="238" width="85.5" height="32" rx="3" fill="#9987e7"><title>Attention: 14 FlyDSL starting code</title></rect>
-<text x="382.8" y="260" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">14</text>
-<text x="435.5" y="260" font-size="16" font-weight="700" fill="#1f2328">38</text>
+<rect x="190.0" y="238" width="54.2" height="32" rx="3" fill="#6fa7ee"><title>Attention: 6 production FlyDSL</title></rect>
+<text x="217.1" y="260" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">6</text>
+<rect x="246.2" y="238" width="166.8" height="32" rx="3" fill="#f59b62"><title>Attention: 18 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
+<text x="329.6" y="260" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">18</text>
+<rect x="415.0" y="238" width="129.2" height="32" rx="3" fill="#9987e7"><title>Attention: 14 FlyDSL starting code</title></rect>
+<text x="479.6" y="260" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">14</text>
+<text x="554.2" y="260" font-size="16" font-weight="700" fill="#1f2328">38</text>
 <text x="178" y="306" text-anchor="end" font-size="16" font-weight="600" fill="#1f2328">Indexer and top-k</text>
 <text x="178" y="324" text-anchor="end" font-size="15" fill="#6e7781">6 tasks</text>
-<rect x="190.0" y="292" width="66.8" height="32" rx="3" fill="#6fa7ee"><title>Indexer and top-k: 11 production FlyDSL</title></rect>
-<text x="223.4" y="314" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">11</text>
-<rect x="258.8" y="292" width="23.0" height="32" rx="3" fill="#f59b62"><title>Indexer and top-k: 4 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
-<text x="270.2" y="314" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">4</text>
-<rect x="283.8" y="292" width="48.0" height="32" rx="3" fill="#9987e7"><title>Indexer and top-k: 8 FlyDSL starting code</title></rect>
-<text x="307.8" y="314" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">8</text>
-<text x="341.8" y="314" font-size="16" font-weight="700" fill="#1f2328">23</text>
+<rect x="190.0" y="292" width="101.1" height="32" rx="3" fill="#6fa7ee"><title>Indexer and top-k: 11 production FlyDSL</title></rect>
+<text x="240.6" y="314" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">11</text>
+<rect x="293.1" y="292" width="26.1" height="32" rx="3" fill="#f59b62"><title>Indexer and top-k: 3 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
+<text x="306.2" y="314" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">3</text>
+<rect x="321.2" y="292" width="73.0" height="32" rx="3" fill="#9987e7"><title>Indexer and top-k: 8 FlyDSL starting code</title></rect>
+<text x="357.8" y="314" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">8</text>
+<text x="404.2" y="314" font-size="16" font-weight="700" fill="#1f2328">22</text>
 <text x="178" y="360" text-anchor="end" font-size="16" font-weight="600" fill="#1f2328">Linear attention</text>
 <text x="178" y="378" text-anchor="end" font-size="15" fill="#6e7781">2 tasks</text>
-<rect x="190.0" y="346" width="4.2" height="32" rx="3" fill="#f59b62"><title>Linear attention: 1 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
-<rect x="196.2" y="346" width="16.8" height="32" rx="3" fill="#9987e7"><title>Linear attention: 3 FlyDSL starting code</title></rect>
-<text x="223.0" y="368" font-size="16" font-weight="700" fill="#1f2328">4<tspan font-weight="400" fill="#6e7781">  (</tspan><tspan fill="#c0631e">1</tspan><tspan font-weight="400" fill="#6e7781"> + </tspan><tspan fill="#6b4fbf">3</tspan><tspan font-weight="400" fill="#6e7781">)</tspan></text>
+<rect x="190.0" y="346" width="7.4" height="32" rx="3" fill="#f59b62"><title>Linear attention: 1 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
+<rect x="199.4" y="346" width="26.1" height="32" rx="3" fill="#9987e7"><title>Linear attention: 3 FlyDSL starting code</title></rect>
+<text x="212.4" y="368" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">3</text>
+<text x="235.5" y="368" font-size="16" font-weight="700" fill="#1f2328">4<tspan font-weight="400" fill="#6e7781">  (</tspan><tspan fill="#c0631e">1</tspan><tspan font-weight="400" fill="#6e7781"> + </tspan><tspan fill="#6b4fbf">3</tspan><tspan font-weight="400" fill="#6e7781">)</tspan></text>
 <text x="178" y="414" text-anchor="end" font-size="16" font-weight="600" fill="#1f2328">Norm</text>
 <text x="178" y="432" text-anchor="end" font-size="15" fill="#6e7781">4 tasks</text>
-<rect x="190.0" y="400" width="29.2" height="32" rx="3" fill="#f59b62"><title>Norm: 5 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
-<text x="204.6" y="422" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">5</text>
-<rect x="221.2" y="400" width="116.8" height="32" rx="3" fill="#9987e7"><title>Norm: 19 FlyDSL starting code</title></rect>
-<text x="279.6" y="422" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">19</text>
-<text x="348.0" y="422" font-size="16" font-weight="700" fill="#1f2328">24</text>
+<rect x="190.0" y="400" width="44.9" height="32" rx="3" fill="#f59b62"><title>Norm: 5 other production kernels: HIP, Triton, CK, hipBLASLt, asm</title></rect>
+<text x="212.4" y="422" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">5</text>
+<rect x="236.9" y="400" width="176.1" height="32" rx="3" fill="#9987e7"><title>Norm: 19 FlyDSL starting code</title></rect>
+<text x="324.9" y="422" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">19</text>
+<text x="423.0" y="422" font-size="16" font-weight="700" fill="#1f2328">24</text>
 <text x="178" y="468" text-anchor="end" font-size="16" font-weight="600" fill="#1f2328">Hyper-connections</text>
 <text x="178" y="486" text-anchor="end" font-size="15" fill="#6e7781">2 tasks</text>
-<rect x="190.0" y="454" width="10.5" height="32" rx="3" fill="#6fa7ee"><title>Hyper-connections: 2 production FlyDSL</title></rect>
-<rect x="202.5" y="454" width="23.0" height="32" rx="3" fill="#9987e7"><title>Hyper-connections: 4 FlyDSL starting code</title></rect>
-<text x="214.0" y="476" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">4</text>
-<text x="235.5" y="476" font-size="16" font-weight="700" fill="#1f2328">6<tspan font-weight="400" fill="#6e7781">  (</tspan><tspan fill="#2f6fbd">2</tspan><tspan font-weight="400" fill="#6e7781"> + </tspan><tspan fill="#6b4fbf">4</tspan><tspan font-weight="400" fill="#6e7781">)</tspan></text>
+<rect x="190.0" y="454" width="16.8" height="32" rx="3" fill="#6fa7ee"><title>Hyper-connections: 2 production FlyDSL</title></rect>
+<rect x="208.8" y="454" width="35.5" height="32" rx="3" fill="#9987e7"><title>Hyper-connections: 4 FlyDSL starting code</title></rect>
+<text x="226.5" y="476" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">4</text>
+<text x="254.2" y="476" font-size="16" font-weight="700" fill="#1f2328">6<tspan font-weight="400" fill="#6e7781">  (</tspan><tspan fill="#2f6fbd">2</tspan><tspan font-weight="400" fill="#6e7781"> + </tspan><tspan fill="#6b4fbf">4</tspan><tspan font-weight="400" fill="#6e7781">)</tspan></text>
 <text x="565.0" y="540" text-anchor="middle" font-size="15" fill="#6e7781">scored shapes</text>
 </svg>

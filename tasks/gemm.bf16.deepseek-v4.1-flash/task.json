@@ -28,82 +28,6 @@
  "schema": "flybench.task/1",
  "shapes": {
   "dispatch": {
-   "c1-m1536": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "vllm-tp8ep1",
-    "engine": "vLLM",
-    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
-    "kernel": "F.linear (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      1536,
-      16160,
-      5120
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
-   },
-   "c1-m16384": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "vllm-tp8ep1",
-    "engine": "vLLM",
-    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
-    "kernel": "F.linear (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      16384,
-      16160,
-      5120
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
-   },
-   "c1-m3072": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "vllm-tp8ep1",
-    "engine": "vLLM",
-    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
-    "kernel": "F.linear (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      3072,
-      16160,
-      5120
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
-   },
-   "c1-m6144": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "vllm-tp8ep1",
-    "engine": "vLLM",
-    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
-    "kernel": "F.linear (hipBLASLt)",
-    "launch": {},
-    "library": "hipblaslt",
-    "row": {
-     "dtype": "torch.bfloat16",
-     "key": [
-      6144,
-      16160,
-      5120
-     ],
-     "level": "default"
-    },
-    "table": "bf16_tuned_gemm"
-   },
    "c2-m1536": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
     "config": "vllm-dp8ep8",
@@ -241,7 +165,100 @@
     "table": "model_configs/dsv41_bf16_tuned_gemm.csv"
    }
   },
-  "excluded": {},
+  "excluded": {
+   "c1-m1536": {
+    "adoption": "docs/ADOPTION.md#gemmbf16deepseek-v41-flash",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "kernel": "F.linear (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       1536,
+       16160,
+       5120
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: aiter 7a4c26ba's bf16_tuned_gemm lookup has no bf16 row at this shape and falls back to its default, hipBLASLt F.linear (libtype torch), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   },
+   "c1-m16384": {
+    "adoption": "docs/ADOPTION.md#gemmbf16deepseek-v41-flash",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "kernel": "F.linear (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       16384,
+       16160,
+       5120
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: aiter 7a4c26ba's bf16_tuned_gemm lookup has no bf16 row at this shape and falls back to its default, hipBLASLt F.linear (libtype torch), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   },
+   "c1-m3072": {
+    "adoption": "docs/ADOPTION.md#gemmbf16deepseek-v41-flash",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "kernel": "F.linear (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       3072,
+       16160,
+       5120
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: aiter 7a4c26ba's bf16_tuned_gemm lookup has no bf16 row at this shape and falls back to its default, hipBLASLt F.linear (libtype torch), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   },
+   "c1-m6144": {
+    "adoption": "docs/ADOPTION.md#gemmbf16deepseek-v41-flash",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "kernel": "F.linear (hipBLASLt)",
+     "launch": {},
+     "library": "hipblaslt",
+     "row": {
+      "dtype": "torch.bfloat16",
+      "key": [
+       6144,
+       16160,
+       5120
+      ],
+      "level": "default"
+     },
+     "table": "bf16_tuned_gemm"
+    },
+    "reason": "production runs a different kernel at this shape: aiter 7a4c26ba's bf16_tuned_gemm lookup has no bf16 row at this shape and falls back to its default, hipBLASLt F.linear (libtype torch), not this task's editable FlyDSL gemm_a16w16 (starter.production_reach other-backend)."
+   }
+  },
   "phase": {
    "c1-m1536": "decode",
    "c1-m16384": "prefill",
@@ -1061,10 +1078,6 @@
    ]
   },
   "timed": [
-   "c1-m1536",
-   "c1-m3072",
-   "c1-m6144",
-   "c1-m16384",
    "c2-m1536",
    "c2-m3072",
    "c2-m6144",

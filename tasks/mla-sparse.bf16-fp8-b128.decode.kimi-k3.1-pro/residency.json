@@ -1,0 +1,56 @@
+{
+ "fingerprint": "b451ead0d59ee5735a66620d528a6c5d3b206955e5ac4823299055163e50b1d3",
+ "gate_shapes": [
+  "c1-b8-kv0",
+  "c1-b264-kv1"
+ ],
+ "grids": {
+  "c1-b264-kv0": 1536,
+  "c1-b264-kv1": 1536,
+  "c1-b48-kv0": 256,
+  "c1-b48-kv1": 256,
+  "c1-b8-kv0": 64,
+  "c1-b8-kv1": 64
+ },
+ "measured": "validation run, FlyDSL 0.5.5",
+ "protocol": {
+  "background_fraction": 0.5,
+  "graphs": 2,
+  "hang_s": 30.0,
+  "max_shapes": 24,
+  "replays": 8,
+  "streams": 3,
+  "stress_background_fraction": 0.8,
+  "stress_launches": 3
+ },
+ "schema": "flybench.residency/1",
+ "shapes": {
+  "c1-b264-kv1": {
+   "blocks": 128,
+   "fit_one_background": 1,
+   "free_cus": 128,
+   "free_per_xcd": 32,
+   "free_slots": 256,
+   "grid": 1536,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 1,
+   "why": "the starter passed strict in streams, graphs",
+   "xcds": 8
+  },
+  "c1-b8-kv0": {
+   "blocks": 449,
+   "fit_one_background": 1,
+   "free_cus": 0,
+   "free_per_xcd": 7,
+   "free_slots": 63,
+   "grid": 64,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 1,
+   "why": "the starter passed strict in streams, graphs",
+   "xcds": 8
+  }
+ },
+ "task": "mla-sparse.bf16-fp8-b128.decode.kimi-k3.1-pro"
+}

@@ -241,13 +241,12 @@ def torch_eager(inputs, outputs, shape):
 
 
 def prepare(shape, inputs, outputs, launch=None):
-    """The stock entry's launcher for the shape. The kernel's default split workspace and scale placeholder are
-    allocated here, ahead of the call: a decode call is graph-captured from its first call, and the kernel refuses to
-    allocate under capture."""
-    from kernels.aiter.kernels.sparse_pa_nvfp4_decode import _split_buffers
-    from kernels.aiter.kernels.sparse_pa_nvfp4_entry import compile_sparse_pa_nvfp4_decode
+    """The stock entry's launcher for the shape. Its split workspaces (one per concurrent launch: the kernel's
+    default is one per device, which two streams would share) and the scale placeholder are allocated here, ahead of
+    the call: a decode call is graph-captured from its first call, and the kernel refuses to allocate under capture."""
+    from kernels.aiter.kernels.sparse_pa_nvfp4_entry import compile_sparse_pa_nvfp4_decode, prime_decode_workspaces
 
-    _split_buffers(inputs["q"].device.index)
+    prime_decode_workspaces(inputs["q"].device.index)
     return compile_sparse_pa_nvfp4_decode(problem(shape)["per_req"], SCALE)
 
 

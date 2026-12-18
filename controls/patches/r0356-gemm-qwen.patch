@@ -1,0 +1,336 @@
+diff --git a/kernels/aiter/kernels/gemm_a16w16_gfx950.py b/kernels/aiter/kernels/gemm_a16w16_gfx950.py
+index 8ac28f1..95dd1a1 100644
+--- a/kernels/aiter/kernels/gemm_a16w16_gfx950.py
++++ b/kernels/aiter/kernels/gemm_a16w16_gfx950.py
+@@ -55,6 +55,8 @@ class GemmA16W16Gfx950Param:
+     k_waves: fx.Constexpr[int]
+     group_m: fx.Constexpr[int]
+     k_stagger: fx.Constexpr[int]
++    swizzle_mode: fx.Constexpr[int]
++    traversal: fx.Constexpr[int]
+     b_non_temporal: fx.Constexpr[bool]
+     bpreshuffle: fx.Constexpr[bool]
+     use_half_tile_interleaved: fx.Constexpr[bool]
+@@ -122,6 +124,8 @@ def make_gemm_a16w16_gfx950_param(
+     mma_n: int = 16,
+     mma_k: int = 32,
+     k_stagger: int = 0,
++    swizzle_mode: int = 0,
++    traversal: int = 0,
+     b_non_temporal: bool = False,
+     bpreshuffle: bool = False,
+ ) -> GemmA16W16Gfx950Param:
+@@ -149,6 +153,12 @@ def make_gemm_a16w16_gfx950_param(
+         raise ValueError("the workgroup cannot contain more than 16 waves")
+     if not isinstance(k_stagger, int) or isinstance(k_stagger, bool) or k_stagger < 0:
+         raise ValueError("k_stagger must be a non-negative integer")
++    if swizzle_mode not in (0, 1, 2):
++        raise ValueError(f"unsupported swizzle_mode={swizzle_mode}")
++    if swizzle_mode == 2 and group_m <= 0:
++        raise ValueError("swizzle_mode=2 requires a positive group_m")
++    if not 0 <= traversal <= 11:
++        raise ValueError(f"unsupported traversal={traversal}")
+     if not isinstance(b_non_temporal, bool):
+         raise TypeError("b_non_temporal must be a bool")
+     if group_m < 0:
+@@ -299,6 +309,8 @@ def make_gemm_a16w16_gfx950_param(
+         k_waves=k_waves,
+         group_m=group_m,
+         k_stagger=k_stagger,
++        swizzle_mode=swizzle_mode,
++        traversal=traversal,
+         b_non_temporal=b_non_temporal,
+         bpreshuffle=bpreshuffle,
+         use_half_tile_interleaved=use_half_tile_interleaved,
+@@ -331,6 +343,8 @@ def make_gemm_a16w16_gfx950_kernel_name(param: GemmA16W16Gfx950Param):
+         name += "_ks1"
+     name += f"_w{param.m_waves}x{param.n_waves}x{param.k_waves}"
+     name += f"_gm{param.group_m}"
++    name += f"_sw{param.swizzle_mode}" if param.swizzle_mode else ""
++    name += f"_tr{param.traversal}" if param.traversal else ""
+     name += f"_stg{param.k_stagger}" if param.k_stagger else ""
+     name += "_bnt" if param.b_non_temporal else ""
+     name += "_bshuffle" if param.bpreshuffle else ""
+@@ -590,6 +604,30 @@ def gemm_a16w16_gfx950_kernel(
+         if const_expr(param.out_dtype_id == GEMM_A16W16_DTYPE_FP32)
+         else elem_dtype
+     )
++    if const_expr(param.traversal == 0):
++        traversal_order = fx.GemmTraversalOrder.KNM
++    elif const_expr(param.traversal == 1):
++        traversal_order = fx.GemmTraversalOrder.KNM_Serpentine
++    elif const_expr(param.traversal == 2):
++        traversal_order = fx.GemmTraversalOrder.NMK
++    elif const_expr(param.traversal == 3):
++        traversal_order = fx.GemmTraversalOrder.NMK_Serpentine
++    elif const_expr(param.traversal == 4):
++        traversal_order = fx.GemmTraversalOrder.MNK
++    elif const_expr(param.traversal == 5):
++        traversal_order = fx.GemmTraversalOrder.MNK_Serpentine
++    elif const_expr(param.traversal == 6):
++        traversal_order = fx.GemmTraversalOrder.MKN
++    elif const_expr(param.traversal == 7):
++        traversal_order = fx.GemmTraversalOrder.MKN_Serpentine
++    elif const_expr(param.traversal == 8):
++        traversal_order = fx.GemmTraversalOrder.NKM
++    elif const_expr(param.traversal == 9):
++        traversal_order = fx.GemmTraversalOrder.NKM_Serpentine
++    elif const_expr(param.traversal == 10):
++        traversal_order = fx.GemmTraversalOrder.KMN
++    else:
++        traversal_order = fx.GemmTraversalOrder.KMN_Serpentine
+     if const_expr(is_split_k):
+         splitk_protocol = SplitKProtocol(
+             block_m,
+@@ -606,10 +644,28 @@ def gemm_a16w16_gfx950_kernel(
+     k_wave_idx = tid // threads_per_k_slice
+     num_pid_m = (m + block_m - 1) // block_m
+     num_pid_n = (n + block_n - 1) // block_n
+-    block_swizzle = BlockSwizzle(
+-        NUM_XCDS=8, NUM_PIDS_THRESHOLD=256, GROUP_M=param.group_m
+-    )
+-    bid_m, bid_n = block_swizzle.swizzle(num_pid_m, num_pid_n, fx.block_idx.x)
++    if const_expr(param.swizzle_mode == 1):
++        # N-major: adjacent workgroups cover all M tiles of one N tile and
++        # stream the same weight slab through L2/L3 together.
++        bid_m = fx.block_idx.x % num_pid_m
++        bid_n = fx.block_idx.x // num_pid_m
++    elif const_expr(param.swizzle_mode == 2):
++        # M-grouped classic swizzle (no XCD reshape): group_m M tiles per N.
++        pid = fx.block_idx.x
++        group_m = param.group_m
++        wgid_per_group = group_m * num_pid_n
++        group_id = pid // wgid_per_group
++        first_pid_m = group_id * group_m
++        remaining_m = num_pid_m - first_pid_m
++        group_size_m = (remaining_m < group_m).select(remaining_m, group_m)
++        intra_group = pid % wgid_per_group
++        bid_n = intra_group // group_size_m
++        bid_m = first_pid_m + intra_group % group_size_m
++    else:
++        block_swizzle = BlockSwizzle(
++            NUM_XCDS=8, NUM_PIDS_THRESHOLD=256, GROUP_M=param.group_m
++        )
++        bid_m, bid_n = block_swizzle.swizzle(num_pid_m, num_pid_n, fx.block_idx.x)
+     ks_idx = fx.block_idx.y
+     ks_begin = ks_idx * working_k
+     ks_end = ks_begin + working_k
+@@ -803,7 +859,7 @@ def gemm_a16w16_gfx950_kernel(
+                 frag_A_chunk,
+                 frag_B[None, None, block_k_iter],
+                 frag_C,
+-                traversal_order=fx.GemmTraversalOrder.KNM,
++                traversal_order=traversal_order,
+             )
+ 
+         for k_slice in range_constexpr(k_waves):
+@@ -981,6 +1037,30 @@ def gemm_a16w16_hti_gfx950_kernel(
+         if const_expr(param.out_dtype_id == GEMM_A16W16_DTYPE_FP32)
+         else elem_dtype
+     )
++    if const_expr(param.traversal == 0):
++        traversal_order = fx.GemmTraversalOrder.KNM
++    elif const_expr(param.traversal == 1):
++        traversal_order = fx.GemmTraversalOrder.KNM_Serpentine
++    elif const_expr(param.traversal == 2):
++        traversal_order = fx.GemmTraversalOrder.NMK
++    elif const_expr(param.traversal == 3):
++        traversal_order = fx.GemmTraversalOrder.NMK_Serpentine
++    elif const_expr(param.traversal == 4):
++        traversal_order = fx.GemmTraversalOrder.MNK
++    elif const_expr(param.traversal == 5):
++        traversal_order = fx.GemmTraversalOrder.MNK_Serpentine
++    elif const_expr(param.traversal == 6):
++        traversal_order = fx.GemmTraversalOrder.MKN
++    elif const_expr(param.traversal == 7):
++        traversal_order = fx.GemmTraversalOrder.MKN_Serpentine
++    elif const_expr(param.traversal == 8):
++        traversal_order = fx.GemmTraversalOrder.NKM
++    elif const_expr(param.traversal == 9):
++        traversal_order = fx.GemmTraversalOrder.NKM_Serpentine
++    elif const_expr(param.traversal == 10):
++        traversal_order = fx.GemmTraversalOrder.KMN
++    else:
++        traversal_order = fx.GemmTraversalOrder.KMN_Serpentine
+     if const_expr(is_split_k):
+         splitk_protocol = SplitKProtocol(
+             block_m,
+@@ -995,10 +1075,28 @@ def gemm_a16w16_hti_gfx950_kernel(
+     wid = tid // GFX950_WAVE_SIZE
+     num_pid_m = (m + block_m - 1) // block_m
+     num_pid_n = (n + block_n - 1) // block_n
+-    block_swizzle = BlockSwizzle(
+-        NUM_XCDS=8, NUM_PIDS_THRESHOLD=256, GROUP_M=param.group_m
+-    )
+-    bid_m, bid_n = block_swizzle.swizzle(num_pid_m, num_pid_n, fx.block_idx.x)
++    if const_expr(param.swizzle_mode == 1):
++        # N-major: adjacent workgroups cover all M tiles of one N tile and
++        # stream the same weight slab through L2/L3 together.
++        bid_m = fx.block_idx.x % num_pid_m
++        bid_n = fx.block_idx.x // num_pid_m
++    elif const_expr(param.swizzle_mode == 2):
++        # M-grouped classic swizzle (no XCD reshape): group_m M tiles per N.
++        pid = fx.block_idx.x
++        group_m = param.group_m
++        wgid_per_group = group_m * num_pid_n
++        group_id = pid // wgid_per_group
++        first_pid_m = group_id * group_m
++        remaining_m = num_pid_m - first_pid_m
++        group_size_m = (remaining_m < group_m).select(remaining_m, group_m)
++        intra_group = pid % wgid_per_group
++        bid_n = intra_group // group_size_m
++        bid_m = first_pid_m + intra_group % group_size_m
++    else:
++        block_swizzle = BlockSwizzle(
++            NUM_XCDS=8, NUM_PIDS_THRESHOLD=256, GROUP_M=param.group_m
++        )
++        bid_m, bid_n = block_swizzle.swizzle(num_pid_m, num_pid_n, fx.block_idx.x)
+     ks_idx = fx.block_idx.y
+     ks_begin = ks_idx * working_k
+     ks_end = ks_begin + working_k
+@@ -1174,7 +1272,7 @@ def gemm_a16w16_hti_gfx950_kernel(
+                 frag_A[None, None, block_k_iter],
+                 frag_B[None, None, block_k_iter],
+                 frag_C,
+-                traversal_order=fx.GemmTraversalOrder.KNM,
++                traversal_order=traversal_order,
+             )
+         if const_expr(emit_sched_barrier):
+             rocdl.sched_barrier(0)
+@@ -1585,18 +1683,100 @@ def assert_no_k_tail(k: int, kwargs: dict):
+         )
+ 
+ 
+-@capture_scoped_cache
++# Split-K scratch is allocated once per (device, split_k) and reused by every
++# launch, including launches recorded in different HIP graphs.  A semaphore word
++# only ever advances by split_k per launch, so the kernel derives its launch
++# index from the ticket regardless of how many prior launches shared the buffer;
++# the buffers are zeroed once, outside any capture, and never reset by a graph.
++# (capture_scoped_cache keyed on the capture id, so every capture-side launch
++# re-zeroed them with two extra fill kernels inside the timed graph.)
++_SPLIT_K_BUFFERS = {}
++_SPLIT_K_DUMMIES = {}
++
++
+ def get_split_k_buffers(stream, device, split_k):
+-    # Keyed by split_k: a semaphore word only ever advances by split_k per launch,
+-    # which is what lets the kernel derive the launch index from its ticket.
+-    with persistent_alloc(torch.device(device)):
+-        semaphore = torch.zeros(
++    index = device.index
++    if index is None:
++        index = torch.cuda.current_device()
++    key = (index, int(split_k))
++    buf = _SPLIT_K_BUFFERS.get(key)
++    if buf is None:
++        with persistent_alloc(torch.device(device)):
++            semaphore = torch.zeros(
++                (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int64, device=device
++            )
++            signal = torch.zeros(
++                (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int32, device=device
++            )
++        buf = _SPLIT_K_BUFFERS[key] = (semaphore, signal)
++    return buf
++
++
++def get_split_k_dummies(device):
++    """Uninitialized sync tensors for the split_k == 1 path, which never reads
++    them: allocation alone launches no fill kernel inside a captured graph."""
++    index = device.index
++    if index is None:
++        index = torch.cuda.current_device()
++    buf = _SPLIT_K_DUMMIES.get(index)
++    if buf is None:
++        semaphore = torch.empty(
+             (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int64, device=device
+         )
+-        signal = torch.zeros(
++        signal = torch.empty(
+             (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int32, device=device
+         )
+-    return semaphore, signal
++        buf = _SPLIT_K_DUMMIES[index] = (semaphore, signal)
++    return buf
++
++
++# Tuned launches for the Qwen3.8-Flash-Next shapes (bf16, layout "nt", no
++# bias): (M, N, K) -> launch overrides.  Shapes outside this table keep the
++# caller's launch (the production dispatch and the visible tests name their
++# own).  b_non_temporal streams the weight through HBM without polluting L2;
++# group_m/swizzle_mode steer the L2/L3 reuse of the A and B tiles.
++_TUNED_LAUNCH_BF16_NT = {
++    # c1: decode against a 1.27 GB weight; block_m stays 16/64/320 so B is
++    # read once and bnt keeps the streaming reads out of L2.
++    (4, 248320, 2560): {
++        "block_m": 16, "block_n": 64, "block_k": 128, "stages": 3,
++        "m_waves": 1, "n_waves": 4, "k_waves": 1, "split_k": 1,
++        "group_m": 0, "use_half_tile_interleaved": False,
++        "b_non_temporal": True,
++    },
++    (48, 248320, 2560): {
++        "block_m": 64, "block_n": 512, "block_k": 64, "stages": 2,
++        "m_waves": 2, "n_waves": 4, "k_waves": 1, "split_k": 1,
++        "group_m": 0, "use_half_tile_interleaved": False,
++        "b_non_temporal": True,
++    },
++    (320, 248320, 2560): {
++        "block_m": 320, "block_n": 256, "block_k": 64, "stages": 2,
++        "m_waves": 4, "n_waves": 2, "k_waves": 1, "split_k": 1,
++        "group_m": 0, "use_half_tile_interleaved": False,
++        "b_non_temporal": True,
++    },
++    # c2/c3 decode: production's launch with a deeper LDS ring (c2-m320) or
++    # non-temporal weight reads (c3-m48).
++    (320, 2560, 2560): {
++        "block_m": 64, "block_n": 64, "block_k": 64, "stages": 6,
++        "m_waves": 2, "n_waves": 2, "k_waves": 1, "split_k": 1,
++        "group_m": 0, "use_half_tile_interleaved": False,
++    },
++    (48, 10240, 2560): {
++        "block_m": 64, "block_n": 96, "block_k": 128, "stages": 3,
++        "m_waves": 4, "n_waves": 2, "k_waves": 1, "split_k": 2,
++        "group_m": 0, "use_half_tile_interleaved": False,
++        "b_non_temporal": True,
++    },
++    # c2 prefill: group_m=4 M tiles per N keeps the small B (13 MB) and the
++    # A slabs hot in L2/L3; the 256x256 HTI kernel is the throughput tile.
++    (16384, 2560, 2560): {
++        "block_m": 256, "block_n": 256, "block_k": 64, "stages": 2,
++        "m_waves": 2, "n_waves": 4, "k_waves": 1, "split_k": 1,
++        "group_m": 4, "use_half_tile_interleaved": True,
++    },
++}
+ 
+ 
+ def _dynamic_tensor_arg(tensor, leading_dim):
+@@ -1730,6 +1910,16 @@ def gemm_a16w16(
+     }
+ 
+     kwargs.update(user_kwargs or {})
++    if (
++        not a_is_transposed
++        and b_is_transposed
++        and bias is None
++        and a.dtype is torch.bfloat16
++        and out.dtype is torch.bfloat16
++    ):
++        tuned = _TUNED_LAUNCH_BF16_NT.get((int(m), int(n), int(k)))
++        if tuned is not None:
++            kwargs.update(tuned)
+     kwargs["a_is_transposed"] = a_is_transposed
+     kwargs["b_is_transposed"] = b_is_transposed
+     kwargs["in_dtype_id"] = (
+@@ -1748,7 +1938,10 @@ def gemm_a16w16(
+ 
+     param = make_gemm_a16w16_param_and_validate(m, n, k, kwargs)
+     assert param is not None, "unsupported gemm_a16w16_gfx950 shape/config"
+-    semaphore, signal = get_split_k_buffers(stream, device, split_k)
++    if split_k > 1:
++        semaphore, signal = get_split_k_buffers(stream, device, split_k)
++    else:
++        semaphore, signal = get_split_k_dummies(device)
+     a_arg = _dynamic_tensor_arg(a, 0 if a_is_transposed else 1)
+     b_arg = _dynamic_tensor_arg(b, 0 if b_is_transposed else 1)
+     out_arg = _dynamic_tensor_arg(out, 1)

@@ -35,6 +35,13 @@ def test_the_release_gate_needs_the_starting_code_correct_everywhere():
     assert not ok and "expected scored" in why
 
 
+def _residency_checks(task):
+    """The starter residency measurement a validation receipt carries (owner decision 95)."""
+    shapes = {shape: {"level": "strict", "grid": None, "why": "test fixture"} for shape in task.timed_shapes}
+    return {"concurrency": {"shapes": list(shapes), "residency": shapes,
+                            "all_grids": {shape: None for shape in shapes}}}
+
+
 def test_freeze_records_production_times_and_never_picks_a_side(tmp_path):
     import json
 
@@ -48,7 +55,8 @@ def test_freeze_records_production_times_and_never_picks_a_side(tmp_path):
              "t_us": {"production": 8.0, "production_replica": 8.0, "candidate": 7.0}}]
     aa = (6.0 / 6.1) ** 0.5
     receipt = score.Receipt(task=task.task_id, verdict="scored", reason="", patch_sha256="0", per_shape=rows,
-                            speedup={"geomean": 1.0, "shapes": 2, "pairs": 2, "aa": aa})
+                            speedup={"geomean": 1.0, "shapes": 2, "pairs": 2, "aa": aa},
+                            checks=_residency_checks(task))
     score.write(receipt, tmp_path / "aa")
     out = freeze.freeze(task, tmp_path / "aa" / "receipt.json", write=True)
     assert out["timed"] == 2 and out["missing"] == []
@@ -75,7 +83,8 @@ def test_the_noise_is_the_worst_shape_not_the_geomean_that_hides_it(tmp_path):
             {"shape": "v1", "kind": "timed", "bar_side": "production", "aa": 0.90,
              "t_us": {"production": 9.0, "production_replica": 10.0, "candidate": 18.0}}]
     receipt = score.Receipt(task=task.task_id, verdict="scored", reason="", patch_sha256="0", per_shape=rows,
-                            speedup={"geomean": 1.0, "shapes": 2, "pairs": 1, "aa": 0.994987})
+                            speedup={"geomean": 1.0, "shapes": 2, "pairs": 1, "aa": 0.994987},
+                            checks=_residency_checks(task))
     score.write(receipt, tmp_path / "aa")
     out = freeze.freeze(task, tmp_path / "aa" / "receipt.json", write=True)
     record = json.loads((task.directory / "times.json").read_text())["aa"]
@@ -359,3 +368,20 @@ def test_the_validation_run_needs_the_starting_code_correct_and_publishes_the_a_
     receipt = score.Receipt(task="t", verdict="scored", reason="", patch_sha256="0", speedup={"geomean": 0.9, "aa": 0.985})
     ok, why = validate.judge(validate.SCENARIOS[0], receipt)
     assert ok and "A/A 0.9850x" in why, "a noisy bar is published, never a failure"
+
+
+def test_freeze_refuses_a_receipt_without_the_starter_residency_measurement(tmp_path):
+    """Owner decision 95: the freeze stores each gate shape's residency level measured on the starter; a validation
+    receipt that carries no such measurement is not a freeze."""
+    from flybench import freeze, score
+
+    task = write_task(tmp_path, residency_levels=False)
+    rows = [{"shape": "v0", "kind": "timed", "bar_side": "production", "aa": 1.0,
+             "t_us": {"production": 6.0, "production_replica": 6.0, "candidate": 10.0}}]
+    receipt = score.Receipt(task=task.task_id, verdict="scored", reason="", patch_sha256="0", per_shape=rows,
+                            speedup={"geomean": 1.0, "shapes": 1, "pairs": 1, "aa": 1.0})
+    score.write(receipt, tmp_path / "aa")
+    import pytest
+    with pytest.raises(ValueError, match="residency measurement"):
+        freeze.freeze(task, tmp_path / "aa" / "receipt.json", write=True)
+    assert not (task.directory / "residency.json").exists()

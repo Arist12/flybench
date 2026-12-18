@@ -91,28 +91,33 @@
      "level": "dispatched"
     },
     "table": "aiter.ops.topk"
-   },
-   "c1-m64": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "vllm-pd-tp8ep8-to-tp8ep1",
-    "engine": "vLLM",
-    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
-    "kernel": "top_k_per_row_prefill_sampled",
-    "launch": {},
-    "library": "hip",
-    "repository": "aiter",
-    "row": {
-     "key": [
-      64,
-      142016,
-      2048
-     ],
-     "level": "dispatched"
-    },
-    "table": "aiter.ops.topk"
    }
   },
-  "excluded": {},
+  "excluded": {
+   "c1-m64": {
+    "adoption": "docs/ADOPTION.md#topkf32prefillkimi-k31-pro",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-pd-tp8ep8-to-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "kernel": "top_k_per_row_prefill_sampled",
+     "launch": {},
+     "library": "hip",
+     "repository": "aiter",
+     "row": {
+      "key": [
+       64,
+       142016,
+       2048
+      ],
+      "level": "dispatched"
+     },
+     "table": "aiter.ops.topk"
+    },
+    "reason": "production runs a different kernel at this shape: aiter 7a4c26ba's topk dispatch selects the HIP kernel top_k_per_row_prefill_sampled (level dispatched), not this task's editable FlyDSL flydsl_radix_topk_one_block (starter.production_reach other-backend)."
+   }
+  },
   "phase": {
    "c1-m1536": "prefill",
    "c1-m16384": "prefill",
@@ -432,7 +437,6 @@
    ]
   },
   "timed": [
-   "c1-m64",
    "c1-m256",
    "c1-m1536",
    "c1-m16384"

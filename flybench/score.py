@@ -197,6 +197,7 @@ def result(receipt: Receipt, *, task_info: dict | None = None) -> dict:
         **({"prepare_failure": prepare} if prepare else {}),
         **({"evaluator_failure": evaluator_failure} if evaluator_failure else {}),
         **({"replay": replay} if replay else {}),
+        **({"concurrency": checks["concurrency"]} if checks.get("concurrency") else {}),
         "patch_sha256": receipt.patch_sha256,
         "shapes": shapes,
     }

@@ -1,0 +1,37 @@
+{
+ "fingerprint": "106a5a92844261f03a4a52574bf52852eff366adafeae49ff0f5777db2c30f43",
+ "gate_shapes": [
+  "c1-m16384"
+ ],
+ "grids": {
+  "c1-m16384": 192
+ },
+ "measured": "validation run, FlyDSL 0.5.5",
+ "protocol": {
+  "background_fraction": 0.5,
+  "graphs": 2,
+  "hang_s": 30.0,
+  "max_shapes": 24,
+  "replays": 8,
+  "streams": 3,
+  "stress_background_fraction": 0.8,
+  "stress_launches": 3
+ },
+ "schema": "flybench.residency/1",
+ "shapes": {
+  "c1-m16384": {
+   "blocks": 321,
+   "fit_one_background": 1,
+   "free_cus": 0,
+   "free_per_xcd": 23,
+   "free_slots": 191,
+   "grid": 192,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 1,
+   "why": "the starter passed strict in streams",
+   "xcds": 8
+  }
+ },
+ "task": "gdn.bf16.prefill.qwen3.8-flash-next"
+}

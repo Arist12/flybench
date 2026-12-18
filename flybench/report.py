@@ -1,9 +1,10 @@
 """Everything the repository says in numbers, generated from `tasks/` and `docs/validation.json`.
 
-`flybench report --write` writes `docs/CATALOG.md`, `docs/OPPORTUNITIES.md`, `docs/VALIDATION.md`, the figures under
-`docs/figures/` and the generated blocks of `README.md` and `BENCHMARK_CARD.md` (between `<!-- generated:NAME -->`
-and `<!-- /generated:NAME -->`); `flybench check` regenerates them in memory and fails on any difference, so no
-number in the documentation can drift from the catalog. The figures are plain SVG written here, byte-for-byte
+`flybench report --write` writes `docs/CATALOG.md`, `docs/OPPORTUNITIES.md`, `docs/ADOPTION.md`,
+`docs/VALIDATION.md`, the figures under `docs/figures/` and the generated blocks of `README.md` and
+`BENCHMARK_CARD.md` (between `<!-- generated:NAME -->` and `<!-- /generated:NAME -->`); `flybench check`
+regenerates them in memory and fails on any difference, so no number in the documentation can drift from the
+catalog. The figures are plain SVG written here, byte-for-byte
 reproducible.
 """
 
@@ -183,13 +184,85 @@ def exclusion_reason(note: str) -> str:
     return next((label for words, label in EXCLUSION_REASONS if words in note), "other")
 
 
+def _excluded_reason(entry) -> str:
+    """An excluded shape's reason: the string, or an excluded served shape's `reason` (owner decision 93)."""
+    return str(entry.get("reason") or "") if isinstance(entry, dict) else str(entry)
+
+
+def adoption_md(tasks: list[catalog.Task]) -> str:
+    """The served shapes a direct-upstream task excludes because production sends the op to another backend there
+    (owner decision 93): the 0.3.0 adoption coverage, grouped by model, kernel family and production backend."""
+    rows, unrecorded = [], []
+    for task in tasks:
+        for shape in sorted(task.excluded or {}):
+            entry = task.excluded[shape]
+            if not isinstance(entry, dict):
+                reason = str(entry)
+                if (task.starter or {}).get("win") == "direct-upstream-diff" and "runs a different" in reason:
+                    unrecorded.append({"task": task.task_id, "shape": shape, "models": list(task.models),
+                                       "family": kernel_family(task), "reason": reason})
+                continue
+            dispatch = entry.get("dispatch") or {}
+            row = dispatch.get("row") or {}
+            rows.append({"task": task.task_id, "shape": shape, "models": list(task.models),
+                         "family": kernel_family(task),
+                         "library": dispatch.get("library") or "-", "kernel": dispatch.get("kernel") or "-",
+                         "row": f"{row.get('level') or '-'}"
+                                + (f" (tuned at M={row['tuned_at']})" if row.get("tuned_at") is not None else ""),
+                         "configs": sorted({item.get("config") for item in (task.served or {}).get(shape) or []
+                                            if item.get("config")})})
+    lines = ["# Adoption coverage", "",
+             "Generated from `tasks/` (`flybench report --write`): the served shapes a direct-upstream task does not "
+             "time because production sends the op to another backend there (`starter.production_reach` is not "
+             "`production`; RULES D14, owner decision 93). The task's editable kernel is not the code production runs "
+             "at these shapes, so they stay in `task.json` `shapes.excluded` with their production dispatch, their "
+             "reason and an adoption pointer, and belong to adoption coverage: a 0.3.0 adoption task scores a new "
+             "kernel and its dispatch against production's kernel at the recorded served configuration and dispatch "
+             "(owner decision 87).", ""]
+    if not rows and not unrecorded:
+        return "\n".join(lines + ["No direct-upstream task excludes a served other-backend shape."]) + "\n"
+    groups: dict[tuple[str, str, str], list[dict]] = {}
+    for row in rows:
+        for model in row["models"]:
+            groups.setdefault((model, row["family"], row["library"]), []).append(row)
+    lines += [f"{len(rows)} excluded served shapes carry their production dispatch below"
+              + (f"; {len(unrecorded)} more are excluded without a recorded dispatch (a later section)."
+                 if unrecorded else "."),
+              "", "| model | kernel family | production backend | shapes | tasks |", "|---|---|---|---|---|"]
+    for (model, family, library), items in sorted(groups.items()):
+        lines.append(f"| {model} | {family} | {library} | {len(items)} | "
+                     f"{', '.join(sorted({item['task'] for item in items}))} |")
+    for task in tasks:
+        items = [row for row in rows if row["task"] == task.task_id]
+        if not items:
+            continue
+        lines += ["", f"## {task.task_id}", "",
+                  "| shape | production backend | dispatched kernel | tuned row | served configurations |",
+                  "|---|---|---|---|---|"]
+        for row in items:
+            kernel = row["kernel"] if len(row["kernel"]) <= 64 else row["kernel"][:61] + "..."
+            lines.append(f"| {row['shape']} | {row['library']} | `{kernel}` | {row['row']} | "
+                         f"{', '.join(row['configs']) or '-'} |")
+    lines += ["", "Each shape's full production dispatch is in its task's `task.json` `shapes.excluded`; its served "
+                  "configurations (engine, TP/EP, recipe, M range, engine and aiter commits) are in `shapes.served`."]
+    if unrecorded:
+        lines += ["", "## Excluded without a recorded dispatch", "",
+                  "These served shapes of direct-upstream tasks were excluded because production runs another "
+                  "kernel at them, before the 0.2.0 provenance records existed: their production dispatch and "
+                  "served configurations must be captured before an adoption task is built on them.",
+                  "", "| task | shape | kernel family | recorded reason |", "|---|---|---|---|"]
+        for row in unrecorded:
+            lines.append(f"| {row['task']} | {row['shape']} | {row['family']} | {row['reason']} |")
+    return "\n".join(lines) + "\n"
+
+
 def exclusions(tasks: list[catalog.Task]) -> dict[str, dict]:
     """Production shapes left out of timing, per reason: the visible shapes a task excludes (`shapes.excluded`) and
     the shapes its bars file keeps unjudged, with how many shapes and which tasks each reason covers."""
     shapes: Counter = Counter()
     where: dict[str, set] = {}
     for task in tasks:
-        notes = [exclusion_reason(str(note)) for note in (task.raw.get("shapes", {}).get("excluded") or {}).values()]
+        notes = [exclusion_reason(_excluded_reason(note)) for note in (task.excluded or {}).values()]
         notes += [UNJUDGED for entry in _entries(task).values() if entry.get("unjudged")]
         for label in notes:
             shapes[label] += 1
@@ -718,6 +791,7 @@ def outputs(root: Path) -> dict[str, str]:
     """Every generated file's path (relative to `root`) and text."""
     tasks = catalog.load_all(root / "tasks")
     out = {"docs/CATALOG.md": catalog_md(tasks), "docs/OPPORTUNITIES.md": opportunities_md(tasks),
+           "docs/ADOPTION.md": adoption_md(tasks),
            "docs/figures/pipeline.svg": pipeline_svg(),
            "docs/figures/coverage.svg": coverage_svg(tasks),
            "docs/figures/bar_sources.svg": bar_sources_svg(tasks),

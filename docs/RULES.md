@@ -58,19 +58,33 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   engine's routing (aiter, Triton, hipBLASLt or torch), then aiter's dispatch (its tuned table at the exact M, then at
   aiter's padded M levels, then its default; MoE by its power-of-two token bucket). It runs from an environment built
   from that image's source and checked by sha256. (D4, D13)
-- **Served configuration and production dispatch (0.2.0, owner decision 80).** Every timed shape records in
+- **Served configuration and production dispatch (0.2.0, owner decision 80).** Every served shape records in
   `task.json` the configurations that serve it (`shapes.served`: engine, TP/EP, recipe, M range, engine and aiter
-  commits) and the production dispatch its bar is pinned to (`shapes.dispatch`: config, engine and commit, aiter
-  commit, library, kernelName, tuned table row and launch). `task.json` `starter` states the starting code's
-  repository, path, commit, its per-shape production reach and whether a win is a direct upstream diff (the starter
-  is production's kernel source) or an adoption (a new kernel plus its dispatch). `bars.json` carries the same
-  production dispatch per timed shape. `flybench check` and `flybench freeze` fail when a shape or bar no longer
-  matches these records (`flybench/reach.py`). A shape production no longer calls the kernel at is either recorded
-  with reach `moved`/`none` and a starting-code bar, or dropped with its reason in `shapes.excluded`.
+  commits), and every timed shape the production dispatch its bar is pinned to (`shapes.dispatch`: config, engine
+  and commit, aiter commit, library, kernelName, tuned table row and launch). `task.json` `starter` states the
+  starting code's repository, path, commit, its per-shape production reach and whether a win is a direct upstream
+  diff (the starter is production's kernel source) or an adoption (a new kernel plus its dispatch). `bars.json`
+  carries the same production dispatch per timed shape. `flybench check` and `flybench freeze` fail when a shape or
+  bar no longer matches these records (`flybench/reach.py`). A shape production no longer calls the kernel at is
+  recorded with reach `moved`/`none` and a starting-code bar (in an adoption task; a direct-upstream task does not
+  time it, next rule), or dropped with its reason in `shapes.excluded`.
+- **A direct-upstream task times only the shapes production dispatches its editable kernel at (0.2.2, owner decision
+  93).** In a task whose win is a direct upstream diff the editable code is production's kernel, so a timed shape
+  must have `starter.production_reach` `production`: production's dispatch there runs this task's FlyDSL kernel. A
+  served shape at which production sends the op to another backend (reach `other-backend`: hipBLASLt, Triton, asm,
+  HIP, CK, opus, TileLang, or another FlyDSL kernel the task's entry does not expose) or that production replaces
+  with another kernel (`replaced`) is not timed: it stays in `shapes.excluded` as an object with its production
+  `dispatch`, its `reason` and a pointer (`adoption`) to its section of the adoption coverage (`docs/ADOPTION.md`),
+  where 0.3.0's adoption tasks take it up (owner decision 87). A shape production no longer calls the kernel at
+  (`moved`, `none`) has no production kernel to dispatch: it is not timed either and is dropped with its reason in
+  `shapes.excluded`, not with a dispatch record. `flybench check` and `flybench freeze` refuse a direct-upstream
+  task that times a shape whose production reach is not `production`, a served shape with no recorded reach, and an
+  excluded served other-backend shape without its dispatch, its reason or its adoption pointer. An adoption task is
+  not bound by this rule: it scores production's other-backend kernel on purpose.
 - **Bars in 0.2.0.** Production's dispatch is replayed at the 0.2.0 pins recorded per shape, but the external
   environments in the base image are the 0.1.0 ones: an adoption task's external bar still runs its 0.1.0
-  environment until P1b rebuilds them at the recorded commits. 0.2.0 times one call at a time; the concurrency
-  gate (three streams, two graphs and pool reuse) is 0.2.1.
+  environment until P1b rebuilds them at the recorded commits. 0.2.0 times one call at a time; 0.2.2 ships the
+  concurrency gate (three streams, two graphs, starter-calibrated residency).
 - **The bar** is the faster of production's kernel and the task's starting code at its default launch, timed under
   these rules: the starting code is the bar only where production's time over the starting code's is above 1.00.
   Bars are frozen per release and re-picked when a pin moves. (D4)
@@ -135,6 +149,97 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
 | attention and MLA with a bf16 KV cache | 2e-2 | `mla-decode` (2025, its rtol) |
 | other ops: norms, mHC, GDN, KDA, indexer scores, sampling | 1e-2 | the value of `mxfp4-mm` and `moe` |
 | index outputs: top-k ids | exact set, with the task's tie handling | none |
+
+## Concurrency
+
+- **The gate.** Every candidate evaluation runs a concurrency gate after the correctness pass and before timing. It
+  runs at the task's **gate shapes**: for every phase and every distinct production dispatch/launch row
+  (`shapes.dispatch`: library, kernel and launch parameters) the smallest and the largest timed shape, plus each
+  phase's smallest and largest (by CTA grid where the trace reported one, else by numeric volume); at most
+  `max_shapes = 24` per task (the phase smallest/largest, then rows whose launch has `split_k > 1`, then the rest by
+  grid; a row a cap drops is recorded in `shapes_dropped`). A validation or freeze run (`calibrate`/`replicas`) gates
+  every bar side that serves a gate shape too. A bar side that does not finish is `bar_unavailable`. The gate's
+  results are in `checks.concurrency` of the receipt and `result.json`: per side, the source/ISA scan (ran, flag
+  result and findings), each gate shape with its CTA grid, the candidate kernel's occupancy and code-object
+  resources, the **residency level** and the background's blocks and free slots per XCD, every sub-test that ran
+  (streams, graphs with `ok`/`inputs_mutated`/`outputs_poisoned`/`pool_reuse`, stress with `ran`/`ok`), its
+  timings and worst error, and the device-health probe (after a kill, and at the end of the gate).
+- **Residency levels (owner decision 95: production is the reference).** At freeze, each gate shape's residency level
+  is measured on the starter (the unchanged starting code, through this gate) and stored with the task in
+  `residency.json`; `flybench check` requires the record and holds it to the task's current gate inputs (its shape
+  and dispatch rows, editable subtree, stock patches, concurrency protocol and FlyDSL pin). Every evaluation applies
+  the stored level to the candidate in the 3-stream, graph and stress tests:
+  - `strict`: the background leaves a free candidate slot on every XCD and fewer free slots in total than the
+    candidate's grid `G`, so a grid barrier that needs every CTA resident cannot pass while a kernel without a
+    barrier runs in waves.
+  - `relaxed`: the one-wave room the starter itself needs — at least `launches * G` free slots with two XCDs partly
+    free — for a shape where the starter hangs at strict (a grid no larger than the device is placed in one pass, so
+    squeezing it below its wave hangs a kernel with no barrier at all).
+  A candidate that hangs at the level the starter survives is `incorrect`: it may rely on co-residency no more than
+  the production kernel it replaces. A gate shape the starter's freeze did not pick (a candidate can shift the gate
+  selection onto another timed shape) follows the starter's grid: a measured shape of the same CTA grid first
+  (`source="same_grid"`, relaxed when any such shape is relaxed), else relaxed for a one-wave grid (`G <= CUs`) only
+  when the task's starter needs the one-wave room somewhere (a measured relaxed shape, `source="unmeasured_one_wave"`)
+  and strict otherwise (`source="unmeasured"`: an all-strict task stays strict on every unmeasured shape); unknown
+  resources always run relaxed and say so.
+- **3 streams.** Three concurrent launches on three dedicated streams (one pool per purpose for the worker process's
+  life: recreating streams between batches left one launch at ticket 0 on MI355X / ROCm 7.2.4), released together by
+  a stream blocker (a spin kernel on its own stream whose completion event all three streams wait on, long enough that
+  all three launches are queued behind it), while a background kernel holds the device's CUs. The background is one
+  long-running spin kernel of 1024-thread CTAs (half of a CU's 2048 thread slots: two fill a CU) sized from the
+  candidate kernel's occupancy (`max_blocks_per_cu()`), its grid `G` and the code-object resources of the kernels it
+  actually launches (block threads, VGPRs, LDS, at the shape's stored residency level): a CU without a background
+  CTA holds `occ` candidate CTAs, a CU with one holds `fit` (`fit_with_one_background`, 0 for a VGPR-heavy kernel),
+  and the background is spread evenly over the XCDs and their CUs (`xcd_free_slots`). Each output is compared with
+  the already checked sequential output of the same seed (the seed the correctness pass checked) at the task bound,
+  through the oracle's own comparison. A mismatch is `incorrect` (`concurrency_mismatch`).
+- **Unknown resources never mean zero free CUs.** Without an occupancy or without the kernels' block threads (a
+  non-FlyDSL candidate, or a code object whose metadata does not carry them) the background holds
+  `background_fraction` of the CUs, one 1024-thread CTA per CU, never all `CUs` (`free_cus >= 1`), and the receipt
+  says `level="relaxed"`, `level_source="unknown_resources"` — the relaxed level, named. Occupancy and resources are
+  recorded for every gate shape from the code objects the build actually launched, compile-cache hits included.
+- **2 graphs on 2 streams.** Graph-mode (decode) gate shapes capture two graphs on one stream with separate inputs
+  and outputs. Every round mutates both captured inputs in place, poisons both outputs (NaN for floating point, -1
+  for integers), releases the two replays together through a stream blocker over the same residency background (the
+  shape's stored level, sized so one grid cannot be fully resident), and compares each replay with a sequential call
+  on the same mutated inputs; a mismatch is `incorrect` (`concurrency_graph_mismatch`). Then graph-pool reuse: graph
+  A and its buffers are freed, a new graph C is captured (up to 3 attempts) and the receipt records whether its
+  buffers alias a freed address (`pool_reuse` with `reused`, `attempts`, `freed`, `allocated` and `pool`); C is
+  replayed
+  together with B under the same background and both are compared. The aliasing is recorded, not failed on:
+  PyTorch's caching allocator may serve a new capture from a different segment (3 of 87 starter gate shapes did),
+  and a non-aliasing capture is still a valid replay comparison. Eager (prefill) shapes record
+  `graph: not_applicable`.
+- **Hang deadline.** `hang_s = 30` s bounds the **concurrent wait only**: the completion events of the launches or
+  replays. The setup (input generation, the sequential baselines) and the comparison have their own, much longer
+  driver deadline, so a task whose input draw is slower than `hang_s` is never a deadlock. A candidate whose
+  concurrent wait does not finish inside `hang_s` is `incorrect` (`concurrency_deadlock`), never `unscorable`; a bar
+  is `bar_unavailable`. The worker is killed when the deadline passes (its stacks are in its log) and the device's
+  health is probed with a small kernel before the next evaluation, recorded in `checks.concurrency.device_health`
+  (`stage: "after_kill"`); a failed probe makes the run `unscorable` (a device failure, never the candidate's). The
+  gate also probes the device once at its end (`stage: "gate_end"`).
+- **Cross-CTA waits: source + ISA scan.** The candidate's editable sources and the ISA of the code objects FlyDSL
+  compiled are scanned for loops over global/agent/system-scope atomic or volatile loads (an atomic with no scope is
+  system scope; `fx.atomic_*`, `fx.generic_load(..., volatile=True)`, `spin_until_*` helpers) and for `s_sleep` in a
+  back-edge. The ISA scan reads the real `llvm-objdump -d` output of both gfx942 and gfx950 (relative dword branch
+  immediates, the `// <addr>: <bytes> <sym+off>` comment, `global_load_* ... sc0 sc1` coherent loads and
+  `global/flat/buffer_atomic_* ... sc0`, classic leading addresses of any hex spelling) as well as hand-written
+  `.LBB` listings; an intra-workgroup barrier (`gpu.barrier()`, `s_barrier`) and an LDS atomic are not cross-CTA
+  waits, and a cache invalidation (`s_dcache_inv`/`buffer_inv`) followed by a plain global load is one. An
+  incomplete scan (no objdump, an unparsed code object) fails closed: the side is treated as flagged so the stress
+  runs, and `checks.concurrency` records `scan_incomplete` (an indirect branch/call is counted under
+  `scan.isa.indirect_branches`, not resolved). The scan only **flags**: no annotation, comment, docstring or
+  self-declared property counts, and there is no ticket-order proof that exempts a kernel. A flagged kernel also runs a
+  **partial-residency stress**: the shape's stored residency level with at least `stress_background_fraction` of the
+  CUs held, plus 3 concurrent launches of that grid, within `hang_s`. `grid == 1` is exempt from the stress (the
+  3-stream and graph tests still run). A flagged kernel that fails is `incorrect` (`concurrency_mismatch`, or
+  `concurrency_deadlock` at the deadline); a bar side's failure is `bar_unavailable`.
+- **Controls.** The gate's regression suite is `controls/` (`manifest.json`, `run_controls.py`, `patches/`): five
+  real unsafe candidates, one safe negative control and three single-mechanism controls that only one sub-test can
+  catch — a graph-safe one-wave grid barrier with per-launch state (residency only, 3-stream deadlock), a stale-output
+  graph replay (input mutation/output poisoning only, graph mismatch) and the pure split-K shared semaphore (r0356,
+  3-stream deadlock). Every control must meet its manifest expectation in 3/3 runs with the failing sub-test
+  recorded.
 
 ## Timing
 
@@ -246,6 +351,7 @@ Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D1
 | caps per shape and process | 50 s of GPU time, 120 s wall | GPU MODE 2026 `eval.py` |
 | bar tie | the starting code only where production / starting code > 1.00 | a tie goes to production |
 | tolerance steps | 1e-2 -> 2e-2 -> 5e-2 -> 1e-1 | the values GPU MODE's AMD problems use |
+| concurrency gate | 3 streams x 3 launches (background 50% of CUs), 2 graphs x 8 replays on 2 streams, `hang_s` 30 s; flagged kernels: stress with a 80%-CU background + 3 launches, `grid == 1` exempt | owner decisions 81 and 82; aiter `test_flydsl_hc_mix.py` `test_graph_and_stream_isolation` and `test_gemm_a16w16.py` `check_graph` (flybench 0.2.0 P1a). 30 s is ~90x the 0.32 s worst-case 19 calls at the largest shape |
 | compile timeout | 1800 s | one compile timeout per side's prepare (each bar side and the candidate), generous enough that production's kernel and the starting code never reach it; the longest compile observed was 300 s (the monokernel task), a 6x margin. A prepare child that stops answering or dies, and a bar side's worker-reported accelerator/HIP runtime failure (torch's `AcceleratorError`, e.g. `HIP error: unspecified launch failure`; F317), are tool/device failures: each is retried once on a fresh worker (a recovered retry is kept in `checks.prepare_retry`), and a bar side's second failure is `bar_unavailable` (unscorable, both attempts' prepare command and child log tail kept), never the candidate's build failure; a candidate's own build failure is never retried |
 | visible-test timeout | 1800 s | the visible tests are the agent's self-test (D1): their result is reported in the receipt and under `advisories` in `result.json`, and never gates a score; the timeout only bounds that self-test |
 | reference (oracle) timeout | 900 s | one reference timeout, generous enough that no reference reaches it; a 16k-token MoE reference takes over 60 s |

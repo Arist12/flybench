@@ -1,0 +1,1504 @@
+"""The concurrency gate (owner decisions 81 and 82, flybench 0.2.2 P1a).
+
+Every candidate evaluation runs this gate after the correctness pass and before timing, at the task's gate shapes:
+for every phase and every distinct production dispatch/launch row (`shapes.dispatch`: library, kernel and launch
+parameters) the smallest and the largest timed shape, plus each phase's smallest and largest (at most `max_shapes`,
+default 24: the phase smallest/largest, then rows whose launch has split_k > 1, then the rest by grid). A
+split-K row that only runs at a small-M decode shape is therefore exercised, like every other launch row.
+
+- **3 streams at the task's stored residency level (owner decision 95).** Three concurrent launches on three
+  dedicated streams, released together by a stream blocker (a kernel whose completion event all three streams wait
+  on, long enough that all three launches are queued behind it), while a background kernel holds the device's CUs.
+  The background is sized from the candidate kernel's occupancy (`max_blocks_per_cu()`, FlyDSL 0.5.5), its grid `G`
+  and the code-object resources of the kernels it actually launches (`background_blocks`, `xcd_free_slots`), at the
+  **residency level stored with the task for that gate shape** (measured on the starter at freeze):
+  - `strict`: the background leaves a free candidate slot on every XCD and fewer free slots in total than `G`, so
+    a grid barrier that needs every CTA resident cannot pass while a kernel without one runs in waves.
+  - `relaxed`: the one-wave room the starter itself needs — at least `launches * G` free slots with two XCDs partly
+    free — for a shape where the starter hangs at strict (a grid no larger than the device is placed in one pass;
+    squeezing it below its wave hangs a kernel with no barrier at all).
+  The same stored level is applied to the graph and stress tests. Without an occupancy or block-thread metadata
+  (unknown resources) the background holds `background_fraction` of the CUs, never all of them (no zero free CUs),
+  and the record says `level="relaxed"`, `level_source="unknown_resources"`. Each output is compared with the
+  sequential output of the same seed (the seed the correctness pass already checked) at the task bound. A mismatch
+  is `incorrect` (`concurrency_mismatch`).
+- **2 graphs, replayed on 2 streams (graph-mode shapes only).** Two graphs are captured on one stream with separate
+  inputs and outputs. Every round mutates both inputs in place, poisons both outputs (NaN / -1), releases the two
+  replays together through a stream blocker over the same residency background (the shape's stored level), and
+  compares each replay with a sequential call on the same mutated inputs. Then graph-pool reuse: graph A and its
+  buffers are freed, a new graph C is captured, the receipt records whether C's buffers alias the freed addresses,
+  and C is replayed together with B and compared. A mismatch is `incorrect` (`concurrency_graph_mismatch`).
+  Prefill-only tasks record `graph: not_applicable`.
+- **Hang deadline.** `hang_s = 30` bounds the concurrent wait only (the launches' / replays' events); the setup
+  (input generation, the sequential baselines, the comparison) is bounded by the driver's own call deadline, so a
+  large input that takes longer than `hang_s` to generate is never a deadlock. A candidate that does not finish the
+  wait is `incorrect` (`concurrency_deadlock`), never `unscorable`; a bar that does not finish is `bar_unavailable`.
+  After a kill the device's health is checked before the next evaluation and recorded (`checks.concurrency.device_health`).
+- **Cross-CTA spin waits, source + ISA scan.** The candidate's editable sources and the compiled ISA of its code
+  objects are scanned for loops over global/agent/system-scope atomic or volatile loads and for `s_sleep` in a
+  back-edge. The ISA scan parses the real `llvm-objdump -d` output of both gfx942 and gfx950 (relative dword branch
+  immediates or `// <addr>: <bytes> <sym+off>` comments, `global_load_* ... sc0 sc1` coherent loads,
+  `global/flat/buffer_atomic_* ... sc0`, scalar `s_load_*`/`s_buffer_load_* ... sc0/sc1`) as well as
+  hand-written `.LBB` listings. A flagged kernel also runs a
+  **partial-residency stress**: the shape's stored residency level with at least `stress_background_fraction` of
+  the CUs held plus 3 concurrent launches of the shape's grid, within `hang_s`. `grid == 1` is exempt from the
+  stress. No annotation or self-declared property counts: a flagged kernel is always
+  stressed, and a ticket order or any comment, attribute or docstring does not skip it.
+
+The module is stdlib-only and self-contained so both the evaluator driver (`from . import concurrency`) and the
+worker script (loaded by path, under `python -I`) can use the same scanners and the same comparison helper. The
+comparison itself reuses `oracle.compare` (loaded by path by the worker) so it is element for element the check the
+oracle applies, with the sequential output in the reference's place and the task's bound at the true reference.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Any
+
+#: The protocol every task runs under unless `suite.json` says otherwise (`catalog.PROTOCOL["concurrency"]`).
+DEFAULTS: dict[str, Any] = {
+    "streams": 3,
+    "graphs": 2,
+    "replays": 8,
+    "hang_s": 30.0,
+    #: The background kernel's share of the device's CUs in the 3-stream test and in the stress.
+    "background_fraction": 0.5,
+    "stress_background_fraction": 0.8,
+    "stress_launches": 3,
+    #: The most gate shapes one task runs: the per-phase smallest/largest, then rows whose launch has split_k > 1,
+    #: then the rest by grid (every distinct dispatch row is covered while the task has at most this many picks).
+    "max_shapes": 24,
+}
+
+#: The `s_sleep` iterations the stream-blocker kernel (one CTA, `GATE_BLOCK` threads) runs: ~8-30 ms at MI355X
+#: clocks (measured: 1,000,000 cycles = 32 ms), long enough that all three launches are queued behind its event
+#: before it completes, and short next to `hang_s`.
+GATE_CYCLES = 250_000
+#: The safety cap on the background CTAs' `s_sleep` iterations (~55 s at MI355X clocks, measured 36 M/s): only a
+#: bound in case the host never sets the stop flag; the host releases the background as soon as the launches finish,
+#: and the cap is longer than `hang_s` so a launch that never finishes is never released by the cap.
+BACKGROUND_CYCLES = 2_000_000_000
+#: Threads per background CTA: 1024 = half of a 2048-thread CU, so two CTAs fill a CU and a background of
+#: `fraction * CUs * 2` CTAs leaves `1 - fraction` of the CUs (or their slots) free. Whole-CU CTAs matter: a
+#: 256-thread CTA spread over every CU leaves a little room on every CU, so no CU can take a 1024-thread candidate
+#: CTA at all. FlyDSL needs the explicit known_block_size for a 1024-thread launch (without it the code object
+#: says max_flat_workgroup_size=256 and hipModuleLaunchKernel fails).
+BACKGROUND_BLOCK = 1024
+#: Threads per stream-blocker CTA (one CTA, 256 threads).
+GATE_BLOCK = 256
+
+# ---- source scan -----------------------------------------------------------------------------------------------------
+
+#: Names of LLVM/FlyDSL atomic operations. `syncscope=None` is LLVM's system scope: cross-CTA.
+_ATOMIC_NAMES = re.compile(
+    r"(?:^|\.)(atomic_add|atomic_sub|atomic_min|atomic_max|atomic_and|atomic_or|atomic_xor|atomic_xchg|"
+    r"atomic_cas|atomic_fmin|atomic_fmax|atomic_load|atomic_store|atomicrmw)$")
+#: Helper names that spin on a cross-CTA flag (aiter's tensor_shim `spin_until_*`, `wait_i32_until_*`, ...).
+_SPIN_HELPER = re.compile(
+    r"(?:^|\.)(spin_until_[A-Za-z0-9_]+|spin_wait[A-Za-z0-9_]*|spin_mailbox|wait_i(?:32|64)_until_[A-Za-z0-9_]+|"
+    r"load_i(?:32|64)_global_(?:system|agent)|load_i(?:32|64)_acquire)$")
+_SLEEP = re.compile(r"(?:^|\.)s_sleep$")
+#: Intra-workgroup scopes: synchronization inside one workgroup, not cross-CTA.
+_INTRA = ("workgroup", "wavefront", "singlethread")
+_CROSS = ("agent", "system", "oneas", "allas", "agentoneas", "global", "device", "gpu")
+
+
+def _dotted(node: ast.AST) -> str:
+    """`fx.atomic_add` as the string `fx.atomic_add`; a bare name as its id; anything else ''."""
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+        return ".".join(reversed(parts))
+    return ""
+
+
+def _scope(value: ast.AST | None) -> str | None:
+    """The scope a `syncscope=` value names, lowercased with separators removed, or None."""
+    if value is None:
+        return None
+    if isinstance(value, ast.Constant) and isinstance(value.value, str):
+        text = value.value
+    elif isinstance(value, ast.Attribute):
+        text = value.attr
+    elif isinstance(value, ast.Name):
+        text = value.id
+    else:
+        return None
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def _is_cross(scope: str | None, *, default: str) -> bool:
+    """Whether a sync scope is cross-CTA; `default` applies when no `syncscope=` is written."""
+    if scope is None:
+        return default == "cross"
+    if any(token in scope for token in _INTRA):
+        return False
+    return scope in _CROSS or "agent" in scope or "system" in scope
+
+
+def _keyword(call: ast.Call, name: str) -> ast.AST | None:
+    for keyword in call.keywords:
+        if keyword.arg == name:
+            return keyword.value
+    return None
+
+
+def _truthy(value: ast.AST | None) -> bool:
+    return isinstance(value, ast.Constant) and bool(value.value)
+
+
+def _wait_call(call: ast.Call) -> str | None:
+    """Why a call is a cross-CTA wait operation, or None. The scope decides: an atomic with no scope is system
+    scope; a volatile load is a wait wherever it points."""
+    name = _dotted(call.func)
+    if not name:
+        return None
+    last = name.rsplit(".", 1)[-1]
+    if _SLEEP.search(name):
+        return "s_sleep"
+    if _SPIN_HELPER.search(name):
+        return "spin helper"
+    if _ATOMIC_NAMES.search(name):
+        scope = _scope(_keyword(call, "syncscope"))
+        if _is_cross(scope, default="cross"):
+            return f"{last} ({scope or 'system scope'})"
+        return None
+    if last in ("generic_load", "ptr_load", "load"):
+        volatile = _truthy(_keyword(call, "volatile"))
+        scope = _scope(_keyword(call, "syncscope"))
+        if volatile or _is_cross(scope, default="intra"):
+            return f"{last} (volatile)" if volatile else f"{last} ({scope})"
+        return None
+    return None
+
+
+class _SourceVisitor(ast.NodeVisitor):
+    def __init__(self, filename: str):
+        self.filename = filename
+        self.loops: list[ast.AST] = []
+        self.findings: list[dict] = []
+
+    def _loop(self, node: ast.AST) -> None:
+        self.loops.append(node)
+        try:
+            self.generic_visit(node)
+        finally:
+            self.loops.pop()
+
+    visit_While = _loop
+    visit_For = _loop
+
+    def visit_Call(self, node: ast.Call) -> None:
+        name = _dotted(node.func)
+        if name and _SPIN_HELPER.search(name):
+            self.findings.append({
+                "kind": "cross_cta_spin_helper", "file": self.filename, "line": int(node.lineno),
+                "call": name, "in_loop": bool(self.loops),
+                "loop_line": int(self.loops[-1].lineno) if self.loops else None,
+                "why": "a helper that spins on a cross-CTA flag"})
+        elif _SLEEP.search(name):
+            if self.loops:
+                self.findings.append({
+                    "kind": "s_sleep_in_loop", "file": self.filename, "line": int(node.lineno), "call": name,
+                    "loop_line": int(self.loops[-1].lineno),
+                    "why": "a back-edge over s_sleep: a cross-CTA spin wait"})
+        elif self.loops:
+            why = _wait_call(node)
+            if why is not None:
+                # A cross-scope atomic whose result is thrown away is a reduction step, not a wait; a load or a CAS
+                # is a wait. `atomic_add(...)` in a bare expression statement is not a spin.
+                attempted = _ATOMIC_NAMES.search(name) is not None
+                cas = name.endswith("atomic_cas") or name.endswith("cmpswap")
+                bare = False
+                for parent in self.loops[-1:]:
+                    pass
+                if attempted and not cas and not self._value_used(node):
+                    bare = True
+                if not bare:
+                    self.findings.append({
+                        "kind": "cross_cta_wait_in_loop", "file": self.filename, "line": int(node.lineno),
+                        "call": name, "loop_line": int(self.loops[-1].lineno), "why": why})
+        self.generic_visit(node)
+
+    def _value_used(self, node: ast.Call) -> bool:
+        """Whether a call's result is read by its loop: assigned, compared, tested or passed on. A bare expression
+        statement's value is never read."""
+        # The immediate parent chain is not kept by ast; walk the enclosing loop to see whether the call is a bare
+        # expression statement (the common reduction: `fx.atomic_add(...)` alone on its line).
+        loop = self.loops[-1]
+        for child in ast.walk(loop):
+            if isinstance(child, ast.Expr) and child.value is node:
+                return False
+        return True
+
+
+def scan_source(text: str, filename: str = "<source>") -> list[dict]:
+    """Findings for one Python source: loops over global/agent/system-scope atomic or volatile loads, spin helpers
+    and s_sleep in a back-edge. Comments, docstrings and annotations are ignored (only the AST is read): no
+    self-declared property can exempt a kernel."""
+    try:
+        tree = ast.parse(text, filename=filename)
+    except SyntaxError as exc:
+        return [{"kind": "source_unparsed", "file": filename, "line": int(exc.lineno or 0),
+                 "why": f"syntax error: {exc.msg}"}]
+    visitor = _SourceVisitor(filename)
+    visitor.visit(tree)
+    return visitor.findings
+
+
+def scan_sources(paths: list[str | Path]) -> dict:
+    """The source scan of the candidate's editable files: flagged, per-file findings, and the files read."""
+    findings: list[dict] = []
+    files: list[str] = []
+    errors: list[str] = []
+    for item in paths:
+        path = Path(item)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            errors.append(f"{path}: {exc}")
+            continue
+        files.append(str(path))
+        findings.extend(scan_source(text, str(path)))
+    flagged = any(item.get("kind") != "source_unparsed" for item in findings)
+    return {"ran": True, "flagged": flagged, "findings": findings, "files": files,
+            **({"errors": errors} if errors else {}),
+            "note": "flags cross-CTA spin waits only; no annotation or self-declared property counts"}
+
+
+# ---- ISA scan --------------------------------------------------------------------------------------------------------
+
+#: A symbol/label header: `0000000000001600 <spin_kernel_0>:` (llvm-objdump) or `.LBB0_1:` (hand-written .s).
+_SYMBOL_HEADER = re.compile(r"^\s*(?:([0-9a-fA-F]+)\s+)?<([^>]+)>:\s*$")
+_LABEL = re.compile(r"^\s*([.$A-Za-z_][\w.$]*):\s*(.*)$")
+#: The classic layout: a leading instruction address (`       4:      s_mov_b32 ...`, `c: ...`, `ac: ...`). The
+#: token is all hex digits and the rest of the line must start with a mnemonic (AMDGCN mnemonics carry an underscore:
+#: `s_mov_b32`, `v_nop`, `global_load_dword`, `s_endpgm`), so a label on its own line (`dead:`) is still a label.
+_LEADING_ADDR = re.compile(r"^\s*([0-9a-fA-F]+):\s+(?=[a-z][a-z0-9]*_)")
+#: AMDGPU llvm-objdump's trailing comment: `// 000000001644: BF87000E <spin_kernel_0+0x80>`.
+_COMMENT_ADDR = re.compile(r"^([0-9a-fA-F]+):\s*((?:[0-9a-fA-F]{2,16}\s*)*)(?:<([^>]+)>)?")
+_BRANCH = re.compile(r"^(s_branch|s_cbranch_[a-z0-9_]+|s_cbranch)\b\s*(.*)$")
+_TARGET_HEX = re.compile(r"0x([0-9a-fA-F]+)")
+_TARGET_SYMBOL = re.compile(r"<([^>+]+)(?:\+0x([0-9a-fA-F]+))?>")
+_WORD = re.compile(r"^-?(?:0x[0-9a-fA-F]+|\d+)$")
+#: Global/flat/buffer atomics: cross-CTA read-modify-write operations. `ds_atomic_*` is LDS (intra-workgroup) and
+#: is not matched.
+_ISA_ATOMIC = re.compile(r"\b(?:global|flat|buffer)_atomic_[a-z0-9_]+")
+#: A global/flat/buffer load with a coherent/volatile cache or scope modifier: `glc` (globally coherent), `dlc`
+#: (device coherent), the `sc0`/`sc1` scope bits gfx942/gfx950 print for a volatile/atomic load, or `volatile`.
+#: A plain streaming load (`global_load_dwordx4 v[0:3], v[0:1], off`) has none of them and is not a wait — unless
+#: the loop invalidates the cache first (`s_dcache_inv`/`buffer_inv`/`global_inv` + a plain global load).
+_ISA_VOLATILE_LOAD = re.compile(
+    r"\b(?:(?:global|flat|buffer)_load_|s_(?:buffer_)?load_)[a-z0-9_]+[^\n]*\b(?:glc|dlc|sc0|sc1|volatile)\b")
+_ISA_PLAIN_LOAD = re.compile(r"\b(?:(?:global|flat|buffer)_load_)[a-z0-9_]+")
+_ISA_INVALIDATE = re.compile(r"\b(?:s_dcache_inv|buffer_inv|global_inv)\b")
+_ISA_SLEEP = re.compile(r"\bs_sleep\b")
+#: An indirect branch/call: the scan cannot resolve where it goes, so a loop behind one is not seen (recorded, not
+#: flagged: a jump table would otherwise fail legitimate kernels).
+_ISA_INDIRECT = re.compile(r"\b(?:s_setpc_b64|s_call_b64|s_swappc_b64)\b")
+
+
+def _split_comment(line: str) -> tuple[str, str]:
+    """(code, comment): the instruction text and what follows the first `//` or `;` on the line."""
+    cuts = [position for position in (line.find("//"), line.find(";")) if position >= 0]
+    if not cuts:
+        return line, ""
+    cut = min(cuts)
+    return line[:cut], line[cut + 2:]
+
+
+def _parse_listing(text: str) -> tuple[list[dict], dict[str, dict], dict[int, dict]]:
+    """The instruction records of one AMDGPU ISA listing, in order, plus its symbols and address index.
+
+    Every record is `{"index", "line", "address", "size", "code", "comment", "labels"}`: `index` is its position in
+    the returned list, `line` its 1-based line number in the text, `address`/`size` are None when the listing carries
+    no addresses (a hand-written `.s`), and `labels` holds the names defined on its line (`<symbol>:` or `.LBB`).
+    Both real `llvm-objdump -d` layouts are read: the AMDGPU one (no leading address; the address and the raw encoding
+    are in a trailing `// 000000001644: BF87000E <sym+0x80>` comment) and the classic leading-address one.
+    """
+    records: list[dict] = []
+    symbols: dict[str, dict] = {}
+    by_address: dict[int, dict] = {}
+
+    def add(record: dict) -> dict:
+        record["index"] = len(records)
+        records.append(record)
+        for name in record["labels"]:
+            symbols.setdefault(name, record)
+        if record["address"] is not None:
+            by_address.setdefault(record["address"], record)
+        return record
+
+    for number, raw in enumerate(text.splitlines(), start=1):
+        code, comment = _split_comment(raw)
+        stripped = code.strip()
+        if not stripped:
+            continue
+        header = _SYMBOL_HEADER.match(stripped)
+        if header:
+            add({"line": number, "address": int(header.group(1), 16) if header.group(1) else None,
+                 "size": None, "code": "", "comment": comment, "labels": [header.group(2)]})
+            continue
+        labels: list[str] = []
+        address = None
+        instruction = code.strip()
+        leading = _LEADING_ADDR.match(instruction)
+        if leading:
+            # the classic layout: an address first (`a0: s_mov_b32 ...`), which _LABEL would misread as a label
+            address = int(leading.group(1), 16)
+            instruction = instruction[leading.end():].strip()
+        else:
+            while True:  # a label on its own line, or one sharing the line with an instruction
+                label = _LABEL.match(code)
+                if not label:
+                    break
+                labels.append(label.group(1))
+                code = label.group(2)
+                if not code.strip():
+                    break
+            instruction = code.strip()
+            if comment and instruction:
+                found = _COMMENT_ADDR.match(comment.strip())
+                if found:
+                    address = int(found.group(1), 16)
+        add({"line": number, "address": address, "size": None, "code": instruction, "comment": comment,
+             "labels": labels})
+    # Instruction sizes: the raw encoding's 32-bit words in the comment, else the next instruction's address.
+    for position, record in enumerate(records):
+        if record["address"] is None:
+            continue
+        words = 0
+        if record["comment"]:
+            found = _COMMENT_ADDR.match(record["comment"].strip())
+            if found:
+                words = len(found.group(2).split())
+        following = next((item["address"] for item in records[position + 1:] if item["address"] is not None), None)
+        if words:
+            record["size"] = 4 * words
+        elif following is not None and following > record["address"]:
+            record["size"] = following - record["address"]
+        else:
+            record["size"] = 4
+    return records, symbols, by_address
+
+
+def _index_at(by_address: dict[int, dict], address: int) -> int | None:
+    """The index of the instruction at `address`, or of the closest one before it (a branch into a padding nop)."""
+    found = by_address.get(address)
+    if found is not None:
+        return found["index"]
+    best = None
+    for candidate, record in by_address.items():
+        if candidate <= address and (best is None or candidate > best[0]):
+            best = (candidate, record)
+    return best[1]["index"] if best is not None else None
+
+
+def _resolve_branch(record: dict, operand: str, symbols: dict[str, dict], by_address: dict[int, dict],
+                    records: list[dict]) -> int | None:
+    """The index in `records` a branch targets, or None. Handles the symbolized comment (`<sym+0x20>`), an absolute
+    hex operand (`0x20 <sym+0x20>`), a label name (`.LBB0_1`, `L1`) and the relative dword immediate gfx942/gfx950
+    print (`s_cbranch_scc1 14`: 16-bit two's complement, in 4-byte words from the instruction after the branch)."""
+    address = record.get("address")
+    # 1) the listing resolved the target for us: `// 000000001644: BF87000E <spin_kernel_0+0x80>`
+    resolved = _TARGET_SYMBOL.search(record.get("comment") or "")
+    if resolved and address is not None:
+        base = symbols.get(resolved.group(1))
+        if base is not None and base.get("address") is not None:
+            target = base["address"] + (int(resolved.group(2), 16) if resolved.group(2) else 0)
+            return _index_at(by_address, target)
+    # 2) an absolute address in the operand (`0x20 <sym+0x20>`)
+    absolute = _TARGET_HEX.search(operand)
+    if absolute:
+        return _index_at(by_address, int(absolute.group(1), 16))
+    # 3) a label name
+    token = operand.strip().split(",", 1)[0].strip()
+    if token and token in symbols:
+        return symbols[token]["index"]
+    # 4) a relative immediate in dwords (gfx942/gfx950 SOPP branches)
+    if token and _WORD.match(token) and address is not None:
+        value = int(token, 0)
+        if 0x8000 <= value <= 0xFFFF:
+            value -= 0x10000
+        if -0x8000 <= value <= 0x7FFF:
+            target = address + int(record.get("size") or 4) + 4 * value
+            return _index_at(by_address, target)
+    return None
+
+
+def _isa_finding(code: str, later: list[str] | None = None) -> tuple[str, str] | None:
+    """(kind, why) for one instruction: an s_sleep, a global/flat/buffer atomic, a coherent/volatile global load, or
+    a cache invalidation. A global/flat/buffer atomic in a back-edge is flagged whatever its destination: whether a
+    discard is a bare reduction or a wait consumed through an address register cannot be told from the listing, and
+    the flag is flag-only (the stress decides)."""
+    if _ISA_SLEEP.search(code):
+        return "s_sleep_in_back_edge", "s_sleep in a back-edge: a cross-CTA spin wait"
+    if _ISA_ATOMIC.search(code):
+        return "global_atomic_in_back_edge", "a global/agent/system-scope atomic in a loop"
+    if _ISA_VOLATILE_LOAD.search(code):
+        return "volatile_global_load_in_back_edge", "a coherent/volatile global load in a loop"
+    if _ISA_INVALIDATE.search(code):
+        return "cache_invalidate_in_back_edge", "a cache invalidation in a loop (a coherent read follows)"
+    return None
+
+
+def scan_asm(text: str, filename: str = "<asm>") -> list[dict]:
+    """Findings for one AMDGPU ISA listing: a back-edge whose loop body holds a global/flat/buffer atomic or a
+    coherent/volatile global load, or an `s_sleep`. An intra-workgroup barrier (`s_barrier`) or an LDS atomic
+    (`ds_atomic_*`) is not flagged. Reads real `llvm-objdump -d` output for gfx942 and gfx950 (relative dword branch
+    immediates, `// <addr>: <bytes> <sym+off>` comments, `sc0`/`sc1` coherent loads) and hand-written `.LBB` listings."""
+    records, symbols, by_address = _parse_listing(text)
+    findings: list[dict] = []
+    for index, record in enumerate(records):
+        match = _BRANCH.match(record["code"])
+        if not match:
+            continue
+        mnemonic, operand = match.group(1), match.group(2).strip()
+        target = _resolve_branch(record, operand, symbols, by_address, records)
+        if target is None or target > index:
+            continue
+        body = [item for item in records[target:index + 1] if item["code"]]
+        plain = [item for item in body if _ISA_PLAIN_LOAD.search(item["code"])
+                 and not _ISA_VOLATILE_LOAD.search(item["code"])]
+        invalidated = any(_ISA_INVALIDATE.search(item["code"]) for item in body)
+        for position, item in enumerate(body):
+            later = [other["code"] for other in body[position + 1:]]
+            found = _isa_finding(item["code"], later)
+            if found is None and invalidated and item in plain:
+                found = ("coherent_inv_plain_load_in_back_edge",
+                         "a plain global load in a loop that invalidates the cache first: a coherent read")
+            if found:
+                kind, why = found
+                findings.append({
+                    "kind": kind, "file": filename, "line": item["line"],
+                    "loop_line": records[target]["line"], "branch_line": record["line"], "target": operand,
+                    "instruction": item["code"][:200], "why": why,
+                })
+                break
+    return findings
+
+
+def disassemble(path: str | Path, objdump: str | None = None, timeout_s: float = 120.0) -> str | None:
+    """The ISA text of one GPU code object via `llvm-objdump -d`, or None when the tool is unavailable or refuses
+    the file."""
+    tool = objdump or shutil.which("llvm-objdump") or "/opt/rocm/llvm/bin/llvm-objdump"
+    if not Path(tool).is_file():
+        return None
+    try:
+        done = subprocess.run([str(tool), "-d", "--no-show-raw-insn", str(path)], capture_output=True, text=True,
+                              timeout=timeout_s)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0 or not done.stdout.strip():
+        return None
+    return done.stdout
+
+
+def scan_code_dir(directory: str | Path | None, *, objdump: str | None = None) -> dict:
+    """The ISA scan of a side's compiled code objects (the `.o` files the worker's FlyDSL compile hook saved), and of
+    any `.s` listings already in the directory."""
+    if not directory:
+        return {"ran": False, "complete": False, "flagged": False, "findings": [], "files": 0, "objects": 0,
+                "reason": "the worker reported no compiled code objects"}
+    root = Path(directory)
+    if not root.is_dir():
+        return {"ran": False, "complete": False, "flagged": False, "findings": [], "files": 0, "objects": 0,
+                "reason": f"the code object directory {root} is missing"}
+    findings: list[dict] = []
+    scanned = 0
+    unparsed: list[str] = []
+    listings = sorted(root.rglob("*.s"))
+    objects = sorted(root.rglob("*.o"))
+    indirect = 0
+    for path in listings:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            findings.extend(scan_asm(text, str(path)))
+            indirect += sum(1 for line in text.splitlines() if _ISA_INDIRECT.search(line))
+            scanned += 1
+        except OSError:
+            unparsed.append(str(path))
+    for path in objects:
+        text = disassemble(path, objdump=objdump)
+        if text is None:
+            unparsed.append(str(path))
+            continue
+        findings.extend(scan_asm(text, str(path)))
+        indirect += sum(1 for line in text.splitlines() if _ISA_INDIRECT.search(line))
+        scanned += 1
+    return {"ran": scanned > 0, "complete": scanned > 0 and not unparsed, "flagged": bool(findings),
+            "findings": findings, "files": scanned, "objects": len(listings) + len(objects),
+            **({"unparsed": unparsed[:20]} if unparsed else {}),
+            **({"indirect_branches": indirect} if indirect else {}),
+            "objdump": str(objdump or shutil.which("llvm-objdump") or "/opt/rocm/llvm/bin/llvm-objdump")}
+
+
+# ---- critical shape --------------------------------------------------------------------------------------------------
+
+def _shape_weight(params: dict) -> tuple[float, float]:
+    """A fallback grid proxy when the trace carries no grid: the product of the shape's positive numeric values,
+    then its largest value. Constants shared by every shape of a task cancel in the comparison."""
+    values = [float(v) for v in params.values()
+              if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0]
+    product = 1.0
+    for value in values:
+        product *= value
+        if product > 1e300:
+            product = 1e300
+    return (product, max(values, default=0.0))
+
+
+def critical_shape(task, grids: dict[str, int] | None = None, phase: str | None = None) -> str | None:
+    """The timed shape with the largest CTA grid (per phase when `phase` is given): the task's critical shape. Grids
+    come from the candidate's correctness trace (`rocprof` `grid_size`); where the profiler reported none the shape
+    with the largest numeric volume is chosen instead. Ties keep the task's shape order."""
+    shapes = [shape for shape in task.timed_shapes if phase is None or task.phase(shape) == phase]
+    if not shapes:
+        return None
+    known = {shape: int(grids[shape]) for shape in shapes if grids and grids.get(shape) is not None}
+    if known:
+        return max(shapes, key=lambda shape: (1 if shape in known else 0, known.get(shape, -1),
+                                              -shapes.index(shape)))
+    return max(shapes, key=lambda shape: (*_shape_weight(task.params(shape)), -shapes.index(shape)))
+
+
+def dispatch_row(dispatch: Any) -> str:
+    """The identity of a shape's production dispatch/launch row: the library, the kernel and the launch parameters.
+
+    Two shapes are in the same row when production runs the same kernel with the same launch (a tuned table row); the
+    candidate's own dispatch may differ, but a row is the unit at which a launch-specific hazard (split-K, a tuned
+    grid) appears."""
+    if not isinstance(dispatch, dict) or not dispatch:
+        return ""
+    return "|".join((str(dispatch.get("library") or ""), str(dispatch.get("kernel") or ""),
+                     json.dumps(dispatch.get("launch") or {}, sort_keys=True, default=str)))
+
+
+def gate_selection(task, grids: dict[str, int] | None = None, max_shapes: int | None = None) -> dict:
+    """The shapes the concurrency gate runs at, and the rows the cap dropped.
+
+    For every phase and every distinct dispatch/launch row (`dispatch_row`) of the task's timed shapes, the smallest
+    and the largest shape; plus each phase's smallest and largest overall. "Smallest"/"largest" is the candidate's CTA
+    grid where the trace reported one, else the shape's numeric volume (`_shape_weight`). At most `max_shapes`
+    (default `DEFAULTS["max_shapes"]`, 24) are kept: the per-phase smallest/largest first, then the smallest/largest of
+    rows whose launch has `split_k > 1` (the shape `split_k` is most likely to deadlock at), then the rest by grid.
+    Returns `{"shapes": [{"shape", "phase", "row", "grid", "why"}], "dropped": [shape ids], "rows": n}` in the task's
+    timed-shape order.
+    """
+    timed = list(task.timed_shapes)
+    limit = DEFAULTS["max_shapes"] if max_shapes is None else int(max_shapes)
+    known = {shape: int(grids[shape]) for shape in timed if grids and grids.get(shape) is not None}
+
+    def weight(shape: str) -> tuple:
+        product, largest = _shape_weight(task.params(shape))
+        if known:
+            return (1 if shape in known else 0, known.get(shape, -1), product, largest)
+        return (product, largest)
+
+    groups: dict[tuple[str, str], list[str]] = {}
+    for shape in timed:
+        dispatch = (task.dispatch or {}).get(shape)
+        groups.setdefault((task.phase(shape), dispatch_row(dispatch)), []).append(shape)
+    picks: dict[str, dict] = {}
+
+    def add(shape: str, why: str, row: str | None = None, phase: str | None = None) -> None:
+        item = picks.setdefault(shape, {"shape": shape, "phase": phase or task.phase(shape), "row": row,
+                                        "grid": known.get(shape), "why": []})
+        if why not in item["why"]:
+            item["why"].append(why)
+
+    for (phase, row), members in groups.items():
+        ordered = sorted(members, key=lambda shape: (weight(shape), timed.index(shape)))
+        add(ordered[0], "row_smallest", row, phase)
+        add(ordered[-1], "row_largest", row, phase)
+    for phase in dict.fromkeys(task.phase(shape) for shape in timed):
+        members = [shape for shape in timed if task.phase(shape) == phase]
+        ordered = sorted(members, key=lambda shape: (weight(shape), timed.index(shape)))
+        add(ordered[0], "phase_smallest", None, phase)
+        add(ordered[-1], "phase_largest", None, phase)
+    dropped: list[str] = []
+    if limit > 0 and len(picks) > limit:
+        def split_k(shape: str) -> int:
+            launch = ((task.dispatch or {}).get(shape) or {}).get("launch") or {}
+            try:
+                return int(launch.get("split_k") or 1)
+            except (TypeError, ValueError):
+                return 1
+
+        def priority(shape: str) -> tuple:
+            item = picks[shape]
+            phase_first = 0 if any(why.startswith("phase_") for why in item["why"]) else 1
+            split = 0 if split_k(shape) > 1 else 1
+            return (phase_first, split, tuple(-float(v) for v in weight(shape)), timed.index(shape))
+
+        keep = sorted(picks, key=priority)[:limit]
+        dropped = [shape for shape in timed if shape in picks and shape not in keep]
+        picks = {shape: picks[shape] for shape in keep}
+    return {"shapes": [picks[shape] for shape in timed if shape in picks], "dropped": dropped,
+            "rows": len(groups), "timed": len(timed), "max_shapes": limit}
+
+
+def gate_shapes(task, grids: dict[str, int] | None = None, max_shapes: int | None = None) -> list[dict]:
+    """The concurrency gate's shape records (see `gate_selection`)."""
+    return gate_selection(task, grids, max_shapes)["shapes"]
+
+
+# ---- output comparison ----------------------------------------------------------------------------------------------
+
+def _device_tensors(worker, saved: dict) -> dict:
+    """The saved (CPU) outputs moved to the worker's device for comparison."""
+    out = {}
+    for name, value in saved.items():
+        if isinstance(value, dict) and "values" in value:
+            out[name] = {"index": value["index"].to(worker.device), "values": value["values"].to(worker.device),
+                         "numel": int(value.get("numel", 0))}
+        elif hasattr(value, "to"):
+            out[name] = value.to(worker.device)
+        else:
+            out[name] = value
+    return out
+
+
+def compare_outputs(torch, oracle, task, shape, inputs, tolerance, metric, want: dict, got: dict) -> dict:
+    """Compare `got` (the concurrent launch's outputs) with `want` (the already-checked sequential outputs) at the
+    task bound: the oracle's own comparison, element for element, with `want` in the reference's place and the
+    task's bound at the true reference (`task.bound`) or the task's own check (`task.check`) when it has one."""
+    if not isinstance(got, dict):
+        return {"ok": False, "worst": 1e300, "reason": "no outputs", "outputs": {}}
+    canonical = getattr(task, "canonical", None)
+    if canonical is not None:
+        try:
+            want = canonical(dict(want), shape)
+            got = canonical(dict(got), shape)
+        except Exception as exc:  # noqa: BLE001 - a task's canonical form is its contract
+            return {"ok": False, "worst": 1e300, "reason": f"canonical form: {type(exc).__name__}: {exc}",
+                    "outputs": {}}
+    ok, worst, reasons, details = True, 0.0, [], {}
+    decoded = set(getattr(task, "DECODED_OUTPUTS", ()))
+    own = getattr(task, "check", None) if metric in ("task", "exact") else None
+    bound = getattr(task, "bound", None) if metric == "task" else None
+    # A task with its own whole-output check gets the check's own reference (its `reference(inputs, shape)`): the
+    # check's `ref` argument is the reference output, not a candidate output (topk's `check("indices", got, ref)`
+    # compares the logits at the returned positions against the row's top-k values, never positions against
+    # positions), so the concurrent output is checked against the same reference the sequential output was.
+    source = want
+    if own is not None:
+        try:
+            source = dict(task.reference(inputs, shape))
+            if canonical is not None:
+                source = canonical(source, shape)
+        except Exception as exc:  # noqa: BLE001 - a task's reference is its contract
+            return {"ok": False, "worst": 1e300, "reason": f"reference: {type(exc).__name__}: {exc}", "outputs": {}}
+    for name in sorted(source):
+        w = source[name]
+        g = got.get(name)
+        if g is None:
+            ok = False
+            details[name] = {"ok": False, "worst": 1e300, "reason": "output missing"}
+            reasons.append(f"{name}: output missing")
+            worst = max(worst, 1e300)
+            continue
+        if name in decoded:
+            try:
+                # decode the candidate's output as the oracle does: its own `outputs` supply a coupled index
+                # (`decode(name, stored, index, outputs, inputs, shape)`); the reference is already in values.
+                g = task.decode(name, g, None, got, inputs, shape)
+                if source is not want:
+                    w = task.decode(name, w, None, source, inputs, shape)
+                else:
+                    w = task.decode(name, w, None, want, inputs, shape)
+                g = g[0] if isinstance(g, tuple) else g
+                w = w[0] if isinstance(w, tuple) else w
+            except Exception as exc:  # noqa: BLE001
+                ok = False
+                details[name] = {"ok": False, "worst": 1e300,
+                                 "reason": f"does not decode: {type(exc).__name__}: {exc}"}
+                reasons.append(f"{name}: {details[name]['reason']}")
+                worst = max(worst, 1e300)
+                continue
+        if isinstance(g, dict) and "values" in g or isinstance(w, dict) and "values" in w:
+            ok = False
+            details[name] = {"ok": False, "worst": 1e300, "reason": "sampled output cannot be compared"}
+            reasons.append(f"{name}: sampled output")
+            worst = max(worst, 1e300)
+            continue
+        if tuple(g.shape) != tuple(w.shape):
+            ok = False
+            details[name] = {"ok": False, "worst": 1e300,
+                             "reason": f"shape {tuple(g.shape)} != {tuple(w.shape)}"}
+            reasons.append(f"{name}: {details[name]['reason']}")
+            worst = max(worst, 1e300)
+            continue
+        try:
+            if own is not None:
+                result = oracle.compare(torch, g, w, metric, tolerance,
+                                        check=lambda out, ref, name=name: own(name, out, ref, tolerance, inputs,
+                                                                              shape))
+            else:
+                limit = bound(name, w, tolerance, inputs, shape) if bound is not None else None
+                try:
+                    result = oracle.compare(torch, g, w, metric, tolerance, limit=limit)
+                finally:
+                    del limit
+        except Exception as exc:  # noqa: BLE001 - a task's bound/check is its contract
+            ok = False
+            details[name] = {"ok": False, "worst": 1e300, "reason": f"comparison failed: {type(exc).__name__}: {exc}"}
+            reasons.append(f"{name}: {details[name]['reason']}")
+            worst = max(worst, 1e300)
+            continue
+        item = {"ok": bool(result.get("ok")), "worst": float(result.get("worst", 0.0) or 0.0),
+                "max_abs": float(result.get("max_abs", 0.0) or 0.0),
+                **({"reason": str(result.get("reason"))[:300]} if result.get("reason") else {})}
+        details[name] = item
+        worst = max(worst, item["worst"])
+        if not item["ok"]:
+            ok = False
+            reasons.append(f"{name}: {item.get('reason', 'outside tolerance')}")
+    return {"ok": ok, "worst": worst, "reason": "; ".join(reasons)[:600], "outputs": details}
+
+
+# ---- the worker-side battery -----------------------------------------------------------------------------------------
+
+def _sequential(worker, prepared, shape, seed: int, sample_seed: int, full_limit: int) -> dict:
+    """One sequential call on `seed`, its outputs saved (CPU) as the comparison's already-checked baseline."""
+    return _sequential_on(worker, prepared, shape, worker._inputs(shape, seed), sample_seed, full_limit)
+
+
+def _sequential_on(worker, prepared, shape, inputs, sample_seed: int, full_limit: int) -> dict:
+    """One sequential call on `inputs`, its outputs saved (CPU, whole or sampled)."""
+    torch = worker.torch
+    outputs = worker._outputs(shape)
+    worker._hook("pre_call", prepared, inputs, outputs, shape)
+    worker._invoke(prepared, inputs, outputs, shape)
+    worker._hook("post_call", prepared, inputs, outputs, shape)
+    torch.cuda.synchronize()
+    saved = worker._saved(outputs, {"sample_seed": sample_seed, "full_limit": full_limit})
+    del outputs
+    return saved
+
+
+#: The gate's background kernel's VGPRs per thread (a short spin loop with one volatile load), a conservative upper
+#: bound for the occupancy model below.
+BACKGROUND_VGPRS = 32
+#: One CU's LDS capacity on the gate's device (gfx950: 256 KiB).
+LDS_PER_CU = 262144
+#: The XCDs (accelerator complex dies) the workgroup distributor schedules across: MI355X / gfx950 has 8 XCDs of
+#: 32 CUs (256 CUs). A residency level is about the free candidate slots *on every XCD*: the distributor places a
+#: one-wave grid across all of them, so a background that fills some XCDs completely and leaves others empty can
+#: hang a kernel with no barrier at all (measured on MI355X: 31 empty CUs hung a 25-CTA grid that 32 empty CUs
+#: placed). Overridable for tests and other parts.
+DEFAULT_XCDS = 8
+#: The gate device's CUs (MI355X/gfx950): a grid no larger than this is placed in one wave, so an unmeasured
+#: gate shape with such a grid runs at the relaxed (one-wave room) level.
+DEFAULT_CUS = 256
+#: The two residency levels of owner decision 95: `strict` leaves free slots on every XCD and fewer in total than
+#: the candidate's grid (a grid barrier that needs every CTA resident cannot pass, while a kernel without one runs
+#: in waves); `relaxed` leaves the one-wave room the starter itself needs (a grid no larger than the device is
+#: placed in one pass, so squeezing it below its wave can hang a kernel with no barrier).
+RESIDENCY_LEVELS = ("strict", "relaxed")
+
+
+def fit_with_one_background(resources, block_dim: int, slots: int, regs: int, lds: int) -> int | None:
+    """How many candidate CTAs fit on a CU that already holds one background CTA.
+
+    `resources` is the candidate kernels' `[{"block", "vgprs", "lds"}]` (the worker's code-object metadata: the
+    static and dynamic LDS bytes together), the minimum over the kernels of the thread, VGPR and LDS limits after
+    the background CTA's `block_dim` threads and `BACKGROUND_VGPRS` per thread. None when the resources are unknown
+    (a non-FlyDSL kernel, or a kernel whose block threads the metadata does not carry)."""
+    if not resources:
+        return None
+    best = None
+    for kernel in resources:
+        block = int(kernel.get("block") or 0)
+        vgprs = int(kernel.get("vgprs") or 0)
+        used = int(kernel.get("lds") or 0)
+        if block <= 0:
+            return None  # a kernel whose block threads the metadata does not carry: the fit is unknown
+        limits = [max(0, (slots - block_dim) // block)]
+        if vgprs > 0:
+            limits.append(max(0, (regs - block_dim * BACKGROUND_VGPRS) // (block * vgprs)))
+        if used > 0:
+            limits.append(max(0, lds // used))
+        fit = min(limits)
+        best = fit if best is None else min(best, fit)
+    return best
+
+
+def _free_on_cu(background: int, occ: int, fit: int, per_cu: int) -> int:
+    """Free candidate CTA slots on one CU holding `background` background CTAs.
+
+    An empty CU holds `occ` candidate CTAs; a CU holding one background CTA holds `fit` (the measured co-residency
+    model: `fit` can be 0 for a VGPR-heavy kernel); a CU whose `per_cu` background CTAs fill its thread slots holds
+    none."""
+    if background <= 0:
+        return int(occ)
+    if background < max(1, int(per_cu)):
+        return int(fit)
+    return 0
+
+
+def xcd_free_slots(blocks: int, cus: int, xcds: int, per_cu: int, occ: int, fit: int) -> tuple[int, list[int]]:
+    """Modeled free candidate CTA slots for `blocks` background CTAs spread evenly over the XCDs and their CUs.
+
+    Returns `(total, per_xcd)`: every XCD gets `floor`/`ceil(blocks / xcds)` background CTAs and each CU within it
+    `floor`/`ceil` of that, the way the workgroup distributor spreads a kernel over the device. A strict background
+    needs `min(per_xcd) >= 1` (a free slot on every XCD) and `total < grid`."""
+    cus, xcds = max(1, int(cus)), max(1, min(int(xcds), max(1, int(cus))))
+    sizes = [cus // xcds + (1 if index < cus % xcds else 0) for index in range(xcds)]
+    per: list[int] = []
+    for index, size in enumerate(sizes):
+        count = int(blocks) // xcds + (1 if index < int(blocks) % xcds else 0)
+        whole, extra = divmod(count, size)
+        free = ((size - extra) * _free_on_cu(whole, occ, fit, per_cu)
+                + extra * _free_on_cu(whole + 1, occ, fit, per_cu))
+        per.append(int(free))
+    return int(sum(per)), per
+
+
+def strict_background_blocks(cus: int, xcds: int, occ: int, fit: int, demand: int, fraction: float,
+                             per_cu: int = 2) -> int | None:
+    """The strict residency background: the smallest background (at least `fraction` of the CUs) that leaves a free
+    candidate slot on every XCD and fewer free slots in total than `demand` (the candidate's grid `G`).
+
+    None when no such background exists: free slots on every XCD already cost `xcds` slots, so a grid no larger
+    than the XCD count cannot be squeezed below itself, and a background that would empty an XCD is never strict.
+    The freeze measurement stores `relaxed` for exactly those shapes."""
+    demand = max(1, int(demand))
+    cus, xcds = max(1, int(cus)), max(1, min(int(xcds), max(1, int(cus))))
+    if demand <= xcds:
+        return None
+    start = max(1, int(round(cus * max(0.0, min(1.0, float(fraction))))))
+    for count in range(start, 2 * cus + 1):
+        total, per = xcd_free_slots(count, cus, xcds, per_cu, occ, fit)
+        if total < demand:
+            return count if min(per) >= 1 else None
+    return None
+
+
+def relaxed_background_blocks(cus: int, xcds: int, occ: int, fit: int, demand: int, per_cu: int = 2) -> int:
+    """The relaxed residency background: the one-wave room the starter needs — at least `demand` free candidate
+    slots, with at most `CUs - max(32, CUs // 4)` background CTAs (two XCDs partly free) so a grid no larger than
+    the device is placed in one pass. Measured on MI355X: a 25-CTA grid passed with 32 empty CUs and hung with 31,
+    and rmsnorm's 64-CTA grid hung when only 24 CUs held 4 free slots each; 64 partly-free CUs (two XCDs) passed."""
+    cus, xcds = max(1, int(cus)), max(1, min(int(xcds), max(1, int(cus))))
+    demand = max(1, int(demand))
+    reserve = min(cus - 1, max(32, cus // 4))
+    blocks = max(1, cus - reserve)
+    while blocks > 1 and xcd_free_slots(blocks, cus, xcds, per_cu, occ, fit)[0] < demand:
+        blocks -= 1
+    return blocks
+
+
+def background_blocks(torch, fraction: float, block_dim: int, *, occupancy: int | None = None,
+                      grid: int | None = None, launches: int = 1, resources=None,
+                      level: str | None = None, xcds: int | None = None) -> dict:
+    """The background kernel's grid for the 3-stream, stress and graph tests, at the shape's stored residency level.
+
+    The background is one long-running spin kernel of `block_dim`-thread CTAs (1024: half of a CU's 2048 thread
+    slots). The workgroup distributor spreads a kernel's CTAs over the XCDs and their CUs, so with `occ` resident
+    candidate CTAs per empty CU and `fit` beside one background CTA (`fit_with_one_background`, from the code
+    objects the candidate actually launches) the free candidate slots are `xcd_free_slots`.
+
+    **Residency by owner decision 95 (production is the reference).** The task stores, per gate shape, the level
+    measured on the starter at freeze (`flybench/freeze.py`, `flybench/residency.py`):
+    - `strict`: the smallest background (at least `fraction` of the CUs) whose free slots are spread over every XCD
+      (`min(per_xcd) >= 1`) and fewer in total than the candidate's grid `G` — a grid barrier that needs every CTA
+      resident cannot pass, while a kernel without one runs in waves. A candidate that hangs at the level the
+      starter survives is `incorrect`: it may rely on co-residency no more than the production kernel it replaces.
+    - `relaxed`: the one-wave room the starter needs — at least `launches * G` free slots with two XCDs partly free
+      — for a shape where the starter itself hangs at strict (a grid no larger than the device is placed in one
+      pass; squeezing it below its wave hangs a kernel with no barrier at all).
+
+    **Unknown resources never mean zero free CUs.** Without an occupancy or without the kernels' block threads (a
+    non-FlyDSL candidate, or a code object whose metadata does not carry them) the background holds `fraction` of
+    the CUs, one 1024-thread CTA per CU, never all `CUs` (`free_cus >= 1`), and the record says
+    `level="relaxed"`, `level_source="unknown_resources"` — the relaxed level, named in the receipt. The evaluation
+    resolves a gate shape's level with `flybench/residency.py::for_shape` (the stored level; else a measured shape
+    of the same grid; else relaxed for a one-wave grid and strict for a multi-wave one); a caller that passes no
+    level at all still fails closed to `strict` when one exists (`level_source="missing_stored_level"`) and to
+    `relaxed` when it does not (`level_source="strict_unavailable"`).
+
+    Returns `{"blocks", "cus", "per_cu", "block_dim", "fraction", "free_cus", "free_slots", "occupancy", "grid",
+    "launches", "fit_one_background", "level", "level_source", "requested_level", "xcds", "free_per_xcd",
+    "strict_available", "demand"}`; `free_slots`/`free_per_xcd` are the modeled free candidate CTA counts (None
+    without an occupancy)."""
+    props = torch.cuda.get_device_properties(0)
+    cus = max(1, int(getattr(props, "multi_processor_count", 0) or 0))
+    slots = int(getattr(props, "max_threads_per_multi_processor", 0) or 0) or 2048
+    regs = int(getattr(props, "regs_per_multiprocessor", 0) or 0) or 131072
+    block_dim = max(1, int(block_dim))
+    per_cu = max(1, slots // block_dim)
+    xcd_count = max(1, min(int(xcds or DEFAULT_XCDS), cus))
+    fraction = max(0.0, min(1.0, float(fraction)))
+    blocks = max(1, int(round(cus * fraction)))
+    free_cus = max(0, cus - blocks)
+    free_slots = None
+    fit = None
+    free_per_xcd = None
+    strict_ok = None
+    demand = max(1, int(launches) * int(grid)) if grid else None
+    wanted = level if level in RESIDENCY_LEVELS else None
+    modeled = (fit_with_one_background(resources, block_dim, slots, regs, LDS_PER_CU)
+               if (occupancy and grid) else None)
+    if occupancy and grid and modeled is not None:
+        occ = max(1, int(occupancy))
+        fit = max(0, min(occ, int(modeled)))
+        target = int(grid)
+        strict = strict_background_blocks(cus, xcd_count, occ, fit, target, fraction, per_cu)
+        strict_ok = strict is not None
+        use_strict = strict is not None and wanted != "relaxed"
+        if use_strict:
+            blocks = strict
+            applied = "strict"
+            source = "stored" if wanted == "strict" else "missing_stored_level"
+        else:
+            demand_slots = max(1, int(launches) * target)
+            blocks = relaxed_background_blocks(cus, xcd_count, occ, fit, demand_slots, per_cu)
+            # The fraction floor still holds at relaxed (the stress test asks for `stress_background_fraction` of the
+            # CUs): raise the background to it while the one-wave room (`demand_slots` free candidate slots) fits.
+            floor = max(1, min(cus - 1, int(round(cus * fraction))))
+            while blocks < floor and xcd_free_slots(blocks + 1, cus, xcd_count, per_cu, occ, fit)[0] >= demand_slots:
+                blocks += 1
+            applied = "relaxed"
+            source = ("stored" if wanted == "relaxed"
+                      else ("strict_unavailable" if wanted == "strict" else "missing_stored_level"))
+        total, per = xcd_free_slots(blocks, cus, xcd_count, per_cu, occ, fit)
+        free_slots = total
+        free_per_xcd = min(per) if per else 0
+        free_cus = max(0, cus - blocks) if blocks <= cus else 0
+    else:
+        # Unknown resources: the relaxed level, at most CUs - 1 background CTAs (never zero free CUs), said so.
+        blocks = max(1, min(int(round(cus * fraction)), cus - 1)) if cus > 1 else 1
+        free_cus = max(0, cus - blocks)
+        applied = "relaxed"
+        source = "unknown_resources"
+    return {"blocks": int(blocks), "cus": int(cus), "per_cu": int(per_cu), "block_dim": block_dim,
+            "fraction": fraction, "free_cus": int(free_cus), "free_slots": free_slots,
+            "occupancy": int(occupancy) if occupancy else None, "grid": int(grid) if grid else None,
+            "launches": int(launches), "fit_one_background": fit,
+            "level": applied, "level_source": source, "requested_level": wanted,
+            "xcds": xcd_count, "free_per_xcd": free_per_xcd, "strict_available": strict_ok, "demand": demand}
+
+
+#: Kept for callers of the 0.2.1 helper: the background grid alone.
+def _background_blocks(torch, fraction: float, block_dim: int) -> tuple[int, int, int]:
+    found = background_blocks(torch, fraction, block_dim)
+    return found["blocks"], found["cus"], found["per_cu"]
+
+
+#: Objects a timed-out test must keep alive: a deadlocked graph replay's CUDAGraph is destroyed (synchronizing the
+#: device, spinning forever on a stuck kernel) when its last reference drops, so the timeout path parks the graphs
+#: and their buffers here. The driver kills this worker process right after the `timed_out` reply.
+_STUCK: list = []
+
+_STREAMS: dict = {}
+
+
+def _stream(torch, name: str):
+    """A HIP stream from a named, process-lifetime pool. Streams must not be destroyed between tests: creating a
+    second test's streams after the first test's were destroyed leaves the scheduler never dispatching one of three
+    concurrent launches (measured on MI355X / ROCm 7.2.4: a second 3-stream batch's third launch stayed at ticket 0
+    while the first batch's streams worked, and the same batch with the same streams kept alive dispatches all
+    three). Each purpose keeps its own stream for the worker process's life (one worker runs one side's concurrency
+    sub-tests back to back, each synchronized before it returns)."""
+    stream = _STREAMS.get(name)
+    if stream is None:
+        stream = torch.cuda.Stream()
+        _STREAMS[name] = stream
+    return stream
+
+
+_BACKGROUND = {}
+
+
+def _background_launch():
+    """The harness-owned spin kernels (FlyDSL): the stream blocker (one CTA, `cycles` s_sleep iterations) and the
+    background (many CTAs, each spinning on a host-set stop flag until the candidate launches complete, with a
+    `cycles` safety cap). One long-running background kernel, not a stream of short ones: a queue of short kernels
+    frees its CUs and lets a partially resident grid barrier finish anyway, while one long kernel holds its CUs until
+    the harness releases it after the launches complete. Both use 256-thread CTAs: FlyDSL emits a code object with
+    max_flat_workgroup_size=256 for a kernel whose block is not a static 1024, and a 1024-thread launch of such a
+    kernel fails (hipErrorLaunchFailure)."""
+    if "kernels" not in _BACKGROUND:
+        import flydsl.compiler as flyc
+        import flydsl.expr as fx
+        # FlyDSL resolves a kernel's annotations against its module globals; these two are set only here, in the
+        # worker (the evaluator imports this module without FlyDSL).
+        globals()["flyc"] = flyc
+        globals()["fx"] = fx
+
+        @flyc.kernel(known_block_size=[GATE_BLOCK, 1, 1])
+        def flybench_gate_spin(Out: fx.Pointer, cycles: fx.Int32, block_dim: fx.Constexpr[int]):
+            idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+            i = fx.Int32(0)
+            while i < cycles:
+                fx.rocdl.s_sleep(1)
+                i = i + fx.Int32(1)
+            (Out + idx).store(i.to(fx.Float32))
+
+        @flyc.jit
+        def flybench_gate_launch(Out: fx.Pointer, cycles: fx.Int32, blocks: fx.Int32, block_dim: fx.Constexpr[int],
+                                 stream: fx.Stream = fx.Stream(None)):
+            flybench_gate_spin(Out, cycles, block_dim).launch(grid=(blocks, 1, 1), block=(block_dim, 1, 1),
+                                                              stream=stream)
+
+        @flyc.kernel(known_block_size=[BACKGROUND_BLOCK, 1, 1])
+        def flybench_bg_spin(Out: fx.Pointer, Stop: fx.Pointer, cycles: fx.Int32, block_dim: fx.Constexpr[int]):
+            idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+            i = fx.Int32(0)
+            flag = fx.generic_load(Stop, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire)
+            while (flag == 0) & (i < cycles):
+                fx.rocdl.s_sleep(1)
+                i = i + fx.Int32(1)
+                flag = fx.generic_load(Stop, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire)
+            (Out + idx).store(i.to(fx.Float32))
+
+        @flyc.jit
+        def flybench_bg_launch(Out: fx.Pointer, Stop: fx.Pointer, cycles: fx.Int32, blocks: fx.Int32,
+                               block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+            flybench_bg_spin(Out, Stop, cycles, block_dim).launch(grid=(blocks, 1, 1), block=(block_dim, 1, 1),
+                                                                  stream=stream)
+
+        _BACKGROUND["kernels"] = (flyc, fx, flybench_gate_launch, flybench_bg_launch)
+    return _BACKGROUND["kernels"]
+
+
+def _wait_events(events, hang_s: float) -> tuple[bool, float]:
+    """Wait until every event has completed, or `hang_s` seconds have passed: (finished, seconds).
+
+    Polls `Event.query()` rather than blocking the host, so the deadline is the concurrent wait's alone (the setup --
+    input generation and the sequential baselines -- and the comparison are outside it). On False the GPU may still
+    be running the stuck launch: the caller reports the hang and the driver kills the worker process."""
+    started = time.monotonic()
+    deadline = started + max(0.0, float(hang_s))
+    pending = list(events)
+    while pending:
+        pending = [event for event in pending if not event.query()]
+        if not pending:
+            return True, round(time.monotonic() - started, 4)
+        if time.monotonic() >= deadline:
+            return False, round(time.monotonic() - started, 4)
+        time.sleep(0.001)
+    return True, round(time.monotonic() - started, 4)
+
+
+def _parallel_launch(worker, streams, launch, *, fraction: float, hang_s: float, grid=None, occupancy=None,
+                     launches: int = 1, resources=None, level=None) -> tuple[dict, bool]:
+    """Release `launch(index, stream)` on every stream together over a residency background kernel, then wait for
+    their events, bounded by `hang_s`. Returns `(meta, finished)`; on a timeout nothing is synchronized and the
+    background is left running (the driver kills the worker)."""
+    torch = worker.torch
+    device = worker.device
+    background = background_blocks(torch, fraction, BACKGROUND_BLOCK, occupancy=occupancy, grid=grid,
+                                   launches=launches, resources=resources, level=level)
+    out = torch.zeros(max(1, background["blocks"] * BACKGROUND_BLOCK), dtype=torch.float32, device=device)
+    flyc, fx, launch_gate, launch_bg = _background_launch()
+    stop = torch.zeros(1, dtype=torch.int32, device=device)
+    stop_host = torch.ones(1, dtype=torch.int32, pin_memory=True)
+    gate_buf = torch.zeros(int(GATE_BLOCK), dtype=torch.float32, device=device)
+    started = time.monotonic()
+    # The harness's input generation ran on the default stream; a candidate launch on a fresh stream has no ordering
+    # against it, so wait for the default stream once before anything is launched on the batch's streams.
+    torch.cuda.synchronize()
+    # The background kernel starts first and holds its CTAs until the harness sets `stop` after the launches complete;
+    # its `cycles` cap is a safety bound only (longer than hang_s).
+    background_stream = _stream(torch, "background")
+    with torch.cuda.stream(background_stream):
+        launch_bg(flyc.from_c_void_p(fx.Float32, int(out.data_ptr())),
+                  flyc.from_c_void_p(fx.Int32, int(stop.data_ptr())), int(BACKGROUND_CYCLES),
+                  int(background["blocks"]), int(BACKGROUND_BLOCK), stream=torch.cuda.current_stream())
+    # The stream blocker: a one-CTA spin kernel on its own stream, its completion event queued before the launches.
+    # Every stream waits on that event, so no launch starts until the blocker completes; the host queues all launches
+    # while the blocker spins, and the event releases them together onto the partially occupied GPU.
+    gate_stream = _stream(torch, "gate")
+    gate = torch.cuda.Event()
+    with torch.cuda.stream(gate_stream):
+        launch_gate(flyc.from_c_void_p(fx.Float32, int(gate_buf.data_ptr())), int(GATE_CYCLES), 1,
+                    int(GATE_BLOCK), stream=torch.cuda.current_stream())
+        gate.record()
+    for stream in streams:
+        stream.wait_event(gate)
+    for index, stream in enumerate(streams):
+        with torch.cuda.stream(stream):
+            launch(index, stream)
+    finished = []
+    for stream in streams:
+        event = torch.cuda.Event()
+        with torch.cuda.stream(stream):
+            event.record()
+        finished.append(event)
+    ok, wait_s = _wait_events(finished, hang_s)
+    meta = {"background": background, "streams": len(streams), "wait_s": wait_s, "timed_out": not ok,
+            "launch_s": round(time.monotonic() - started, 4)}
+    if not ok:
+        return meta, False
+    stop.copy_(stop_host, non_blocking=True)
+    torch.cuda.synchronize()
+    return meta, True
+
+
+def _concurrent_batch(worker, prepared, shape, seeds, sample_seeds, full_limit, fraction, *, hang_s: float,
+                      grid=None, occupancy=None, resources=None, level=None):
+    """Launch one call per seed concurrently on fresh streams, released together by a stream blocker, while a
+    background kernel holds the CUs the candidate's occupancy allows. Returns `(outputs, inputs, meta)`;
+    `outputs` is None when the concurrent wait passed `hang_s`."""
+    torch = worker.torch
+    streams = [_stream(torch, f"candidate{index}") for index in range(len(seeds))]
+    started = time.monotonic()
+    inputs = [worker._inputs(shape, int(seed)) for seed in seeds]
+    outputs = [worker._outputs(shape) for _ in seeds]
+    for index in range(len(seeds)):
+        worker._hook("pre_call", prepared, inputs[index], outputs[index], shape)
+    setup_s = round(time.monotonic() - started, 4)
+
+    def launch(index, stream):
+        worker._invoke(prepared, inputs[index], outputs[index], shape)
+
+    # One launch's grid is the barrier that must not fit (`launches=1`): a grid barrier that needs every CTA
+    # resident cannot pass even when the three launches are scheduled one after another.
+    meta, ok = _parallel_launch(worker, streams, launch, fraction=fraction, hang_s=hang_s, grid=grid,
+                                occupancy=occupancy, launches=1, resources=resources, level=level)
+    meta["batch_setup_s"] = setup_s
+    if not ok:
+        return None, inputs, meta
+    for index in range(len(seeds)):
+        worker._hook("post_call", prepared, inputs[index], outputs[index], shape)
+    return outputs, inputs, meta
+
+
+#: The graph test's in-place input mutation: a deterministic scale+shift on every floating-point input tensor.
+def _walk_tensors(value):
+    """Every tensor in a task's inputs or outputs (dicts, lists, tuples; nested)."""
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _walk_tensors(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _walk_tensors(item)
+    elif hasattr(value, "data_ptr") and hasattr(value, "numel"):
+        yield value
+
+
+def _mutate_inputs(torch, inputs, round_index: int) -> dict:
+    """Change every floating-point input tensor in place, so a replay that does not re-read its inputs (or a kernel
+    that caches the previous call's inputs) cannot return the previous round's output. The change is a scale and a
+    shift sampled from the tensor's first elements, alternating around 1.0 so eight rounds stay within a few percent
+    of the original distribution (nothing compounds); integer and bool inputs (indices, lengths) are left alone, and
+    a dtype without in-place arithmetic (float8) is scaled through float32 and copied back. Returns the counts."""
+    mutated = skipped = 0
+    step = 0.015625 * ((int(round_index) % 5) + 1)
+    #: The factor alternates around 1.0 (+step on even rounds, -step on odd ones) so eight rounds stay within a few
+    #: percent of the original magnitude: a factor that compounds (x1.0156, x1.031, ..., x1.078 every round) drifts
+    #: the inputs far from their distribution and, for a float8 operand, rounds most values to zero by round 5
+    #: (observed: moe-gemm2's bf16 atomic accumulation outside the task bound from round 5 on, a false positive).
+    factor = 1.0 + step if int(round_index) % 2 == 0 else 1.0 - step
+    sign = 1.0 if int(round_index) % 2 == 0 else -1.0
+    #: float8 tensors have no mul_/add_ in torch: scale through float32 and cast back (0.9375..1.078 are exact in
+    #: binary, and a few percent moves the 3-mantissa-bit values by a ULP without overflow or underflow).
+    narrow = {dtype for dtype in (getattr(torch, name, None) for name in
+              ("float8_e4m3fn", "float8_e4m3fnuz", "float8_e5m2", "float8_e5m2fnuz")) if dtype is not None}
+    for tensor in _walk_tensors(inputs):
+        if not getattr(tensor, "is_floating_point", lambda: False)() or int(tensor.numel()) == 0:
+            skipped += 1
+            continue
+        try:
+            sample = tensor.detach().flatten()[:4096]
+            magnitude = float(sample.abs().mean().item())
+        except Exception:  # noqa: BLE001 - a tensor whose values cannot be read is still mutated by the constant
+            magnitude = 0.0
+        try:
+            if tensor.dtype in narrow:
+                tensor.copy_((tensor.to(torch.float32) * factor).to(tensor.dtype))
+            else:
+                tensor.mul_(factor).add_(sign * step * max(magnitude, 1e-3))
+        except Exception:  # noqa: BLE001 - a dtype the candidate cannot mutate is skipped, never a gate failure
+            skipped += 1
+            continue
+        mutated += 1
+    return {"tensors": mutated, "skipped": skipped, "mutated": mutated > 0}
+
+
+def _poison_outputs(torch, outputs) -> dict:
+    """Overwrite every output tensor in place with NaN (floating point) or -1 (integers), so a replay that does not
+    write its output cannot pass on the previous round's stale values."""
+    poisoned = 0
+    for tensor in _walk_tensors(outputs):
+        try:
+            if tensor.is_floating_point():
+                tensor.fill_(float("nan"))
+            else:
+                tensor.fill_(-1)
+            poisoned += 1
+        except Exception:  # noqa: BLE001 - an output that cannot be filled is still compared
+            continue
+    return {"tensors": poisoned, "poisoned": poisoned > 0}
+
+
+def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle, replays,
+                *, hang_s: float, grid=None, occupancy=None, fraction: float | None = None,
+                resources=None, level=None) -> dict:
+    """Two graphs captured on one stream, replayed together on two streams for `replays` rounds, then graph-pool
+    reuse.
+
+    Every round mutates both captured inputs in place, poisons both outputs, releases the two replays together through
+    a stream blocker over the residency background (sized from the candidate kernel's occupancy), and compares each
+    replay with a sequential call on the same mutated inputs. A replay that skips its writes, a kernel that caches
+    the previous inputs, a cross-graph state clash and a grid barrier that cannot be resident all fail. The
+    pool-reuse stage frees graph A and its buffers, captures a new graph C in the default pool (an explicit shared
+    `graph_pool_handle()` aliased live captures and corrupted their replays, so it is not forced), records whether
+    C's buffers alias the freed addresses, replays C together with B and compares both."""
+    torch = worker.torch
+    fraction = float(DEFAULTS["background_fraction"] if fraction is None else fraction)
+    out: dict[str, Any] = {"applicable": True, "captures": 2, "replays": int(replays)}
+    started = time.monotonic()
+    capture = _stream(torch, "capture")
+    # Each capture uses torch's default graph pool: sharing one explicit `graph_pool_handle()` between the two
+    # captures made their buffers alias while both graphs were live and corrupted the replay outputs (measured on
+    # MI355X: 8/36 starters' graph tests failed round 1). Pool-reuse aliasing is therefore recorded, not forced:
+    # the caching allocator may serve a new capture from a different segment (3 of 87 starter gate shapes did).
+    pool = None
+    out["pool"] = "default"
+    captured: list[dict] = []
+    for index in range(2):
+        inputs = worker._inputs(shape, int(seeds[index]))
+        outputs = worker._outputs(shape)
+        worker._hook("pre_call", prepared, inputs, outputs, shape)
+        graph = torch.cuda.CUDAGraph()
+        torch.cuda.synchronize()
+        with torch.cuda.graph(graph, pool=pool, stream=capture):
+            # The call AND the task's post_call are captured: a task whose call returns tensors it copies into the
+            # checked outputs in post_call (hc-mix, gdn, indexer, the mla/gqa tasks) materializes its outputs there,
+            # and a replay must run that copy or the outputs would keep the previous replay's values (or the poison).
+            worker._invoke(prepared, inputs, outputs, shape)
+            worker._hook("post_call", prepared, inputs, outputs, shape)
+        torch.cuda.synchronize()
+        captured.append({"graph": graph, "inputs": inputs, "outputs": outputs})
+    out["setup_s"] = round(time.monotonic() - started, 4)
+    streams = [_stream(torch, "replay0"), _stream(torch, "replay1")]
+    worst, rounds_ok, reasons, failed = 0.0, 0, [], False
+    waits: list[float] = []
+    for round_index in range(int(replays)):
+        mutated = [_mutate_inputs(torch, item["inputs"], round_index) for item in captured]
+        poisoned = [_poison_outputs(torch, item["outputs"]) for item in captured]
+        baselines = [_sequential_on(worker, prepared, shape, captured[index]["inputs"], int(sample_seeds[index]),
+                                    full_limit) for index in range(2)]
+        torch.cuda.synchronize()
+        meta, ok = _parallel_launch(worker, streams, lambda index, stream: captured[index]["graph"].replay(),
+                                    fraction=fraction, hang_s=hang_s, grid=grid, occupancy=occupancy, launches=2,
+                                    resources=resources, level=level)
+        waits.append(float(meta["wait_s"]))
+        if not ok:
+            _STUCK.append((captured, baselines))  # a deadlocked replay's graphs must not be destroyed here
+            out.update(ok=False, timed_out=True, hang_s=float(hang_s), round=round_index + 1,
+                       wait_s=meta["wait_s"], rounds_ok=rounds_ok, background=meta["background"],
+                       inputs_mutated=all(item["mutated"] for item in mutated),
+                       outputs_poisoned=all(item["poisoned"] for item in poisoned),
+                       reason=f"the graph replays did not finish within hang_s={float(hang_s):g}s")
+            return out
+        round_ok = True
+        for index in range(2):
+            want = _device_tensors(worker, baselines[index])
+            result = compare_outputs(torch, oracle, worker.task, shape, captured[index]["inputs"], tolerance,
+                                     metric, want, captured[index]["outputs"])
+            del want
+            worst = max(worst, result["worst"])
+            if not result["ok"]:
+                failed = True
+                round_ok = False
+                reasons.append(f"round {round_index + 1} graph {'AB'[index]}: {result['reason']}")
+        rounds_ok += int(round_ok)
+    out.update(ok=not failed, rounds_ok=rounds_ok, worst=worst, reason="; ".join(reasons)[:600],
+               background=meta["background"], max_wait_s=max(waits or [0.0]), wait_s=round(sum(waits), 4),
+               inputs_mutated=all(item["mutated"] for item in mutated),
+               outputs_poisoned=all(item["poisoned"] for item in poisoned))
+    # Graph-pool reuse: free graph A and its buffers, capture a new graph (its buffers should reuse the freed
+    # addresses from the caching allocator), replay it together with B and compare both.
+    freed = sorted({int(tensor.data_ptr()) for item in (captured[0]["inputs"], captured[0]["outputs"])
+                    for tensor in _walk_tensors(item)})
+    try:
+        captured[0]["graph"].reset()
+    except Exception:  # noqa: BLE001 - a graph without reset is simply dropped
+        pass
+    captured[0] = None
+    torch.cuda.synchronize()
+    reuse: dict[str, Any] = {"ok": True, "reused": False, "attempts": 0, "freed": freed[:16], "allocated": [],
+                             "worst": 0.0, "reason": "", "pool": out.get("pool")}
+    inputs_c = outputs_c = graph_c = None
+    for attempt in range(3):
+        reuse["attempts"] = attempt + 1
+        inputs_c = worker._inputs(shape, int(seeds[0]))
+        outputs_c = worker._outputs(shape)
+        allocated = sorted({int(tensor.data_ptr()) for tensor in
+                            (*_walk_tensors(inputs_c), *_walk_tensors(outputs_c))})
+        reuse["allocated"] = allocated[:16]
+        reuse["reused"] = bool(set(freed) & set(allocated))
+        if reuse["reused"] or attempt == 2:
+            break
+        inputs_c = outputs_c = None
+        torch.cuda.synchronize()
+    try:
+        worker._hook("pre_call", prepared, inputs_c, outputs_c, shape)
+        graph_c = torch.cuda.CUDAGraph()
+        torch.cuda.synchronize()
+        with torch.cuda.graph(graph_c, pool=pool, stream=capture):
+            worker._invoke(prepared, inputs_c, outputs_c, shape)
+            worker._hook("post_call", prepared, inputs_c, outputs_c, shape)
+        torch.cuda.synchronize()
+        _mutate_inputs(torch, inputs_c, 0)
+        _poison_outputs(torch, outputs_c)
+        _poison_outputs(torch, captured[1]["outputs"])
+        baselines = [_sequential_on(worker, prepared, shape, inputs_c, int(sample_seeds[0]), full_limit),
+                     _sequential_on(worker, prepared, shape, captured[1]["inputs"], int(sample_seeds[1]),
+                                    full_limit)]
+        torch.cuda.synchronize()
+        meta, ok = _parallel_launch(worker, streams,
+                                    lambda index, stream: (graph_c if index == 0 else captured[1]["graph"]).replay(),
+                                    fraction=fraction, hang_s=hang_s, grid=grid, occupancy=occupancy, launches=2,
+                                    resources=resources, level=level)
+        if not ok:
+            _STUCK.append((captured, graph_c, baselines))
+            reuse.update(ok=False, timed_out=True, wait_s=meta["wait_s"],
+                         reason=f"the pool-reuse replays did not finish within hang_s={float(hang_s):g}s")
+            out["pool_reuse"] = reuse
+            out["ok"] = False
+            out["timed_out"] = True
+            out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
+            return out
+        for index, (want_saved, inputs_i, outputs_i) in enumerate((
+                (baselines[0], inputs_c, outputs_c),
+                (baselines[1], captured[1]["inputs"], captured[1]["outputs"]))):
+            want = _device_tensors(worker, want_saved)
+            result = compare_outputs(torch, oracle, worker.task, shape, inputs_i, tolerance, metric, want,
+                                     outputs_i)
+            del want
+            reuse["worst"] = max(reuse["worst"], result["worst"])
+            if not result["ok"]:
+                reuse["ok"] = False
+                reuse["reason"] = (f"{reuse['reason']}; pool replay {'C' if index == 0 else 'B'}: "
+                                   f"{result['reason']}").strip("; ")
+        del graph_c, inputs_c, outputs_c
+    except Exception as exc:  # noqa: BLE001 - a failed capture/replay is the candidate's failure
+        reuse["ok"] = False
+        reuse["reason"] = f"{type(exc).__name__}: {exc}"
+    out["pool_reuse"] = reuse
+    if not reuse["ok"]:
+        out["ok"] = False
+        out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
+        out["worst"] = max(worst, reuse["worst"])
+    return out
+
+
+def run(worker, command: dict, oracle) -> dict:
+    """Run one concurrency sub-test in the worker and return its record.
+
+    `command["test"]` is `streams` (3 concurrent launches on 3 streams over a residency background), `graphs` (two
+    graphs captured on one stream, replayed together on two for `replays` rounds with the inputs mutated and the
+    outputs poisoned every round, then graph-pool reuse) or `stress` (3 concurrent launches of the shape's grid with
+    the tighter residency background). Every test runs its sequential baselines first, on the same seeds the
+    correctness pass already checked, and compares the concurrent outputs with them at the task bound
+    (`compare_outputs`). `command["hang_s"]` bounds the concurrent wait only: a wait past it returns
+    `timed_out: True` and the driver kills the worker and probes the device."""
+    test = str(command.get("test") or "streams")
+    torch = worker.torch
+    task = worker.task
+    shape = command["shape"]
+    prepared = worker.prepared[shape["id"]]
+    seeds = [int(seed) for seed in command.get("seeds") or []]
+    sample_seeds = [int(seed) for seed in (command.get("sample_seeds") or seeds)]
+    full_limit = int(command.get("full_limit") or (1 << 62))
+    metric = str(command.get("metric") or "allclose")
+    tolerance = command.get("tolerance")
+    hang_s = float(command.get("hang_s") if command.get("hang_s") is not None else DEFAULTS["hang_s"])
+    grid = command.get("grid")
+    level = command.get("level")
+    occupancy = command.get("occupancy")
+    if occupancy is None:
+        occupancy = (getattr(worker, "occupancy", None) or {}).get(shape["id"])
+    resources = command.get("resources")
+    if resources is None:
+        resources = (getattr(worker, "resources", None) or {}).get(shape["id"])
+    started = time.monotonic()
+    if test == "graphs":
+        result = _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle,
+                             int(command.get("replays") or DEFAULTS["replays"]), hang_s=hang_s, grid=grid,
+                             occupancy=occupancy, fraction=command.get("background_fraction"), resources=resources,
+                             level=level)
+        result["test"] = test
+        result["residency_level"] = level
+        result["timing_s"] = round(time.monotonic() - started, 4)
+        return result
+    launches = len(seeds) if test == "streams" else int(command.get("launches") or DEFAULTS["stress_launches"])
+    fraction = float(command.get("background_fraction")
+                     if command.get("background_fraction") is not None else
+                     (DEFAULTS["background_fraction"] if test == "streams" else DEFAULTS["stress_background_fraction"]))
+    setup_started = time.monotonic()
+    baselines = [_sequential(worker, prepared, shape, seeds[i], sample_seeds[i], full_limit)
+                 for i in range(launches)]
+    setup_s = round(time.monotonic() - setup_started, 4)
+    outputs, inputs, meta = _concurrent_batch(worker, prepared, shape, seeds[:launches], sample_seeds[:launches],
+                                              full_limit, fraction, hang_s=hang_s, grid=grid, occupancy=occupancy,
+                                              resources=resources, level=level)
+    if outputs is None:
+        _STUCK.append((inputs, baselines))
+        return {"test": test, "shape": shape["id"], "ok": False, "timed_out": True, "calls": launches,
+                "hang_s": hang_s, "grid": grid, "occupancy": occupancy, "residency_level": level, "setup_s": setup_s,
+                **meta,
+                "reason": f"the {test} launches did not finish within hang_s={hang_s:g}s",
+                "timing_s": round(time.monotonic() - started, 4)}
+    compare_started = time.monotonic()
+    worst, ok, reasons, results = 0.0, True, [], []
+    for index in range(launches):
+        want = _device_tensors(worker, baselines[index])
+        result = compare_outputs(torch, oracle, task, shape, inputs[index], tolerance, metric, want, outputs[index])
+        del want
+        worst = max(worst, result["worst"])
+        if not result["ok"]:
+            ok = False
+            reasons.append(f"launch {index} (seed {seeds[index]}): {result['reason']}")
+        results.append({"seed": seeds[index], "ok": result["ok"], "worst": result["worst"],
+                        **({"reason": result["reason"]} if result["reason"] else {})})
+    return {"test": test, "shape": shape["id"], "ok": ok, "calls": launches, "worst": worst,
+            "reason": "; ".join(reasons)[:600], "outputs": results, **meta,
+            "grid": grid, "occupancy": occupancy, "residency_level": level, "setup_s": setup_s,
+            "compare_s": round(time.monotonic() - compare_started, 4),
+            "timing_s": round(time.monotonic() - started, 4)}
+
+
+# ---- device health ---------------------------------------------------------------------------------------------------
+
+_HEALTH_CODE = (
+    "import torch\n"
+    "x = torch.ones(16, device='cuda', dtype=torch.float32)\n"
+    "if hasattr(torch.cuda, 'synchronize'):\n"
+    "    torch.cuda.synchronize()\n"
+    "print('ok', float(x.sum()))\n"
+)
+
+
+def device_health(python: str, env: dict[str, str] | None = None, cwd: str | Path | None = None,
+                  timeout_s: float = 30.0) -> dict:
+    """Run a small kernel on the card and report whether it still works: the health check after a concurrency kill
+    (`checks.concurrency.device_health`)."""
+    try:
+        done = subprocess.run([python, "-P", "-c", _HEALTH_CODE], env=env, cwd=cwd, capture_output=True, text=True,
+                              timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        return {"checked": True, "ok": False, "reason": f"the GPU did not answer within {timeout_s:.0f}s"}
+    except OSError as exc:
+        return {"checked": True, "ok": False, "reason": f"the health probe could not start: {exc}"}
+    detail = ((done.stdout or "") + (done.stderr or "")).strip()[-500:]
+    ok = done.returncode == 0 and "ok 16.0" in (done.stdout or "")
+    return {"checked": True, "ok": ok, "returncode": done.returncode,
+            **({} if ok else {"reason": detail or f"exit {done.returncode}"}),
+            **({"detail": detail} if ok and detail else {})}

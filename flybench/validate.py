@@ -662,6 +662,7 @@ def validate(task: Task, setup: runner.Setup, out: Path, *, names: Sequence[str]
                                  calibrate=scenario.name in ("calibrate", "correct", "aa"),
                                  sensitivity=scenario.name in ("aa", "correct"),
                                  pairs=0 if scenario.name == "correct" else setup.pairs,
+                                 residency=scenario.name in ("aa", "calibrate", "correct"),
                                  audit=scenario.audit if scenario.probe else setup.audit)
         try:
             run = runner.Runner(task, scenario_setup)

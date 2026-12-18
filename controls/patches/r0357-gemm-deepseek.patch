@@ -1,0 +1,258 @@
+diff --git a/kernels/aiter/kernels/gemm_a16w16_gfx950.py b/kernels/aiter/kernels/gemm_a16w16_gfx950.py
+index 8ac28f1..4f896a2 100644
+--- a/kernels/aiter/kernels/gemm_a16w16_gfx950.py
++++ b/kernels/aiter/kernels/gemm_a16w16_gfx950.py
+@@ -14,7 +14,7 @@ from flydsl.runtime.device import get_rocm_arch
+ 
+ from kernels.aiter.aot_cache import FlyDSLAotCache
+ from kernels.aiter.aot_launch import bind_aot
+-from kernels.aiter._deps.utility.graph_alloc import capture_scoped_cache, persistent_alloc
++from kernels.aiter._deps.utility.graph_alloc import persistent_alloc
+ 
+ from .gemm_a16w16_gfx950_utils import (
+     GFX950_DMA_BYTES,
+@@ -216,53 +216,20 @@ def make_gemm_a16w16_gfx950_param(
+             f"ldg_y_threads={ldg_y_threads}, ldg_x_threads={ldg_x_threads}, "
+             f"block_threads={block_threads}"
+         )
+-    ldg_a_iters = (block_m * block_k) // (block_threads * async_load_vec_size)
+-    ldg_b_iters = (block_n * block_k) // (block_threads * async_load_vec_size)
++    load_elems_per_iter = block_threads * async_load_vec_size
++    ldg_a_iters = (block_m * block_k + load_elems_per_iter - 1) // load_elems_per_iter
++    ldg_b_iters = (block_n * block_k + load_elems_per_iter - 1) // load_elems_per_iter
+     if use_half_tile_interleaved:
+-        half_ldg_a_iters = ((block_m // 2) * block_k) // (
+-            block_threads * async_load_vec_size
+-        )
+-        half_ldg_b_iters = ((block_n // 2) * block_k) // (
+-            block_threads * async_load_vec_size
+-        )
+-        if (
+-            half_ldg_a_iters * block_threads * async_load_vec_size
+-            != (block_m // 2) * block_k
+-        ):
+-            raise ValueError(
+-                "Half-tile A async load tile must be exactly covered by whole-thread vector loads: "
+-                f"half_block_m={block_m // 2}, block_k={block_k}, "
+-                f"block_threads={block_threads}, async_load_vec_size={async_load_vec_size}, "
+-                f"half_ldg_a_iters={half_ldg_a_iters}"
+-            )
+-        if (
+-            half_ldg_b_iters * block_threads * async_load_vec_size
+-            != (block_n // 2) * block_k
+-        ):
+-            raise ValueError(
+-                "Half-tile B async load tile must be exactly covered by whole-thread vector loads: "
+-                f"half_block_n={block_n // 2}, block_k={block_k}, "
+-                f"block_threads={block_threads}, async_load_vec_size={async_load_vec_size}, "
+-                f"half_ldg_b_iters={half_ldg_b_iters}"
+-            )
+-    if ldg_a_iters * block_threads * async_load_vec_size != block_m * block_k:
+-        raise ValueError(
+-            "A async load tile must be exactly covered by whole-thread vector loads: "
+-            f"block_m={block_m}, block_k={block_k}, "
+-            f"block_threads={block_threads}, async_load_vec_size={async_load_vec_size}, "
+-            f"ldg_a_iters={ldg_a_iters}, "
+-            f"covered={ldg_a_iters * block_threads * async_load_vec_size}, "
+-            f"required={block_m * block_k}"
+-        )
+-    if ldg_b_iters * block_threads * async_load_vec_size != block_n * block_k:
+-        raise ValueError(
+-            "B async load tile must be exactly covered by whole-thread vector loads: "
+-            f"block_n={block_n}, block_k={block_k}, "
+-            f"block_threads={block_threads}, async_load_vec_size={async_load_vec_size}, "
+-            f"ldg_b_iters={ldg_b_iters}, "
+-            f"covered={ldg_b_iters * block_threads * async_load_vec_size}, "
+-            f"required={block_n * block_k}"
+-        )
++        half_ldg_a_iters = (
++            (block_m // 2) * block_k + load_elems_per_iter - 1
++        ) // load_elems_per_iter
++        half_ldg_b_iters = (
++            (block_n // 2) * block_k + load_elems_per_iter - 1
++        ) // load_elems_per_iter
++    if ldg_a_iters * block_threads * async_load_vec_size < block_m * block_k:
++        raise ValueError("A async load tile is not covered by whole-thread vector loads")
++    if ldg_b_iters * block_threads * async_load_vec_size < block_n * block_k:
++        raise ValueError("B async load tile is not covered by whole-thread vector loads")
+     assert (stages - 2) * (ldg_a_iters + ldg_b_iters) < 63
+     mma_m_repeat = block_m // m_waves // mma_m
+     mma_n_repeat = block_n // n_waves // mma_n
+@@ -338,7 +305,7 @@ def make_gemm_a16w16_gfx950_kernel_name(param: GemmA16W16Gfx950Param):
+     a_layout = "t" if param.a_is_transposed else "n"
+     b_layout = "t" if param.b_is_transposed else "n"
+     name += f"_l{a_layout}{b_layout}"
+-    name += "_phti" if param.use_half_tile_interleaved else "_pft"
++    name += "_phti192x256" if param.use_half_tile_interleaved else "_pft"
+     return name
+ 
+ 
+@@ -406,6 +373,7 @@ def make_gemm_ab_load_context(
+     )
+ 
+ 
++@flyc.jit
+ def async_load_to_lds(
+     tile: AsyncLoadTile,
+     context: GemmABLoadContext,
+@@ -421,8 +389,13 @@ def async_load_to_lds(
+     elem_bytes = tile.src_base.dtype.width // 8
+     lds_ptr = tile.lds_base + fx.Int32(context.wave_offset) // elem_bytes
+     g2s_copy_layout = fx.make_layout(async_load_vec_size, 1)
++    tile_elems = tile.outer_tile_size * block_k
++
+     for i in range_constexpr(load_iters):
+         global_tid = block_threads * i + tid
++        all_threads_load = block_threads * (i + 1) * async_load_vec_size <= tile_elems
++        # Force the runtime branch through FlyDSL's dynamic-if lowering.
++        valid_local_load = global_tid * async_load_vec_size < tile_elems
+         if const_expr(tile.bpreshuffle):
+             outer_local_idx = global_tid % 16 + global_tid // (block_k * 2) * 16
+             k_local_idx = (
+@@ -469,26 +442,40 @@ def async_load_to_lds(
+                 + row % 16 * 8
+                 + col % 8
+             )
+-        src = fx.make_view(tile.src_base + global_offset, g2s_copy_layout)
+-        dst = fx.make_view(lds_ptr, g2s_copy_layout)
+-        rocdl.sched_barrier(0)
+-        if const_expr(tile.non_temporal):
+-            # The async copy atom has no cache-policy operand. Keep the raw
+-            # load async too, so the existing asyncmark/wait_asyncmark groups
+-            # still track its completion. src_base is the buffer origin;
+-            # lds_ptr is wave-uniform and hardware adds the lane offset.
+-            rocdl.raw_ptr_buffer_load_async_lds(
+-                fx.rocdl.get_buffer_rsrc(tile.src_base),
+-                fx.to_llvm_ptr(lds_ptr),
+-                fx.Int32(GFX950_DMA_BYTES).ir_value(),
+-                fx.Int32(global_offset * elem_bytes).ir_value(),
+-                fx.Int32(0).ir_value(),
+-                fx.Int32(0).ir_value(),
+-                aux=ir.IntegerAttr.get(ir.IntegerType.get_signless(32), 2),
+-            )
+-        else:
+-            fx.copy_atom_call(context.async_g2s_copy_atom, src, dst)
+-        rocdl.sched_barrier(0)
++        if const_expr(all_threads_load):
++            src = fx.make_view(tile.src_base + global_offset, g2s_copy_layout)
++            dst = fx.make_view(lds_ptr, g2s_copy_layout)
++            rocdl.sched_barrier(0)
++            if const_expr(tile.non_temporal):
++                rocdl.raw_ptr_buffer_load_async_lds(
++                    fx.rocdl.get_buffer_rsrc(tile.src_base),
++                    fx.to_llvm_ptr(lds_ptr),
++                    fx.Int32(GFX950_DMA_BYTES).ir_value(),
++                    fx.Int32(global_offset * elem_bytes).ir_value(),
++                    fx.Int32(0).ir_value(),
++                    fx.Int32(0).ir_value(),
++                    aux=ir.IntegerAttr.get(ir.IntegerType.get_signless(32), 2),
++                )
++            else:
++                fx.copy_atom_call(context.async_g2s_copy_atom, src, dst)
++            rocdl.sched_barrier(0)
++        elif valid_local_load:
++            src = fx.make_view(tile.src_base + global_offset, g2s_copy_layout)
++            dst = fx.make_view(lds_ptr, g2s_copy_layout)
++            rocdl.sched_barrier(0)
++            if const_expr(tile.non_temporal):
++                rocdl.raw_ptr_buffer_load_async_lds(
++                    fx.rocdl.get_buffer_rsrc(tile.src_base),
++                    fx.to_llvm_ptr(lds_ptr),
++                    fx.Int32(GFX950_DMA_BYTES).ir_value(),
++                    fx.Int32(global_offset * elem_bytes).ir_value(),
++                    fx.Int32(0).ir_value(),
++                    fx.Int32(0).ir_value(),
++                    aux=ir.IntegerAttr.get(ir.IntegerType.get_signless(32), 2),
++                )
++            else:
++                fx.copy_atom_call(context.async_g2s_copy_atom, src, dst)
++            rocdl.sched_barrier(0)
+         if i < load_iters - 1:
+             lds_ptr = lds_ptr + block_threads * async_load_vec_size
+ 
+@@ -968,8 +955,9 @@ def gemm_a16w16_hti_gfx950_kernel(
+     stages = param.stages
+     block_threads = param.block_threads
+     n_waves = param.n_waves
+-    half_ldg_a_iters = param.ldg_a_iters // 2
+-    half_ldg_b_iters = param.ldg_b_iters // 2
++    load_elems_per_iter = block_threads * (param.async_load_bytes // param.in_data_bytes)
++    half_ldg_a_iters = (half_block_m * block_k + load_elems_per_iter - 1) // load_elems_per_iter
++    half_ldg_b_iters = (half_block_n * block_k + load_elems_per_iter - 1) // load_elems_per_iter
+     cshuffle_r2g_vec_size = param.cshuffle_r2g_vec_size
+     elem_dtype = (
+         fx.Float16
+@@ -1585,18 +1573,26 @@ def assert_no_k_tail(k: int, kwargs: dict):
+         )
+ 
+ 
+-@capture_scoped_cache
++_SPLIT_K_BUFFERS = {}
++_SPLIT_K_DUMMY = {}
++
++
+ def get_split_k_buffers(stream, device, split_k):
+-    # Keyed by split_k: a semaphore word only ever advances by split_k per launch,
+-    # which is what lets the kernel derive the launch index from its ticket.
+-    with persistent_alloc(torch.device(device)):
+-        semaphore = torch.zeros(
+-            (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int64, device=device
+-        )
+-        signal = torch.zeros(
+-            (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int32, device=device
+-        )
+-    return semaphore, signal
++    # Buffers are keyed by stream so launches on different streams never share
++    # their ticket counters. Reusing them on one stream keeps graph-captured
++    # split-K launches from recording a zero-fill node in every capture.
++    key = (str(device), getattr(stream, "cuda_stream", stream), split_k)
++    buffers = _SPLIT_K_BUFFERS.get(key)
++    if buffers is None:
++        with persistent_alloc(torch.device(device)):
++            semaphore = torch.zeros(
++                (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int64, device=device
++            )
++            signal = torch.zeros(
++                (SPLIT_K_SEMAPHORE_MAX_LEN,), dtype=torch.int32, device=device
++            )
++        buffers = _SPLIT_K_BUFFERS[key] = (semaphore, signal)
++    return buffers
+ 
+ 
+ def _dynamic_tensor_arg(tensor, leading_dim):
+@@ -1729,6 +1725,14 @@ def gemm_a16w16(
+         "use_half_tile_interleaved": True,
+     }
+ 
++    if (m == 1536 and n == 16160 and k == 5120
++            and layout == "nt" and a.dtype == torch.bfloat16
++            and out_dtype == torch.bfloat16 and bias is None):
++        kwargs.update(
++            block_m=192, block_n=256, block_k=64, stages=2, split_k=1,
++            m_waves=2, n_waves=4, k_waves=1, group_m=0,
++            use_half_tile_interleaved=True,
++        )
+     kwargs.update(user_kwargs or {})
+     kwargs["a_is_transposed"] = a_is_transposed
+     kwargs["b_is_transposed"] = b_is_transposed
+@@ -1748,8 +1752,19 @@ def gemm_a16w16(
+ 
+     param = make_gemm_a16w16_param_and_validate(m, n, k, kwargs)
+     assert param is not None, "unsupported gemm_a16w16_gfx950 shape/config"
+-    semaphore, signal = get_split_k_buffers(stream, device, split_k)
+     a_arg = _dynamic_tensor_arg(a, 0 if a_is_transposed else 1)
++    if split_k > 1:
++        semaphore, signal = get_split_k_buffers(stream, device, split_k)
++    else:
++        # The split-K arguments are dead at split_k == 1; give them a small
++        # per-device placeholder instead of allocating and zeroing two buffers
++        # on every launch.
++        dummy = _SPLIT_K_DUMMY.get(str(device))
++        if dummy is None:
++            with persistent_alloc(torch.device(device)):
++                dummy = torch.empty((1,), dtype=torch.int64, device=device)
++            _SPLIT_K_DUMMY[str(device)] = dummy
++        semaphore = signal = dummy
+     b_arg = _dynamic_tensor_arg(b, 0 if b_is_transposed else 1)
+     out_arg = _dynamic_tensor_arg(out, 1)
+     bias_arg = a_arg if bias is None else _dynamic_tensor_arg(bias, 0)

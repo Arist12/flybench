@@ -1,0 +1,112 @@
+{
+ "fingerprint": "2b13e0723225581ffdf5e0741c1808dcb7293df2af7a39718b419d68fbba9f76",
+ "gate_shapes": [
+  "c2-m4",
+  "c2-m48",
+  "c2-m320",
+  "c3-m4",
+  "c3-m48",
+  "c3-m320"
+ ],
+ "grids": {
+  "c2-m320": 200,
+  "c2-m4": 200,
+  "c2-m48": 200,
+  "c3-m320": 240,
+  "c3-m4": 640,
+  "c3-m48": 214
+ },
+ "measured": "validation run, FlyDSL 0.5.5",
+ "protocol": {
+  "background_fraction": 0.5,
+  "graphs": 2,
+  "hang_s": 30.0,
+  "max_shapes": 24,
+  "replays": 8,
+  "streams": 3,
+  "stress_background_fraction": 0.8,
+  "stress_launches": 3
+ },
+ "schema": "flybench.residency/1",
+ "shapes": {
+  "c2-m320": {
+   "blocks": 413,
+   "fit_one_background": 2,
+   "free_cus": 0,
+   "free_per_xcd": 24,
+   "free_slots": 198,
+   "grid": 200,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 2,
+   "why": "the starter passed strict in streams, graphs, stress",
+   "xcds": 8
+  },
+  "c2-m4": {
+   "blocks": 413,
+   "fit_one_background": 2,
+   "free_cus": 0,
+   "free_per_xcd": 24,
+   "free_slots": 198,
+   "grid": 200,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 2,
+   "why": "the starter passed strict in streams, graphs, stress",
+   "xcds": 8
+  },
+  "c2-m48": {
+   "blocks": 313,
+   "fit_one_background": 1,
+   "free_cus": 0,
+   "free_per_xcd": 24,
+   "free_slots": 199,
+   "grid": 200,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 1,
+   "why": "the starter passed strict in streams, graphs, stress",
+   "xcds": 8
+  },
+  "c3-m320": {
+   "blocks": 273,
+   "fit_one_background": 1,
+   "free_cus": 0,
+   "free_per_xcd": 29,
+   "free_slots": 239,
+   "grid": 240,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 1,
+   "why": "the starter passed strict in streams, graphs, stress",
+   "xcds": 8
+  },
+  "c3-m4": {
+   "blocks": 406,
+   "fit_one_background": 6,
+   "free_cus": 0,
+   "free_per_xcd": 78,
+   "free_slots": 636,
+   "grid": 640,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 6,
+   "why": "the starter passed strict in streams, graphs, stress",
+   "xcds": 8
+  },
+  "c3-m48": {
+   "blocks": 299,
+   "fit_one_background": 1,
+   "free_cus": 0,
+   "free_per_xcd": 26,
+   "free_slots": 213,
+   "grid": 214,
+   "level": "strict",
+   "level_source": "stored",
+   "occupancy": 1,
+   "why": "the starter passed strict in streams, graphs, stress",
+   "xcds": 8
+  }
+ },
+ "task": "gemm.bf16.qwen3.8-flash-next"
+}

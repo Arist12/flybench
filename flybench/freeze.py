@@ -20,7 +20,7 @@ import math
 from pathlib import Path
 from typing import Iterable
 
-from . import catalog, reach, score
+from . import catalog, reach, residency, score
 
 
 def worst_reading(times: dict) -> tuple[str, float] | None:
@@ -71,7 +71,9 @@ def starting_code_violations(pairs: Iterable[tuple[str, float, float]], noise: f
 
 
 def freeze(task: catalog.Task, receipt_path: Path, *, write: bool = False) -> dict:
-    """The times the validation receipt gives `task` (and writes, with `write`).
+    """The times the validation receipt gives `task` (and writes, with `write`), and the starter-calibrated residency
+    levels the receipt measured for every gate shape (owner decision 95: written beside `times.json` as
+    `residency.json`; a receipt without the measurement refuses the freeze).
 
     The published noise is the largest per-shape distance from 1 among the A/A readings, so it does not shrink when
     the per-shape deviations happen to cancel in their geometric mean.
@@ -110,6 +112,9 @@ def freeze(task: catalog.Task, receipt_path: Path, *, write: bool = False) -> di
                          f"production sets (task noise {published:.2%}){detail}; the bar must be the faster of "
                          f"production's dispatch and the starting code at its default launch (RULES D4) - re-pick "
                          f"those shapes' bars as the starting code before freezing")
+    # Owner decision 95: the freeze also stores each gate shape's residency level, measured on the starter by the
+    # concurrency gate in this validation run. A receipt without it is not a freeze.
+    residency_record = residency.from_receipt(receipt, task)
     if write:
         record = {"measured": f"validation run, FlyDSL {task.suite.flydsl['version']}",
                   "aa": {"geomean": round(aa, 5), "noise": round(noise, 5), "pairs": pairs,
@@ -117,6 +122,8 @@ def freeze(task: catalog.Task, receipt_path: Path, *, write: bool = False) -> di
                             if worst_shape is not None else {})},
                   "shapes": times}
         (task.directory / "times.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+        residency.write(residency_record, task.directory)
     return {"task": task.task_id, "timed": len(times), "missing": missing, "aa": aa, "pairs": pairs,
             "noise": round(noise, 5), "worst_shape": worst_shape,
-            **({"starting_code_gain": round(gain, 5)} if gain is not None else {})}
+            **({"starting_code_gain": round(gain, 5)} if gain is not None else {}),
+            "residency": {shape: entry["level"] for shape, entry in residency_record["shapes"].items()}}

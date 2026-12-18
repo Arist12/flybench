@@ -27,28 +27,6 @@
  "schema": "flybench.task/1",
  "shapes": {
   "dispatch": {
-   "c1-decode-ep1-m1536": {
-    "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
-    "config": "vllm-pd-tp8ep8-to-tp8ep1",
-    "engine": "vLLM",
-    "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
-    "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
-    "launch": {},
-    "library": "opus",
-    "repository": "aiter",
-    "row": {
-     "kernelName": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
-     "key": [
-      2048,
-      896,
-      384,
-      3584,
-      16
-     ],
-     "level": "token-2048"
-    },
-    "table": "kimik3_a8w4_tuned_fmoe.csv"
-   },
    "c1-decode-ep1-m256": {
     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
     "config": "vllm-pd-tp8ep8-to-tp8ep1",
@@ -95,6 +73,32 @@
    }
   },
   "excluded": {
+   "c1-decode-ep1-m1536": {
+    "adoption": "docs/ADOPTION.md#moe-gemm2a8w4kimi-k31-pro",
+    "dispatch": {
+     "aiter_commit": "7a4c26ba12bfa563409880402546258782ff9259",
+     "config": "vllm-pd-tp8ep8-to-tp8ep1",
+     "engine": "vLLM",
+     "engine_commit": "07f8c676b25449c1bc2cb95fe4f72ad643074335",
+     "kernel": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
+     "launch": {},
+     "library": "opus",
+     "repository": "aiter",
+     "row": {
+      "kernelName": "opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584",
+      "key": [
+       2048,
+       896,
+       384,
+       3584,
+       16
+      ],
+      "level": "token-2048"
+     },
+     "table": "kimik3_a8w4_tuned_fmoe.csv"
+    },
+    "reason": "production runs a different kernel at this shape: aiter 7a4c26ba's tuned row in kimik3_a8w4_tuned_fmoe.csv selects the OPUS kernel opus_moe2_layout_afp8_wfp4_fp8_t64x256x256_sbm64_rbn3584 (level token-2048), not this task's editable FlyDSL mxfp4_moe_gemm2 (starter.production_reach other-backend). At v0.2.1 its bar was the starting code: production's OPUS stage-2 row fails the D11 bound at 1e-1 (worst 1.7x); the starting code stood as the bar."
+   },
    "c1-prefill-ep8-m16384": "per-rank dims not produced by any MI355X production config (block_sparse_moe.experts stage2 (prefill EP8): vllm-pd-tp8ep8-to-tp8ep1: E=112 K=3584 N=3072 topk=16 ep=8; vllm-agg-tp8ep1: E=896 K=3584 N=384 topk=16 ep=1; sglang-tp8ep1-dcp1: E=896 K=3584 N=384 topk=16 ep=1; sglang-tp8ep1-dcp8: E=896 K=3584 N=384 topk=16 ep=1; sglang-disagg-tp8ep1-dcp8: E=896 K=3584 N=384 topk=16 ep=1)"
   },
   "phase": {
@@ -339,8 +343,7 @@
   },
   "timed": [
    "c1-decode-ep1-m64",
-   "c1-decode-ep1-m256",
-   "c1-decode-ep1-m1536"
+   "c1-decode-ep1-m256"
   ],
   "visible": [
    {

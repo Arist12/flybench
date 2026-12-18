@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 428" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Scored shapes and tasks per model and kernel family: 36 tasks, 229 scored shapes">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 428" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Scored shapes and tasks per model and kernel family: 36 tasks, 185 scored shapes">
 <rect width="1000" height="428" fill="#ffffff"/>
 <text x="248.0" y="48.0" font-size="16" font-weight="600" fill="#1f2328" text-anchor="middle">GEMM</text>
 <text x="344.0" y="48.0" font-size="16" font-weight="600" fill="#1f2328" text-anchor="middle">MoE</text>
@@ -12,8 +12,8 @@
 <text x="824.0" y="48.0" font-size="16" font-weight="600" fill="#1f2328" text-anchor="middle">connections</text>
 <text x="928.0" y="48.0" font-size="16" font-weight="600" fill="#1f2328" text-anchor="middle">Total</text>
 <text x="186.0" y="93.0" font-size="16" font-weight="500" fill="#1f2328" text-anchor="end">DeepSeek-V4.1-Flash</text>
-<rect x="201.0" y="63" width="94.0" height="50" rx="4" fill="#7b9ecb"><title>DeepSeek-V4.1-Flash, GEMM: 36 scored shapes in 3 tasks</title></rect>
-<text x="248.0" y="84.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">36</text>
+<rect x="201.0" y="63" width="94.0" height="50" rx="4" fill="#7b9ecb"><title>DeepSeek-V4.1-Flash, GEMM: 32 scored shapes in 3 tasks</title></rect>
+<text x="248.0" y="84.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">32</text>
 <text x="248.0" y="103.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">3 tasks</text>
 <rect x="297.0" y="63" width="94.0" height="50" rx="4" fill="#cbdbef"><title>DeepSeek-V4.1-Flash, MoE: 4 scored shapes in 1 task</title></rect>
 <text x="344.0" y="84.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">4</text>
@@ -30,25 +30,25 @@
 <rect x="777.0" y="63" width="94.0" height="50" rx="4" fill="#cbdbef"><title>DeepSeek-V4.1-Flash, Hyper-connections: 4 scored shapes in 1 task</title></rect>
 <text x="824.0" y="84.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">4</text>
 <text x="824.0" y="103.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">1 task</text>
-<text x="928.0" y="84.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">60</text>
+<text x="928.0" y="84.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">56</text>
 <text x="928.0" y="103.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">9 tasks</text>
 <text x="186.0" y="145.0" font-size="16" font-weight="500" fill="#1f2328" text-anchor="end">Kimi-K3.1-Pro</text>
-<rect x="201.0" y="115" width="94.0" height="50" rx="4" fill="#7b9ecb"><title>Kimi-K3.1-Pro, GEMM: 48 scored shapes in 1 task</title></rect>
-<text x="248.0" y="136.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">48</text>
+<rect x="201.0" y="115" width="94.0" height="50" rx="4" fill="#b0c6e3"><title>Kimi-K3.1-Pro, GEMM: 15 scored shapes in 1 task</title></rect>
+<text x="248.0" y="136.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">15</text>
 <text x="248.0" y="155.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">1 task</text>
-<rect x="297.0" y="115" width="94.0" height="50" rx="4" fill="#e7effb"><title>Kimi-K3.1-Pro, MoE: 3 scored shapes in 1 task</title></rect>
-<text x="344.0" y="136.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">3</text>
+<rect x="297.0" y="115" width="94.0" height="50" rx="4" fill="#e7effb"><title>Kimi-K3.1-Pro, MoE: 2 scored shapes in 1 task</title></rect>
+<text x="344.0" y="136.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">2</text>
 <text x="344.0" y="155.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">1 task</text>
 <rect x="393.0" y="115" width="94.0" height="50" rx="4" fill="#b0c6e3"><title>Kimi-K3.1-Pro, Attention: 8 scored shapes in 2 tasks</title></rect>
 <text x="440.0" y="136.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">8</text>
 <text x="440.0" y="155.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">2 tasks</text>
-<rect x="489.0" y="115" width="94.0" height="50" rx="4" fill="#b0c6e3"><title>Kimi-K3.1-Pro, Indexer and top-k: 12 scored shapes in 3 tasks</title></rect>
-<text x="536.0" y="136.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">12</text>
+<rect x="489.0" y="115" width="94.0" height="50" rx="4" fill="#b0c6e3"><title>Kimi-K3.1-Pro, Indexer and top-k: 11 scored shapes in 3 tasks</title></rect>
+<text x="536.0" y="136.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">11</text>
 <text x="536.0" y="155.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">3 tasks</text>
 <rect x="681.0" y="115" width="94.0" height="50" rx="4" fill="#95b2d8"><title>Kimi-K3.1-Pro, Norm: 16 scored shapes in 2 tasks</title></rect>
 <text x="728.0" y="136.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">16</text>
 <text x="728.0" y="155.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">2 tasks</text>
-<text x="928.0" y="136.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">87</text>
+<text x="928.0" y="136.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">52</text>
 <text x="928.0" y="155.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">9 tasks</text>
 <text x="186.0" y="197.0" font-size="16" font-weight="500" fill="#1f2328" text-anchor="end">MiniMax-M3.1-Flash</text>
 <rect x="297.0" y="167" width="94.0" height="50" rx="4" fill="#b0c6e3"><title>MiniMax-M3.1-Flash, MoE: 8 scored shapes in 2 tasks</title></rect>
@@ -69,8 +69,8 @@
 <text x="928.0" y="240.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">12</text>
 <text x="928.0" y="259.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">3 tasks</text>
 <text x="186.0" y="301.0" font-size="16" font-weight="500" fill="#1f2328" text-anchor="end">Qwen3.8-Flash-Next</text>
-<rect x="201.0" y="271" width="94.0" height="50" rx="4" fill="#95b2d8"><title>Qwen3.8-Flash-Next, GEMM: 27 scored shapes in 2 tasks</title></rect>
-<text x="248.0" y="292.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">27</text>
+<rect x="201.0" y="271" width="94.0" height="50" rx="4" fill="#95b2d8"><title>Qwen3.8-Flash-Next, GEMM: 22 scored shapes in 2 tasks</title></rect>
+<text x="248.0" y="292.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">22</text>
 <text x="248.0" y="311.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">2 tasks</text>
 <rect x="297.0" y="271" width="94.0" height="50" rx="4" fill="#b0c6e3"><title>Qwen3.8-Flash-Next, MoE: 8 scored shapes in 2 tasks</title></rect>
 <text x="344.0" y="292.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">8</text>
@@ -87,17 +87,17 @@
 <rect x="777.0" y="271" width="94.0" height="50" rx="4" fill="#e7effb"><title>Qwen3.8-Flash-Next, Hyper-connections: 2 scored shapes in 1 task</title></rect>
 <text x="824.0" y="292.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">2</text>
 <text x="824.0" y="311.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">1 task</text>
-<text x="928.0" y="292.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">54</text>
+<text x="928.0" y="292.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">49</text>
 <text x="928.0" y="311.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">11 tasks</text>
 <line x1="16" x2="984" y1="327" y2="327" stroke="#c9ced6"/>
 <text x="186.0" y="363.0" font-size="16" font-weight="600" fill="#1f2328" text-anchor="end">Total</text>
-<text x="248.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">111</text>
+<text x="248.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">69</text>
 <text x="248.0" y="373.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">6 tasks</text>
-<text x="344.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">23</text>
+<text x="344.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">22</text>
 <text x="344.0" y="373.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">6 tasks</text>
 <text x="440.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">38</text>
 <text x="440.0" y="373.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">10 tasks</text>
-<text x="536.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">23</text>
+<text x="536.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">22</text>
 <text x="536.0" y="373.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">6 tasks</text>
 <text x="632.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">4</text>
 <text x="632.0" y="373.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">2 tasks</text>
@@ -105,7 +105,7 @@
 <text x="728.0" y="373.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">4 tasks</text>
 <text x="824.0" y="354.0" font-size="17" font-weight="600" fill="#1f2328" text-anchor="middle">6</text>
 <text x="824.0" y="373.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">2 tasks</text>
-<text x="928.0" y="354.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">229</text>
+<text x="928.0" y="354.0" font-size="17" font-weight="700" fill="#1f2328" text-anchor="middle">185</text>
 <text x="928.0" y="373.0" font-size="15" font-weight="400" fill="#1f2328" text-anchor="middle">36 tasks</text>
 <text x="16.0" y="414.0" font-size="15" font-weight="400" fill="#6e7781" text-anchor="start">Bold: scored shapes.</text>
 </svg>

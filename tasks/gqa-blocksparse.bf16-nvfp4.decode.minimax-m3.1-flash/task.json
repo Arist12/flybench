@@ -635,5 +635,8 @@
     "rtol": 0.1
    }
   }
+ },
+ "concurrency": {
+  "pool_wrap": "the starting code's decode launcher hands each call one of 8 pre-allocated 150 MiB split workspaces round-robin (aiter's default, and production's, is one per device), so the 129-capture wrap probe wraps the starting code itself at capture 5; the 2-graph, pool-reuse, 3-stream and stress tests still run"
  }
 }

@@ -153,6 +153,7 @@ def evaluate(node: str | None, card: int | None, render: str | None, hold: str |
         graphs = entry.get("graphs") if isinstance(entry.get("graphs"), dict) else {}
         stress = entry.get("stress") if isinstance(entry.get("stress"), dict) else {}
         reuse = graphs.get("pool_reuse") if isinstance(graphs.get("pool_reuse"), dict) else {}
+        wrap = graphs.get("pool_wrap") if isinstance(graphs.get("pool_wrap"), dict) else {}
         residency = entry.get("residency") if isinstance(entry.get("residency"), dict) else {}
         per_shape[shape] = {
             "grid": entry.get("grid"), "occupancy": entry.get("occupancy"),
@@ -166,6 +167,9 @@ def evaluate(node: str | None, card: int | None, render: str | None, hold: str |
                        "inputs_mutated": graphs.get("inputs_mutated"),
                        "outputs_poisoned": graphs.get("outputs_poisoned"),
                        "pool_reuse_reused": reuse.get("reused"),
+                       "pool_wrap": {"ran": wrap.get("ran"), "ok": wrap.get("ok"),
+                                     "captures": wrap.get("captures"), "rounds": wrap.get("rounds"),
+                                     "capped": wrap.get("capped"), "probe_s": wrap.get("probe_s")},
                        "background": _background(graphs.get("background"))},
             "stress": {"ran": stress.get("ran"), "ok": stress.get("ok"),
                        "background": _background(stress.get("background"))},

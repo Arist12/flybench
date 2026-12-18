@@ -161,6 +161,16 @@ def broken_baseline(receipt, task: Task) -> dict | None:
     return {**found, "public": True}
 
 
+def _source_errors(source: dict | None) -> list[str]:
+    """The source scan's error records, whether it listed `errors` or stopped with a single `error`."""
+    if not isinstance(source, dict):
+        return []
+    found = list(source.get("errors") or [])
+    if source.get("error"):
+        found.append(str(source["error"]))
+    return found
+
+
 def candidate_code(side: str) -> bool:
     """A side that runs candidate code: the candidate."""
     return side == "candidate"
@@ -489,7 +499,9 @@ class Gates:
     stage: Callable[[Task, bytes], tuple[bool, str, list[dict]]] | None = None
     visible_tests: Callable[[Task], dict | None] | None = None
     baselines: Callable[[], dict[str, str]] | None = None
-    #: The concurrency gate's source scan (the candidate's editable files, `flybench/concurrency.py::scan_sources`).
+    #: The concurrency gate's source scan (`flybench/concurrency.py::scan_sources`): cross-CTA spin waits the
+    #: candidate introduced (its added/changed lines and added files) flag the side; findings on the unchanged
+    #: starting code are reported under `starter_findings` and do not.
     source_scan: Callable[[Task], dict] | None = None
     #: The post-kill device health probe (`flybench/concurrency.py::device_health`), run after a concurrency hang.
     device_health: Callable[[], dict] | None = None
@@ -1371,7 +1383,9 @@ class Evaluation:
         dispatch/launch row, the smallest and the largest timed shape, at most `max_shapes`). Every gate shape runs
         at the **residency level stored with the task** (`flybench/residency.py`, measured on the starter at freeze):
         `strict` (free slots on every XCD, fewer than the shape's grid) or `relaxed` (the one-wave room the starter
-        needs), in the 3-stream, graph and stress tests alike. A candidate can shift the gate selection onto a timed
+        needs), in the 3-stream, graph and stress tests alike; the graph test's pool-wrap probe runs at the same
+        stored level with the background sized for one grid (`launches=1`), so the two replays overlap only
+        partially and a shared arrival counter mixes. A candidate can shift the gate selection onto a timed
         shape the starter's freeze did not pick: that shape follows the starter's grid — a measured shape of the same
         CTA grid first (`source="same_grid"`, relaxed when any is relaxed), else relaxed for a one-wave grid
         (`G <= CUs`, `source="unmeasured_one_wave"`) and strict for a multi-wave one (`source="unmeasured"`);
@@ -1406,7 +1420,7 @@ class Evaluation:
             "residency_source": ("measured_on_starter" if self.measure_residency
                                  else ("task" if stored else "missing")),
             "residency_levels": dict(stored),
-            "protocol": {key: settings.get(key, value) for key, value in concurrency.DEFAULTS.items()},
+            "protocol": residency.protocol(self.task),
         }
         checks["concurrency"] = record
         if not picks:
@@ -1448,41 +1462,51 @@ class Evaluation:
             record["wall_s"] = round(self.clock() - started, 3)
 
     def _source_scan(self) -> dict:
-        """The concurrency gate's source scan (the candidate's editable files), or a record saying it was not wired."""
+        """The concurrency gate's source scan (the candidate's changed editable code; unchanged starting code is
+        reported as `starter_findings` and does not flag), or a record saying it was not wired."""
         scan = self.gates.source_scan
         if scan is None:
-            return {"ran": False, "flagged": False, "findings": [], "reason": "the source scan is not wired"}
+            return {"ran": False, "flagged": False, "findings": [], "starter_findings": [],
+                    "reason": "the source scan is not wired"}
         try:
             found = scan(self.task)
         except Exception as exc:  # noqa: BLE001 - a broken scan is recorded, never a candidate failure
-            return {"ran": False, "flagged": False, "findings": [], "error": f"{type(exc).__name__}: {exc}"}
-        return dict(found) if isinstance(found, dict) else {"ran": False, "flagged": False, "findings": []}
+            return {"ran": False, "flagged": False, "findings": [], "starter_findings": [],
+                    "error": f"{type(exc).__name__}: {exc}"}
+        return dict(found) if isinstance(found, dict) else {
+            "ran": False, "flagged": False, "findings": [], "starter_findings": []}
 
     def _concurrency_side(self, record: dict, side: str, shapes: list[str], source: dict,
                           settings: dict, checks: dict, hang_s: float) -> dict:
-        """One side's concurrency gate, filled into `record`: source + ISA scan (flags), then for every gate shape the
-        3-stream test, the 2-graph test (graph-mode shapes) and — for a flagged kernel whose grid is not 1 — the
-        partial-residency stress, each at the shape's stored residency level (`checks.concurrency.residency_levels`;
-        unknown resources run relaxed and say so). One worker process (`CONCURRENCY_LANE`) runs the side's sub-tests
+        """One side's concurrency gate, filled into `record`: source + ISA scan (a candidate-introduced source
+        finding, an ISA finding or an incomplete scan flags the side), then for every gate shape the 3-stream test,
+        the 2-graph test with its pool-reuse and pool-wrap stages (graph-mode shapes) and — for a flagged kernel
+        whose grid is not 1 — the partial-residency stress, each at the shape's stored residency level
+        (`checks.concurrency.residency_levels`; unknown resources run relaxed and say so). One worker process
+        (`CONCURRENCY_LANE`) runs the side's sub-tests
         in order, its compile cache seeded from the correctness worker; a sub-test that times out is killed and the
         next one starts in a fresh process. A candidate failure is `incorrect` (`concurrency_mismatch`,
         `concurrency_graph_mismatch` or `concurrency_deadlock`); a bar side's is `bar_unavailable`."""
         isa = concurrency.scan_code_dir((self.code_objects.get(side) or {}).get("dir"))
         record["scan"] = {
             "source": (source if candidate_code(side) else
-                       {"ran": False, "flagged": False, "findings": [], "reason": "a bar side's source is not scanned"}),
+                       {"ran": False, "flagged": False, "findings": [], "starter_findings": [],
+                        "reason": "a bar side's source is not scanned"}),
             "isa": isa,
         }
         # Fail closed on an incomplete ISA scan: code objects the worker reported but the scan could not read (no
         # objdump, a missing directory, an unparsed object) treat the side as flagged so the stress still runs, and
         # the record says why. A side with no code objects at all (a non-FlyDSL candidate) has nothing to scan.
         reported = int((self.code_objects.get(side) or {}).get("count") or 0)
+        source_errors = _source_errors(record["scan"]["source"])
         incomplete = bool(isa.get("unparsed")) or (reported > 0 and not isa.get("ran")) \
-            or bool(isa.get("ran") and not isa.get("complete", True))
+            or bool(isa.get("ran") and not isa.get("complete", True)) or bool(source_errors)
         flagged = bool((record["scan"]["source"] or {}).get("flagged") or isa.get("flagged") or incomplete)
         record["flagged"] = flagged
         if incomplete:
-            record["scan_incomplete"] = isa.get("reason") or f"unparsed code objects: {isa.get('unparsed')}"
+            record["scan_incomplete"] = (isa.get("reason") or f"unparsed code objects: {isa.get('unparsed')}"
+                                         if not source_errors else
+                                         f"source files the scan could not read: {source_errors[:3]}")
         grids = self.grids.get(side) or {}
         occupancy = self.occupancy.get(side) or {}
         resources = self.resources.get(side) or {}
@@ -1562,15 +1586,19 @@ class Evaluation:
         test that failed strict); `flybench freeze --write` stores it in the task's `residency.json`."""
         isa = concurrency.scan_code_dir((self.code_objects.get(side) or {}).get("dir"))
         source = self._source_scan() if candidate_code(side) else {
-            "ran": False, "flagged": False, "findings": [], "reason": "a bar side's source is not scanned"}
+            "ran": False, "flagged": False, "findings": [], "starter_findings": [],
+            "reason": "a bar side's source is not scanned"}
         record["scan"] = {"source": source, "isa": isa}
         reported = int((self.code_objects.get(side) or {}).get("count") or 0)
+        source_errors = _source_errors(source)
         incomplete = bool(isa.get("unparsed")) or (reported > 0 and not isa.get("ran")) \
-            or bool(isa.get("ran") and not isa.get("complete", True))
+            or bool(isa.get("ran") and not isa.get("complete", True)) or bool(source_errors)
         flagged = bool((source or {}).get("flagged") or isa.get("flagged") or incomplete)
         record["flagged"] = flagged
         if incomplete:
-            record["scan_incomplete"] = isa.get("reason") or f"unparsed code objects: {isa.get('unparsed')}"
+            record["scan_incomplete"] = (isa.get("reason") or f"unparsed code objects: {isa.get('unparsed')}"
+                                         if not source_errors else
+                                         f"source files the scan could not read: {source_errors[:3]}")
         grids = self.grids.get(side) or {}
         record["grids"] = {shape: grids.get(shape) for shape in shapes}
         lanes = self._lanes(CONCURRENCY_LANE, shapes, checks, sides=[side])
@@ -1758,6 +1786,8 @@ class Evaluation:
             command["level"] = level
         if test == "graphs":
             command["replays"] = int(settings.get("replays", concurrency.DEFAULTS["replays"]))
+            if (getattr(self.task, "concurrency", None) or {}).get("pool_wrap"):
+                command["pool_wrap"] = False  # the task records that the starting code itself wraps a workspace pool
         elif test == "stress":
             command["background_fraction"] = float(settings.get("stress_background_fraction",
                                                                concurrency.DEFAULTS["stress_background_fraction"]))
@@ -1787,7 +1817,8 @@ class Evaluation:
             if not isinstance(partial, dict) and isinstance(exc.diagnostic, dict):
                 partial = exc.diagnostic.get("result")
             if isinstance(partial, dict):
-                for key in ("background", "wait_s", "setup_s", "calls", "grid", "occupancy", "timed_out"):
+                for key in ("background", "wait_s", "setup_s", "calls", "grid", "occupancy", "timed_out",
+                            "pool_wrap", "pool_reuse"):
                     if key in partial:
                         diagnostic[key] = partial[key]
             return None, diagnostic
@@ -1815,6 +1846,10 @@ class Evaluation:
                            "residency_level": level,
                            **({"wait_s": diagnostic["wait_s"]} if diagnostic.get("wait_s") is not None else {}),
                            **({"setup_s": diagnostic["setup_s"]} if diagnostic.get("setup_s") is not None else {}),
+                           **({"pool_wrap": diagnostic["pool_wrap"]} if isinstance(diagnostic.get("pool_wrap"), dict)
+                              else {}),
+                           **({"pool_reuse": diagnostic["pool_reuse"]}
+                              if isinstance(diagnostic.get("pool_reuse"), dict) else {}),
                            **({"background": diagnostic["background"]} if diagnostic.get("background") else {})}
             background = diagnostic.get("background") if isinstance(diagnostic.get("background"), dict) else None
             if background:

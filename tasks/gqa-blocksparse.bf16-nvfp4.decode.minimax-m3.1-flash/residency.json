@@ -1,5 +1,5 @@
 {
- "fingerprint": "a272555ec5e8c1af382163e3d30a4bcaca4f493eb9e0adbf79a255fbb69147eb",
+ "fingerprint": "baf9c6f4b449a6545b181216678ea716e45e93a9ca1c9c4df3ba620a9418b1be",
  "gate_shapes": [
   "c1-b1-kv0",
   "c1-b64-kv1"
@@ -18,6 +18,7 @@
   "graphs": 2,
   "hang_s": 30.0,
   "max_shapes": 24,
+  "pool_wrap": "not run: the task records that the starting code wraps a per-call workspace pool",
   "replays": 8,
   "streams": 3,
   "stress_background_fraction": 0.8,

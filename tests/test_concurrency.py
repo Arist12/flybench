@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from fixtures import LAUNCH, run, task_json, write_task
-from flybench import catalog, concurrency, evaluate, reach, score
+from flybench import catalog, concurrency, evaluate, reach, runner, score
 
 
 def external(side="external"):
@@ -118,6 +118,285 @@ def kernel(p):
     findings = concurrency.scan_source(declared)
     assert findings, "a docstring/attribute/comment must not exempt a spin wait"
     assert findings[0]["kind"] == "cross_cta_wait_in_loop"
+
+
+#: A starting kernel with a cross-CTA volatile-load spin wait and a plain helper beside it.
+STARTER_SPIN = """
+import flydsl.expr as fx
+def spin(p):
+    cur = fx.generic_load(p, volatile=True)
+    while cur == 0:
+        guard = cur
+        cur = fx.generic_load(p, volatile=True)
+def helper(x):
+    return x + 1
+"""
+
+
+def _pair(tmp_path, name, starter, candidate):
+    base = tmp_path / "base" / name
+    cand = tmp_path / "candidate" / name
+    base.parent.mkdir(parents=True, exist_ok=True)
+    cand.parent.mkdir(parents=True, exist_ok=True)
+    base.write_text(starter)
+    cand.write_text(candidate)
+    return cand, base
+
+
+def test_the_source_scan_reports_unchanged_starting_code_as_starter_findings(tmp_path):
+    """A cross-CTA wait on the starting code's unchanged lines is a starter finding: reported, never flagging (8 of
+    the 36 0.2.2 starters had a source finding, e.g. aiter's SplitKProtocol and the topk row barrier; 10 had a source
+    or ISA finding)."""
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", STARTER_SPIN, STARTER_SPIN)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["ran"] is True and found["flagged"] is False and found["findings"] == []
+    assert [item["kind"] for item in found["starter_findings"]] == ["cross_cta_wait_in_loop"]
+    assert found["changed"] == [] and found["files"] == [str(cand)]
+
+
+def test_a_candidate_edit_above_or_below_a_starter_spin_wait_does_not_flag_it(tmp_path):
+    """The scan is line-aware: adding lines above the starter's spin wait shifts it without making it the
+    candidate's, and appending a helper below it leaves it starter code too."""
+    edited = "# edited\n" + STARTER_SPIN + "\ndef extra(x):\n    return x * 2\n"
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", STARTER_SPIN, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is False and found["findings"] == []
+    starter = found["starter_findings"]
+    assert [item["kind"] for item in starter] == ["cross_cta_wait_in_loop"]
+    assert starter[0]["loop_line"] < starter[0]["line"] <= starter[0]["loop_end"]
+    assert found["changed"] == [str(cand)]
+
+
+def test_a_candidate_change_inside_a_starter_spin_loop_flags_it(tmp_path):
+    """Editing the loop condition or the body of a starter spin wait makes that wait the candidate's (its loop
+    overlaps the changed lines), so it flags and the stress runs."""
+    edited = STARTER_SPIN.replace("while cur == 0:", "while cur != 1:")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", STARTER_SPIN, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_a_deletion_inside_a_starter_spin_loop_flags_it(tmp_path):
+    """Deleting a line from the loop body changes the loop even though the wait call's own line survives."""
+    edited = STARTER_SPIN.replace("        guard = cur\n", "")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", STARTER_SPIN, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_deleting_the_last_line_of_a_starter_spin_loop_flags_it(tmp_path):
+    """A deletion at the end of a starter loop body (the loop's last line) is a change inside the loop: the deleted
+    text is indented deeper than the loop header, so the unchanged wait in that loop is the candidate's."""
+    starter = """
+import flydsl.expr as fx
+def spin(p):
+    cur = fx.generic_load(p, volatile=True)
+    while cur == 0:
+        guard = cur
+        cur = fx.generic_load(p, volatile=True)
+        guard = guard + 1
+    return cur
+"""
+    edited = starter.replace("        guard = guard + 1\n", "")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_deleting_the_line_after_a_one_line_starter_loop_does_not_flag_it(tmp_path):
+    """A deletion right after a single-line starter loop is not a change to the loop (nothing sits inside it)."""
+    starter = """
+import flydsl.expr as fx
+def spin(p):
+    while fx.generic_load(p, volatile=True) == 0: pass
+    x = 1
+    return x
+"""
+    edited = starter.replace("    x = 1\n", "")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is False and found["findings"] == []
+    assert [item["kind"] for item in found["starter_findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_replacing_a_line_after_a_starter_loop_does_not_flag_it(tmp_path):
+    """A replaced line that is not inside the loop (even at the loop's indentation, right below it) is not a change
+    to the loop."""
+    starter = """
+import flydsl.expr as fx
+def spin(p):
+    while fx.generic_load(p, volatile=True) == 0:
+        pass
+    x = 1
+    return x
+"""
+    edited = starter.replace("    x = 1", "    x = 2")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is False and found["findings"] == []
+    assert [item["kind"] for item in found["starter_findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_deleting_the_last_loop_line_and_editing_the_next_line_flags_it(tmp_path):
+    """A rewrite that removes the end of a starter loop and edits the line after it is one `replace` opcode: the
+    removed line's indentation still puts it inside the loop, so the wait flags."""
+    starter = """
+import flydsl.expr as fx
+def spin(p):
+    cur = fx.generic_load(p, volatile=True)
+    while cur == 0:
+        guard = cur
+        cur = fx.generic_load(p, volatile=True)
+        guard = guard + 1
+    return cur
+"""
+    edited = starter.replace("        guard = guard + 1\n    return cur", "    return cur + 0")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_deleting_an_indented_block_after_a_starter_loop_does_not_flag_it(tmp_path):
+    """A block removed after the loop whose first line is at the loop header's indentation is not part of the loop
+    (only the removed block's leading line decides), even though its body is indented deeper."""
+    starter = """
+import flydsl.expr as fx
+def spin(p, cond):
+    cur = fx.generic_load(p, volatile=True)
+    while cur == 0:
+        cur = fx.generic_load(p, volatile=True)
+    if cond:
+        return 1
+    return cur
+"""
+    edited = starter.replace("    if cond:\n        return 1\n", "")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is False and found["findings"] == []
+    assert [item["kind"] for item in found["starter_findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_deleting_a_line_inside_a_multiline_starter_wait_flags_it(tmp_path):
+    """Deleting an argument line from a multi-line spin helper call changes the call: the deletion is inside the
+    call's line span."""
+    starter = """
+import flydsl.expr as fx
+def spin(p, n):
+    return spin_until_ge_i32_system(
+        p,
+        n)
+"""
+    edited = starter.replace("        p,\n", "")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_spin_helper"]
+
+
+def test_a_tab_indented_starter_loop_boundary_is_read_by_columns(tmp_path):
+    """Indentation is compared in columns (a tab advances to 8), so a tab-indented loop body below a tab-indented
+    header is inside the loop and a tab-indented line after it is not."""
+    starter = "import flydsl.expr as fx\ndef spin(p):\n\twhile fx.generic_load(p, volatile=True) == 0:\n\t\tpass\n\tx = 1\n\treturn x\n"
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, starter.replace("\tx = 1\n", ""))
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is False and found["findings"] == []
+    assert [item["kind"] for item in found["starter_findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_a_change_on_a_later_line_of_a_multiline_starter_wait_flags_it(tmp_path):
+    """A wait call that spans several lines is attributed by its whole span: editing an argument on a later line is
+    the candidate's change even though the call's first line is unchanged."""
+    starter = """
+import flydsl.expr as fx
+def spin(p):
+    return spin_until_ge_i32_system(
+        p, 0)
+"""
+    edited = starter.replace("        p, 0)", "        p, 1)")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_spin_helper"]
+    assert found["findings"][0]["loop_line"] is None
+
+
+def test_a_change_to_an_outer_loop_around_an_unchanged_starter_wait_flags_it(tmp_path):
+    """Every enclosing loop counts: an outer loop edited around an unchanged inner spin loop is a change to the
+    wait's code."""
+    starter = """
+import flydsl.expr as fx
+def spin(p, n):
+    for i in range(n):
+        j = 0
+        while j < 2:
+            cur = fx.generic_load(p, volatile=True)
+            j = j + 1
+    return 0
+"""
+    edited = starter.replace("for i in range(n):", "for i in range(n * 2):")
+    cand, base = _pair(tmp_path, "kernels/aiter/kernels/x.py", starter, edited)
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_wait_in_loop"]
+
+
+def test_a_latin1_coded_file_is_scanned_not_skipped(tmp_path):
+    """A PEP 263 coding cookie makes a latin-1 file valid Python: the scan decodes it instead of dropping it, so a
+    candidate-introduced wait in it flags and an unchanged one is a starter finding."""
+    starter = "# -*- coding: latin-1 -*-\n# caf\xe9\nimport flydsl.expr as fx\ndef spin(p):\n    while fx.generic_load(p, volatile=True) == 0:\n        pass\n"
+    base = tmp_path / "base" / "kernels/aiter/kernels/x.py"
+    cand = tmp_path / "candidate" / "kernels/aiter/kernels/x.py"
+    base.parent.mkdir(parents=True)
+    cand.parent.mkdir(parents=True)
+    base.write_bytes(starter.encode("latin-1"))
+    cand.write_bytes(starter.encode("latin-1"))
+    found = concurrency.scan_sources([cand], base=[base])
+    assert "errors" not in found
+    assert found["flagged"] is False and [item["kind"] for item in found["starter_findings"]] == ["cross_cta_wait_in_loop"]
+    edited = starter.replace("while fx.generic_load(p, volatile=True) == 0:", "while fx.generic_load(p, volatile=True) != 1:")
+    cand.write_bytes(edited.encode("latin-1"))
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+
+
+def test_a_new_file_with_a_spin_wait_flags_without_a_starting_file(tmp_path):
+    """A file the starting tree did not have is the candidate's in full, so every wait in it flags."""
+    cand = tmp_path / "candidate" / "kernels/aiter/kernels/new.py"
+    cand.parent.mkdir(parents=True)
+    cand.write_text("def kernel(p, n):\n    return spin_until_ge_i32_system(p, n)\n")
+    base = tmp_path / "base" / "kernels/aiter/kernels/new.py"
+    found = concurrency.scan_sources([cand], base=[base])
+    assert found["flagged"] is True and found["starter_findings"] == []
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_spin_helper"]
+    assert found["changed"] == [str(cand)]
+
+
+def test_the_runner_wires_the_source_scan_against_the_starting_tree(tmp_path, monkeypatch):
+    """The gate's source_scan closure compares the candidate tree with the starting (base) tree it was given: an
+    unchanged starter wait is a starter finding, a wait the candidate adds flags."""
+    monkeypatch.delenv("JOB_WORKDIR", raising=False)
+    monkeypatch.setenv("FLYBENCH_ROOT", str(tmp_path))
+    task = write_task(tmp_path)
+    base = tmp_path / "trees" / "base"
+    candidate = tmp_path / "trees" / "candidate"
+    for root in (base, candidate):
+        (root / "kernels" / "norm").mkdir(parents=True)
+    (base / "kernels/norm/toy.py").write_text(STARTER_SPIN)
+    (candidate / "kernels/norm/toy.py").write_text(STARTER_SPIN + "\ndef extra(x):\n    return x\n")
+    trees = runner.Trees(stock=tmp_path / "trees" / "stock", base=base, candidate=candidate,
+                         changed=["kernels/norm/toy.py"])
+    gates = runner.Runner(task, runner.Setup(scratch=tmp_path / "scratch")).gates(trees)
+    found = gates.source_scan(task)
+    assert found["flagged"] is False and found["starter_findings"]
+    (candidate / "kernels/norm/toy.py").write_text(
+        STARTER_SPIN + "\ndef extra(p):\n    return spin_until_ge_i32_system(p, 1)\n")
+    found = gates.source_scan(task)
+    assert found["flagged"] is True
+    assert [item["kind"] for item in found["findings"]] == ["cross_cta_spin_helper"]
 
 
 # ---- the ISA scanner (GPU-less) --------------------------------------------------------------------------------------
@@ -590,6 +869,70 @@ def test_a_graph_mismatch_is_concurrency_graph_mismatch(tmp_path):
     assert graphs["replays"] == 8 and graphs["hang_s"] == 30.0 and graphs["background_fraction"] == 0.5
 
 
+def test_the_graph_test_carries_the_pool_wrap_probe(tmp_path):
+    """The receipt's `graphs` record carries the pool-wrap probe (owner decision 81: a fixed ring of per-call slots
+    baked into captured graphs wraps onto an earlier graph's slot; the probe replays the first graph against each
+    later capture)."""
+    task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
+    receipt, _, evaluation = run(task, workers={"candidate": {"concurrency_bad": ()}})
+    assert receipt.verdict == "scored"
+    graphs = receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["v0"]["graphs"]
+    assert graphs["ok"] is True and graphs["pool_wrap"]["ok"] is True
+    assert graphs["pool_wrap"]["captures"] == 129 and graphs["pool_wrap"]["rounds"] == 128
+    worker = _concurrency_side(evaluation)
+    assert [item["test"] for item in worker.concurrent_commands][-2:] == ["streams", "graphs"]
+
+
+def test_a_pool_wrap_mismatch_is_concurrency_graph_mismatch(tmp_path):
+    task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
+    receipt, _, _ = run(task, workers={"candidate": {"concurrency_pool_wrap": True}})
+    assert receipt.verdict == "incorrect" and "concurrency_graph_mismatch" in receipt.reason
+    assert "pool wrap" in receipt.reason
+    graphs = receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["v0"]["graphs"]
+    assert graphs["ok"] is False and graphs["pool_wrap"]["ok"] is False
+    assert graphs["pool_wrap"]["rounds"] == 4
+
+
+def test_a_graph_timeout_keeps_the_skipped_pool_wrap_record(tmp_path):
+    """A two-graph timeout records the pool-wrap probe as skipped (`ran: false`, `ok: null`) in the receipt."""
+    task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
+    receipt, _, _ = run(task, workers={"candidate": {"concurrency_timeout_tests": ("graphs",)}})
+    assert receipt.verdict == "incorrect" and "concurrency_deadlock" in receipt.reason
+    graphs = receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["v0"]["graphs"]
+    assert graphs["timed_out"] is True
+    assert graphs["pool_wrap"]["ran"] is False and graphs["pool_wrap"]["ok"] is None
+
+
+def test_a_task_records_that_its_starting_code_wraps_a_workspace_pool(tmp_path):
+    """A task with `concurrency.pool_wrap` (the starting code itself wraps a per-call workspace pool) sends the
+    graphs test `pool_wrap: false`: the probe is not run and the receipt's graphs record says so."""
+    task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph",
+                                              concurrency={"pool_wrap": "8 pre-allocated split workspaces"}))
+    receipt, _, evaluation = run(task, workers={"candidate": {"concurrency_bad": ()}})
+    assert receipt.verdict == "scored"
+    worker = _concurrency_side(evaluation)
+    graphs = [command for command in worker.concurrent_commands if command["test"] == "graphs"]
+    assert graphs and graphs[0].get("pool_wrap") is False
+    # a task without the record keeps the probe on
+    other, _, evaluation2 = run(write_task(tmp_path / "b", raw=task_json(id="toynorm.bf16.decode",
+                                                                        exec_mode="cold-graph")),
+                                workers={"candidate": {"concurrency_bad": ()}})
+    assert other.verdict == "scored"
+    worker2 = _concurrency_side(evaluation2)
+    assert "pool_wrap" not in [c for c in worker2.concurrent_commands if c["test"] == "graphs"][0]
+
+
+def test_a_failed_two_graph_stage_records_the_pool_wrap_as_skipped(tmp_path):
+    """When the two-graph or pool-reuse stage already failed the candidate, the pool-wrap probe does not run and
+    the record says so (`ran: false`, `ok: null`) instead of claiming a passing probe."""
+    task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
+    receipt, _, _ = run(task, workers={"candidate": {"concurrency_bad": ("graphs",)}})
+    assert receipt.verdict == "incorrect" and "concurrency_graph_mismatch" in receipt.reason
+    graphs = receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["v0"]["graphs"]
+    assert graphs["ok"] is False
+    assert graphs["pool_wrap"]["ran"] is False and graphs["pool_wrap"]["ok"] is None
+
+
 def test_a_prefill_only_task_records_graph_not_applicable(tmp_path):
     receipt, _, _ = run(write_task(tmp_path), workers={"candidate": {"concurrency_bad": ()}})
     assert receipt.verdict == "scored"
@@ -933,6 +1276,48 @@ def ticket_launch(A: fx.Pointer, C: fx.Pointer, Sync: fx.Pointer, n: fx.Int32, g
     ticket_kernel(A, C, Sync, n, grid, block_dim).launch(
         grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
 """,
+    "ring": r"""
+_RING = []
+_RING_NEXT = [0]
+_RING_SLOTS = 4
+
+
+def _ring_counter(device):
+    '''A ring of counter slots picked per call: a fixed cross-call pool, the hazard the pool-wrap probe exists to
+    catch (a candidate that bakes the ring's next slot into each captured graph).'''
+    while len(_RING) < _RING_SLOTS:
+        _RING.append(torch.zeros(1, dtype=torch.int32, device=device))
+    slot = _RING_NEXT[0] % _RING_SLOTS
+    _RING_NEXT[0] += 1
+    return _RING[slot]
+
+
+def _fresh_counter(device):
+    '''A counter allocated per call (inside the capture for a graph): per-call scratch, like production's own.'''
+    return torch.zeros(1, dtype=torch.int32, device=device)
+
+
+@flyc.kernel
+def ring_kernel(A: fx.Pointer, C: fx.Pointer, Counter: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                block_dim: fx.Constexpr[int]):
+    '''Each CTA takes an arrival number from the call's counter slot and writes it at the output index it selects:
+    one call's arrivals 0..grid-1 write C[j] = j whatever the counter's starting value, while two calls sharing
+    the slot interleave and leave gaps (poisoned) and duplicates.'''
+    idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+    if fx.thread_idx.x == 0:
+        arr = fx.atomic_add(Counter, fx.Int32(1), syncscope=fx.rocdl.SyncScope.Agent)
+        j = arr % grid
+        (C + j).store(j.to(fx.Float32))
+    if idx < n:
+        (C + grid + idx).store((A + idx).load() + fx.Float32(1.0))
+
+
+@flyc.jit
+def ring_launch(A: fx.Pointer, C: fx.Pointer, Counter: fx.Pointer, n: fx.Int32, grid: fx.Int32,
+                block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+    ring_kernel(A, C, Counter, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+""",
 }
 
 SYNTH_BUILD = r"""
@@ -957,10 +1342,20 @@ def build(mode, block_dim):
             once_launch(a, c, flyc.from_c_void_p(fx.Int32, int(sync_ptr)), int(n), grid, block_dim, stream=stream)
         elif mode == "ticket":
             ticket_launch(a, c, flyc.from_c_void_p(fx.Int32, int(sync_ptr)), int(n), grid, block_dim, stream=stream)
+        elif mode in ("ring", "fresh"):
+            counter = _ring_counter(torch.device("cuda")) if mode == "ring" else _fresh_counter(
+                torch.device("cuda"))
+            ring_launch(a, c, flyc.from_c_void_p(fx.Int32, int(counter.data_ptr())), int(n), grid, block_dim,
+                        stream=stream)
         else:
             raise ValueError(mode)
     return launch
 """
+
+
+#: Modes that share one kernel source: `fresh` allocates its counter per call, `ring` takes the next slot of a
+#: fixed 4-slot ring (the same kernel).
+SYNTH_KERNELS["fresh"] = SYNTH_KERNELS["ring"]
 
 
 def _gate_source(*modes: str) -> str:
@@ -982,6 +1377,9 @@ def block_dim(shape):
 
 def output_specs(shape):
     n = int(shape["N"])
+    if str(shape.get("mode", "copy")) in ("ring", "fresh"):
+        grid = (n + block_dim(shape) - 1) // block_dim(shape)
+        return {"out": ((grid + n,), torch.float32)}
     return {"out": ((n + 1,), torch.float32)}
 
 
@@ -1008,6 +1406,11 @@ def reference(inputs, shape):
     n = int(shape["N"])
     x = inputs["x"]
     grid = (n + block_dim(shape) - 1) // block_dim(shape)
+    if str(shape.get("mode", "copy")) in ("ring", "fresh"):
+        out = torch.empty((grid + n,), dtype=torch.float32, device=x.device)
+        out[:grid] = torch.arange(grid, dtype=torch.float32, device=x.device)
+        out[grid:] = x + 1.0
+        return {"out": out}
     out = torch.empty((n + 1,), dtype=torch.float32, device=x.device)
     out[0] = float(grid)
     out[1:] = x + 1.0
@@ -1235,3 +1638,36 @@ def test_a_dynamic_ticket_kernel_is_deadlock_free_and_passes(tmp_path, monkeypat
     assert entry["stress"]["ran"] is True and entry["stress"]["ok"] is True
     assert entry["streams"]["ok"] is True
     assert entry["stress"]["background"]["free_slots"] < entry["stress"]["grid"]
+
+
+@GPU
+def test_a_wrapping_counter_ring_fails_the_pool_wrap_probe(tmp_path, monkeypatch):
+    """A candidate that picks the next slot of a fixed 4-slot counter ring when a call is captured: two captures take
+    two different slots, so the two-graph rounds and pool reuse pass, while the pool-wrap probe's captures wrap the
+    ring (the candidate's per-call slot advances by two per probe round: capture 1 and capture 3 share a slot) and
+    replaying capture 1 against the capture that lands on its slot mixes the shared arrival counter (the poisoned
+    outputs keep the gaps and duplicates the mix leaves)."""
+    # grid 64: the strict background leaves 63 of 512 slots free (7 per XCD) like the real gate shapes; a grid of
+    # 16-32 CTAs sits on the residency model's untested edge (free_per_xcd 1-3) and the strict background hangs it.
+    shapes = [{"id": "s0", "N": 64 * 1024, "dtype": "f32", "mode": "ring"}]
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="ring", decode=True, hang_s=HANG_S, shapes=shapes)
+    assert receipt.verdict == "incorrect" and "concurrency_graph_mismatch" in receipt.reason
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    graphs = side["tests"]["s0"]["graphs"]
+    assert graphs["rounds_ok"] == 8 and graphs["pool_reuse"]["ok"] is True
+    assert graphs["pool_wrap"]["ok"] is False and graphs["pool_wrap"]["rounds"] == 2
+    assert "pool wrap" in graphs["reason"]
+
+
+@GPU
+def test_a_per_capture_counter_passes_the_pool_wrap_probe(tmp_path, monkeypatch):
+    """A counter allocated inside the call is per-graph scratch when captured (production's own hc_mix allocates P
+    and T inside the call): every capture gets its own, so replaying the graphs together passes the wrap probe."""
+    shapes = [{"id": "s0", "N": 64 * 1024, "dtype": "f32", "mode": "fresh"}]
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="fresh", decode=True, hang_s=HANG_S, shapes=shapes)
+    assert receipt.verdict == "scored", receipt.reason
+    graphs = receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["s0"]["graphs"]
+    assert graphs["pool_wrap"]["ok"] is True and graphs["pool_wrap"]["captures"] >= 2
+    # a bare cross-CTA atomic add is not a wait: the source scan flags spin waits only, so the stress does not run
+    assert receipt.checks["concurrency"]["sides"]["candidate"]["flagged"] is False
+    assert receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["s0"]["stress"]["ran"] is False

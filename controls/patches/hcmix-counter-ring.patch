@@ -1,0 +1,488 @@
+diff --git a/kernels/aiter/hc_mix.py b/kernels/aiter/hc_mix.py
+index 622f707..88f0c14 100644
+--- a/kernels/aiter/hc_mix.py
++++ b/kernels/aiter/hc_mix.py
+@@ -11,16 +11,14 @@ Rows are covered by ceil(M/16) MFMA tiles that each wave walks against every B
+ fragment it loads, so the weights -- the dominant traffic -- are read once per
+ call whatever M is.
+ 
+-The down projection writes explicit split-K partials ``P``, a small second
+-kernel reduces them once and applies the SiLU into a BF16 ``T``, and each up
+-projection CTA copies ``T`` into LDS once so its waves share it rather than each
+-re-reading it from L2. No cross-CTA spinning is needed.
+-
+-``fuse_reduce`` instead folds the reduction into the up projection's prologue
+-and stages ``T`` in LDS (single row tile only), saving a dispatch. Every up CTA
+-then re-reads all of ``P``, so the down grid must keep ``split_k`` small; with
+-the reduction separate, ``split_k`` can grow until the down grid covers the GPU,
+-which measured faster at every M.
++Decode-sized calls (M <= 128) run two kernels. The down kernel splits K across
++CTAs and waves, folds its waves through LDS into one f32 partial per N tile,
++and the last CTA of a group (an agent-scope atomic arrival; no cross-CTA
++spinning) sums the group's partials and applies the SiLU into a BF16 ``T``. The
++up kernel stages ``T`` in LDS once per CTA so its waves share it rather than
++each re-reading it from L2, and batches the gate's exp2/rcp and stream
++shuffles. Rows past 128 run the tiled three-kernel path at the bottom of the
++file (explicit ``split_k``/``up_waves``/``fuse_reduce`` knobs keep it too).
+ """
+ 
+ import functools
+@@ -30,8 +28,13 @@ import flydsl.expr as fx
+ import torch
+ from flydsl.expr import const_expr, gpu, math, range_constexpr, rocdl
+ 
++from .kernels.act import sigmoid_batch
++from .kernels.communication_ops_utils import (
++    atomic_add_agent_acq_rel_av_none,
++    av_store_b128,
++)
+ from .kernels.mxfp4_gemm_common import lds_typed_ptr, lds_vec_load
+-from .kernels.tensor_shim import _run_compiled
++from .kernels.tensor_shim import _run_compiled, buf_copy_load, ptr_buf_tensor
+ 
+ # Rows in a 16x16x32 MFMA tile. The A operand is indexed by ``lane % 16``
+ # whatever M is, so the staged T tile carries whole 16-row tiles.
+@@ -86,14 +89,14 @@ def pack_hc_weights(down, up, hc=4):
+     return pack(down), pack(interleaved)
+ 
+ 
+-def _load(tensor, offset, width, dtype):
++def _load(tensor, offset, width, dtype, cache_modifier=0):
+     """Buffer load of `width` elements at `offset`; OOB reads return zero."""
+     if width == 8:
+-        kind = fx.rocdl.BufferCopy128b()
++        kind = fx.rocdl.BufferCopy128b(cache_modifier)
+     elif dtype == fx.Float32:
+-        kind = fx.rocdl.BufferCopy32b()
++        kind = fx.rocdl.BufferCopy32b(cache_modifier)
+     else:
+-        kind = fx.rocdl.BufferCopy16b()
++        kind = fx.rocdl.BufferCopy16b(cache_modifier)
+     view = fx.make_view(
+         fx.get_iter(tensor) + fx.Int32(offset), fx.make_layout(width, 1)
+     )
+@@ -410,19 +413,347 @@ def _launch(
+         )
+ 
+ 
++
++# ---------------------------------------------------------------------------
++# Fused two-kernel mix (decode): down + split-K reduce + SiLU -> T, then up + gate.
++# The split-K partials never leave the down kernel: each CTA reduces its waves in
++# LDS, and the last CTA of a tile (atomic arrival, no spinning) sums the CTAs'
++# partials and writes T.  The up kernel stages T in LDS once per CTA and batches
++# the gate's exp2/rcp and stream shuffles.
++# ---------------------------------------------------------------------------
++
++_COUNTER_STRIDE = 32  # i32 per counter: one 128-byte line each
++_COUNTER_POOL_SLOTS = 64
++_COUNTER_POOL = {}
++_COUNTER_SLOT = [0]
++
++
++def _bounded4(t, elem, n_elems):
++    return ptr_buf_tensor(
++        t, elem, unit_elems=4, unit_stride=1,
++        num_records_bytes=n_elems * (elem.width // 8),
++    )
++
++
++def _counter_slot(device, n_groups, split_cta):
++    """A zeroed arrival-counter buffer for this call.
++
++    The counters advance by SPLIT_CTA per call and wrap modulo SPLIT_CTA, so a
++    set needs no reset between calls; separate slots keep concurrently replayed
++    graphs and streams apart, and the split modulus is part of the key so a
++    counter set is never advanced by two different split counts.  A fresh set is
++    zero-filled outside any timed window (prepare runs the first call eagerly).
++    """
++    key = (device.index, int(n_groups), int(split_cta))
++    pool = _COUNTER_POOL.get(key)
++    if pool is None:
++        size = int(n_groups) * _COUNTER_STRIDE
++        pool = [torch.zeros(size, dtype=torch.int32, device=device)
++                for _ in range(_COUNTER_POOL_SLOTS)]
++        _COUNTER_POOL[key] = pool
++    slot = _COUNTER_SLOT[0] % len(pool)
++    _COUNTER_SLOT[0] += 1
++    return pool[slot]
++
++
++@functools.cache
++def _shared_f32(nfloats):
++    @fx.struct
++    class S:
++        t: fx.Array[fx.Int32, nfloats, 16]
++    return S
++
++
++@flyc.kernel
++def _hc_down_fused(
++    A: fx.Tensor,
++    W: fx.Tensor,
++    P: fx.Tensor,
++    T: fx.Tensor,
++    C: fx.Tensor,
++    M: fx.Constexpr[int],
++    K: fx.Constexpr[int],
++    R: fx.Constexpr[int],
++    WAVES: fx.Constexpr[int],
++    SPLIT: fx.Constexpr[int],
++    PREF: fx.Constexpr[int],
++    B_NT: fx.Constexpr[int],
++    NB: fx.Constexpr[int],
++):
++    """Down GEMM with split-K folded in: WAVES waves split K inside a CTA, each
++    CTA covers NB adjacent N tiles (sharing the A fragments), the CTA reduces its
++    waves through LDS into one f32 partial per N tile, and the last CTA of a
++    group (atomic arrival, no spinning) sums the SPLIT partials and applies SiLU
++    into T."""
++    mt = (M + 15) // 16
++    P_COUNT = SPLIT * WAVES
++    steps = K // (32 * P_COUNT)
++    NT = R // 16
++    elem_per_nt = mt * 64 * 4
++    part_elems = SPLIT * NT * elem_per_nt
++    block_threads = 64 * WAVES
++    lds_words = WAVES * NB * mt * 256 + 4
++    units = NB * mt * 64
++
++    tid = fx.Int32(gpu.thread_id("x"))
++    lane = tid % 64
++    wid = tid // 64
++    g = fx.Int32(gpu.block_id("x"))
++    sp = fx.Int32(gpu.block_id("y"))
++    nt_base = g * fx.Int32(NB)
++    a = fx.rocdl.make_buffer_tensor(A, max_size=False)
++    w = fx.rocdl.make_buffer_tensor(W, max_size=False)
++    t_out = fx.rocdl.make_buffer_tensor(T, max_size=False)
++    p_t = _bounded4(P, fx.Float32, part_elems)
++    c_base = fx.Int64(fx.ptrtoint(fx.get_iter(C)))
++    row_a = lane % 16
++    k0 = (sp * fx.Int32(WAVES) + wid) * fx.Int32(steps)
++    accs = [fx.Vector.filled(4, 0.0, fx.Float32)] * (NB * mt)
++    for g0 in range_constexpr(0, steps, PREF):
++        n = min(PREF, steps - g0)
++        avs = []
++        bvs = []
++        for j in range_constexpr(n):
++            kk = k0 + fx.Int32(g0 + j)
++            for t in range_constexpr(mt):
++                row = t * 16 + row_a
++                ao = (row < M).select(
++                    fx.Int32(row * K) + kk * fx.Int32(32) + fx.Int32(lane // 16 * 8),
++                    fx.Int32(M * K),
++                )
++                avs.append(_load(a, ao, 8, fx.BFloat16))
++            for nb in range_constexpr(NB):
++                bvs.append(
++                    _load(w, ((nt_base + fx.Int32(nb)) * fx.Int32(K // 32) + kk) * fx.Int32(512) + fx.Int32(lane * 8),
++                          8, fx.BFloat16, B_NT)
++                )
++        for j in range_constexpr(n):
++            for nb in range_constexpr(NB):
++                for t in range_constexpr(mt):
++                    k = nb * mt + t
++                    accs[k] = _mfma(avs[j * mt + t], bvs[j * NB + nb], accs[k])
++    # intra-CTA LDS reduce over the WAVES waves
++    lds = fx.SharedAllocator().allocate(_shared_f32(lds_words)).peek()
++    base = fx.Int32(fx.ptrtoint(lds.t.ptr))
++    for k in range_constexpr(NB * mt):
++        acc = accs[k]
++        for i in range_constexpr(4):
++            slot = (((wid * NB * mt + fx.Int32(k)) * 4 + fx.Int32(i)) * 64) + lane
++            fx.ptr_store(acc[i], lds_typed_ptr(base, fx.Float32.ir_type, align=4, byte_offset=slot * 4))
++    gpu.barrier()
++    iters_u = (units + block_threads - 1) // block_threads
++    for it in range_constexpr(iters_u):
++        u = fx.Int32(it * block_threads) + tid
++        nb = u // (mt * 64)
++        t = (u // 64) % mt
++        lane_src = u % 64
++        if u < units:
++            vals = []
++            for i in range_constexpr(4):
++                accv = fx.Float32(0.0)
++                for wv in range_constexpr(WAVES):
++                    slot = (((fx.Int32(wv) * NB * mt + fx.Int32(nb * mt) + t) * 4 + fx.Int32(i)) * 64) + lane_src
++                    accv = accv + fx.ptr_load(
++                        lds_typed_ptr(base, fx.Float32.ir_type, align=4, byte_offset=slot * 4)
++                    )
++                vals.append(accv)
++            off = ((sp * fx.Int32(NT) + nt_base + nb) * fx.Int32(mt) + t) * fx.Int32(64) + lane_src
++            av_store_b128(
++                fx.Int64(fx.ptrtoint(fx.get_iter(P))) + fx.Int64(off) * fx.Int64(16),
++                fx.Vector.from_elements(vals, fx.Float32),
++            )
++    rocdl.s_waitcnt(vmcnt=0)
++    gpu.barrier()
++    base2 = base + fx.Int32(lds_words * 4)
++    if tid == fx.Int32(0):
++        arr = fx.Int32(
++            atomic_add_agent_acq_rel_av_none(c_base + fx.Int64(g) * fx.Int64(128), fx.Int32(1))
++        )
++        fx.ptr_store(arr, lds_typed_ptr(base2, fx.Int32.ir_type, align=4, byte_offset=fx.Int32(0)))
++    gpu.barrier()
++    arrival = fx.ptr_load(lds_typed_ptr(base2, fx.Int32.ir_type, align=4, byte_offset=fx.Int32(0)))
++    is_last = (arrival % fx.Int32(SPLIT)) == fx.Int32(SPLIT - 1)
++    if is_last:
++        for it in range_constexpr(iters_u):
++            u = fx.Int32(it * block_threads) + tid
++            nb = u // (mt * 64)
++            t = (u // 64) % mt
++            lane_src = u % 64
++            if u < units:
++                nt_out = nt_base + nb
++                ubase = nt_out * fx.Int32(mt) + t
++                tot = fx.Vector.filled(4, 0.0, fx.Float32)
++                for p in range_constexpr(SPLIT):
++                    idx = (
++                        (fx.Int32(p) * fx.Int32(NT) * fx.Int32(mt) + ubase) * fx.Int32(64) * fx.Int32(4)
++                        + lane_src * fx.Int32(4)
++                    )
++                    tot = tot + fx.Vector(
++                        buf_copy_load(p_t, idx, elem=fx.Float32, unit_elems=4, cache_modifier=0x10)
++                    )
++                vs = [tot[i] * fx.Float32(0.25) for i in range_constexpr(4)]
++                sigs = sigmoid_batch(vs)
++                for i in range_constexpr(4):
++                    row = t * 16 + lane_src // 16 * 4 + i
++                    col = nt_out * 16 + lane_src % 16
++                    if row < M:
++                        _store(t_out, row * R + col, (vs[i] * sigs[i]).to(fx.BFloat16), fx.BFloat16)
++
++
++@flyc.kernel
++def _hc_up_fused(
++    T: fx.Tensor,
++    W: fx.Tensor,
++    X: fx.Tensor,
++    O: fx.Tensor,
++    M: fx.Constexpr[int],
++    K: fx.Constexpr[int],
++    R: fx.Constexpr[int],
++    WAVES: fx.Constexpr[int],
++    PREF: fx.Constexpr[int],
++    STAGE: fx.Constexpr[bool],
++):
++    """Up GEMM + gate + stream mean.  T is staged in LDS once per CTA when STAGE;
++    the gate's sigmoids are batched (exp2/rcp) and the four stream values are
++    reduced with two batched wave shuffles."""
++    mt = (M + 15) // 16
++    steps = R // 32
++    rpad = R + 8
++    rows_t = mt * 16
++    threads = 64 * WAVES
++    lds_words = rows_t * rpad // 2
++    tid = fx.Int32(gpu.thread_id("x"))
++    lane = tid % 64
++    wid = tid // 64
++    bx = fx.Int32(gpu.block_id("x"))
++    nt = bx * fx.Int32(WAVES) + wid
++    t_in = fx.rocdl.make_buffer_tensor(T, max_size=False)
++    w = fx.rocdl.make_buffer_tensor(W, max_size=False)
++    x = fx.rocdl.make_buffer_tensor(X, max_size=False)
++    out = fx.rocdl.make_buffer_tensor(O, max_size=False)
++    if const_expr(STAGE):
++        lds = fx.SharedAllocator().allocate(_shared_f32(lds_words)).peek()
++        base = fx.Int32(fx.ptrtoint(lds.t.ptr))
++        chunks = rows_t * (R // 8)
++        nbatches = (chunks + threads - 1) // threads
++        for b0 in range_constexpr(0, nbatches, 4):
++            nb_ = min(4, nbatches - b0)
++            vals = []
++            for jj in range_constexpr(nb_):
++                c = fx.Int32((b0 + jj) * threads) + tid
++                vals.append(_load(t_in, (c < chunks).select(c * 8, fx.Int32(M * R)), 8, fx.BFloat16))
++            for jj in range_constexpr(nb_):
++                c = fx.Int32((b0 + jj) * threads) + tid
++                ptr = lds_typed_ptr(
++                    base, fx.BFloat16.ir_type, align=16,
++                    byte_offset=(c + c // fx.Int32(R // 8)) * fx.Int32(16),
++                )
++                if c < chunks:
++                    fx.ptr_store(vals[jj].ir_value(), ptr)
++        gpu.barrier()
++    xvs = []
++    for t in range_constexpr(mt):
++        for i in range_constexpr(4):
++            row = t * 16 + lane // 16 * 4 + i
++            col = nt * 16 + lane % 16
++            xvs.append(
++                _load(x, row * K + (col % 4) * (K // 4) + col // 4, 1, fx.BFloat16)[0].to(fx.Float32)
++            )
++    row_a = lane % 16
++    accs = [fx.Vector.filled(4, 0.0, fx.Float32)] * mt
++    for g0 in range_constexpr(0, steps, PREF):
++        n = min(PREF, steps - g0)
++        bvs = []
++        for j in range_constexpr(n):
++            ki = g0 + j
++            bvs.append(
++                _load(w, (nt * fx.Int32(steps) + fx.Int32(ki)) * fx.Int32(512) + fx.Int32(lane * 8), 8, fx.BFloat16)
++            )
++        for j in range_constexpr(n):
++            ki = g0 + j
++            for t in range_constexpr(mt):
++                row = t * 16 + row_a
++                if const_expr(STAGE):
++                    av = fx.Vector(
++                        lds_vec_load(
++                            base,
++                            (fx.Int32(row * rpad) + fx.Int32(ki * 32) + fx.Int32(lane // 16 * 8)) * fx.Int32(2),
++                            fx.Vector.make_type(8, fx.BFloat16),
++                            fx.BFloat16,
++                            align=16,
++                        )
++                    )
++                else:
++                    ao = (row < M).select(
++                        fx.Int32(row * R) + fx.Int32(ki * 32) + fx.Int32(lane // 16 * 8),
++                        fx.Int32(M * R),
++                    )
++                    av = _load(t_in, ao, 8, fx.BFloat16)
++                accs[t] = _mfma(av, bvs[j], accs[t])
++    accvals = []
++    for t in range_constexpr(mt):
++        for i in range_constexpr(4):
++            accvals.append(accs[t][i])
++    sigs = sigmoid_batch(accvals)
++    vals = [xvs[k] * sigs[k] for k in range(mt * 4)]
++    for shift in range_constexpr(2):
++        peers = [gpu.shuffle(v, fx.Int32(1 << shift), fx.Int32(64), mode="xor") for v in vals]
++        vals = [vals[k] + fx.Float32(peers[k]) for k in range(mt * 4)]
++    col = nt * 16 + lane % 16
++    for t in range_constexpr(mt):
++        for i in range_constexpr(4):
++            row = t * 16 + lane // 16 * 4 + i
++            if (row < M) & (lane % 4 == 0):
++                _store(
++                    out, row * (K // 4) + col // 4,
++                    (vals[t * 4 + i] * fx.Float32(0.25)).to(fx.BFloat16),
++                    fx.BFloat16,
++                )
++
++
++@flyc.jit
++def _launch_fused(
++    X: fx.Tensor,
++    D: fx.Tensor,
++    U: fx.Tensor,
++    P: fx.Tensor,
++    T: fx.Tensor,
++    C: fx.Tensor,
++    O: fx.Tensor,
++    M: fx.Constexpr[int],
++    K: fx.Constexpr[int],
++    R: fx.Constexpr[int],
++    WAVES: fx.Constexpr[int],
++    SPLIT: fx.Constexpr[int],
++    PREF: fx.Constexpr[int],
++    UP_WAVES: fx.Constexpr[int],
++    UP_PREF: fx.Constexpr[int],
++    UP_STAGE: fx.Constexpr[bool],
++    B_NT: fx.Constexpr[int],
++    NB: fx.Constexpr[int],
++    stream: fx.Stream,
++):
++    _hc_down_fused(X, D, P, T, C, M, K, R, WAVES, SPLIT, PREF, B_NT, NB).launch(
++        grid=(R // 16 // NB, SPLIT), block=(64 * WAVES,), stream=stream
++    )
++    _hc_up_fused(T, U, X, O, M, K, R, UP_WAVES, UP_PREF, UP_STAGE).launch(
++        grid=(K // (16 * UP_WAVES),), block=(64 * UP_WAVES,), stream=stream
++    )
++
++
+ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=False):
+     """Return [M,K/4], for BF16 gfx950 inference with M >= 1 (rows past 128 run as consecutive 128-row tiles).
+ 
+-    Scratch belongs to each call, including captured graphs. No zeroing or
+-    semaphore reset is required. ``split_k``, ``up_waves`` and ``fuse_reduce``
+-    are tuning knobs; defaults were measured for Qwen K=10240, R=320 with
+-    rotating layer weights. ``fuse_reduce`` folds the split-K reduction into the
+-    up projection (two dispatches instead of three) and needs M <= 16. It
+-    measured slower than the three-dispatch default at every M, since it caps
+-    ``split_k``; it stays for comparison.
++    Scratch belongs to each call, including captured graphs. The arrival
++    counters advance by the split count per call and wrap modulo it, so no
++    zeroing or semaphore reset is required. ``split_k``, ``up_waves`` and
++    ``fuse_reduce`` select the three-kernel path; their defaults (with M <= 128)
++    take the fused two-kernel path, tuned for Qwen K=10240, R=320.
+     """
+     if x.ndim != 2 or down_packed.ndim != 5 or up_packed.ndim != 5:
+         raise ValueError("Expected a matrix input and 5D packed weights")
++    _default_split = split_k is None
++    _default_up_waves = up_waves == 4
+     m, k = x.shape
+     r = down_packed.shape[0] * 16
+     if split_k is None:
+@@ -478,6 +809,69 @@ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=F
+         8,
+     ):
+         raise ValueError("Invalid packed HC weight shape")
++    # Fused two-kernel path: down + split-K reduce + SiLU in one kernel, up + gate
++    # in the second.  Applies to every decode-sized row count; larger M keeps the
++    # tiled three-kernel path below.
++    mt = (m + 15) // 16
++    nt = r // 16
++    ksteps = k // 32
++    # Down split/launch choices, first whose K partition is exact.
++    if mt <= 1:
++        down_choices = ((4, 8, 10, 1), (2, 16, 10, 1), (2, 8, 10, 1), (1, 16, 10, 1), (1, 8, 10, 1), (1, 4, 10, 1))
++        up_choices = ((4, 10, True), (2, 10, True), (4, 10, False), (1, 10, False))
++    else:
++        down_choices = ((8, 20, 2, 2), (4, 20, 4, 2), (8, 10, 4, 1), (4, 16, 4, 1), (4, 8, 8, 1), (2, 16, 8, 1),
++                        (4, 4, 8, 1), (2, 8, 8, 1))
++        up_choices = ((4, 8, True), (2, 8, True), (4, 8, False), (1, 8, False))
++    down_waves, split_cta, down_pref, down_nb = next(
++        ((w, s, pr, nb) for (w, s, pr, nb) in down_choices
++         if ksteps % (w * s) == 0 and nt % nb == 0), (1, 1, 8, 1)
++    )
++    up_waves, up_pref, up_stage = next(
++        ((w, pr, st) for (w, pr, st) in up_choices if (k // 16) % w == 0
++         and (not st or _lds_tile_bytes(m, r) <= _LDS_BYTES)),
++        (1, 8, False),
++    )
++    down_lds = down_waves * down_nb * mt * 256 + 4
++    if (
++        _default_split
++        and not fuse_reduce
++        and _default_up_waves
++        and m <= _MAX_M
++        and ksteps % (down_waves * split_cta) == 0
++        and down_lds * 4 <= _LDS_BYTES
++        and _lds_tile_bytes(m, r) <= _LDS_BYTES
++    ):
++        p_elems = split_cta * nt * mt * 64 * 4
++        out = torch.empty((m, k // 4), device=x.device, dtype=x.dtype)
++        p = torch.empty(p_elems, device=x.device, dtype=torch.float32)
++        t = torch.empty((m, r), device=x.device, dtype=x.dtype)
++        c = _counter_slot(x.device, nt, split_cta)
++        _run_compiled(
++            _launch_fused,
++            x,
++            down_packed,
++            up_packed,
++            p,
++            t,
++            c,
++            out,
++            m,
++            k,
++            r,
++            down_waves,
++            split_cta,
++            down_pref,
++            up_waves,
++            up_pref,
++            up_stage,
++            2,
++            down_nb,
++            torch.cuda.current_stream(x.device),
++            specialization_key=("fused", m, k, r, down_waves, split_cta, down_pref, down_nb,
++                                up_waves, up_pref, up_stage),
++        )
++        return out
+     out = torch.empty((m, k // 4), device=x.device, dtype=x.dtype)
+     # Past _MAX_M rows the call runs consecutive tiles of _MAX_M rows (and one
+     # shorter last tile), each a whole call of the kernels on its rows.

@@ -107,7 +107,8 @@ class FakeWorker:
                  lane=0, own_record=False, no_record=False, refused_at_exit=None, online=None, compile_shape=None,
                  timeout=None, prepare_failures=None, call_failures=None, missing_kernel=None, early_kernel=None,
                  instance=1, concurrency_failure=None, concurrency_bad=(), grid=None,
-                 concurrency_wait_timeout=False, occupancy=None):
+                 concurrency_wait_timeout=False, occupancy=None, concurrency_pool_wrap=False,
+                 concurrency_timeout_tests=()):
         self.side, self.log, self.ns, self.per_shape = side, log, ns, dict(per_shape or {})
         #: How many workers of this side the evaluation has started before this one (1: the first).
         self.instance = instance
@@ -157,9 +158,13 @@ class FakeWorker:
         #: `concurrency_bad`: sub-tests (`streams`, `graphs`, `stress`) whose comparison fails.
         self.concurrency_failure = concurrency_failure
         self.concurrency_bad = set(concurrency_bad)
+        #: The graph test's pool-wrap probe fails (a later capture shares the first graph's synchronization slot).
+        self.concurrency_pool_wrap = bool(concurrency_pool_wrap)
         #: The concurrent wait itself passes `hang_s`: the worker answers `timed_out: true` (as the real
         #: `flybench/concurrency.py::run` does), which the handle turns into a `ProcessTimeout`.
         self.concurrency_wait_timeout = concurrency_wait_timeout
+        #: Sub-tests whose concurrent wait times out (the worker answers `timed_out`, as the real gate does).
+        self.concurrency_timeout_tests = tuple(concurrency_timeout_tests)
         self.concurrent_commands: list[dict] = []
         #: The driver's timeout passed with each concurrency command (setup + hang_s + margin, never hang_s alone).
         self.concurrent_timeouts: list[float] = []
@@ -258,12 +263,16 @@ class FakeWorker:
         self.concurrent_commands.append(dict(command))
         self.concurrent_timeouts.append(float(timeout_s))
         test = str(command.get("test") or "streams")
-        if self.concurrency_wait_timeout:
+        if self.concurrency_wait_timeout or test in self.concurrency_timeout_tests:
             shape = (command.get("shape") or {}).get("id")
             hang_s = float(command.get("hang_s") or 30.0)
-            return {"concurrency": {"test": test, "shape": shape, "ok": False, "timed_out": True,
-                                    "hang_s": hang_s, "wait_s": round(hang_s + 0.01, 3),
-                                    "reason": f"the {test} launches did not finish within hang_s={hang_s:g}s"}}
+            record = {"test": test, "shape": shape, "ok": False, "timed_out": True,
+                      "hang_s": hang_s, "wait_s": round(hang_s + 0.01, 3),
+                      "reason": f"the {test} launches did not finish within hang_s={hang_s:g}s"}
+            if test == "graphs":  # a two-graph timeout still records the skipped pool-wrap probe
+                record["pool_wrap"] = {"ran": False, "ok": None, "captures": 0, "rounds": 0, "capped": None,
+                                       "worst": 0.0, "reason": "skipped: the two-graph replays timed out"}
+            return {"concurrency": record}
         if self.concurrency_failure:
             kind = self.concurrency_failure
             reason = (f"{test}: no reply within {timeout_s:.0f}s" if kind == "timeout"
@@ -279,6 +288,9 @@ class FakeWorker:
         if test == "graphs":
             result = {"test": "graphs", "applicable": True, "ok": True, "captures": 2, "replays": replays,
                       "rounds_ok": replays, "worst": 0.1, "pool_reuse": {"ok": True, "worst": 0.1},
+                      "pool_wrap": {"ran": True, "ok": True, "captures": 129, "rounds": 128, "capped": None,
+                                    "worst": 0.1, "inputs_mutated": True, "wait_s": 0.0, "max_wait_s": 0.0,
+                                    "background": None, "probe_s": 0.01},
                       "timing_s": 0.01}
         else:
             result = {"test": test, "shape": shape, "ok": True, "calls": len(command.get("seeds") or []),
@@ -288,6 +300,16 @@ class FakeWorker:
             result["reason"] = "1 of 10 elements outside tolerance"
             if test == "graphs":
                 result["pool_reuse"] = {"ok": False, "worst": 3.0, "reason": "1 of 10 elements outside tolerance"}
+                result["pool_wrap"] = {"ran": False, "ok": None, "captures": 0, "rounds": 0, "capped": None,
+                                       "worst": 0.0, "reason": "skipped: the two-graph or pool-reuse stage already failed"}
+        if test == "graphs" and self.concurrency_pool_wrap:
+            result["ok"] = False
+            result["pool_wrap"] = {"ran": True, "ok": False, "captures": 5, "rounds": 4, "capped": None, "worst": 3.0,
+                                   "inputs_mutated": True, "wait_s": 0.0, "max_wait_s": 0.0, "background": None,
+                                   "probe_s": 0.01,
+                                   "reason": "capture 5 replayed with capture 1, later graph: 1 of 10 elements "
+                                             "outside tolerance"}
+            result["reason"] = "pool wrap: capture 5 replayed with capture 1, later graph: 1 of 10 elements outside tolerance"
         return {"concurrency": result}
 
     def stop(self):
@@ -375,7 +397,8 @@ def gates(**changes):
     out = evaluate.Gates(stage=lambda task, patch: (True, "", []),
                          visible_tests=lambda task: {"passed": 1, "skipped": 0, "failed": 0},
                          baselines=lambda: {"stock/kernels/k.py": "0" * 64},
-                         source_scan=lambda task: {"ran": True, "flagged": False, "findings": [], "files": []},
+                         source_scan=lambda task: {"ran": True, "flagged": False, "findings": [],
+                                                   "starter_findings": [], "files": []},
                          device_health=lambda: {"checked": True, "ok": True, "detail": "ok 16.0"})
     for key, value in changes.items():
         setattr(out, key, value)

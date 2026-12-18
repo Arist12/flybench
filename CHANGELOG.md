@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.2.3 (2026-12-18)
+
+Two fixes to the 0.2.2 concurrency gate — the source scan flags only the cross-CTA waits a candidate introduces, and
+the graph test gains a pool-wrap probe that catches per-call synchronization-slot rings — plus a longer-lived
+residency background.
+
+- **Source scan: only candidate-introduced waits flag** (`flybench/concurrency.py::scan_sources`): `scan_sources`
+  takes the starting tree's path for each candidate file and splits its findings. A wait flags when the candidate
+  added or changed its line (a multi-line call counts whole), added the file, or changed or deleted a line inside
+  the wait's loop (every enclosing loop counts; a deleted line belongs to a loop by its position and indentation);
+  waits on unchanged starting code are reported under `starter_findings` and never flag. Sources are decoded with
+  their PEP 263 coding cookie. The ISA scan is unchanged. Of the 10 starters that flagged in 0.2.2, the 5 that
+  flagged through the source scan alone stop flagging unless their code is edited; the 5 with a flagged code object
+  keep their ISA flag.
+- **Pool-wrap probe in the graph test** (`flybench/concurrency.py::_pool_wrap`): after the two-graph rounds and pool
+  reuse, up to 129 graphs are captured back to back on the capture stream and the first is replayed with each later
+  one through the stream blocker over the shape's residency background at its stored level sized for one grid
+  (`launches = 1`); each round mutates the inputs and recomputes the sequential baseline, and the baseline runs
+  before the capture so the candidate's per-call slot advances by two per round. A ring of P even slots wraps at
+  capture P/2 + 1, an odd ring at capture P + 1 (every even ring up to 256 slots, every odd ring up to 128). A
+  mismatch is `concurrency_graph_mismatch`, a wait past the 30 s deadline is `concurrency_deadlock`.
+  `GRAPH_WRAP_BUDGET_S = 4` s bounds the probe per gate shape and a probe that reaches it records `capped`; the
+  receipt records `graphs.pool_wrap` (`ran`, `ok`, `captures`, `rounds`, `capped`, `worst`, `inputs_mutated`,
+  `wait_s`, `max_wait_s`, `background`, `probe_s`).
+- **Residency background safety cap**: the background kernel sleeps 4 units per `s_sleep` iteration, so its cap is
+  several times the measured 2e9-iteration `s_sleep(1)` time (28-56 s) and so well past the 30 s hang deadline
+  (the 0.2.2 cap could expire at ~28 s and release a grid that could not be placed at a strict level).
+- **Controls** (`controls/manifest.json`): 11 controls — six real unsafe candidates (the 0.2.2 five plus a 64-slot
+  per-call counter ring), two safe negative controls (no cross-CTA state; a fresh counter region per graph capture)
+  and three single-mechanism controls. Every control meets its manifest in 3/3 runs (11/11).
+- **Cost**: the 36-task starter sweep gate wall is 5.2-75.2 s (median 13.5 s) against
+  4.8-67.1 s (median 7.1 s) under 0.2.2; the pool-wrap probe costs 2.00-5.01
+  s per graph-mode gate shape (per task 0.0-34.5 s), 30/75 graph-mode gate shapes capping at
+  the 4 s budget (75 of 77 graph-mode gate shapes ran, 2 excepted). 36/36 starters score; 119 gate shapes (105 strict, 14 relaxed), 185 timed shapes, 36 tasks unchanged.
+- **One task records that its starting code wraps a per-call workspace pool** (`gqa-blocksparse.bf16-nvfp4.decode.
+  minimax-m3.1-flash`: 8 pre-allocated 150 MiB split workspaces round-robin, production one per device): the task
+  records `concurrency.pool_wrap` with the reason and the probe is not run on its shapes.
+- **No task, shape, bar, tolerance or scoring rule changed. No new image**: the 0.1.0 release image runs the
+  repository at tag `v0.2.3` mounted over `/opt/flybench/src`.
+- **Known limits**: the 14 relaxed gate shapes; the pool-wrap probe is bounded (a probe that reaches the 4 s budget
+  records `capped` and sees only the captures it reached; a fixed ring larger than the probe — even over 256 slots,
+  odd over 128 — evades it); a wait made reachable by a control-flow change elsewhere is left to the ISA scan; a
+  bare reduction atomic in a loop is flagged, not proved safe; graph-pool aliasing is recorded, not failed on;
+  adversarial evasion (a private stream, a forged occupancy, stalling capture to reach the budget) is out of scope
+  once the gate's hooks are in place; SGPRs are not modelled and the LDS budget is the gfx950 constant; a strict
+  residency background below ~4 free slots per XCD starves a 16-32 CTA grid (no gate shape is below 6); adoption-task
+  bars still run in the 0.1.0 deployment environments; the published noise is one process pair, which can understate
+  a bimodal shape; two excluded hc-mix shapes have no recorded production dispatch yet.
+
 ## 0.2.2 (2026-12-18)
 
 The concurrency gate (three streams, two graphs, residency calibrated to each task's starting code) and the

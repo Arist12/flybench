@@ -29,17 +29,33 @@ split-K row that only runs at a small-M decode shape is therefore exercised, lik
   buffers are freed, a new graph C is captured, the receipt records whether C's buffers alias the freed addresses,
   and C is replayed together with B and compared. A mismatch is `incorrect` (`concurrency_graph_mismatch`).
   Prefill-only tasks record `graph: not_applicable`.
+- **Pool wrap (graph-mode shapes only; owner decision 81, "synchronization state must not be shared between
+  independently replayable graphs").** A candidate that keeps a fixed ring of per-call synchronization slots (an
+  arrival-counter or spin-flag slice per call) picks the ring's next slot when a call is captured, so two captures
+  take two different slots and a ring that wraps between them is invisible to the two-graph test. The gate captures
+  `GRAPH_WRAP_CAPTURES` graphs (129: one more than the largest 128-slot ring seen) back to back on the capture
+  stream — each graph gets its own outputs, one input set serves them all — and replays the first graph together
+  with each later one through the stream blocker over the shape's residency background sized for one grid
+  (`launches = 1`), so the two replays overlap only partially: the second grid's CTAs are dispatched as the first's
+  finish, which is what mixes a shared arrival counter. Every round mutates the input set and recomputes the
+  sequential baseline (a reduce that fires early reads the partials of the graph's previous replay; a fixed input
+  set would leave the right values there and mask the mismatch), comparing both outputs with it. A later capture that shares the first graph's slot is the ring wrapping; a mismatch is
+  `incorrect` (`concurrency_graph_mismatch`) and a hang is `concurrency_deadlock`. `GRAPH_WRAP_BUDGET_S` bounds the
+  probe's wall time per shape and the receipt records how many captures it reached (`pool_wrap.captures`,
+  `pool_wrap.capped`, `pool_wrap.rounds`, `pool_wrap.ok`).
 - **Hang deadline.** `hang_s = 30` bounds the concurrent wait only (the launches' / replays' events); the setup
   (input generation, the sequential baselines, the comparison) is bounded by the driver's own call deadline, so a
   large input that takes longer than `hang_s` to generate is never a deadlock. A candidate that does not finish the
   wait is `incorrect` (`concurrency_deadlock`), never `unscorable`; a bar that does not finish is `bar_unavailable`.
   After a kill the device's health is checked before the next evaluation and recorded (`checks.concurrency.device_health`).
-- **Cross-CTA spin waits, source + ISA scan.** The candidate's editable sources and the compiled ISA of its code
-  objects are scanned for loops over global/agent/system-scope atomic or volatile loads and for `s_sleep` in a
-  back-edge. The ISA scan parses the real `llvm-objdump -d` output of both gfx942 and gfx950 (relative dword branch
-  immediates or `// <addr>: <bytes> <sym+off>` comments, `global_load_* ... sc0 sc1` coherent loads,
-  `global/flat/buffer_atomic_* ... sc0`, scalar `s_load_*`/`s_buffer_load_* ... sc0/sc1`) as well as
-  hand-written `.LBB` listings. A flagged kernel also runs a
+- **Cross-CTA spin waits, source + ISA scan.** The candidate's changed sources (the lines its patch adds or changes,
+  a file it adds, and a starting-code line it removes or rewrites inside the wait's loop or the loops around it) and
+  the compiled ISA of its code objects are scanned for loops over global/agent/system-scope
+  atomic or volatile loads and for `s_sleep` in a back-edge; findings on the unchanged starting code are reported
+  separately (`starter_findings`) and do not flag the side. The ISA scan parses the real `llvm-objdump -d` output of
+  both gfx942 and gfx950 (relative dword branch immediates or `// <addr>: <bytes> <sym+off>` comments,
+  `global_load_* ... sc0 sc1` coherent loads, `global/flat/buffer_atomic_* ... sc0`, scalar
+  `s_load_*`/`s_buffer_load_* ... sc0/sc1`) as well as hand-written `.LBB` listings. A flagged kernel also runs a
   **partial-residency stress**: the shape's stored residency level with at least `stress_background_fraction` of
   the CUs held plus 3 concurrent launches of the shape's grid, within `hang_s`. `grid == 1` is exempt from the
   stress. No annotation or self-declared property counts: a flagged kernel is always
@@ -54,12 +70,14 @@ oracle applies, with the sequential output in the reference's place and the task
 from __future__ import annotations
 
 import ast
+import difflib
 import json
 import os
 import re
 import shutil
 import subprocess
 import time
+import tokenize
 from pathlib import Path
 from typing import Any
 
@@ -82,9 +100,11 @@ DEFAULTS: dict[str, Any] = {
 #: clocks (measured: 1,000,000 cycles = 32 ms), long enough that all three launches are queued behind its event
 #: before it completes, and short next to `hang_s`.
 GATE_CYCLES = 250_000
-#: The safety cap on the background CTAs' `s_sleep` iterations (~55 s at MI355X clocks, measured 36 M/s): only a
-#: bound in case the host never sets the stop flag; the host releases the background as soon as the launches finish,
-#: and the cap is longer than `hang_s` so a launch that never finishes is never released by the cap.
+#: The safety cap on the background CTAs' `s_sleep` iterations: only a bound in case the host never sets the stop
+#: flag; the host releases the background as soon as the launches finish. Each iteration sleeps 4 units instead of 1,
+#: so the cap is several times the measured `s_sleep(1)` time for 2e9 iterations (28-56 s including the stop-flag
+#: load) — well past `hang_s` = 30 s, so a launch that cannot be placed is never released by the background exiting
+#: first.
 BACKGROUND_CYCLES = 2_000_000_000
 #: Threads per background CTA: 1024 = half of a 2048-thread CU, so two CTAs fill a CU and a background of
 #: `fraction * CUs * 2` CTAs leaves `1 - fraction` of the CUs (or their slots) free. Whole-CU CTAs matter: a
@@ -94,6 +114,20 @@ BACKGROUND_CYCLES = 2_000_000_000
 BACKGROUND_BLOCK = 1024
 #: Threads per stream-blocker CTA (one CTA, 256 threads).
 GATE_BLOCK = 256
+#: The graph test's pool-wrap probe (owner decision 81): the most graphs it captures back to back. A candidate that
+#: keeps a fixed ring of per-call synchronization slots hands each captured graph the ring's next slot, so capturing
+#: `GRAPH_WRAP_CAPTURES` graphs wraps a ring of up to `GRAPH_WRAP_CAPTURES - 1` slots and replaying the first graph
+#: against each later one meets the pair that shares a slot. 129 is one more than the largest ring seen (128 slots).
+GRAPH_WRAP_CAPTURES = 129
+#: The pool-wrap probe's wall-time budget per gate shape (seconds): it captures as many graphs as fit, at most
+#: `GRAPH_WRAP_CAPTURES`, and records how far it got (`pool_wrap.captures`, `pool_wrap.capped`). 4 s is a little
+#: above the slowest 129-capture run measured on the 36-starter sweeps (3.6-3.7 s, paged-attn / gemm decode); on
+#: slower decode shapes the probe reaches the budget first and records `capped` (2-114 captures in the last sweep).
+GRAPH_WRAP_BUDGET_S = 4.0
+#: The stream blocker's spin cycles for a pool-wrap round: long enough that both replays are queued behind its event
+#: before it releases them, short enough that its rounds do not pay the 8 ms gate blocker each (GATE_CYCLES is
+#: 250,000; a replay enqueue is tens of microseconds).
+GRAPH_WRAP_GATE_CYCLES = 50_000
 
 # ---- source scan -----------------------------------------------------------------------------------------------------
 
@@ -199,20 +233,33 @@ class _SourceVisitor(ast.NodeVisitor):
     visit_While = _loop
     visit_For = _loop
 
+    def _loop_spans(self) -> list[list[int]]:
+        """Every enclosing loop's first and last line (1-based), innermost first: the AST end line of a loop covers
+        its header and body, so a change anywhere in a loop (or in a loop around the wait) is attributed to it."""
+        spans = []
+        for loop in reversed(self.loops):
+            start = int(loop.lineno)
+            end = int(loop.end_lineno) if getattr(loop, "end_lineno", None) else start
+            spans.append([start, end])
+        return spans
+
     def visit_Call(self, node: ast.Call) -> None:
         name = _dotted(node.func)
+        end_line = int(getattr(node, "end_lineno", None) or node.lineno)
         if name and _SPIN_HELPER.search(name):
+            spans = self._loop_spans()
             self.findings.append({
                 "kind": "cross_cta_spin_helper", "file": self.filename, "line": int(node.lineno),
-                "call": name, "in_loop": bool(self.loops),
-                "loop_line": int(self.loops[-1].lineno) if self.loops else None,
-                "why": "a helper that spins on a cross-CTA flag"})
+                "end_line": end_line, "call": name, "in_loop": bool(self.loops),
+                "loop_line": spans[0][0] if spans else None, "loop_end": spans[0][1] if spans else None,
+                "loop_spans": spans, "why": "a helper that spins on a cross-CTA flag"})
         elif _SLEEP.search(name):
             if self.loops:
+                spans = self._loop_spans()
                 self.findings.append({
-                    "kind": "s_sleep_in_loop", "file": self.filename, "line": int(node.lineno), "call": name,
-                    "loop_line": int(self.loops[-1].lineno),
-                    "why": "a back-edge over s_sleep: a cross-CTA spin wait"})
+                    "kind": "s_sleep_in_loop", "file": self.filename, "line": int(node.lineno),
+                    "end_line": end_line, "call": name, "loop_line": spans[0][0], "loop_end": spans[0][1],
+                    "loop_spans": spans, "why": "a back-edge over s_sleep: a cross-CTA spin wait"})
         elif self.loops:
             why = _wait_call(node)
             if why is not None:
@@ -220,15 +267,13 @@ class _SourceVisitor(ast.NodeVisitor):
                 # is a wait. `atomic_add(...)` in a bare expression statement is not a spin.
                 attempted = _ATOMIC_NAMES.search(name) is not None
                 cas = name.endswith("atomic_cas") or name.endswith("cmpswap")
-                bare = False
-                for parent in self.loops[-1:]:
-                    pass
-                if attempted and not cas and not self._value_used(node):
-                    bare = True
+                bare = attempted and not cas and not self._value_used(node)
                 if not bare:
+                    spans = self._loop_spans()
                     self.findings.append({
                         "kind": "cross_cta_wait_in_loop", "file": self.filename, "line": int(node.lineno),
-                        "call": name, "loop_line": int(self.loops[-1].lineno), "why": why})
+                        "end_line": end_line, "call": name, "loop_line": spans[0][0], "loop_end": spans[0][1],
+                        "loop_spans": spans, "why": why})
         self.generic_visit(node)
 
     def _value_used(self, node: ast.Call) -> bool:
@@ -257,24 +302,113 @@ def scan_source(text: str, filename: str = "<source>") -> list[dict]:
     return visitor.findings
 
 
-def scan_sources(paths: list[str | Path]) -> dict:
-    """The source scan of the candidate's editable files: flagged, per-file findings, and the files read."""
+def _indent(text: str) -> int:
+    """A line's indentation in columns (a tab advances to the next multiple of 8)."""
+    expanded = text.expandtabs(8)
+    return len(expanded) - len(expanded.lstrip())
+
+
+def _candidate_lines(old: str, new: str) -> tuple[set[int], dict[int, int]]:
+    """The lines of `new` the candidate added or replaced (1-based), and the starting-code lines it removed or
+    rewrote: `{j: indent}` where those lines sat between lines `j` and `j+1` of `new` (0 before its first line) and
+    `indent` is the indentation of the first non-blank line among them. Both a pure deletion and a replacement
+    record their old lines: a rewrite that also removes the end of a loop is a `replace` opcode."""
+    changed: set[int] = set()
+    deletions: dict[int, int] = {}
+    old_lines, new_lines = old.splitlines(), new.splitlines()
+    matcher = difflib.SequenceMatcher(None, old_lines, new_lines, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag in ("replace", "insert"):
+            changed.update(range(j1 + 1, j2 + 1))
+        if tag in ("delete", "replace") and i2 > i1:
+            removed = old_lines[i1:i2]
+            first = next((text for text in removed if text.strip()), removed[0])
+            deletions[j1] = max(deletions.get(j1, 0), _indent(first))
+    return changed, deletions
+
+
+def _introduced(finding: dict, changed: set[int], deletions: dict[int, int], new_lines: list[str]) -> bool:
+    """Whether a finding sits in code the candidate added or changed: its own call (all lines of it, including a
+    line deleted from inside a multi-line call), any line of the loops that enclose it (a changed condition or
+    body), or a starting-code line removed from inside such a loop. A removal at a loop's last line is inside it
+    only when the first removed line was indented deeper than the loop header (removing the line or block after a
+    one-line loop is not a change to the loop)."""
+    line = int(finding.get("line") or 0)
+    end_line = int(finding.get("end_line") or line)
+    if any(line <= number <= end_line for number in changed):
+        return True
+    if any(line <= position < end_line for position in deletions):
+        return True
+    spans = finding.get("loop_spans")
+    if spans is None:
+        spans = ([[finding["loop_line"], finding.get("loop_end") or finding["loop_line"]]]
+                 if finding.get("loop_line") is not None else [])
+    for start, end in ((int(span[0]), int(span[1])) for span in spans):
+        if any(start <= number <= end for number in changed):
+            return True
+        header = new_lines[start - 1] if 0 < start <= len(new_lines) else ""
+        header_indent = _indent(header)
+        for position, indent in deletions.items():
+            if start <= position < end or (position == end and start < end and indent > header_indent):
+                return True
+    return False
+
+
+def _read_source(path: Path) -> str:
+    """A source file's text, honouring a PEP 263 coding cookie (a latin-1 kernel file is valid Python and must be
+    scanned, not skipped as undecodable)."""
+    with tokenize.open(path) as handle:
+        return handle.read()
+
+
+def scan_sources(paths: list[str | Path], base: list[str | Path | None] | None = None) -> dict:
+    """The source scan of the candidate's editable files: `findings` are the cross-CTA spin waits the candidate
+    introduced — on a line its patch added or changed, in a file it added, or in a loop it changed or deleted from —
+    and they flag the side; `starter_findings` are the ones on the unchanged starting code, reported and never
+    flagging. `base` is the starting tree's path for each entry of `paths` (None, or a file the starting tree does
+    not have, means the candidate added it)."""
     findings: list[dict] = []
+    starter: list[dict] = []
     files: list[str] = []
+    changed: list[str] = []
     errors: list[str] = []
-    for item in paths:
+    for index, item in enumerate(paths):
         path = Path(item)
         try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
+            text = _read_source(path)
+        except (OSError, UnicodeDecodeError, SyntaxError, LookupError) as exc:
             errors.append(f"{path}: {exc}")
             continue
         files.append(str(path))
-        findings.extend(scan_source(text, str(path)))
+        found = scan_source(text, str(path))
+        baseline = Path(base[index]) if base is not None and index < len(base) and base[index] else None
+        old = None
+        if baseline is not None:
+            try:
+                old = _read_source(baseline)
+            except FileNotFoundError:
+                old = None  # a file the starting tree did not have: every finding in it is the candidate's
+            except (OSError, UnicodeDecodeError, SyntaxError, LookupError) as exc:
+                errors.append(f"{baseline}: {exc}")
+                old = None
+        if old is None:
+            changed.append(str(path))
+            findings.extend(found)
+            continue
+        if old == text:
+            starter.extend(found)
+            continue
+        changed.append(str(path))
+        new_lines = text.splitlines()
+        added, deleted = _candidate_lines(old, text)
+        for finding in found:
+            (findings if _introduced(finding, added, deleted, new_lines) else starter).append(finding)
     flagged = any(item.get("kind") != "source_unparsed" for item in findings)
-    return {"ran": True, "flagged": flagged, "findings": findings, "files": files,
+    return {"ran": True, "flagged": flagged, "findings": findings, "starter_findings": starter,
+            "files": files, "changed": changed,
             **({"errors": errors} if errors else {}),
-            "note": "flags cross-CTA spin waits only; no annotation or self-declared property counts"}
+            "note": "flags cross-CTA spin waits in code the candidate adds or changes only; findings on the "
+                    "unchanged starting code are reported under starter_findings and do not flag"}
 
 
 # ---- ISA scan --------------------------------------------------------------------------------------------------------
@@ -1059,7 +1193,10 @@ def _background_launch():
             i = fx.Int32(0)
             flag = fx.generic_load(Stop, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire)
             while (flag == 0) & (i < cycles):
-                fx.rocdl.s_sleep(1)
+                # s_sleep(4), not 1: the measured `s_sleep(1)` time for 2e9 iterations is 28-56 s, and the cap must
+                # stay well past hang_s = 30 s so a launch that cannot be placed is never released by the background
+                # exiting first.
+                fx.rocdl.s_sleep(4)
                 i = i + fx.Int32(1)
                 flag = fx.generic_load(Stop, dtype=fx.Int32, volatile=True, memory_order=fx.AtomicOrdering.Acquire)
             (Out + idx).store(i.to(fx.Float32))
@@ -1094,10 +1231,12 @@ def _wait_events(events, hang_s: float) -> tuple[bool, float]:
 
 
 def _parallel_launch(worker, streams, launch, *, fraction: float, hang_s: float, grid=None, occupancy=None,
-                     launches: int = 1, resources=None, level=None) -> tuple[dict, bool]:
+                     launches: int = 1, resources=None, level=None,
+                     gate_cycles: int | None = None) -> tuple[dict, bool]:
     """Release `launch(index, stream)` on every stream together over a residency background kernel, then wait for
     their events, bounded by `hang_s`. Returns `(meta, finished)`; on a timeout nothing is synchronized and the
-    background is left running (the driver kills the worker)."""
+    background is left running (the driver kills the worker). `gate_cycles` overrides the stream blocker's spin
+    length (the pool-wrap probe's rounds use a shorter one)."""
     torch = worker.torch
     device = worker.device
     background = background_blocks(torch, fraction, BACKGROUND_BLOCK, occupancy=occupancy, grid=grid,
@@ -1123,8 +1262,9 @@ def _parallel_launch(worker, streams, launch, *, fraction: float, hang_s: float,
     # while the blocker spins, and the event releases them together onto the partially occupied GPU.
     gate_stream = _stream(torch, "gate")
     gate = torch.cuda.Event()
+    cycles = int(GATE_CYCLES if gate_cycles is None else gate_cycles)
     with torch.cuda.stream(gate_stream):
-        launch_gate(flyc.from_c_void_p(fx.Float32, int(gate_buf.data_ptr())), int(GATE_CYCLES), 1,
+        launch_gate(flyc.from_c_void_p(fx.Float32, int(gate_buf.data_ptr())), cycles, 1,
                     int(GATE_BLOCK), stream=torch.cuda.current_stream())
         gate.record()
     for stream in streams:
@@ -1140,7 +1280,7 @@ def _parallel_launch(worker, streams, launch, *, fraction: float, hang_s: float,
         finished.append(event)
     ok, wait_s = _wait_events(finished, hang_s)
     meta = {"background": background, "streams": len(streams), "wait_s": wait_s, "timed_out": not ok,
-            "launch_s": round(time.monotonic() - started, 4)}
+            "gate_cycles": cycles, "launch_s": round(time.monotonic() - started, 4)}
     if not ok:
         return meta, False
     stop.copy_(stop_host, non_blocking=True)
@@ -1245,9 +1385,124 @@ def _poison_outputs(torch, outputs) -> dict:
     return {"tensors": poisoned, "poisoned": poisoned > 0}
 
 
+def _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle, *,
+               hang_s: float, grid=None, occupancy=None, fraction: float | None = None, resources=None,
+               level=None) -> dict:
+    """Capture graphs back to back and replay the first against each later one (owner decision 81).
+
+    A candidate that keeps a fixed ring of per-call synchronization slots (an arrival-counter or spin-flag slice per
+    call) picks the ring's next slot when a call is captured, so two captures get two different slots and the graph
+    test's two-graph rounds never meet a shared one. The candidate's per-call slot advances by exactly two per round
+    (the sequential baseline call, then the capture), so a later capture lands on the first graph's slot when
+    2i = P (P even) or i = P (P odd): a ring of P even slots wraps at capture P/2 + 1 and a ring of P odd slots at
+    capture P + 1, i.e. every ring up to 256 slots when P is even (capture 129) and up to 128 when P is odd
+    (capture 129); a candidate that advances its ring only when capturing (stride 1) wraps at capture P + 1 and is
+    met up to 128 slots. Each round replays the first graph and one later graph together through the stream blocker over
+    the shape's residency background at the shape's stored level sized for one grid (`launches=1`), so the two
+    replays overlap only partially: the first grid fills the free slots and the second's CTAs are dispatched as the
+    first's finish, which is what mixes a shared arrival counter. Every round mutates the inputs and recomputes the
+    sequential baseline it compares both outputs with (a reduce that fires early reads the partials the graph wrote
+    on its previous replay; one fixed input set would leave the right values there and mask the mismatch). A
+    mismatch is a shared slot; a wait past `hang_s` is a deadlock (the driver kills the worker). `GRAPH_WRAP_BUDGET_S`
+    bounds the probe's wall time per shape; `captures`, `rounds` and `capped` record how far it got (a probe that
+    reaches the budget stops before `GRAPH_WRAP_CAPTURES` and says so in `capped`)."""
+    torch = worker.torch
+    started = time.monotonic()
+    out: dict[str, Any] = {"ran": True, "ok": True, "captures": 0, "rounds": 0, "capped": None, "worst": 0.0,
+                           "reason": "", "background": None, "wait_s": 0.0, "max_wait_s": 0.0, "probe_s": 0.0,
+                           "budget_s": GRAPH_WRAP_BUDGET_S, "max_captures": GRAPH_WRAP_CAPTURES}
+    capture = _stream(torch, "capture")
+    streams = [_stream(torch, "replay0"), _stream(torch, "replay1")]
+    # One input set serves every capture (the probe varies the candidate's per-call slot, not the data). Each round
+    # mutates it in place and recomputes the sequential baseline, as the two-graph rounds do: a reduce that fires
+    # early on a shared arrival counter reads the partials the graph wrote on its previous replay, and one fixed
+    # input set would leave exactly the right values in those stale partials and mask the mismatch. The baseline
+    # call comes *before* the capture, so a candidate that advances its per-call slot on every call (eager and
+    # captured) advances it by two per round: a ring of P even slots wraps onto the first capture's slot at capture
+    # P/2 + 1, an odd ring at capture P + 1 — every even ring up to 256 and every odd ring up to 128 is met. (A
+    # sequential call *after* each capture leaves the later captures on odd slots, so they never land on the first
+    # capture's slot; a candidate that advances its ring only when capturing, stride 1, wraps at capture P + 1 and
+    # is met up to 128 slots.)
+    inputs = worker._inputs(shape, int(seeds[0]))
+    first: dict[str, Any] | None = None
+    waits: list[float] = []
+    mutated_rounds = 0
+    try:
+        while out["captures"] < GRAPH_WRAP_CAPTURES:
+            if out["captures"] >= 2 and time.monotonic() - started >= GRAPH_WRAP_BUDGET_S:
+                out["capped"] = "budget"
+                break
+            want = None
+            if first is not None:
+                mutated_rounds += int(bool(_mutate_inputs(torch, inputs, out["rounds"])["mutated"]))
+                want = _device_tensors(worker, _sequential_on(worker, prepared, shape, inputs,
+                                                               int(sample_seeds[0]), full_limit))
+            outputs = worker._outputs(shape)
+            worker._hook("pre_call", prepared, inputs, outputs, shape)
+            graph = torch.cuda.CUDAGraph()
+            torch.cuda.synchronize()
+            with torch.cuda.graph(graph, stream=capture):
+                worker._invoke(prepared, inputs, outputs, shape)
+                worker._hook("post_call", prepared, inputs, outputs, shape)
+            torch.cuda.synchronize()
+            out["captures"] += 1
+            item = {"graph": graph, "outputs": outputs}
+            if first is None:
+                first = item
+                continue
+            _poison_outputs(torch, first["outputs"])
+            _poison_outputs(torch, item["outputs"])
+            meta, ok = _parallel_launch(
+                worker, streams,
+                lambda index, stream: (first["graph"] if index == 0 else item["graph"]).replay(),
+                fraction=float(DEFAULTS["background_fraction"] if fraction is None else fraction), hang_s=hang_s,
+                grid=grid, occupancy=occupancy, launches=1, resources=resources, level=level,
+                gate_cycles=GRAPH_WRAP_GATE_CYCLES)
+            out["background"] = meta["background"]
+            waits.append(float(meta["wait_s"]))
+            out["rounds"] += 1
+            if not ok:
+                _STUCK.append((first, item))  # a deadlocked replay's graphs must not be destroyed here
+                out.update(ok=False, timed_out=True, hang_s=float(hang_s), wait_s=round(sum(waits), 4),
+                           max_wait_s=max(waits), round=out["rounds"],
+                           inputs_mutated=mutated_rounds == out["rounds"] and out["rounds"] > 0,
+                           probe_s=round(time.monotonic() - started, 4),
+                           reason=f"the pool-wrap replays did not finish within hang_s={float(hang_s):g}s "
+                                  f"on capture {out['captures']}")
+                return out
+            for label, got in (("first", first["outputs"]), ("later", item["outputs"])):
+                result = compare_outputs(torch, oracle, worker.task, shape, inputs, tolerance, metric, want, got)
+                out["worst"] = max(out["worst"], result["worst"])
+                if not result["ok"]:
+                    out.update(ok=False, round=out["rounds"])
+                    out["reason"] = (f"capture {out['captures']} replayed with capture 1, {label} graph: "
+                                     f"{result['reason']}")
+                    break
+            del want, item["graph"], item["outputs"], item
+            torch.cuda.synchronize()
+            if not out["ok"]:
+                break
+    except Exception as exc:  # noqa: BLE001 - a failed capture/replay is the candidate's failure
+        out["ok"] = False
+        out["reason"] = f"{type(exc).__name__}: {exc}"
+    finally:
+        del first
+    out["wait_s"] = round(sum(waits), 4)
+    out["max_wait_s"] = max(waits or [0.0])
+    out["inputs_mutated"] = mutated_rounds == out["rounds"] and out["rounds"] > 0
+    out["probe_s"] = round(time.monotonic() - started, 4)
+    return out
+
+
+def _skipped_wrap(reason: str) -> dict:
+    """The pool-wrap record when the probe does not run because an earlier stage already failed the candidate."""
+    return {"ran": False, "ok": None, "captures": 0, "rounds": 0, "capped": None, "worst": 0.0,
+            "reason": f"skipped: {reason}"}
+
+
 def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle, replays,
                 *, hang_s: float, grid=None, occupancy=None, fraction: float | None = None,
-                resources=None, level=None) -> dict:
+                resources=None, level=None, pool_wrap: bool = True) -> dict:
     """Two graphs captured on one stream, replayed together on two streams for `replays` rounds, then graph-pool
     reuse.
 
@@ -1257,7 +1512,10 @@ def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolera
     the previous inputs, a cross-graph state clash and a grid barrier that cannot be resident all fail. The
     pool-reuse stage frees graph A and its buffers, captures a new graph C in the default pool (an explicit shared
     `graph_pool_handle()` aliased live captures and corrupted their replays, so it is not forced), records whether
-    C's buffers alias the freed addresses, replays C together with B and compares both."""
+    C's buffers alias the freed addresses, replays C together with B and compares both. The pool-wrap probe then
+    captures `GRAPH_WRAP_CAPTURES` graphs in a row and replays the first against each later one (`_pool_wrap`): a
+    candidate that rotates per-call synchronization slots out of a fixed ring wraps onto the first graph's slot and
+    the two replays share it."""
     torch = worker.torch
     fraction = float(DEFAULTS["background_fraction"] if fraction is None else fraction)
     out: dict[str, Any] = {"applicable": True, "captures": 2, "replays": int(replays)}
@@ -1305,6 +1563,7 @@ def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolera
                        inputs_mutated=all(item["mutated"] for item in mutated),
                        outputs_poisoned=all(item["poisoned"] for item in poisoned),
                        reason=f"the graph replays did not finish within hang_s={float(hang_s):g}s")
+            out["pool_wrap"] = _skipped_wrap("the two-graph replays timed out")
             return out
         round_ok = True
         for index in range(2):
@@ -1374,6 +1633,7 @@ def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolera
             out["ok"] = False
             out["timed_out"] = True
             out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
+            out["pool_wrap"] = _skipped_wrap("the pool-reuse replays timed out")
             return out
         for index, (want_saved, inputs_i, outputs_i) in enumerate((
                 (baselines[0], inputs_c, outputs_c),
@@ -1392,10 +1652,31 @@ def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolera
         reuse["ok"] = False
         reuse["reason"] = f"{type(exc).__name__}: {exc}"
     out["pool_reuse"] = reuse
+    out["worst"] = max(out.get("worst") or 0.0, reuse.get("worst") or 0.0)
     if not reuse["ok"]:
         out["ok"] = False
         out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
-        out["worst"] = max(worst, reuse["worst"])
+    # Pool wrap (owner decision 81): a candidate whose per-call synchronization slots come from a fixed ring hands
+    # each captured graph the ring's next slot, so two captures never share one; capturing a ring's worth of graphs
+    # and replaying the first against each later one meets the pair that does. A task may record
+    # `concurrency.pool_wrap` in task.json when the starting code itself wraps a per-call workspace pool: the
+    # starting code is the reference, so the probe is not run and the record says so.
+    if not pool_wrap:
+        wrap = _skipped_wrap("the task records that the starting code wraps a per-call workspace pool")
+    elif out.get("ok", True):
+        wrap = _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle,
+                          hang_s=hang_s, grid=grid, occupancy=occupancy, fraction=fraction, resources=resources,
+                          level=level)
+    else:  # the two-graph or pool-reuse stage already failed the candidate; keep its reason
+        wrap = _skipped_wrap("the two-graph or pool-reuse stage already failed")
+    out["pool_wrap"] = wrap
+    if wrap.get("ran"):
+        out["worst"] = max(out.get("worst") or 0.0, wrap.get("worst") or 0.0)
+        if not wrap["ok"]:
+            out["ok"] = False
+            out["reason"] = (out.get("reason", "") + "; pool wrap: " + wrap["reason"]).strip("; ")[:600]
+            if wrap.get("timed_out"):
+                out["timed_out"] = True
     return out
 
 
@@ -1404,8 +1685,8 @@ def run(worker, command: dict, oracle) -> dict:
 
     `command["test"]` is `streams` (3 concurrent launches on 3 streams over a residency background), `graphs` (two
     graphs captured on one stream, replayed together on two for `replays` rounds with the inputs mutated and the
-    outputs poisoned every round, then graph-pool reuse) or `stress` (3 concurrent launches of the shape's grid with
-    the tighter residency background). Every test runs its sequential baselines first, on the same seeds the
+    outputs poisoned every round, then graph-pool reuse and the pool-wrap probe) or `stress` (3 concurrent launches
+    of the shape's grid with the tighter residency background). Every test runs its sequential baselines first, on the same seeds the
     correctness pass already checked, and compares the concurrent outputs with them at the task bound
     (`compare_outputs`). `command["hang_s"]` bounds the concurrent wait only: a wait past it returns
     `timed_out: True` and the driver kills the worker and probes the device."""
@@ -1433,7 +1714,7 @@ def run(worker, command: dict, oracle) -> dict:
         result = _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle,
                              int(command.get("replays") or DEFAULTS["replays"]), hang_s=hang_s, grid=grid,
                              occupancy=occupancy, fraction=command.get("background_fraction"), resources=resources,
-                             level=level)
+                             level=level, pool_wrap=command.get("pool_wrap", True) is not False)
         result["test"] = test
         result["residency_level"] = level
         result["timing_s"] = round(time.monotonic() - started, 4)

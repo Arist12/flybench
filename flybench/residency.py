@@ -53,9 +53,14 @@ def load(directory: str | Path) -> dict:
 
 
 def protocol(task) -> dict:
-    """The concurrency protocol the levels were measured under (the task's settings over the suite's defaults)."""
+    """The concurrency protocol the levels were measured under (the task's settings over the suite's defaults, plus
+    the task's recorded gate exceptions: a task that turns the pool-wrap probe off has a different protocol)."""
     settings = dict(task.settings.get("concurrency") or {})
-    return {key: settings.get(key, value) for key, value in concurrency.DEFAULTS.items()}
+    out = {key: settings.get(key, value) for key, value in concurrency.DEFAULTS.items()}
+    reason = (getattr(task, "concurrency", None) or {}).get("pool_wrap")
+    if reason:
+        out["pool_wrap"] = "not run: the task records that the starting code wraps a per-call workspace pool"
+    return out
 
 
 def fingerprint(task) -> str:

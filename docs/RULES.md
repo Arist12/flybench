@@ -160,9 +160,10 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   grid; a row a cap drops is recorded in `shapes_dropped`). A validation or freeze run (`calibrate`/`replicas`) gates
   every bar side that serves a gate shape too. A bar side that does not finish is `bar_unavailable`. The gate's
   results are in `checks.concurrency` of the receipt and `result.json`: per side, the source/ISA scan (ran, flag
-  result and findings), each gate shape with its CTA grid, the candidate kernel's occupancy and code-object
+  result, the candidate-introduced `findings` and the unchanged starting code's `starter_findings`), each gate shape
+  with its CTA grid, the candidate kernel's occupancy and code-object
   resources, the **residency level** and the background's blocks and free slots per XCD, every sub-test that ran
-  (streams, graphs with `ok`/`inputs_mutated`/`outputs_poisoned`/`pool_reuse`, stress with `ran`/`ok`), its
+  (streams, graphs with `ok`/`inputs_mutated`/`outputs_poisoned`/`pool_reuse`/`pool_wrap`, stress with `ran`/`ok`), its
   timings and worst error, and the device-health probe (after a kill, and at the end of the gate).
 - **Residency levels (owner decision 95: production is the reference).** At freeze, each gate shape's residency level
   is measured on the starter (the unchanged starting code, through this gate) and stored with the task in
@@ -208,8 +209,34 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   replayed
   together with B under the same background and both are compared. The aliasing is recorded, not failed on:
   PyTorch's caching allocator may serve a new capture from a different segment (3 of 87 starter gate shapes did),
-  and a non-aliasing capture is still a valid replay comparison. Eager (prefill) shapes record
-  `graph: not_applicable`.
+  and a non-aliasing capture is still a valid replay comparison. **Pool wrap (owner decision 81: synchronization
+  state must not be shared between independently replayable graphs).** A candidate that keeps a fixed ring of
+  per-call synchronization slots (an arrival-counter or spin-flag slice per call) is handed the ring's next slot
+  when a call is captured, so two captures take two different slots and a ring that wraps between them passes the
+  two-graph rounds. The gate therefore also captures `GRAPH_WRAP_CAPTURES = 129` graphs back to back on the capture
+  stream (one more than the largest 128-slot ring seen; one input set serves them all, each graph with its own
+  outputs) and replays the first graph together with each later one through the stream blocker over the shape's
+  residency background at the shape's stored level sized for **one** grid (`launches = 1`): the first grid fills
+  the free slots and the second's CTAs are dispatched as the first's finish, which is what mixes a shared arrival
+  counter. Every round mutates the input set in place and recomputes the sequential baseline, as the two-graph
+  rounds do: a reduce that fires early on a shared counter reads the partials the graph wrote on its previous
+  replay, and one fixed input set would leave exactly the right values in those stale partials and mask the
+  mismatch. The baseline call runs **before** the capture, so the candidate's per-call slot advances by exactly two
+  per round: a ring of P slots wraps onto the first capture's slot at capture `P/2 + 1` when P is even and at
+  capture `P + 1` when P is odd, so a candidate that advances its slot on every call (eager and captured) is met
+  for every even ring up to 256 slots and every odd ring up to 128; a candidate that advances its ring only when
+  capturing (stride 1) wraps at capture `P + 1` and is met up to 128 slots. (A sequential call after each capture
+  would leave the later captures on odd slots, so they would never land on the first capture's slot.) Both outputs
+  are compared with the sequential call on the mutated inputs. A capture that shares the first graph's slot is the
+  ring wrapping: a mismatch is `incorrect` (`concurrency_graph_mismatch`), a wait past `hang_s` is
+  `concurrency_deadlock`. `GRAPH_WRAP_BUDGET_S = 4` s bounds the probe's wall time per gate shape; a probe that
+  reaches the budget stops before `GRAPH_WRAP_CAPTURES`, records `capped` and does not fail the side. The receipt
+  records `pool_wrap` (`ran`, `ok`, `captures`, `rounds`, `capped`, `worst`, `inputs_mutated`, `wait_s`,
+  `max_wait_s`, `background`, `probe_s`); a probe skipped because the two-graph or pool-reuse stage already failed
+  (including a timeout) records `ran: false`, `ok: null`. A task whose starting code itself wraps a per-call
+  workspace pool records the fact and its reason in `task.json` (`concurrency.pool_wrap`): the starting code is the
+  reference, so the probe is not run on that task's shapes and the record says `ran: false`, `ok: null`; the
+  2-graph, pool-reuse, 3-stream and stress tests still run. Eager (prefill) shapes record `graph: not_applicable`.
 - **Hang deadline.** `hang_s = 30` s bounds the **concurrent wait only**: the completion events of the launches or
   replays. The setup (input generation, the sequential baselines) and the comparison have their own, much longer
   driver deadline, so a task whose input draw is slower than `hang_s` is never a deadlock. A candidate whose
@@ -218,14 +245,17 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   health is probed with a small kernel before the next evaluation, recorded in `checks.concurrency.device_health`
   (`stage: "after_kill"`); a failed probe makes the run `unscorable` (a device failure, never the candidate's). The
   gate also probes the device once at its end (`stage: "gate_end"`).
-- **Cross-CTA waits: source + ISA scan.** The candidate's editable sources and the ISA of the code objects FlyDSL
-  compiled are scanned for loops over global/agent/system-scope atomic or volatile loads (an atomic with no scope is
-  system scope; `fx.atomic_*`, `fx.generic_load(..., volatile=True)`, `spin_until_*` helpers) and for `s_sleep` in a
-  back-edge. The ISA scan reads the real `llvm-objdump -d` output of both gfx942 and gfx950 (relative dword branch
-  immediates, the `// <addr>: <bytes> <sym+off>` comment, `global_load_* ... sc0 sc1` coherent loads and
-  `global/flat/buffer_atomic_* ... sc0`, classic leading addresses of any hex spelling) as well as hand-written
-  `.LBB` listings; an intra-workgroup barrier (`gpu.barrier()`, `s_barrier`) and an LDS atomic are not cross-CTA
-  waits, and a cache invalidation (`s_dcache_inv`/`buffer_inv`) followed by a plain global load is one. An
+- **Cross-CTA waits: source + ISA scan.** The candidate's changed sources (every line its patch adds or changes, a
+  file it adds, and a starting-code line it removes or rewrites inside the wait's loop or the loops around it; the
+  unchanged starting code is reported separately as `starter_findings` and never flags) and the ISA of the code
+  objects FlyDSL compiled are scanned for loops over global/agent/system-scope atomic or volatile
+  loads (an atomic with no scope is system scope; `fx.atomic_*`, `fx.generic_load(..., volatile=True)`,
+  `spin_until_*` helpers) and for `s_sleep` in a back-edge. The ISA scan reads the real `llvm-objdump -d` output of
+  both gfx942 and gfx950 (relative dword branch immediates, the `// <addr>: <bytes> <sym+off>` comment,
+  `global_load_* ... sc0 sc1` coherent loads and `global/flat/buffer_atomic_* ... sc0`, classic leading addresses of
+  any hex spelling) as well as hand-written `.LBB` listings; an intra-workgroup barrier (`gpu.barrier()`,
+  `s_barrier`) and an LDS atomic are not cross-CTA waits, and a cache invalidation (`s_dcache_inv`/`buffer_inv`)
+  followed by a plain global load is one. An
   incomplete scan (no objdump, an unparsed code object) fails closed: the side is treated as flagged so the stress
   runs, and `checks.concurrency` records `scan_incomplete` (an indirect branch/call is counted under
   `scan.isa.indirect_branches`, not resolved). The scan only **flags**: no annotation, comment, docstring or
@@ -234,12 +264,13 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   CUs held, plus 3 concurrent launches of that grid, within `hang_s`. `grid == 1` is exempt from the stress (the
   3-stream and graph tests still run). A flagged kernel that fails is `incorrect` (`concurrency_mismatch`, or
   `concurrency_deadlock` at the deadline); a bar side's failure is `bar_unavailable`.
-- **Controls.** The gate's regression suite is `controls/` (`manifest.json`, `run_controls.py`, `patches/`): five
-  real unsafe candidates, one safe negative control and three single-mechanism controls that only one sub-test can
-  catch — a graph-safe one-wave grid barrier with per-launch state (residency only, 3-stream deadlock), a stale-output
-  graph replay (input mutation/output poisoning only, graph mismatch) and the pure split-K shared semaphore (r0356,
-  3-stream deadlock). Every control must meet its manifest expectation in 3/3 runs with the failing sub-test
-  recorded.
+- **Controls.** The gate's regression suite is `controls/` (`manifest.json`, `run_controls.py`, `patches/`):
+  eleven controls — six real unsafe candidates (the split-K launcher caches, the fused grid-barrier revisions and a
+  64-slot per-call counter ring), two safe negative controls (a kernel with no cross-CTA state and a fresh counter
+  region per graph capture) and three single-mechanism controls that only one sub-test can catch — a graph-safe
+  one-wave grid barrier with per-launch state (residency only, 3-stream deadlock), a stale-output graph replay
+  (input mutation/output poisoning only, graph mismatch) and the pure split-K shared semaphore (r0356, 3-stream
+  deadlock). Every control must meet its manifest expectation in 3/3 runs with the failing sub-test recorded.
 
 ## Timing
 
@@ -351,7 +382,7 @@ Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D1
 | caps per shape and process | 50 s of GPU time, 120 s wall | GPU MODE 2026 `eval.py` |
 | bar tie | the starting code only where production / starting code > 1.00 | a tie goes to production |
 | tolerance steps | 1e-2 -> 2e-2 -> 5e-2 -> 1e-1 | the values GPU MODE's AMD problems use |
-| concurrency gate | 3 streams x 3 launches (background 50% of CUs), 2 graphs x 8 replays on 2 streams, `hang_s` 30 s; flagged kernels: stress with a 80%-CU background + 3 launches, `grid == 1` exempt | owner decisions 81 and 82; aiter `test_flydsl_hc_mix.py` `test_graph_and_stream_isolation` and `test_gemm_a16w16.py` `check_graph` (flybench 0.2.0 P1a). 30 s is ~90x the 0.32 s worst-case 19 calls at the largest shape |
+| concurrency gate | 3 streams x 3 launches (background 50% of CUs), 2 graphs x 8 replays on 2 streams, pool wrap: up to 129 captures replayed first-vs-each at the shape's stored residency level (background sized for one grid; `GRAPH_WRAP_BUDGET_S = 4` s per shape), `hang_s` 30 s; flagged kernels: stress with a 80%-CU background + 3 launches, `grid == 1` exempt | owner decisions 81 and 82; aiter `test_flydsl_hc_mix.py` `test_graph_and_stream_isolation` and `test_gemm_a16w16.py` `check_graph` (flybench 0.2.0 P1a); the pool-wrap probe closes the ring-wrap gap the 2-graph test left (4 of 8 hc-mix 0.2.2 attempts kept a 32/64/128-slot ring and scored). 30 s is ~90x the 0.32 s worst-case 19 calls at the largest shape |
 | compile timeout | 1800 s | one compile timeout per side's prepare (each bar side and the candidate), generous enough that production's kernel and the starting code never reach it; the longest compile observed was 300 s (the monokernel task), a 6x margin. A prepare child that stops answering or dies, and a bar side's worker-reported accelerator/HIP runtime failure (torch's `AcceleratorError`, e.g. `HIP error: unspecified launch failure`; F317), are tool/device failures: each is retried once on a fresh worker (a recovered retry is kept in `checks.prepare_retry`), and a bar side's second failure is `bar_unavailable` (unscorable, both attempts' prepare command and child log tail kept), never the candidate's build failure; a candidate's own build failure is never retried |
 | visible-test timeout | 1800 s | the visible tests are the agent's self-test (D1): their result is reported in the receipt and under `advisories` in `result.json`, and never gates a score; the timeout only bounds that self-test |
 | reference (oracle) timeout | 900 s | one reference timeout, generous enough that no reference reaches it; a 16k-token MoE reference takes over 60 s |

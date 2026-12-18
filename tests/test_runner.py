@@ -119,3 +119,30 @@ def test_a_process_timeout_diagnostic_keeps_its_command_and_child_log_tail():
     kept = runner.failure_diagnostic(exc)
     assert kept["kind"] == "timeout" and kept["command"] == {"op": "run", "shape": {"id": "v0"}}
     assert kept["exit"] is None and kept["log_tail"] == "oracle stderr\n"
+
+
+def test_a_concurrency_timeout_diagnostic_keeps_the_pool_wrap_record():
+    """A concurrency sub-test that timed out as a process keeps its pool-wrap (and pool-reuse) telemetry in the
+    diagnostic result, so the receipt records a skipped or failed probe as RULES states."""
+    import pytest
+
+    from flybench import evaluate, runner
+    from flybench.processes import ProcessTimeout
+
+    class Inner:
+        side = "candidate"
+
+        def concurrency(self, command, timeout_s):
+            exc = ProcessTimeout("concurrency: no reply within 30s (its stacks are in its log)")
+            exc.result = {"test": "graphs", "timed_out": True, "wait_s": 30.0,
+                          "pool_wrap": {"ran": True, "ok": False, "captures": 5, "rounds": 4,
+                                        "capped": None, "worst": 3.0, "reason": "capture 5 replayed with capture 1"},
+                          "pool_reuse": {"ok": True, "reused": False}}
+            raise exc
+
+    worker = runner.CandidateWorker(lambda: Inner())
+    with pytest.raises(evaluate.WorkerFailed) as caught:
+        worker.concurrency({"op": "concurrency", "test": "graphs"}, 60.0)
+    kept = caught.value.diagnostic["result"]
+    assert kept["pool_wrap"]["ok"] is False and kept["pool_wrap"]["captures"] == 5
+    assert kept["pool_reuse"] == {"ok": True, "reused": False}

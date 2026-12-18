@@ -27,6 +27,17 @@ def test_every_shipped_task_loads_with_its_bars_patches_and_a_short_brief():
         assert all(path.startswith(tuple(task.subtree)) for path in task.editable)
 
 
+def test_a_task_records_a_gate_exception_with_its_reason(tmp_path):
+    """A task whose starting code wraps a per-call workspace pool records `concurrency.pool_wrap` with the reason;
+    the parser accepts a non-empty reason and refuses an empty one or a field outside the allowlist."""
+    task = write_task(tmp_path, task_json(concurrency={"pool_wrap": "the starting pool wraps at capture 5"}))
+    assert task.concurrency == {"pool_wrap": "the starting pool wraps at capture 5"}
+    assert write_task(tmp_path / "empty", task_json(concurrency={})).concurrency == {}
+    for bad in ({"pool_wrap": ""}, {"pool_wrap": "  "}, {"pool_wrap": 1}, {"other": "x"}):
+        with pytest.raises(catalog.CatalogError):
+            write_task(tmp_path / "bad", task_json(concurrency=bad))
+
+
 def test_a_task_with_production_launches_takes_them_in_prepare():
     for task in catalog.load_all():
         launches = [entry for entry in bars.load(task).launches.values() if entry]

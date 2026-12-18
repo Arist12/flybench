@@ -510,7 +510,8 @@ class CandidateWorker:
                 # wait time: keep them for the receipt (telemetry on a failed test).
                 diagnostic["result"] = {key: partial[key] for key in
                                         ("background", "wait_s", "setup_s", "timed_out", "calls", "grid", "occupancy",
-                                         "test", "shape", "residency_level") if key in partial}
+                                         "test", "shape", "residency_level", "pool_wrap", "pool_reuse")
+                                        if key in partial}
             raise evaluate.WorkerFailed(kind, str(exc), diagnostic=diagnostic) from None
 
     def prepare(self, shapes, build=True):
@@ -711,9 +712,13 @@ class Runner:
                     for path, value in tree_digest(root, bytecode=bytecode).items()}
 
         def source_scan(task: Task) -> dict:
-            """The concurrency gate's source scan over the candidate's editable files (the files its patch may
-            change): cross-CTA spin waits only — no annotation or self-declared property counts."""
-            return concurrency.scan_sources([trees.candidate / path for path in trees.candidate_files(task.editable)])
+            """The concurrency gate's source scan over the candidate's editable files: cross-CTA spin waits in code
+            the candidate adds or changes flag the side; findings on the unchanged starting code (the base tree it
+            was given) are reported separately as `starter_findings` and do not. No annotation or self-declared
+            property counts."""
+            files = trees.candidate_files(task.editable)
+            return concurrency.scan_sources([trees.candidate / path for path in files],
+                                            base=[trees.base / path for path in files])
 
         def device_health() -> dict:
             """After a concurrency kill: run a small kernel on the card and say whether it still works."""

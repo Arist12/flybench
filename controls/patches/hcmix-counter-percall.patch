@@ -1,0 +1,828 @@
+diff --git a/kernels/aiter/hc_mix.py b/kernels/aiter/hc_mix.py
+index 622f707..631fa26 100644
+--- a/kernels/aiter/hc_mix.py
++++ b/kernels/aiter/hc_mix.py
+@@ -28,10 +28,24 @@ import functools
+ import flydsl.compiler as flyc
+ import flydsl.expr as fx
+ import torch
++from flydsl._mlir.dialects import llvm
+ from flydsl.expr import const_expr, gpu, math, range_constexpr, rocdl
+ 
++from .kernels import buffer_ops
++from .kernels.kernels_common import create_llvm_ptr
++
++from .kernels.act import sigmoid_batch
++from .kernels.communication_ops_utils import (
++    atomic_add_agent_acq_rel_av_none,
++    av_store_b128,
++)
+ from .kernels.mxfp4_gemm_common import lds_typed_ptr, lds_vec_load
+-from .kernels.tensor_shim import _run_compiled
++from .kernels.tensor_shim import (
++    _run_compiled,
++    buf_copy_load,
++    buf_copy_store,
++    ptr_buf_tensor,
++)
+ 
+ # Rows in a 16x16x32 MFMA tile. The A operand is indexed by ``lane % 16``
+ # whatever M is, so the staged T tile carries whole 16-row tiles.
+@@ -55,7 +69,9 @@ _REDUCE_THREADS = 256
+ # loop kept one 1 KB weight load in flight per wave, so each step paid a full
+ # HBM round trip; batching hides that latency at 4 VGPRs per step.
+ _PREFETCH = 16
+-
++# Per-shape candidate (SG, KW, NT, HW) configs for the fused decode path,
++# best first. SG=10/KW=4 is tuned for K=10240; 8/4 covers K multiples of 1024.
++_FAST_DOWN_CFGS = ((10, 4, 1, 0), (8, 4, 1, 0))
+ 
+ def _lds_tile_bytes(m, r):
+     """LDS the up projection needs to stage the whole padded [M, R] T operand."""
+@@ -375,6 +391,7 @@ def _hc_up_silu(
+                 )
+ 
+ 
++
+ @flyc.jit
+ def _launch(
+     X: fx.Tensor,
+@@ -410,6 +427,676 @@ def _launch(
+         )
+ 
+ 
++# ---------------------------------------------------------------------------
++# Fused two-dispatch path (decode shapes): the down projection fuses the
++# split-K reduction through an arrival counter, so the whole op runs as
++# down -> up with no standalone reduce dispatch.
++# ---------------------------------------------------------------------------
++
++_COUNTER_STRIDE = 32  # i32 words per n-tile (one 128-byte line each)
++_CPOL_AGENT = 0x10  # sc1: agent-visible buffer load policy
++_COUNTER_POOL_INTS = 16 << 20  # 64 MiB zeroed pool, carved host-side
++_COUNTER_POOLS = {}
++_COUNTER_NEXT = {}
++_EAGER_COUNTER_REGIONS = {}
++
++
++def _ensure_counter_pool(device=None):
++    """Allocate (once per device) the zeroed int32 pool the arrival counters are
++    carved from. It is created lazily by the first eager call (outside any graph
++    capture); a process whose very first call is captured falls back to the
++    three-dispatch path instead."""
++    if device is None:
++        device = torch.cuda.current_device()
++    idx = device.index if isinstance(device, torch.device) else int(device)
++    if idx is None:
++        idx = torch.cuda.current_device()
++    pool = _COUNTER_POOLS.get(idx)
++    if pool is None:
++        pool = torch.zeros(_COUNTER_POOL_INTS, dtype=torch.int32, device=f"cuda:{idx}")
++        _COUNTER_POOLS[idx] = pool
++        _COUNTER_NEXT[idx] = 0
++    return idx, pool
++
++
++def _counter_region(device, n_tiles, split_k, capturing):
++    """A zeroed counter region for one down launch.
++
++    Captured graphs get a fresh, never-reused region per capture: two graphs
++    captured on the same stream (the concurrency gate's graph test) replay on
++    two streams at once and must not share counters. Eager calls on one stream
++    are serialized, so one wrapping region per (device, stream, shape) serves
++    them forever: each call advances every counter by exactly split_k, keeping
++    the low log2(split_k) bits valid.
++    """
++    idx = device.index if device.index is not None else torch.cuda.current_device()
++    pool = _COUNTER_POOLS.get(idx)
++    if pool is None:
++        return None
++    size = n_tiles * _COUNTER_STRIDE
++    if capturing:
++        start = _COUNTER_NEXT[idx]
++        if start + size > pool.numel():
++            return None
++        _COUNTER_NEXT[idx] = start + size
++        return pool[start : start + size]
++    raw = getattr(torch._C, "_cuda_getCurrentRawStream", None)
++    stream = raw(idx) if raw is not None else torch.cuda.current_stream(device).cuda_stream
++    key = (idx, stream, n_tiles, split_k)
++    region = _EAGER_COUNTER_REGIONS.get(key)
++    if region is None:
++        start = _COUNTER_NEXT[idx]
++        if start + size > pool.numel():
++            return None
++        _COUNTER_NEXT[idx] = start + size
++        region = pool[start : start + size]
++        _EAGER_COUNTER_REGIONS[key] = region
++    return region
++
++
++@functools.cache
++def _lds_words(n_words):
++    """Static LDS storage of ``n_words`` i32 words, 16-byte aligned."""
++
++    @fx.struct
++    class LdsArr:
++        a: fx.Array[fx.Int32, n_words, 16]
++
++    return LdsArr
++
++
++@flyc.kernel
++def _hc_down_fused(
++    X: fx.Tensor,
++    W: fx.Tensor,
++    T: fx.Tensor,
++    P: fx.Tensor,
++    CNT: fx.Tensor,
++    M: fx.Constexpr[int],
++    R: fx.Constexpr[int],
++    K: fx.Constexpr[int],
++    SG: fx.Constexpr[int],
++    KW: fx.Constexpr[int],
++    NT: fx.Constexpr[int],
++    HW: fx.Constexpr[int],
++):
++    """X[M,K] against packed down[R,K] -> T[M,R] bf16 (SiLU/4), two-level split-K.
++
++    Grid (R/(16*NT), SG), block 64*(KW*NT+HW). Each CTA owns NT 16-column
++    slabs and KW K-wave slices; the NT waves of one K slice share its A tiles
++    in LDS, and the KW slices are summed in LDS before writing a single global
++    partial P[SG, R, MP]. The last CTA of a slab group (arrival counter) sums
++    the SG partials and writes the SiLU'd bf16 T. Partials use agent-available
++    b128 stores and sc1 loads (the cross-XCD protocol the skinny kernels use).
++    """
++    tid = fx.Int32(gpu.thread_id("x"))
++    lane = fx.Int32(gpu.thread_id("x") % 64)
++    wave = fx.Int32(gpu.thread_id("x") // 64)
++    nblk = fx.Int32(gpu.block_id("x"))
++    sp = fx.Int32(gpu.block_id("y"))
++
++    w = fx.rocdl.make_buffer_tensor(W, max_size=False)
++    BW = KW * NT + HW
++    BLOCK = 64 * BW
++    NW = KW * NT
++    MP = ((M + 3) // 4) * 4
++    KSL = K // (SG * KW)
++    STEPS = KSL // 32
++    MT = (M + 15) // 16
++    NCHUNK = MP // 4
++    N_TILES_W = MT * STEPS
++    TOT_CH = NT * 16 * NCHUNK
++    RITERS = (TOT_CH + BLOCK - 1) // BLOCK
++
++    # LDS: [KW][N_TILES_W] 1024-byte A tiles, then KW*NT*16*MP f32 partials,
++    # then one i32 arrival ticket.
++    A_BYTES = KW * N_TILES_W * 1024
++    SCRATCH_WORDS = KW * NT * 16 * MP
++    SCRATCH_BYTES = SCRATCH_WORDS * 4
++    TOTAL_WORDS = (A_BYTES + SCRATCH_BYTES + 4 + 15) // 4
++    lds = fx.SharedAllocator().allocate(_lds_words(TOTAL_WORDS)).peek()
++    base = fx.Int32(fx.ptrtoint(lds.a.ptr))
++    arr_lds = lds_typed_ptr(
++        base,
++        fx.Int32.ir_type,
++        align=4,
++        byte_offset=fx.Int32(A_BYTES + SCRATCH_BYTES),
++    )
++
++    # --- stage A K-slices into LDS with global->LDS DMA ---
++    # One 1024-byte tile is one 16-row x 32-K MFMA A block: 64 lanes x 16 B,
++    # swizzled by (row // 4) so the later ds_read_b128 sees only the 2-way
++    # bank floor. Rows past M read the descriptor OOB zero.
++    x_rsrc = fx.rocdl.get_buffer_rsrc(
++        fx.rocdl.make_buffer_ptr(fx.get_iter(X), num_records_bytes=M * K * 2)
++    )
++    lds_base_llvm = create_llvm_ptr(
++        fx.Int64(fx.ptrtoint(lds.a.ptr)), fx.AddressSpace.Shared
++    )
++    r_lane = lane // 4
++    c_glob = (lane % 4) ^ (lane // 16)
++
++    def row_vofs(t, kslice):
++        row_t = fx.Int32(t * 16) + r_lane
++        valid = row_t < fx.Int32(M)
++        grow = valid.select(row_t, fx.Int32(M))
++        return (
++            grow * fx.Int32(K) + kslice * fx.Int32(KSL) + c_glob * fx.Int32(8)
++        ) * fx.Int32(2)
++
++    # Wave (kw, ntl) stages every NT-th tile of its kw's A region.
++    for kw_i in range_constexpr(KW):
++        for ntl_i in range_constexpr(NT):
++            if wave == fx.Int32(kw_i * NT + ntl_i):
++                kslice = sp * fx.Int32(KW) + fx.Int32(kw_i)
++                for j in range_constexpr(ntl_i, N_TILES_W, NT):
++                    t = j // STEPS
++                    ki = j % STEPS
++                    vofs_t = row_vofs(t, kslice)
++                    tile_lds = buffer_ops.get_element_ptr(
++                        lds_base_llvm,
++                        static_byte_offset=(kw_i * N_TILES_W + j) * 1024,
++                    )
++                    llvm.InlineAsmOp(
++                        None,
++                        [
++                            tile_lds,
++                            vofs_t.ir_value(),
++                            x_rsrc,
++                            fx.Int32(ki * 64).ir_value(),
++                        ],
++                        "s_mov_b32 m0, $0\n\t"
++                        "buffer_load_dwordx4 $1, $2, $3 offen lds",
++                        "s,v,s,s",
++                        has_side_effects=True,
++                    )
++
++    # --- MFMA down GEMM (one wave per (K-slice, N-tile)) ---
++    nt = nblk * fx.Int32(NT) + (wave % fx.Int32(NT))
++    kwi = wave // fx.Int32(NT)
++    k_tile_base = sp * fx.Int32(KW) + kwi
++
++    def load_b(ki):
++        return _load(
++            w,
++            (nt * fx.Int32(K // 32) + (k_tile_base * fx.Int32(STEPS) + ki))
++            * fx.Int32(512)
++            + lane * fx.Int32(8),
++            8,
++            fx.BFloat16,
++        )
++
++    row_in = lane % 16
++    kg = lane // 16
++    phys = kg ^ (row_in // 4)
++    part_base = fx.Int64(fx.ptrtoint(fx.get_iter(P)))
++    part_t = ptr_buf_tensor(
++        P,
++        fx.Float32,
++        unit_elems=4,
++        unit_stride=1,
++        num_records_bytes=R * SG * MP * 4,
++    )
++    t_t = ptr_buf_tensor(
++        T, fx.BFloat16, unit_elems=1, num_records_bytes=M * R * 2
++    )
++    cnt_base = fx.Int64(fx.ptrtoint(fx.get_iter(CNT)))
++    slot = cnt_base + fx.Int64(nblk * _COUNTER_STRIDE) * fx.Int64(4)
++
++    def mfma_one(ki, bv, accs, kwi_arg):
++        for t in range_constexpr(MT):
++            boff = fx.Int32(
++                (kwi_arg * N_TILES_W + t * STEPS + ki) * 1024
++                + row_in * 64
++                + phys * 16
++            )
++            av = fx.Vector(
++                lds_vec_load(
++                    base,
++                    boff,
++                    fx.Vector.make_type(8, fx.BFloat16),
++                    fx.BFloat16,
++                    align=16,
++                )
++            )
++            accs[t] = _mfma(av, bv, accs[t])
++
++    def store_scratch(accs, kwi_arg, ntl_arg):
++        for t in range_constexpr(MT):
++            row0 = t * 16 + (lane // 16) * 4
++            col_l = lane % 16
++            if row0 < fx.Int32(MP):
++                sword = (
++                    (kwi_arg * fx.Int32(NT) + ntl_arg) * fx.Int32(16 * MP)
++                    + col_l * fx.Int32(MP)
++                    + row0
++                )
++                fx.ptr_store(
++                    accs[t].ir_value(),
++                    lds_typed_ptr(
++                        base,
++                        fx.Float32.ir_type,
++                        align=16,
++                        byte_offset=fx.Int32(A_BYTES) + sword * fx.Int32(4),
++                    ),
++                )
++
++    if const_expr(HW == 0):
++        # Every wave computes; the weight loads overlap the A DMA staging.
++        PB = 4
++        if const_expr(STEPS <= 10):
++            bvs = [load_b(ki) for ki in range_constexpr(STEPS)]
++        else:
++            bvs = [load_b(ki) for ki in range_constexpr(PB)]
++        rocdl.s_waitcnt(vmcnt=0)
++        rocdl.sched_barrier(0)
++        gpu.barrier()
++
++        accs = [fx.Vector.filled(4, 0.0, fx.Float32)] * MT
++        if const_expr(STEPS <= 10):
++            for ki in range_constexpr(STEPS):
++                mfma_one(ki, bvs[ki], accs, kwi)
++        else:
++            for g in range_constexpr(0, STEPS, PB):
++                n_cur = min(PB, STEPS - g)
++                nxt = []
++                if const_expr(g + PB < STEPS):
++                    for kj in range_constexpr(g + PB, min(g + 2 * PB, STEPS)):
++                        nxt.append(load_b(kj))
++                for j in range_constexpr(n_cur):
++                    mfma_one(g + j, bvs[j], accs, kwi)
++                bvs = nxt
++                rocdl.sched_barrier(0)
++        ntl = wave % fx.Int32(NT)
++        store_scratch(accs, kwi, ntl)
++    else:
++        # Helper waves wait at the same workgroup barrier as the compute waves
++        # (a barrier in divergent branches miscounts waves).
++        rocdl.s_waitcnt(vmcnt=0)
++        rocdl.sched_barrier(0)
++        gpu.barrier()
++        PBH = 4
++        if wave < fx.Int32(NW):
++            bvs_h = [load_b(ki) for ki in range_constexpr(min(PBH, STEPS))]
++            accs_h = [fx.Vector.filled(4, 0.0, fx.Float32)] * MT
++            for g in range_constexpr(0, STEPS, PBH):
++                n_cur = min(PBH, STEPS - g)
++                nxt_h = []
++                if const_expr(g + PBH < STEPS):
++                    for kj in range_constexpr(g + PBH, min(g + 2 * PBH, STEPS)):
++                        nxt_h.append(load_b(kj))
++                for j in range_constexpr(n_cur):
++                    mfma_one(g + j, bvs_h[j], accs_h, kwi)
++                bvs_h = nxt_h
++                rocdl.sched_barrier(0)
++            ntl_h = wave % fx.Int32(NT)
++            store_scratch(accs_h, kwi, ntl_h)
++    rocdl.s_waitcnt(lgkmcnt=0)
++    rocdl.sched_barrier(0)
++    gpu.barrier()
++
++    # --- sum the KW K-slices in LDS and write one global partial ---
++    for it in range_constexpr(RITERS):
++        ci = fx.Int32(it * BLOCK) + tid
++        valid_c = ci < fx.Int32(TOT_CH)
++        ci_c = valid_c.select(ci, fx.Int32(0))
++        ntl_c = ci_c // fx.Int32(16 * NCHUNK)
++        rem = ci_c - ntl_c * fx.Int32(16 * NCHUNK)
++        col_l = rem // fx.Int32(NCHUNK)
++        r4 = rem - col_l * fx.Int32(NCHUNK)
++        loads_c = []
++        for k in range_constexpr(KW):
++            sword = (
++                (fx.Int32(k * NT) + ntl_c) * fx.Int32(16 * MP)
++                + col_l * fx.Int32(MP)
++                + r4 * fx.Int32(4)
++            )
++            loads_c.append(
++                fx.Vector(
++                    fx.ptr_load(
++                        lds_typed_ptr(
++                            base,
++                            fx.Float32.ir_type,
++                            align=16,
++                            byte_offset=fx.Int32(A_BYTES) + sword * fx.Int32(4),
++                        ),
++                        result_type=fx.Vector.make_type(4, fx.Float32),
++                    )
++                )
++            )
++        acc_c = loads_c[0]
++        for k in range_constexpr(1, KW):
++            acc_c = acc_c + loads_c[k]
++        gcol = nblk * fx.Int32(NT * 16) + ntl_c * fx.Int32(16) + col_l
++        elem_off = (gcol * fx.Int32(SG) + sp) * fx.Int32(MP) + r4 * fx.Int32(4)
++        # AV stores bypass descriptor bounds, so gate tail threads explicitly.
++        if valid_c:
++            av_store_b128(
++                part_base + fx.Int64(elem_off) * fx.Int64(4),
++                acc_c,
++            )
++    rocdl.s_waitcnt(vmcnt=0)
++    gpu.barrier()
++
++    tid0 = fx.Int32(gpu.thread_id("x"))
++    if tid0 == fx.Int32(0):
++        a = fx.Int32(atomic_add_agent_acq_rel_av_none(slot, fx.Int32(1)))
++        fx.ptr_store(a, arr_lds)
++    rocdl.s_waitcnt(lgkmcnt=0)
++    gpu.barrier()
++    arrival = fx.Int32(fx.ptr_load(arr_lds))
++    is_last = ((arrival + fx.Int32(1)) % fx.Int32(SG)) == fx.Int32(0)
++
++    if is_last:
++        # UNROLL must divide SG (the reduction loop indexes SG splits).
++        UNROLL = 16 if SG % 16 == 0 else (10 if SG % 10 == 0 else (8 if SG % 8 == 0 else (5 if SG % 5 == 0 else (4 if SG % 4 == 0 else (2 if SG % 2 == 0 else 1)))))
++        for it in range_constexpr(RITERS):
++            ci = fx.Int32(it * BLOCK) + tid
++            valid_r = ci < fx.Int32(TOT_CH)
++            ci_c = valid_r.select(ci, fx.Int32(0))
++            ntl_c = ci_c // fx.Int32(16 * NCHUNK)
++            rem = ci_c - ntl_c * fx.Int32(16 * NCHUNK)
++            col_l = rem // fx.Int32(NCHUNK)
++            r4 = rem - col_l * fx.Int32(NCHUNK)
++            gcol = nblk * fx.Int32(NT * 16) + ntl_c * fx.Int32(16) + col_l
++            base_off = (gcol * fx.Int32(SG)) * fx.Int32(MP) + r4 * fx.Int32(4)
++
++            acc_r = fx.Vector.filled(4, 0.0, fx.Float32)
++            for s0 in range_constexpr(0, SG, UNROLL):
++                vs = []
++                for u in range_constexpr(UNROLL):
++                    off = base_off + fx.Int32((s0 + u) * MP)
++                    vs.append(
++                        fx.Vector(
++                            buf_copy_load(
++                                part_t,
++                                off,
++                                fx.Float32,
++                                unit_elems=4,
++                                cache_modifier=_CPOL_AGENT,
++                            )
++                        )
++                    )
++                for u in range_constexpr(UNROLL):
++                    acc_r = acc_r + vs[u]
++                rocdl.sched_barrier(0)
++            v = acc_r * fx.Float32(0.25)
++            vs = [v[i] for i in range_constexpr(4)]
++            sgv = sigmoid_batch(vs)
++            out = fx.Vector.from_elements(
++                [vs[i] * sgv[i] for i in range_constexpr(4)], dtype=fx.Float32
++            )
++            for i in range_constexpr(4):
++                row = r4 * 4 + fx.Int32(i)
++                ok = valid_r & (row < fx.Int32(M))
++                off_t = ok.select(row * fx.Int32(R) + gcol, fx.Int32(M * R))
++                buf_copy_store(
++                    t_t, off_t, out[i].to(fx.BFloat16), elem=fx.BFloat16
++                )
++            rocdl.sched_barrier(0)
++
++
++@flyc.kernel
++def _hc_up_silu_fast(
++    T: fx.Tensor,
++    W: fx.Tensor,
++    X: fx.Tensor,
++    O: fx.Tensor,
++    M: fx.Constexpr[int],
++    K: fx.Constexpr[int],
++    R: fx.Constexpr[int],
++    NW: fx.Constexpr[int],
++    RS: fx.Constexpr[int],
++):
++    """T[M,R] against packed up[K,R] -> [M, K/4] with sigmoid gate and stream mean.
++
++    Grid (K/(16*NW),), block 64*(NW*RS). Each CTA owns NW 16-column up slabs
++    (4 stream branches x 4 hidden channels each); every slab is split over RS
++    K-waves so the weight stream sees enough concurrent waves to saturate HBM.
++    The RS partial gate accumulators are summed in LDS before sigmoid. T and
++    the CTA's X slice are staged in LDS; X is loaded coalesced in 16-byte
++    chunks instead of the strided per-lane gather.
++    """
++    tid = fx.Int32(gpu.thread_id("x"))
++    lane = fx.Int32(gpu.thread_id("x") % 64)
++    wave = fx.Int32(gpu.thread_id("x") // 64)
++    bid = fx.Int32(gpu.block_id("x"))
++    CH = NW * 4  # hidden channels per CTA (4 per N tile)
++    HS = K // 4
++    MT = (M + 15) // 16
++    ROWS = MT * 16
++    RPAD = R + 8
++    XROW = 4 * CH
++    THREADS = 64 * NW * RS
++    TCH = R // 8
++    XCPR = XROW // 8
++    T_BYTES = ROWS * RPAD * 2
++    X_BYTES = ROWS * XROW * 2
++    SCR_BYTES = NW * RS * MT * 64 * 4 * 4
++    LDS_WORDS = (T_BYTES + X_BYTES + SCR_BYTES + 3) // 4
++
++    lds = fx.SharedAllocator().allocate(_lds_words(LDS_WORDS)).peek()
++    base = fx.Int32(fx.ptrtoint(lds.a.ptr))
++    xbase = base + fx.Int32(T_BYTES)
++    sbase = xbase + fx.Int32(X_BYTES)
++    t_g = fx.rocdl.make_buffer_tensor(T, max_size=False)
++    x_g = fx.rocdl.make_buffer_tensor(X, max_size=False)
++    w_g = fx.rocdl.make_buffer_tensor(W, max_size=False)
++    o_g = fx.rocdl.make_buffer_tensor(O, max_size=False)
++
++    # Issue the weight loads first: they depend on neither T nor X, so their
++    # HBM latency overlaps the L2 T/X staging and the LDS writes.
++    ntl = wave // fx.Int32(RS)
++    rs_i = wave % fx.Int32(RS)
++    nt = bid * fx.Int32(NW) + ntl
++    STEPS_R = R // (32 * RS)
++    R_BASE = rs_i * fx.Int32(STEPS_R)
++    bvs = []
++    for kj in range_constexpr(STEPS_R):
++        bvs.append(
++            _load(
++                w_g,
++                (nt * fx.Int32(R // 32) + R_BASE + kj) * fx.Int32(512)
++                + lane * fx.Int32(8),
++                8,
++                fx.BFloat16,
++            )
++        )
++
++    # Stage T [ROWS, RPAD] (OOB rows read zero) and this CTA's X slice
++    # [M, 4, CH] in coalesced 16-byte chunks. Loads are collected first so they
++    # all overlap the weight loads and each other; a single wait drains them.
++    t_items = []
++    t_chunks = ROWS * TCH
++    for c0 in range_constexpr(0, t_chunks, THREADS):
++        c = fx.Int32(c0) + tid
++        v = _load(t_g, c * fx.Int32(8), 8, fx.BFloat16)
++        row = c // fx.Int32(TCH)
++        cin = c - row * fx.Int32(TCH)
++        ptr = lds_typed_ptr(
++            base,
++            fx.BFloat16.ir_type,
++            align=16,
++            byte_offset=(row * fx.Int32(RPAD) + cin * fx.Int32(8)) * fx.Int32(2),
++        )
++        t_items.append((c, v, ptr))
++
++    x_items = []
++    x_chunks = M * XCPR
++    cpr_s = CH // 8
++    c0_base = bid * fx.Int32(CH)
++    for c0 in range_constexpr(0, x_chunks, THREADS):
++        p = fx.Int32(c0) + tid
++        valid = p < fx.Int32(x_chunks)
++        pc = valid.select(p, fx.Int32(0))
++        row = pc // fx.Int32(XCPR)
++        cc = pc - row * fx.Int32(XCPR)
++        s = cc // fx.Int32(cpr_s)
++        c8 = (cc - s * fx.Int32(cpr_s)) * fx.Int32(8)
++        xv = _load(x_g, row * fx.Int32(K) + s * fx.Int32(HS) + c0_base + c8, 8, fx.BFloat16)
++        xptr = lds_typed_ptr(
++            xbase,
++            fx.BFloat16.ir_type,
++            align=16,
++            byte_offset=(row * fx.Int32(XROW) + s * fx.Int32(CH) + c8) * fx.Int32(2),
++        )
++        x_items.append((valid, xv, xptr))
++
++    for c0, (c, v, ptr) in zip(range_constexpr(0, t_chunks, THREADS), t_items):
++        if const_expr(c0 + THREADS <= t_chunks):
++            fx.ptr_store(v.ir_value(), ptr)
++        elif c < fx.Int32(t_chunks):
++            fx.ptr_store(v.ir_value(), ptr)
++    for c0, (valid, xv, xptr) in zip(range_constexpr(0, x_chunks, THREADS), x_items):
++        if const_expr(c0 + THREADS <= x_chunks):
++            fx.ptr_store(xv.ir_value(), xptr)
++        elif valid:
++            fx.ptr_store(xv.ir_value(), xptr)
++    rocdl.s_waitcnt(lgkmcnt=0)
++    rocdl.sched_barrier(0)
++    gpu.barrier()
++
++    accs = [fx.Vector.filled(4, 0.0, fx.Float32)] * MT
++    row_a = lane % 16
++    for kj in range_constexpr(STEPS_R):
++        ki = R_BASE + kj
++        for t in range_constexpr(MT):
++            row = t * 16 + row_a
++            boff = (
++                row * fx.Int32(RPAD)
++                + ki * fx.Int32(32)
++                + (lane // 16) * fx.Int32(8)
++            ) * fx.Int32(2)
++            av = fx.Vector(
++                lds_vec_load(
++                    base,
++                    boff,
++                    fx.Vector.make_type(8, fx.BFloat16),
++                    fx.BFloat16,
++                    align=16,
++                )
++            )
++            accs[t] = _mfma(av, bvs[kj], accs[t])
++
++    if const_expr(RS == 1):
++        gpu.barrier()
++    else:
++        # Store this wave's partial accumulators [ntl][rs][t][lane][4].
++        for t in range_constexpr(MT):
++            so = (((ntl * fx.Int32(RS) + rs_i) * fx.Int32(MT) + fx.Int32(t)) * fx.Int32(64)
++                  + lane) * fx.Int32(4)
++            fx.ptr_store(
++                accs[t].ir_value(),
++                lds_typed_ptr(
++                    sbase,
++                    fx.Float32.ir_type,
++                    align=16,
++                    byte_offset=so * fx.Int32(4),
++                ),
++            )
++        rocdl.s_waitcnt(lgkmcnt=0)
++        rocdl.sched_barrier(0)
++        gpu.barrier()
++
++    # Epilogue: gate = sigmoid(sum_rs acc); out = mean_s gate * X.
++    # Batch every X load, exp2/rcp and shuffle so the compiler emits one LDS
++    # wait per stage instead of one per element (1 wave/SIMD makes each wait
++    # fully exposed).
++    r16 = lane % 16
++    c_local = r16 // 4
++    s_lane = r16 % 4
++    c_global = bid * fx.Int32(CH) + ntl * fx.Int32(4) + c_local
++    if (rs_i == fx.Int32(0)):
++        all_gs = []
++        for t in range_constexpr(MT):
++            if const_expr(RS == 1):
++                gvec = accs[t]
++            else:
++                gvec = fx.Vector.filled(4, 0.0, fx.Float32)
++                for r in range_constexpr(RS):
++                    so = (((ntl * fx.Int32(RS) + fx.Int32(r)) * fx.Int32(MT) + fx.Int32(t))
++                          * fx.Int32(64) + lane) * fx.Int32(4)
++                    gvec = gvec + fx.Vector(
++                        fx.ptr_load(
++                            lds_typed_ptr(
++                                sbase,
++                                fx.Float32.ir_type,
++                                align=16,
++                                byte_offset=so * fx.Int32(4),
++                            ),
++                            result_type=fx.Vector.make_type(4, fx.Float32),
++                        )
++                    )
++            for i in range_constexpr(4):
++                all_gs.append(gvec[i])
++        all_sgs = sigmoid_batch(all_gs)
++        vals = []
++        rows = []
++        for t in range_constexpr(MT):
++            for i in range_constexpr(4):
++                row = t * 16 + (lane // 16) * 4 + fx.Int32(i)
++                xv = fx.ptr_load(
++                    lds_typed_ptr(
++                        xbase,
++                        fx.BFloat16.ir_type,
++                        align=2,
++                        byte_offset=(
++                            row * fx.Int32(XROW)
++                            + s_lane * fx.Int32(CH)
++                            + ntl * fx.Int32(4)
++                            + c_local
++                        )
++                        * fx.Int32(2),
++                    )
++                ).to(fx.Float32)
++                vals.append(xv * all_sgs[t * 4 + i])
++                rows.append(row)
++        # Two xor shuffles reduce the 4 stream branches (lanes lane%4) per row.
++        for sh in range_constexpr(2):
++            nxt = []
++            for v in vals:
++                peer = gpu.shuffle(v, fx.Int32(1 << sh), fx.Int32(64), mode="xor")
++                nxt.append(v + fx.Float32(peer))
++            vals = nxt
++        for idx in range_constexpr(MT * 4):
++            row = rows[idx]
++            if (row < fx.Int32(M)) & (fx.Int32(lane % 4) == fx.Int32(0)):
++                _store(
++                    o_g,
++                    row * fx.Int32(HS) + c_global,
++                    (vals[idx] * fx.Float32(0.25)).to(fx.BFloat16),
++                    fx.BFloat16,
++                )
++
++
++@flyc.jit
++def _launch_fused(
++    X: fx.Tensor,
++    D: fx.Tensor,
++    U: fx.Tensor,
++    T: fx.Tensor,
++    P: fx.Tensor,
++    CNT: fx.Tensor,
++    O: fx.Tensor,
++    M: fx.Constexpr[int],
++    K: fx.Constexpr[int],
++    R: fx.Constexpr[int],
++    SG: fx.Constexpr[int],
++    KW: fx.Constexpr[int],
++    NT: fx.Constexpr[int],
++    HW: fx.Constexpr[int],
++    UW: fx.Constexpr[int],
++    URS: fx.Constexpr[int],
++    stream: fx.Stream,
++):
++    _hc_down_fused(X, D, T, P, CNT, M, R, K, SG, KW, NT, HW).launch(
++        grid=(R // (16 * NT), SG), block=(64 * (KW * NT + HW),), stream=stream
++    )
++    _hc_up_silu_fast(T, U, X, O, M, K, R, UW, URS).launch(
++        grid=(K // (16 * UW),), block=(64 * (UW * URS),), stream=stream
++    )
++
++
+ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=False):
+     """Return [M,K/4], for BF16 gfx950 inference with M >= 1 (rows past 128 run as consecutive 128-row tiles).
+ 
+@@ -419,12 +1106,21 @@ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=F
+     rotating layer weights. ``fuse_reduce`` folds the split-K reduction into the
+     up projection (two dispatches instead of three) and needs M <= 16. It
+     measured slower than the three-dispatch default at every M, since it caps
+-    ``split_k``; it stays for comparison.
++    ``split_k``; it stays for comparison. Decode-sized calls (M <= 64) take an
++    additional two-dispatch path that reduces KW K-slices in LDS and SG split-K
++    partials through an arrival counter, with no standalone reduce dispatch.
+     """
+     if x.ndim != 2 or down_packed.ndim != 5 or up_packed.ndim != 5:
+         raise ValueError("Expected a matrix input and 5D packed weights")
++    import os as _os
+     m, k = x.shape
+     r = down_packed.shape[0] * 16
++    if _os.environ.get("HC_SPLIT_K"):
++        split_k = int(_os.environ["HC_SPLIT_K"])
++    if _os.environ.get("HC_UP_WAVES"):
++        up_waves = int(_os.environ["HC_UP_WAVES"])
++    if _os.environ.get("HC_FUSE"):
++        fuse_reduce = _os.environ["HC_FUSE"] == "1"
+     if split_k is None:
+         # The fused prologue re-reads every partial in each up CTA, so it wants
+         # a small split; the reduce kernel reads them once, which lets the down
+@@ -479,6 +1175,78 @@ def hc_mix(x, down_packed, up_packed, *, split_k=None, up_waves=4, fuse_reduce=F
+     ):
+         raise ValueError("Invalid packed HC weight shape")
+     out = torch.empty((m, k // 4), device=x.device, dtype=x.dtype)
++    # Decode-sized rows take the fused two-dispatch path: the down projection
++    # reduces its split-K partials inside the kernel (KW slices in LDS, SG
++    # slices through an arrival counter), so there is no standalone reduce.
++    m16 = ((m + 15) // 16) * 16
++    mp = ((m + 3) // 4) * 4
++    up_rs = 1
++    fast_cfg = None
++    for cand in _FAST_DOWN_CFGS:
++        c_sg, c_kw, c_nt, c_hw = cand
++        kslices = c_sg * c_kw
++        if (
++            m <= 64
++            and c_sg >= 1
++            and c_kw >= 1
++            and c_nt >= 1
++            and k % (32 * kslices) == 0
++            and r % (16 * c_nt) == 0
++            and up_waves in (2, 4, 8)
++            and k % (16 * up_waves) == 0
++            and (64 * up_waves) <= 1024
++            and (
++                m16 * (r + 8) * 2
++                + m16 * (16 * up_waves) * 2
++                + up_waves * (m16 // 16) * 64 * 4 * 4
++                + 4
++            )
++            <= _LDS_BYTES
++            and (
++                c_kw * (m16 // 16) * (k // (32 * kslices)) * 1024
++                + c_kw * c_nt * 16 * mp * 4
++                + 4
++            )
++            <= _LDS_BYTES
++        ):
++            fast_cfg = cand
++            break
++    sg, kw, nt, hw = fast_cfg if fast_cfg is not None else (0, 0, 0, 0)
++    fast_ok = fast_cfg is not None
++    if fast_ok:
++        capturing = torch.cuda.is_current_stream_capturing()
++        if not capturing:
++            _ensure_counter_pool(x.device)
++        region = _counter_region(x.device, r // (16 * nt), sg, capturing)
++        if region is not None:
++            p = torch.empty(
++                (r * sg * mp,), device=x.device, dtype=torch.float32
++            )
++            t = torch.empty((m, r), device=x.device, dtype=x.dtype)
++            _run_compiled(
++                _launch_fused,
++                x,
++                down_packed,
++                up_packed,
++                t,
++                p,
++                region,
++                out,
++                m,
++                k,
++                r,
++                sg,
++                kw,
++                nt,
++                hw,
++                up_waves,
++                up_rs,
++                torch.cuda.current_stream(x.device),
++                specialization_key=(
++                    m, k, r, sg, kw, nt, hw, up_waves, up_rs, True
++                ),
++            )
++            return out
+     # Past _MAX_M rows the call runs consecutive tiles of _MAX_M rows (and one
+     # shorter last tile), each a whole call of the kernels on its rows.
+     for start in range(0, m, _MAX_M):

@@ -58,6 +58,7 @@ TOLERANCE_METRICS = ("max_abs", "max_rel", "allclose", "exact", "cosine", "task"
 TASK_FIELDS = frozenset({
     "schema", "id", "title", "family", "starter_origin", "models", "entry", "editable", "subtree", "source_files",
     "stock_patches", "requires", "tests", "dtypes", "tolerance", "exec_mode", "attribution", "shapes", "starter",
+    "concurrency",
 })
 #: Every field a tolerance block may state (F11: the family, base, level and source come from `flybench/tolerance.py`).
 TOLERANCE_FIELDS = frozenset({"metric", "values", "family", "base", "level", "ladder", "source", "whole", "cosine"})
@@ -104,7 +105,9 @@ PROTOCOL: dict[str, dict[str, Any]] = {
     #: smallest and largest timed shape, at most `max_shapes`). 3 concurrent launches on 3 fresh streams released
     #: together by a stream blocker while a background kernel sized from the candidate kernel's occupancy holds the
     #: CUs a grid barrier needs free; 2 graphs captured on one stream, replayed together on 2 streams for 8 rounds
-    #: with the inputs mutated and the outputs poisoned every round, then graph-pool reuse (graph-mode shapes only);
+    #: with the inputs mutated and the outputs poisoned every round, then graph-pool reuse and the pool-wrap probe
+    #: (up to 129 captures, the first replayed against each later one at the shape's stored residency level with
+    #: the background sized for one grid; graph-mode shapes only);
     #: a 30 s deadline on the concurrent wait alone; and a source + ISA scan for cross-CTA spin waits whose flagged
     #: kernels also pass a partial-residency stress (3 concurrent launches of the shape's grid over a background
     #: leaving at most `1 - stress_background_fraction` of the CUs free). `grid == 1` is exempt from the stress.
@@ -193,6 +196,10 @@ class Task:
     #: Served shapes a direct-upstream task does not time (owner decision 93): `shape -> reason string` or, for a
     #: shape production sends to another backend, `{dispatch, reason, adoption}` (`flybench/reach.py`).
     excluded: dict[str, Any] = field(default_factory=dict)
+    #: Gate exceptions the task records (`concurrency` in task.json): currently `pool_wrap`, a reason string when the
+    #: starting code itself wraps a per-call workspace pool, so the pool-wrap probe is not run on the task's shapes
+    #: (the starting code is the reference; the 2-graph, pool-reuse, 3-stream and stress tests still run).
+    concurrency: dict[str, Any] = field(default_factory=dict)
     #: Owner decision 95: per gate shape, the residency level measured on the starter at freeze and stored with the
     #: task (`residency.json`): {"schema", "task", "protocol", "fingerprint", "shapes": {...}}. Empty before the
     #: freeze; `flybench check` holds a task to a present and current record.
@@ -419,6 +426,7 @@ def parse_task(raw: dict[str, Any], directory: Path, suite: Suite) -> Task:
         served={shape: list(entries) for shape, entries in (raw_shapes.get("served") or {}).items()},
         dispatch={shape: dict(entry) for shape, entry in (raw_shapes.get("dispatch") or {}).items()},
         excluded=dict(raw_shapes.get("excluded") or {}),
+        concurrency=dict(_task_concurrency(raw.get("concurrency"), what)),
         residency=residency.load(directory))
     if task.starter or task.served or task.dispatch or task.excluded:
         from . import reach
@@ -427,6 +435,23 @@ def parse_task(raw: dict[str, Any], directory: Path, suite: Suite) -> Task:
         if found:
             raise CatalogError("; ".join(found))
     return task
+
+
+def _task_concurrency(raw: Any, what: str) -> dict[str, str]:
+    """The task's `concurrency` block: the gate exceptions it records, each with its reason."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise CatalogError(f"{what}.concurrency must be an object")
+    unknown = sorted(set(raw) - {"pool_wrap"})
+    if unknown:
+        raise CatalogError(f"{what}.concurrency states fields outside the allowlist: {unknown}")
+    out: dict[str, str] = {}
+    for key, value in raw.items():
+        if not isinstance(value, str) or not value.strip():
+            raise CatalogError(f"{what}.concurrency.{key} must be a non-empty reason string")
+        out[key] = value.strip()
+    return out
 
 
 def load_task(task_id: str, *, root: Path | None = None, suite: Suite | None = None) -> Task:

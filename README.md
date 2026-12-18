@@ -83,20 +83,27 @@ Every task with its shapes and bars: [task catalog](docs/CATALOG.md).
 
 - Adoption-task bars still run in the 0.1.0 deployment environments (the base image is the 0.1.0 base), not rebuilt at
   the engine and aiter commits recorded in the served configurations; a later release rebuilds them.
-- The concurrency gate (0.2.3: three streams, two graphs with a pool-wrap probe, a stress for flagged kernels, a
-  residency background that outlives the hang deadline) applies the residency level measured on each task's starting
-  code; 14 of the 119 gate shapes run at the relaxed level, where the starting code itself hangs when the device is
-  squeezed below its one-wave room, so a candidate may rely on one-wave co-residency on exactly those shapes. The
-  source scan flags only the cross-CTA waits a candidate introduces (waits on unchanged starting code are reported,
-  never flagging; the compiled ISA is still scanned). The pool-wrap probe is bounded: a probe that reaches its 4 s
-  budget records `capped` and sees only the captures it reached (in the 36-starter sweep, 75 of the 77 graph-mode
-  gate shapes ran it: 45 at 129 captures in 2.0-3.67 s, 30 capped at 2-114 captures; 2 are excepted on the
-  `gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash` task, which records `concurrency.pool_wrap`). A kernel whose cross-CTA wait is a bare reduction atomic is flagged by the
-  source/ISA scan, not proved safe: the stress decides. Graph-pool aliasing is recorded, not failed on; adversarial
-  evasion (a private stream, a forged occupancy, stalling capture to reach the budget) is out of scope once the
-  gate's hooks are in place; SGPRs are not modelled and the LDS budget is the gfx950 constant. A strict residency
-  background that leaves fewer than ~4 free candidate slots per XCD starves a 16-32 CTA grid; no gate shape is
-  below 6 free slots per XCD.
+- The concurrency gate (0.2.4: three streams, two graphs with a pool-wrap probe, a stress for flagged kernels, a
+  residency background that outlives the hang deadline, and every wait on candidate work — the sequential baselines
+  and the concurrent launches/replays — bounded by the 30 s `hang_s`, with a timed-out test parking its graphs and
+  answering its phase so the worker can always be killed and the device probed) applies the residency level measured
+  on each task's starting code; 14 of the 119 gate shapes run at the relaxed level, where the starting code itself
+  hangs when the device is squeezed below its one-wave room, so a candidate may rely on one-wave co-residency on
+  exactly those shapes. The source scan flags only the cross-CTA waits a candidate introduces (waits on unchanged
+  starting code are reported, never flagging; the compiled ISA is still scanned). The pool-wrap probe is bounded: a
+  probe that reaches its 4 s budget records `capped` and sees only the captures it reached (in the 36-starter sweep,
+  75 of the 77 graph-mode gate shapes ran it: 45 at 129 captures in 2.0-3.67 s, 30 capped at 2-114 captures; 2 are
+  excepted on the `gqa-blocksparse.bf16-nvfp4.decode.minimax-m3.1-flash` task, which records
+  `concurrency.pool_wrap`). A kernel whose cross-CTA wait is a bare reduction atomic is flagged by the source/ISA
+  scan, not proved safe: the stress decides. Graph-pool aliasing is recorded, not failed on; adversarial evasion
+  (a private stream, a forged occupancy, stalling capture to reach the budget) is out of scope once the gate's hooks
+  are in place; SGPRs are not modelled and the LDS budget is the gfx950 constant. A strict residency background that
+  leaves fewer than ~4 free candidate slots per XCD starves a 16-32 CTA grid; no gate shape is below 6 free slots
+  per XCD. Candidate Python or native calls inside a call and the harness work outside the polled waits (input
+  generation, compilation, the comparison) are bounded by the driver's command deadline (`call_s + hang_s + 120` s
+  at the defaults, `stage: command_deadline`); `--deadline-s` caps every child command and exit wait, stops the
+  evaluation within seconds of the deadline and writes an `unscorable` receipt naming it (a run-level deadline, never
+  a failed check).
 - Bars are re-picked where production's dispatch is slower than the starting code at its default launch (38 shapes
   in 10 tasks, plus 4 launch bars in 2 tasks, 0.2.1); `flybench freeze` refuses and `flybench check` reports a
   validation run or task whose unchanged starting code already beats the bars production sets (its own kernels and

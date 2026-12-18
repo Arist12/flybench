@@ -3,10 +3,13 @@ FlyDSL kernels run through the real evaluator on an MI355X (skipped where there 
 
 from __future__ import annotations
 
+import contextlib
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -986,7 +989,7 @@ def test_a_candidate_hang_is_concurrency_deadlock_and_probes_device_health(tmp_p
 
 
 def test_a_concurrent_wait_past_hang_s_is_a_deadlock_and_probes_device_health(tmp_path):
-    """The worker's own `hang_s` deadline (the concurrent wait alone) answers `timed_out`, the handle kills the child,
+    """The worker's own `hang_s` deadline (a wait on candidate work) answers `timed_out`, the handle kills the child,
     and the evaluator records a deadlock with the wait time and the device-health probe."""
     receipt, _, _ = run(write_task(tmp_path), workers={"candidate": {"concurrency_wait_timeout": True}})
     assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
@@ -1008,6 +1011,601 @@ def test_the_driver_gives_the_setup_its_own_deadline_beyond_hang_s(tmp_path):
     assert worker.concurrent_timeouts and all(value == limit + 30.0 + 120.0
                                               for value in worker.concurrent_timeouts)
     assert all(item["hang_s"] == 30.0 for item in worker.concurrent_commands)
+
+
+def test_a_worker_timed_out_reply_keeps_its_phase_and_the_driver_maps_it_to_deadlock(tmp_path):
+    """A timed-out gate reply names the phase it timed out in (`stage`): a baseline, a capture, a replay or a
+    pool-wrap round. The receipt keeps it in `checks.concurrency.sides.<side>.failed`."""
+    task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
+    receipt, _, _ = run(task,
+                        workers={"candidate": {"concurrency_timeout_tests": ("graphs",),
+                                               "concurrency_timeout_stage": "pool_wrap"}})
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
+    failed = receipt.checks["concurrency"]["sides"]["candidate"]["failed"]
+    assert failed["stage"] == "pool_wrap" and failed["kind"] == "timeout"
+    assert "stage pool_wrap" in receipt.reason
+    entry = receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["v0"]["graphs"]
+    assert entry["stage"] == "pool_wrap" and entry["timed_out"] is True
+
+
+def test_a_command_deadline_timeout_is_a_deadlock_and_keeps_the_command_bound(tmp_path):
+    """A child that never answers its command (a native block the worker cannot poll) is killed at the driver's
+    command bound and mapped to the candidate's concurrency_deadlock with `stage: command_deadline`, never
+    unscorable."""
+    task = write_task(tmp_path)
+    receipt, _, _ = run(task, workers={"candidate": {"concurrency_failure": "timeout"}})
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
+    failed = receipt.checks["concurrency"]["sides"]["candidate"]["failed"]
+    assert failed["kind"] == "timeout" and failed["stage"] == "command_deadline"
+    assert failed["command_s"] == float(task.settings["limits"]["call_s"]) + 30.0 + 120.0
+    assert "stage command_deadline" in receipt.reason
+
+
+class _Event:
+    """A `torch.cuda.Event` look-alike: `query()` is `ready`."""
+    def __init__(self, ready=True):
+        self.ready = ready
+
+    def record(self, stream=None):
+        return None
+
+    def query(self):
+        return self.ready
+
+
+class _Cuda:
+    """A `torch.cuda` look-alike for the gate's event waits: every event is ready or none is."""
+    def __init__(self, ready=True):
+        self.ready = ready
+        self.events = []
+
+    def Event(self):
+        event = _Event(self.ready)
+        self.events.append(event)
+        return event
+
+
+def test_a_wait_past_hang_s_raises_a_deadlock_with_its_phase():
+    started = time.monotonic()
+    with pytest.raises(concurrency._Deadlock) as caught:
+        concurrency._wait_stream(SimpleNamespace(cuda=_Cuda(ready=False)), 0.05, "graph_baseline")
+    assert caught.value.stage == "graph_baseline" and caught.value.hang_s == 0.05
+    assert caught.value.wait_s >= 0.05 and time.monotonic() - started < 2.0
+    assert concurrency._wait_stream(SimpleNamespace(cuda=_Cuda(ready=True)), 5.0, "graph_baseline") >= 0.0
+
+
+class _SeqWorker:
+    """Just enough of a worker for `_sequential_on`: one call, no outputs to save."""
+    def __init__(self, torch):
+        self.torch = torch
+        self.device = "cpu"
+        self.calls = 0
+
+    def _outputs(self, shape):
+        return {}
+
+    def _hook(self, *args, **kwargs):
+        pass
+
+    def _invoke(self, prepared, inputs, outputs, shape):
+        self.calls += 1
+
+    def _saved(self, outputs, request):
+        return {"saved": True}
+
+
+def test_a_sequential_baseline_past_hang_s_is_a_deadlock():
+    """The baselines are polled on their completion event like the concurrent waits: a candidate kernel that never
+    finishes a sequential call is a `_Deadlock` at hang_s with the phase named, never a blocking synchronize."""
+    worker = _SeqWorker(SimpleNamespace(cuda=_Cuda(ready=False)))
+    with pytest.raises(concurrency._Deadlock) as caught:
+        concurrency._sequential_on(worker, None, {"id": "s0"}, {}, 1, 1 << 20, hang_s=0.05,
+                                   stage="graph_baseline")
+    assert caught.value.stage == "graph_baseline" and caught.value.hang_s == 0.05
+    assert worker.calls == 1
+    ok = _SeqWorker(SimpleNamespace(cuda=_Cuda(ready=True)))
+    assert concurrency._sequential_on(ok, None, {"id": "s0"}, {}, 1, 1 << 20, hang_s=5.0) == {"saved": True}
+
+
+class _Graph:
+    def __init__(self, made):
+        self.made = made
+        made.append(self)
+        self.resets = 0
+
+    def reset(self):
+        self.resets += 1
+
+
+class _GraphTorch:
+    """A `torch.cuda` look-alike for the graph test: captures record the graph object, events are ready (or ready
+    only while `ready()` says so: count the events to deadlock a specific polled wait)."""
+    def __init__(self, made, ready=True):
+        self.made = made
+        self._ready = ready
+        self.events = 0
+
+    def ready(self) -> bool:
+        self.events += 1
+        return bool(self._ready() if callable(self._ready) else self._ready)
+
+    def CUDAGraph(self):
+        return _Graph(self.made)
+
+    def Stream(self):
+        return object()
+
+    def Event(self):
+        return _Event(self.ready())
+
+    def graph(self, graph, pool=None, stream=None):
+        return contextlib.nullcontext()
+
+    def synchronize(self):
+        return None
+
+
+class _GraphWorker:
+    """Just enough of a worker for `_pool_wrap` and `_graph_test`: no tensors, no hooks, no comparison."""
+    def __init__(self, torch):
+        self.torch = torch
+        self.device = "cpu"
+        self.task = SimpleNamespace()
+        self.invoked = 0
+
+    def _inputs(self, shape, seed):
+        return {}
+
+    def _outputs(self, shape):
+        return {}
+
+    def _hook(self, *args, **kwargs):
+        pass
+
+    def _invoke(self, prepared, inputs, outputs, shape):
+        self.invoked += 1
+
+    def _saved(self, outputs, request):
+        return {}
+
+
+def _held_ids(value) -> set:
+    """Every object id reachable from `value` (dicts, lists, tuples)."""
+    found, stack = set(), [value]
+    while stack:
+        item = stack.pop()
+        found.add(id(item))
+        if isinstance(item, dict):
+            stack.extend(item.values())
+        elif isinstance(item, (list, tuple)):
+            stack.extend(item)
+    return found
+
+
+def test_a_timed_out_pool_wrap_parks_every_graph_it_captured(monkeypatch):
+    """A deadlocked replay leaves the device busy: destroying ANY captured graph (`CUDAGraph::~CUDAGraph`) or
+    synchronizing it would block the worker before it can answer `timed_out`. The probe parks every graph it made
+    and reports the phase."""
+    made: list = []
+    worker = _GraphWorker(SimpleNamespace(cuda=_GraphTorch(made)))
+    monkeypatch.setattr(concurrency, "_parallel_launch",
+                        lambda *args, **kwargs: ({"background": None, "wait_s": 1.0, "timed_out": True}, False))
+    concurrency._STREAMS.clear()
+    concurrency._STUCK.clear()
+    try:
+        out = concurrency._pool_wrap(worker, None, {"id": "s0"}, [1], [1], 1 << 20, {}, "allclose", None,
+                                     hang_s=5.0)
+        assert out["timed_out"] is True and out["stage"] == "pool_wrap"
+        assert out["captures"] == 2 and out["rounds"] == 1
+        assert made and {id(graph) for graph in made} <= _held_ids(concurrency._STUCK), \
+            "every captured graph is parked so no destructor can synchronize the stuck device"
+    finally:
+        concurrency._STUCK.clear()
+        concurrency._STREAMS.clear()
+
+
+def test_a_pool_wrap_timeout_parks_the_two_graph_captures_too(monkeypatch):
+    """A pool-wrap timeout returns through `_graph_test`: its two-graph captures (graph B) must be parked as well,
+    or the frame teardown destroys a graph while the deadlocked replay is still on the device and blocks."""
+    made: list = []
+    worker = _GraphWorker(SimpleNamespace(cuda=_GraphTorch(made)))
+    monkeypatch.setattr(concurrency, "_sequential_on", lambda *args, **kwargs: {})
+    monkeypatch.setattr(concurrency, "_parallel_launch",
+                        lambda *args, **kwargs: ({"background": None, "wait_s": 0.0, "timed_out": False}, True))
+    monkeypatch.setattr(concurrency, "compare_outputs", lambda *args, **kwargs: {"ok": True, "worst": 0.0,
+                                                                               "reason": ""})
+    monkeypatch.setattr(concurrency, "_pool_wrap", lambda *args, **kwargs: {
+        "ran": True, "ok": False, "timed_out": True, "stage": "pool_wrap", "captures": 17, "rounds": 16,
+        "capped": None, "worst": 0.0, "wait_s": 5.0, "max_wait_s": 5.0, "background": None, "probe_s": 0.1,
+        "reason": "the pool-wrap replays did not finish within hang_s=5s on capture 17"})
+    concurrency._STREAMS.clear()
+    concurrency._STUCK.clear()
+    try:
+        out = concurrency._graph_test(worker, None, {"id": "s0"}, [1, 2], [1, 2], 1 << 20, {}, "allclose", None, 1,
+                                      hang_s=5.0)
+        assert out["timed_out"] is True and out["stage"] == "pool_wrap"
+        assert out["pool_wrap"]["ran"] is True and out["pool_wrap"]["ok"] is False
+        # graph A (made[0]) was freed after `reset()` while the device was healthy; graph B (made[1]) is still live
+        # when the pool-wrap probe times out and must be parked by the graph test.
+        assert len(made) == 3 and id(made[1]) in _held_ids(concurrency._STUCK)
+    finally:
+        concurrency._STUCK.clear()
+        concurrency._STREAMS.clear()
+
+
+def test_a_deadlocked_baseline_in_the_graph_test_parks_the_captures_and_names_its_phase(monkeypatch):
+    made: list = []
+    worker = _GraphWorker(SimpleNamespace(cuda=_GraphTorch(made)))
+
+    def dead(*args, **kwargs):
+        raise concurrency._Deadlock("graph_baseline", 0.05, 5.0)
+
+    monkeypatch.setattr(concurrency, "_sequential_on", dead)
+    monkeypatch.setattr(concurrency, "_parallel_launch",
+                        lambda *args, **kwargs: ({"background": None, "wait_s": 0.0, "timed_out": False}, True))
+    concurrency._STREAMS.clear()
+    concurrency._STUCK.clear()
+    try:
+        out = concurrency._graph_test(worker, None, {"id": "s0"}, [1, 2], [1, 2], 1 << 20, {}, "allclose", None, 1,
+                                      hang_s=5.0)
+        assert out["timed_out"] is True and out["stage"] == "graph_baseline"
+        assert out["ok"] is False and "graph_baseline" in out["reason"]
+        assert made and {id(graph) for graph in made} <= _held_ids(concurrency._STUCK)
+    finally:
+        concurrency._STUCK.clear()
+        concurrency._STREAMS.clear()
+
+
+def test_a_deadlock_in_the_graph_capture_wait_parks_the_new_graph(monkeypatch):
+    """A `_Deadlock` in the capture wait happens before the graph is appended anywhere in 0.2.4's first cut: the
+    newly captured `CUDAGraph` must be parked BEFORE the wait, or the frame teardown destroys it on the stuck device
+    (the 0.2.3 hang)."""
+    made: list = []
+    cuda = _GraphTorch(made)
+    # the first capture's pre-wait event is ready; after that the capture wait never completes
+    cuda._ready = lambda: cuda.events <= 1
+    worker = _GraphWorker(SimpleNamespace(cuda=cuda))
+    concurrency._STREAMS.clear()
+    concurrency._STUCK.clear()
+    try:
+        out = concurrency._graph_test(worker, None, {"id": "s0"}, [1, 2], [1, 2], 1 << 20, {}, "allclose", None, 1,
+                                      hang_s=0.05)
+        assert out["timed_out"] is True and out["stage"] == "graph_capture"
+        assert made and {id(graph) for graph in made} <= _held_ids(concurrency._STUCK), \
+            "the graph created before the deadlocked capture wait is parked"
+    finally:
+        concurrency._STUCK.clear()
+        concurrency._STREAMS.clear()
+
+
+def test_a_deadlock_in_the_pool_wrap_capture_wait_parks_the_new_graph(monkeypatch):
+    made: list = []
+    torch = SimpleNamespace(cuda=_GraphTorch(made, ready=False))
+    worker = _GraphWorker(torch)
+    concurrency._STREAMS.clear()
+    concurrency._STUCK.clear()
+    try:
+        out = concurrency._pool_wrap(worker, None, {"id": "s0"}, [1], [1], 1 << 20, {}, "allclose", None,
+                                     hang_s=0.05)
+        assert out["timed_out"] is True and out["stage"] == "pool_wrap_capture"
+        assert made and {id(graph) for graph in made} <= _held_ids(concurrency._STUCK)
+    finally:
+        concurrency._STUCK.clear()
+        concurrency._STREAMS.clear()
+
+
+def test_a_pool_reuse_replay_timeout_records_hang_s_and_its_own_wait(monkeypatch):
+    """A pool-reuse timeout (after the 8 two-graph rounds passed) names its stage and carries the real hang_s and
+    wait_s, not the passing rounds' wait; the graphs and buffers it made are parked."""
+    made: list = []
+    worker = _GraphWorker(SimpleNamespace(cuda=_GraphTorch(made)))
+    calls = []
+
+    def launch(*args, **kwargs):
+        calls.append(1)
+        if len(calls) <= 1:   # `replays=1`: the two-graph round passes, the pool-reuse replay times out
+            return ({"background": None, "wait_s": 0.01, "timed_out": False}, True)
+        return ({"background": None, "wait_s": 1.0, "timed_out": True}, False)
+
+    monkeypatch.setattr(concurrency, "_sequential_on", lambda *args, **kwargs: {})
+    monkeypatch.setattr(concurrency, "_parallel_launch", launch)
+    monkeypatch.setattr(concurrency, "compare_outputs", lambda *args, **kwargs: {"ok": True, "worst": 0.0,
+                                                                               "reason": ""})
+    concurrency._STREAMS.clear()
+    concurrency._STUCK.clear()
+    try:
+        out = concurrency._graph_test(worker, None, {"id": "s0"}, [1, 2], [1, 2], 1 << 20, {}, "allclose", None, 1,
+                                      hang_s=5.0)
+        assert out["timed_out"] is True and out["stage"] == "pool_reuse"
+        assert out["hang_s"] == 5.0 and out["wait_s"] == 1.0, out
+        assert out["max_wait_s"] == 1.0
+        assert out["pool_reuse"]["timed_out"] is True and out["pool_reuse"]["hang_s"] == 5.0
+        # graph A (made[0]) was freed after its reset while the device was healthy; graph B and graph C are live
+        assert len(made) == 3 and {id(made[1]), id(made[2])} <= _held_ids(concurrency._STUCK)
+    finally:
+        concurrency._STUCK.clear()
+        concurrency._STREAMS.clear()
+
+
+def test_a_command_deadline_keeps_the_workers_phase_and_metrics_in_the_receipt(tmp_path):
+    """The real path: `ProcessWorker.concurrency` raises a ProcessTimeout whose `.result` is the worker's timed-out
+    record; `CandidateWorker._guard` wraps it in a WorkerFailed keeping the record's phase (`stage`), wait and
+    pool-wrap fields; `Evaluation._concurrency_attempt` maps it to the candidate's concurrency_deadlock."""
+    from flybench import processes, runner
+
+    record = {"test": "graphs", "shape": "v0", "ok": False, "timed_out": True, "stage": "pool_wrap",
+              "hang_s": 30.0, "wait_s": 30.0, "max_wait_s": 30.0, "round": 16, "rounds_ok": 8, "probe_s": 30.1,
+              "pool_wrap": {"ran": True, "ok": False, "timed_out": True, "stage": "pool_wrap",
+                            "captures": 17, "rounds": 16}}
+    task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
+    receipt, _, _ = run(task, workers={"candidate": {
+        "concurrency_failure": "timeout", "concurrency_timeout_tests": ("graphs",),
+        "concurrency_failure_result": record}})
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock")
+    failed = receipt.checks["concurrency"]["sides"]["candidate"]["failed"]
+    assert failed["stage"] == "pool_wrap" and failed["kind"] == "timeout"
+    assert failed["wait_s"] == 30.0 and failed["command_s"] == float(task.settings["limits"]["call_s"]) + 30 + 120
+    assert failed["pool_wrap"]["captures"] == 17 and failed["rounds_ok"] == 8
+    graphs = receipt.checks["concurrency"]["sides"]["candidate"]["tests"]["v0"]["graphs"]
+    assert graphs["stage"] == "pool_wrap" and graphs["failed"]["stage"] == "pool_wrap"
+
+    # The handle itself: a timed-out reply becomes a ProcessTimeout carrying the record; `_guard` keeps its stage.
+    worker = object.__new__(processes.ProcessWorker)
+    worker.side = "candidate"
+    worker._ask = lambda command, timeout_s: {"op": "concurrency", "ok": True, "concurrency": dict(record)}
+    worker.child = SimpleNamespace(process=SimpleNamespace(pid=0), kill=lambda: None, deadline=None)
+    real_dump = processes.dump_stacks
+    processes.dump_stacks = lambda *a, **k: False
+    try:
+        with pytest.raises(processes.ProcessTimeout) as caught:
+            worker.concurrency({"op": "concurrency", "test": "graphs"}, 450.0)
+        assert caught.value.result["stage"] == "pool_wrap" and "pool_wrap" in str(caught.value)
+        inner = SimpleNamespace(side="candidate",
+                                concurrency=lambda command, timeout_s: worker.concurrency(command, timeout_s))
+        guarded = runner.CandidateWorker(lambda: inner)
+        with pytest.raises(evaluate.WorkerFailed) as failed_guard:
+            guarded.concurrency({"op": "concurrency", "test": "graphs"}, 450.0)
+        assert failed_guard.value.kind == "timeout"
+        assert failed_guard.value.diagnostic["result"]["stage"] == "pool_wrap"
+        assert failed_guard.value.diagnostic["result"]["rounds_ok"] == 8
+    finally:
+        processes.dump_stacks = real_dump
+
+
+def test_an_evaluation_deadline_from_a_worker_is_never_a_candidate_verdict(tmp_path):
+    """`--deadline-s` / `Setup.deadline` expiring inside a worker command is a run-level deadline (D7): the exception
+    passes through `_guard`, `_concurrency_attempt` and `Evaluation.measure` instead of becoming `incorrect`
+    (`concurrency_deadlock`) or `compile_failed`."""
+    from flybench import processes
+
+    for where in ("prepare", "concurrency"):
+        task = write_task(tmp_path / where, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
+        with pytest.raises(processes.EvaluationDeadline):
+            run(task, workers={"candidate": {"evaluation_deadline_in": where}})
+    assert not issubclass(processes.EvaluationDeadline, Exception)
+
+
+def test_an_parallel_launch_exception_releases_the_background_and_parks_its_buffers(monkeypatch):
+    """A candidate launch that raises after the background kernel started must not leave the >100 s background
+    spinning over freed buffers: the stop flag is set on the control stream, the buffers are parked, and the error
+    propagates."""
+    class _T:
+        def __init__(self, n=0):
+            self.n = n
+            self.copies = 0
+
+        def data_ptr(self):
+            return 1234
+
+        def copy_(self, other, non_blocking=False):
+            self.copies += 1
+
+    made = []
+
+    class _Cuda:
+        def Event(self):
+            e = _Event(True)
+            made.append(e)
+            return e
+
+        def Stream(self):
+            return object()
+
+        def stream(self, s):
+            return contextlib.nullcontext()
+
+        def current_stream(self):
+            return object()
+
+    torch = SimpleNamespace(zero_like=lambda *a, **k: None, cuda=_Cuda())
+    torch.zeros = lambda *a, **k: _T()
+    torch.ones = lambda *a, **k: _T()
+    torch.float32 = torch.int32 = object()
+    fake_flyc = SimpleNamespace(from_c_void_p=lambda *a: None)
+    fake_fx = SimpleNamespace(Float32=object(), Int32=object())
+    monkeypatch.setattr(concurrency, "background_blocks",
+                        lambda *a, **k: {"blocks": 1, "level": "strict", "xcds": 8})
+    monkeypatch.setattr(concurrency, "_background_launch",
+                        lambda: (fake_flyc, fake_fx, lambda *a, **k: None, lambda *a, **k: None))
+    worker = SimpleNamespace(torch=torch, device="cpu")
+    concurrency._STREAMS.clear()
+    concurrency._STUCK.clear()
+
+    class _Stream:
+        def wait_event(self, event):
+            return None
+
+    def launch(index, stream):
+        if index == 1:
+            raise RuntimeError("candidate launch failed")
+
+    try:
+        with pytest.raises(RuntimeError, match="candidate launch failed"):
+            concurrency._parallel_launch(worker, [_Stream(), _Stream()], launch, fraction=0.5, hang_s=0.05)
+        assert concurrency._STUCK, "the background's buffers are parked"
+        assert any(getattr(x, "copies", 0) >= 1 for x in concurrency._STUCK[0] if hasattr(x, "copies")), \
+            "the background stop flag was set"
+    finally:
+        concurrency._STUCK.clear()
+        concurrency._STREAMS.clear()
+
+
+def test_a_deadlock_waiting_for_input_generation_before_a_batch_is_a_timed_out_phase(monkeypatch):
+    """`run()` answers `timed_out` with the phase when `_parallel_launch`'s wait for the harness input generation
+    (the default stream before the batch) deadlocks: a candidate kernel left on the default stream must be a
+    timed-out phase with the worker killed and the device probed, not an unhandled error escaping the worker."""
+    made: list = []
+    torch = SimpleNamespace(cuda=_GraphTorch(made))
+    worker = _GraphWorker(torch)
+    worker.prepared = {"s0": object()}
+    monkeypatch.setattr(concurrency, "_sequential_on", lambda *args, **kwargs: {})
+    monkeypatch.setattr(concurrency, "_parallel_launch",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            concurrency._Deadlock("background_setup", 0.05, 5.0)))
+    concurrency._STUCK.clear()
+    try:
+        out = concurrency.run(worker, {"test": "streams", "shape": {"id": "s0"}, "seeds": [1, 2, 3],
+                                       "sample_seeds": [1, 2, 3], "hang_s": 5.0, "full_limit": 1 << 20}, None)
+        assert out["ok"] is False and out["timed_out"] is True
+        assert out["stage"] == "background_setup" and out["hang_s"] == 5.0
+        assert concurrency._STUCK, "the baselines are parked"
+    finally:
+        concurrency._STUCK.clear()
+
+
+def test_a_deadlock_left_on_the_default_stream_is_caught_when_the_background_is_released(monkeypatch):
+    """A candidate launcher that ignores the stream it is given leaves its kernel on the default stream: the events
+    on the candidate streams complete at once, so `_parallel_launch` polls the default stream's own event (and the
+    gate stream's stop copy) too and returns False at hang_s instead of letting the comparison block in a blocking
+    `.cpu()`/`.item()` copy past hang_s."""
+    class _T:
+        def data_ptr(self):
+            return 4096
+
+        def copy_(self, other, non_blocking=False):
+            pass
+
+    class _Stream:
+        def wait_event(self, event):
+            return None
+
+    class _Cuda:
+        def __init__(self):
+            self.events = 0
+
+        def Event(self):
+            self.events += 1
+            # 1 background_setup, 2 bg_done, 3 gate (blocker), 4-5 the two candidate streams' finished events,
+            # 6 the default stream's event (in `finished`, the one that never completes: the candidate left its
+            # kernel on the default stream). Events 7 (gate_done) and 8 (default_done) are never reached.
+            return _Event(self.events != 6)
+
+        def Stream(self):
+            return _Stream()
+
+        def stream(self, s):
+            return contextlib.nullcontext()
+
+        def current_stream(self):
+            return object()
+
+    cuda = _Cuda()
+    torch = SimpleNamespace(cuda=cuda, float32=object(), int32=object())
+    torch.zeros = lambda *a, **k: _T()
+    torch.ones = lambda *a, **k: _T()
+    fake_flyc = SimpleNamespace(from_c_void_p=lambda *a: None)
+    fake_fx = SimpleNamespace(Float32=object(), Int32=object())
+    monkeypatch.setattr(concurrency, "background_blocks", lambda *a, **k: {"blocks": 1, "level": "strict",
+                                                                          "xcds": 8})
+    monkeypatch.setattr(concurrency, "_background_launch",
+                        lambda: (fake_flyc, fake_fx, lambda *a, **k: None, lambda *a, **k: None))
+    worker = SimpleNamespace(torch=torch, device="cpu")
+    concurrency._STREAMS.clear()
+    concurrency._STUCK.clear()
+    try:
+        meta, ok = concurrency._parallel_launch(worker, [_Stream(), _Stream()], lambda index, stream: None,
+                                                fraction=0.5, hang_s=0.05)
+        assert ok is False and meta["timed_out"] is True, meta
+    finally:
+        concurrency._STUCK.clear()
+        concurrency._STREAMS.clear()
+
+
+def test_a_deadline_expiry_while_stopping_a_lane_is_not_swallowed_and_keeps_a_verdict_unwinding(tmp_path):
+    """`Evaluation._end`/`_stop` propagate an `EvaluationDeadline` that fires while a lane stops (so `--deadline-s`
+    during teardown is a run-level deadline, not a later trace/device failure), but never replace an exception that
+    is already unwinding (an `incorrect` verdict keeps its receipt)."""
+    from flybench import evaluate, processes
+
+    class _Worker:
+        def __init__(self, exc):
+            self.exc = exc
+            self.harness_windows = ()
+
+        def stop(self):
+            raise self.exc
+
+    lane = SimpleNamespace(side="candidate", worker=_Worker(processes.EvaluationDeadline("late deadline")))
+    with pytest.raises(processes.EvaluationDeadline):
+        evaluate.Evaluation._end(lane)
+    with pytest.raises(processes.EvaluationDeadline):
+        evaluate.Evaluation._stop([lane])
+
+    # unwinding another error: the deadline is raised inside the finally while that error is in flight, so the
+    # original must win (it keeps its receipt)
+    def finish():
+        try:
+            raise RuntimeError("verdict")
+        finally:
+            evaluate.Evaluation._end(lane)
+
+    with pytest.raises(RuntimeError, match="verdict"):
+        finish()
+
+    def finish_stop():
+        try:
+            raise RuntimeError("verdict")
+        finally:
+            evaluate.Evaluation._stop([lane])
+
+    with pytest.raises(RuntimeError, match="verdict"):
+        finish_stop()
+
+
+def test_device_health_past_the_evaluation_deadline_is_a_deadline_not_a_gpu_failure(tmp_path, monkeypatch):
+    """`runner.device_health_probe`: a probe started past `Setup.deadline` raises `EvaluationDeadline`; a probe cut
+    short by the deadline that then times out is the deadline too (never a `device_health` GPU failure, which
+    would be an official unscorable blaming the card)."""
+    import time as clock
+
+    from flybench import concurrency, processes, runner
+
+    class _Setup:
+        python = "python3"
+        scratch = tmp_path
+        deadline = None
+        card = 0
+        devices = None
+
+    setup = _Setup()
+    setup.deadline = clock.time() - 1.0
+    called = []
+    monkeypatch.setattr(concurrency, "device_health", lambda *a, **k: called.append(1) or {"checked": True, "ok": True})
+    with pytest.raises(processes.EvaluationDeadline):
+        runner.device_health_probe(setup, tmp_path)
+    assert not called, "a probe past the deadline never starts"
+
+    setup.deadline = clock.time() + 2.0
+    monkeypatch.setattr(concurrency, "device_health", lambda *a, **k: {"checked": True, "ok": False,
+                                                                     "timed_out": True, "reason": "slow"})
+    with pytest.raises(processes.EvaluationDeadline):
+        runner.device_health_probe(setup, tmp_path)
+
+    # a probe with room to finish that reports a real GPU failure stays a GPU failure
+    setup.deadline = None
+    monkeypatch.setattr(concurrency, "device_health", lambda *a, **k: {"checked": True, "ok": False,
+                                                                     "reason": "hip error"})
+    assert runner.device_health_probe(setup, tmp_path)["ok"] is False
 
 
 def test_a_bar_hang_in_validation_is_bar_unavailable(tmp_path):
@@ -1347,15 +1945,123 @@ def build(mode, block_dim):
                 torch.device("cuda"))
             ring_launch(a, c, flyc.from_c_void_p(fx.Int32, int(counter.data_ptr())), int(n), grid, block_dim,
                         stream=stream)
+        elif mode == "spinring":
+            slot, token = _spinring_slot(torch.device("cuda"))
+            spinring_launch(a, c, flyc.from_c_void_p(fx.Int32, int(slot.data_ptr())), int(token), int(n), grid,
+                            block_dim, stream=stream)
+        elif mode == "baselinehang":
+            flag, token = _baselinehang_token(torch.device("cuda"), stream)
+            baselinehang_launch(a, c, flyc.from_c_void_p(fx.Int32, int(flag.data_ptr())), int(token), int(n), grid,
+                                block_dim, stream=stream)
         else:
             raise ValueError(mode)
     return launch
 """
 
 
+#: A kernel that passes every correctness, timing and build call and hangs the gate's first call (a sequential
+#: baseline): every CTA waits for a flag word to equal this call's token. The concurrency worker process
+#: (`env/candidate-2000`, `evaluate.CONCURRENCY_LANE`) builds the shape once (`worker._build` runs one call), then
+#: the gate's sequential baseline is its second call: token 2 (never written), so it spins forever. Every other
+#: worker (correctness `candidate-0`, timing `candidate-1`, the bars) and the build call get token 1 (the flag's
+#: initial value). Proves the gate's sequential baselines are polled at hang_s.
+SYNTH_KERNELS["baselinehang"] = r"""
+_BH_CALLS = [0]
+
+
+def _baselinehang_token(device, stream=None):
+    '''The flag word and this call's token: 1 outside the gate worker and for its build call, 2 for the gate's
+    sequential baseline (the concurrency worker's second call), which then never finishes.'''
+    import os
+    _BH_CALLS[0] += 1
+    flag = torch.ones(1, dtype=torch.int32, device=device)
+    gate_worker = os.path.basename(os.getcwd()) == "candidate-2000"
+    return flag, (2 if gate_worker and _BH_CALLS[0] >= 2 else 1)
+
+
+@flyc.kernel
+def baselinehang_kernel(A: fx.Pointer, C: fx.Pointer, Flag: fx.Pointer, token: fx.Int32, n: fx.Int32,
+                        grid: fx.Int32, block_dim: fx.Constexpr[int]):
+    '''Spin until the flag reads this call's token: the correctness, build and timing calls pass (token 1), the
+    gate's sequential baseline (token 2 in the concurrency worker) never finishes.'''
+    idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+    if fx.thread_idx.x == 0:
+        cur = fx.generic_load(Flag, dtype=fx.Int32, volatile=True, syncscope="agent",
+                              memory_order=fx.AtomicOrdering.Acquire)
+        while cur != token:
+            fx.rocdl.s_sleep(1)
+            cur = fx.generic_load(Flag, dtype=fx.Int32, volatile=True, syncscope="agent",
+                                  memory_order=fx.AtomicOrdering.Acquire)
+        (C + fx.block_idx.x).store(fx.block_idx.x.to(fx.Float32))
+    if idx < n:
+        (C + grid + idx).store((A + idx).load() + fx.Float32(1.0))
+
+
+@flyc.jit
+def baselinehang_launch(A: fx.Pointer, C: fx.Pointer, Flag: fx.Pointer, token: fx.Int32, n: fx.Int32,
+                        grid: fx.Int32, block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+    baselinehang_kernel(A, C, Flag, token, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+"""
+
 #: Modes that share one kernel source: `fresh` allocates its counter per call, `ring` takes the next slot of a
 #: fixed 4-slot ring (the same kernel).
 SYNTH_KERNELS["fresh"] = SYNTH_KERNELS["ring"]
+
+#: A spin-flag ring: per-call synchronization slots from a fixed 4-slot ring, each call publishing a token in its
+#: slice and waiting until it reads its own token back. A call that runs alone passes (every CTA writes the same
+#: token); two captured graphs that share a slot overwrite each other's token and the loser spins forever. This is
+#: the hazard the pool-wrap probe exists to catch (a 32/64/128-slot ring of spin-flag slices, like the candidate
+#: patch that hung the 0.2.3 evaluator in its graph teardown).
+SYNTH_KERNELS["spinring"] = r"""
+_SPIN_RING = []
+_SPIN_NEXT = [0]
+_SPIN_TOKEN = [0]
+_SPIN_SLOTS = 4
+
+
+def _spinring_slot(device):
+    '''The next slot of a fixed 4-slot ring of flag words, and this call's token.'''
+    while len(_SPIN_RING) < _SPIN_SLOTS:
+        _SPIN_RING.append(torch.zeros(1, dtype=torch.int32, device=device))
+    slot = _SPIN_RING[_SPIN_NEXT[0] % _SPIN_SLOTS]
+    _SPIN_NEXT[0] += 1
+    _SPIN_TOKEN[0] += 1
+    return slot, _SPIN_TOKEN[0]
+
+
+@flyc.kernel
+def spinring_kernel(A: fx.Pointer, C: fx.Pointer, Flag: fx.Pointer, token: fx.Int32, n: fx.Int32,
+                    grid: fx.Int32, block_dim: fx.Constexpr[int]):
+    '''Publish this call's token in the ring slice and wait until it reads the token back, twice: a single call
+    passes (all CTAs write the same token), two calls sharing the slice overwrite each other and one spins forever.'''
+    idx = fx.block_idx.x * block_dim + fx.thread_idx.x
+    if fx.thread_idx.x == 0:
+        fx.generic_store(Flag, token, syncscope="agent", memory_order=fx.AtomicOrdering.Monotonic)
+        phase = fx.Int32(0)
+        while phase < 2:
+            cur = fx.generic_load(Flag, dtype=fx.Int32, volatile=True, syncscope="agent",
+                                  memory_order=fx.AtomicOrdering.Acquire)
+            while cur != token:
+                fx.rocdl.s_sleep(1)
+                cur = fx.generic_load(Flag, dtype=fx.Int32, volatile=True, syncscope="agent",
+                                      memory_order=fx.AtomicOrdering.Acquire)
+            i = fx.Int32(0)
+            while i < 100000:
+                fx.rocdl.s_sleep(1)
+                i = i + fx.Int32(1)
+            phase = phase + fx.Int32(1)
+        (C + fx.block_idx.x).store(fx.block_idx.x.to(fx.Float32))
+    if idx < n:
+        (C + grid + idx).store((A + idx).load() + fx.Float32(1.0))
+
+
+@flyc.jit
+def spinring_launch(A: fx.Pointer, C: fx.Pointer, Flag: fx.Pointer, token: fx.Int32, n: fx.Int32, grid: fx.Int32,
+                    block_dim: fx.Constexpr[int], stream: fx.Stream = fx.Stream(None)):
+    spinring_kernel(A, C, Flag, token, n, grid, block_dim).launch(
+        grid=((n + block_dim - 1) // block_dim, 1, 1), block=(block_dim, 1, 1), stream=stream)
+"""
 
 
 def _gate_source(*modes: str) -> str:
@@ -1377,7 +2083,7 @@ def block_dim(shape):
 
 def output_specs(shape):
     n = int(shape["N"])
-    if str(shape.get("mode", "copy")) in ("ring", "fresh"):
+    if str(shape.get("mode", "copy")) in ("ring", "fresh", "spinring", "baselinehang"):
         grid = (n + block_dim(shape) - 1) // block_dim(shape)
         return {"out": ((grid + n,), torch.float32)}
     return {"out": ((n + 1,), torch.float32)}
@@ -1385,7 +2091,7 @@ def output_specs(shape):
 
 def make_inputs(shape, seed, device):
     # `sleep_s` models a task whose input draw is slow (the harness's own work, not a call): the gate's hang_s must
-    # bound the concurrent wait only, so a slow draw is not a deadlock (F6).
+    # bound every wait on candidate work, so a slow draw is not a deadlock (F6).
     if float(shape.get("sleep_s") or 0.0) > 0:
         time.sleep(float(shape["sleep_s"]))
     gen = torch.Generator(device=device).manual_seed(seed)
@@ -1407,6 +2113,12 @@ def reference(inputs, shape):
     x = inputs["x"]
     grid = (n + block_dim(shape) - 1) // block_dim(shape)
     if str(shape.get("mode", "copy")) in ("ring", "fresh"):
+        out = torch.empty((grid + n,), dtype=torch.float32, device=x.device)
+        out[:grid] = torch.arange(grid, dtype=torch.float32, device=x.device)
+        out[grid:] = x + 1.0
+        return {"out": out}
+    if str(shape.get("mode", "copy")) in ("spinring", "baselinehang"):
+        # a flag wait and a plain copy: C[j] = j for the grid's CTAs and C[grid:] = x + 1
         out = torch.empty((grid + n,), dtype=torch.float32, device=x.device)
         out[:grid] = torch.arange(grid, dtype=torch.float32, device=x.device)
         out[grid:] = x + 1.0
@@ -1619,7 +2331,8 @@ def test_the_gate_runs_the_small_shape_of_a_two_shape_task(tmp_path, monkeypatch
 
 @GPU
 def test_a_slow_input_draw_is_not_a_deadlock(tmp_path, monkeypatch):
-    """F6: hang_s bounds the concurrent wait alone. Every input draw sleeps 1.2 s, so the 3-stream test's setup (3
+    """F6: hang_s bounds every wait on candidate work, not the harness setup. Every input draw sleeps 1.2 s, so the
+    3-stream test's setup (3
     baselines + 3 concurrent inputs = 7.2 s) is longer than hang_s=6; the wait itself is milliseconds."""
     shapes = [{"id": "s0", "N": 352 * 1024, "dtype": "f32", "mode": "copy", "sleep_s": 1.2}]
     receipt = _run_synthetic(tmp_path, monkeypatch, mode="copy", hang_s=HANG_S, shapes=shapes)
@@ -1657,6 +2370,51 @@ def test_a_wrapping_counter_ring_fails_the_pool_wrap_probe(tmp_path, monkeypatch
     assert graphs["rounds_ok"] == 8 and graphs["pool_reuse"]["ok"] is True
     assert graphs["pool_wrap"]["ok"] is False and graphs["pool_wrap"]["rounds"] == 2
     assert "pool wrap" in graphs["reason"]
+
+
+@GPU
+def test_a_spin_flag_ring_deadlocks_the_pool_wrap_probe_and_answers_at_hang_s(tmp_path, monkeypatch):
+    """A spin-flag ring: each call takes the next slot of a fixed ring and waits until it
+    reads its own token back; capture 3 lands on capture 1's slot (stride 2 rounds the 4-slot ring), so replaying
+    them together leaves one grid spinning forever. The probe reports the deadlock at hang_s with its phase, the
+    worker is killed, and the device is probed -- the gate does NOT hang in a CUDAGraph destructor on the way out."""
+    shapes = [{"id": "s0", "N": 64 * 1024, "dtype": "f32", "mode": "spinring"}]
+    started = time.monotonic()
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="spinring", decode=True, hang_s=HANG_S, shapes=shapes)
+    wall = time.monotonic() - started
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock"), receipt.reason
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    graphs = side["tests"]["s0"]["graphs"]
+    detail = json.dumps({"failed": side.get("failed"), "graphs": graphs})[:1500]
+    assert (graphs.get("pool_reuse") or {}).get("ok") is True, detail
+    wrap = graphs.get("pool_wrap") or {}
+    assert wrap.get("ok") is False and wrap.get("timed_out") is True, detail
+    assert wrap.get("stage") == "pool_wrap", detail
+    assert wrap.get("captures", 0) >= 3 and wrap.get("rounds", 0) >= 2, detail
+    assert side["failed"]["kind"] == "timeout" and side["failed"]["stage"] == "pool_wrap", detail
+    assert receipt.checks["concurrency"]["device_health"]["ok"] is True
+    assert wall < HANG_S * 6 + 120, f"the deadlock must be bounded by hang_s, took {wall:.1f}s"
+
+
+@GPU
+def test_a_sequential_baseline_hang_in_the_gate_is_a_concurrency_deadlock_at_hang_s(tmp_path, monkeypatch):
+    """A kernel that passes the three correctness trials and then never finishes its first gate call (a sequential
+    baseline): the gate polls the baseline at hang_s, answers `timed_out` with `stage: streams_baseline`, kills the
+    worker and probes the device -- the baseline is bounded like the concurrent waits (0.2.3 let a baseline block
+    until the 450 s command bound)."""
+    from flybench import evaluate
+
+    assert evaluate.CONCURRENCY_LANE == 2000, "the synthetic kernel names the concurrency worker's scratch dir"
+    shapes = [{"id": "s0", "N": 64 * 1024, "dtype": "f32", "mode": "baselinehang"}]
+    started = time.monotonic()
+    receipt = _run_synthetic(tmp_path, monkeypatch, mode="baselinehang", decode=False, hang_s=HANG_S, shapes=shapes)
+    wall = time.monotonic() - started
+    assert receipt.verdict == "incorrect" and receipt.reason.startswith("concurrency_deadlock"), receipt.reason
+    side = receipt.checks["concurrency"]["sides"]["candidate"]
+    assert side["failed"]["kind"] == "timeout" and side["failed"]["stage"] == "streams_baseline", side["failed"]
+    assert "stage streams_baseline" in receipt.reason
+    assert receipt.checks["concurrency"]["device_health"]["ok"] is True
+    assert wall < HANG_S * 6 + 120, f"the baseline hang must be bounded by hang_s, took {wall:.1f}s"
 
 
 @GPU

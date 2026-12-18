@@ -142,17 +142,24 @@ four 0.1.0 families outside the five-family scope are under `legacy/0.1.0/tasks/
 
 - Adoption-task bars still run in the 0.1.0 deployment environments (the base image is the 0.1.0 base), not rebuilt at
   the engine and aiter commits recorded in the served configurations; that is P1b.
-- The concurrency gate (0.2.3: three streams, two graphs with a pool-wrap probe, a stress for flagged kernels, a
-  residency background that outlives the hang deadline) applies the residency level measured on each task's starting
-  code; 14 of the 119 gate shapes run at the relaxed level (the starting code itself hangs at strict there). The
-  source scan flags only the cross-CTA waits a candidate introduces; the compiled ISA is still scanned. The
-  pool-wrap probe is bounded (a probe that reaches its 4 s budget records `capped` and sees only the captures it
-  reached — 75 of the 77 graph-mode gate shapes ran it, 45 at 129 captures, 30 capped at 2-114; one task records
-  that its starting code wraps an 8-slot split-workspace pool, so the probe is not run there). A bare reduction atomic in a loop is flagged, not proved safe; graph-pool aliasing is recorded,
-  not failed on; adversarial evasion (a private stream, a forged occupancy) is out of scope once the gate's hooks
-  are in place; SGPRs are not modelled and the LDS budget is the gfx950 constant. A direct-upstream task times only
-  the shapes production dispatches its editable kernel at; the other-backend served shapes are in
-  [docs/ADOPTION.md](docs/ADOPTION.md) for 0.3.0.
+- The concurrency gate (0.2.4: three streams, two graphs with a pool-wrap probe, a stress for flagged kernels, a
+  residency background that outlives the hang deadline, and every wait on candidate work — the sequential baselines
+  and the concurrent launches/replays — bounded by the 30 s `hang_s`, with a timed-out test parking its graphs and
+  answering its phase so the worker can always be killed and the device probed) applies the residency level measured
+  on each task's starting code; 14 of the 119 gate shapes run at the relaxed level (the starting code itself hangs at
+  strict there). The source scan flags only the cross-CTA waits a candidate introduces; the compiled ISA is still
+  scanned. The pool-wrap probe is bounded (a probe that reaches its 4 s budget records `capped` and sees only the
+  captures it reached — 75 of the 77 graph-mode gate shapes ran it, 45 at 129 captures, 30 capped at 2-114; one task
+  records that its starting code wraps an 8-slot split-workspace pool, so the probe is not run there). A bare
+  reduction atomic in a loop is flagged, not proved safe; graph-pool aliasing is recorded, not failed on;
+  adversarial evasion (a private stream, a forged occupancy) is out of scope once the gate's hooks are in place;
+  SGPRs are not modelled and the LDS budget is the gfx950 constant. Candidate Python or native calls inside a call
+  and the harness work outside the polled waits (input generation, compilation, the comparison) are bounded by the
+  driver's command deadline (`call_s + hang_s + 120` s at the defaults, `stage: command_deadline`); `--deadline-s`
+  caps every child command and exit wait, stops the evaluation within seconds of the deadline and writes an
+  `unscorable` receipt naming it (a run-level deadline, never a failed check). A direct-upstream task times only the
+  shapes production dispatches its editable kernel at; the
+  other-backend served shapes are in [docs/ADOPTION.md](docs/ADOPTION.md) for 0.3.0.
 - Some shapes keep the starting code as their bar: where production's kernel cannot run in this image, where its launch
   at the pin cannot be determined, or where it fails the tolerance at 1e-1. They are still timed and checked, and the
   reason is on the task page.

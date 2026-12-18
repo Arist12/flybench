@@ -64,6 +64,7 @@ import math
 import os
 import re
 import statistics
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -204,6 +205,15 @@ class WorkerFailed(RuntimeError):
         self.kind = kind
         self.diagnostic = dict(diagnostic or {})
 
+
+
+class EvaluationDeadline(BaseException):
+    """The evaluation's own wall-clock deadline (`--deadline-s`, `Setup.deadline`) passed.
+
+    A run-level deadline, never a failed check (RULES D7): it inherits `BaseException` (like `KeyboardInterrupt`) so
+    no `except Exception` in the driver turns a deadline hit into a candidate verdict (`incorrect`/`compile_failed`)
+    or swallows it while a `finally` block unwinds. Every `finally` still runs; the child that could not answer in
+    time has already been killed by `_Child.ask`/`_Child.wait`."""
 
 def worker_failure(exc: WorkerFailed) -> tuple[str, str, str]:
     """(side, verdict, reason) for a WorkerFailed that ended a run: a capability refusal, a run-level deadline (D7:
@@ -1105,7 +1115,7 @@ class Evaluation:
         old lane is marked `replaced`: its trace directory holds the fresh worker's trace now, and only that one is
         judged (`_timed_calls`)."""
         old = lanes[side]
-        self._stop([old])
+        self._stop([old], unwinding=False)
         try:
             worker = self.workers(side, index)
         except Exception as exc:
@@ -1161,21 +1171,40 @@ class Evaluation:
     @staticmethod
     def _end(lane: Lane) -> None:
         """Stop one lane's worker: a failure its exit reports (a refusal its code caught, a change to its harness) is
-        that side's."""
+        that side's. An evaluation-deadline expiry while stopping (`--deadline-s` firing in the exit wait) propagates
+        as a run-level deadline (`unscorable`), unless another exception is already unwinding: that one keeps its
+        receipt."""
+        unwinding = sys.exc_info()[0] is not None
         try:
             lane.worker.stop()
+        except EvaluationDeadline:
+            if unwinding:
+                return
+            raise
         except WorkerFailed as exc:
             exc.side = lane.side
             raise
         lane.harness = [int(value) for value in getattr(lane.worker, "harness_windows", ()) or ()]
 
     @staticmethod
-    def _stop(lanes: Sequence[Lane]) -> None:
+    def _stop(lanes: Sequence[Lane], *, unwinding: bool | None = None) -> None:
+        """Stop every lane's worker; an evaluation-deadline expiry during the stop still ends the run as a run-level
+        deadline (`unscorable`), unless another exception is already unwinding (that one keeps its receipt).
+
+        `unwinding` defaults to whether an exception is in flight; a caller that stops lanes inside a retry's
+        `except` block (the caught failure is being retried, not unwound) passes `unwinding=False`."""
+        if unwinding is None:
+            unwinding = sys.exc_info()[0] is not None
+        pending: EvaluationDeadline | None = None
         for lane in lanes:
             try:
                 lane.worker.stop()
+            except EvaluationDeadline as exc:
+                pending = pending or exc
             except Exception:
                 pass
+        if pending is not None and not unwinding:
+            raise pending
 
 
     def _checked(self, lanes: dict[str, Lane], oracle, side: str, request: Request, purpose: str, block: int) -> Check:
@@ -1395,8 +1424,10 @@ class Evaluation:
 
         The candidate is always gated; in validation every bar side that serves a gate shape is gated too, so a bar
         that does not finish is `bar_unavailable`. Every sub-test runs in a fresh worker process (compile cache
-        seeded from the correctness worker) and `hang_s` bounds the concurrent wait alone; the device's health is
-        probed after a kill and at the end of the gate, and recorded. Results go to `checks.concurrency` (per side:
+        seeded from the correctness worker) and `hang_s` bounds every wait on candidate work (the sequential
+        baselines and the concurrent launches/replays); a wait past it reports its phase (`stage`) and the worker is
+        killed; the device's health is probed after a kill and at the end of the gate, and recorded. Results go to
+        `checks.concurrency` (per side:
         scan, each gate shape and its sub-tests, the residency level and the background's blocks/free slots,
         occupancy, resources, timings, worst)."""
         settings = dict(self.task.settings.get("concurrency") or {})
@@ -1747,7 +1778,7 @@ class Evaluation:
         """The worker command of one concurrency sub-test: the gate shape, the seeds the correctness pass already
         checked (`trial:<shape>:0:0..`), the task's tolerance, the shape's CTA grid (from the trace), the candidate
         kernel's occupancy and resources, the shape's stored residency level (owner decision 95), the protocol's
-        fractions and the `hang_s` deadline (which bounds the concurrent wait alone)."""
+        fractions and the `hang_s` deadline (which bounds every wait on candidate work)."""
         tolerance = self.task.tolerance
         metric = str(tolerance.get("metric") or "allclose")
         if metric == "exact":
@@ -1810,15 +1841,22 @@ class Evaluation:
             if not isinstance(result, dict):
                 raise WorkerFailed("error", "the worker returned no concurrency record")
         except WorkerFailed as exc:
-            diagnostic = {"side": side, "test": test, "shape": shape, "kind": exc.kind,
-                          "reason": str(exc)[:500], "hang_s": hang_s, "diagnostic": exc.diagnostic,
-                          "residency_level": level, "ok": False, "timed_out": exc.kind == "timeout"}
             partial = getattr(exc, "result", None)
             if not isinstance(partial, dict) and isinstance(exc.diagnostic, dict):
                 partial = exc.diagnostic.get("result")
+            # The phase the worker named in its `timed_out` reply (a baseline, capture, replay, pool-wrap round...);
+            # a child that never answered its command is a deadline at the command bound (`command_deadline`).
+            stage = partial.get("stage") if isinstance(partial, dict) else None
+            if not stage and exc.kind == "timeout":
+                stage = "command_deadline"
+            diagnostic = {"side": side, "test": test, "shape": shape, "kind": exc.kind,
+                          **({"stage": stage} if stage else {}),
+                          "reason": str(exc)[:500], "hang_s": hang_s, "command_s": effort,
+                          "diagnostic": exc.diagnostic,
+                          "residency_level": level, "ok": False, "timed_out": exc.kind == "timeout"}
             if isinstance(partial, dict):
-                for key in ("background", "wait_s", "setup_s", "calls", "grid", "occupancy", "timed_out",
-                            "pool_wrap", "pool_reuse"):
+                for key in ("background", "wait_s", "max_wait_s", "setup_s", "calls", "grid", "occupancy",
+                            "timed_out", "round", "rounds_ok", "probe_s", "pool_wrap", "pool_reuse"):
                     if key in partial:
                         diagnostic[key] = partial[key]
             return None, diagnostic
@@ -1831,8 +1869,9 @@ class Evaluation:
                           checks: dict, hang_s: float, *, grid: int | None = None,
                           occupancy: int | None = None, resources: list[dict] | None = None,
                           level: str | None = None) -> None:
-        """Run one sub-test in `lane` under the `hang_s` deadline (the concurrent wait alone; the worker and the
-        driver allow the setup and the comparison their own time), record it and map its failure to the verdict: the
+        """Run one sub-test in `lane` under the `hang_s` deadline (every wait on candidate work — the sequential
+        baselines and the concurrent launches/replays — is bounded by it; the driver allows the harness setup and the
+        comparison their own, longer command bound), record it and map its failure to the verdict: the
         candidate's mismatch/hang is `incorrect`; a bar side's is `bar_unavailable` (a calibration run drops the
         shape). After a kill the GPU's health is probed and recorded; a failed probe makes the run `unscorable`
         (a device failure, never the candidate's)."""
@@ -1844,6 +1883,7 @@ class Evaluation:
             entry[test] = {"ok": False, "timed_out": diagnostic.get("kind") == "timeout", "failed": diagnostic,
                            "reason": str(diagnostic.get("reason") or "")[:300],
                            "residency_level": level,
+                           **({"stage": diagnostic["stage"]} if diagnostic.get("stage") else {}),
                            **({"wait_s": diagnostic["wait_s"]} if diagnostic.get("wait_s") is not None else {}),
                            **({"setup_s": diagnostic["setup_s"]} if diagnostic.get("setup_s") is not None else {}),
                            **({"pool_wrap": diagnostic["pool_wrap"]} if isinstance(diagnostic.get("pool_wrap"), dict)
@@ -1875,10 +1915,20 @@ class Evaluation:
                         "unscorable", f"device_health: the card did not answer after the {side}'s {test} kill on "
                                       f"{shape}: {health.get('reason') or 'health probe failed'}", checks=checks))
             deadlock = diagnostic.get("kind") == "timeout"
-            reason = (f"concurrency_deadlock: the {side} did not finish within hang_s={hang_s:g}s in the {test} "
-                      f"test on {shape}" if deadlock else
-                      f"concurrency: the {side} failed in the {test} test on {shape}: "
-                      f"{diagnostic.get('reason')}")
+            stage = diagnostic.get("stage")
+            if deadlock and stage == "command_deadline":
+                reason = (f"concurrency_deadlock: the {side} did not answer its {test} command within "
+                          f"command_s={diagnostic.get('command_s')}s on {shape} (stage command_deadline)")
+            elif deadlock:
+                where = f" (stage {stage})" if stage else ""
+                reason = (f"concurrency_deadlock: the {side} did not finish within hang_s={hang_s:g}s in the {test} "
+                          f"test on {shape}{where}")
+            else:
+                reason = (f"concurrency: the {side} failed in the {test} test on {shape}: "
+                          f"{diagnostic.get('reason')}")
+            # Keep the per-test entry's failed diagnostic in step with the side-level one.
+            if isinstance(entry.get(test), dict):
+                entry[test].setdefault("failed", diagnostic)
             self._concurrency_failed(side, shape, test, reason, checks, deadlock=deadlock)
             return
         entry[test] = result
@@ -1896,13 +1946,17 @@ class Evaluation:
                                   "occupancy": background.get("occupancy"), "grid": background.get("grid"),
                                   "demand": background.get("demand")}
         if result.get("timed_out"):
-            # The worker's own deadline: the concurrent wait (its events) passed hang_s. `ProcessWorker.concurrency`
+            # The worker's own deadline: a wait on candidate work (its events) passed hang_s. `ProcessWorker.concurrency`
             # kills the child before this reply is seen, so the GPU is reset and the health probe is meaningful.
+            stage = result.get("stage") or "concurrent_wait"
             diag = {"side": side, "test": test, "shape": shape, "kind": "timeout",
                     "reason": str(result.get("reason") or "")[:500], "hang_s": hang_s,
-                    "wait_s": result.get("wait_s"), "stage": "concurrent_wait"}
+                    "wait_s": result.get("wait_s"), "stage": stage}
             record["failed"] = diag
             entry["failed"] = diag
+            entry[test]["failed"] = diag
+            entry[test]["stage"] = stage
+            entry[test]["timed_out"] = True
             health = self._device_health()
             health.setdefault("stage", "after_kill")
             record["device_health"] = health
@@ -1912,7 +1966,7 @@ class Evaluation:
                     "unscorable", f"device_health: the card did not answer after the {side}'s {test} kill on "
                                   f"{shape}: {health.get('reason') or 'health probe failed'}", checks=checks))
             reason = (f"concurrency_deadlock: the {side} did not finish within hang_s={hang_s:g}s in the {test} "
-                      f"test on {shape} (the concurrent wait took {result.get('wait_s')}s)")
+                      f"test on {shape} (stage {stage}, wait {result.get('wait_s')}s)")
             self._concurrency_failed(side, shape, test, reason, checks, deadlock=True)
             return
         if result.get("ok"):
@@ -2305,7 +2359,7 @@ class Evaluation:
                                  "attempts": [attempt]}
                         for lane in lanes.values():
                             lane.replaced = True
-                        self._stop(lanes.values())
+                        self._stop(lanes.values(), unwinding=False)
                         seed_block = retry["seed_block"]
                         continue
                     break

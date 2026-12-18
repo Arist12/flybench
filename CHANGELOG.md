@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.2.4 (2026-12-18)
+
+Every phase of an evaluation is bounded: a candidate kernel that hangs in any gate phase (a sequential baseline, a
+graph capture, a replay, the pool-wrap probe, teardown) now answers at the gate's `hang_s` deadline, the worker is
+killed, the candidate gets `incorrect` (`concurrency_deadlock`) with the phase named in `stage`, and the device is
+probed; `--deadline-s` is honoured end to end and a run past it is `unscorable` (a run-level deadline, never a failed
+check).
+
+- **Sequential baselines are polled, not synchronized** (`flybench/concurrency.py::_wait_stream`): the gate's
+  sequential baselines (streams, stress, two-graph rounds, pool reuse, pool-wrap rounds) wait on an event polled
+  against `hang_s` instead of blocking in `torch.cuda.synchronize()`, so a candidate kernel that never finishes a
+  sequential call raises `_Deadlock(stage)` at the deadline and the worker answers.
+- **Graph teardown never blocks a timed-out worker** (`flybench/concurrency.py::_park`, `_graph_test`, `_pool_wrap`):
+  destroying a `torch.cuda.CUDAGraph` whose replay is still executing blocks in `hipGraphExecDestroy`/device
+  synchronize (the whole device), which hung the 0.2.3 worker after a pool-wrap deadlock before it could answer
+  `timed_out` — a 32-slice spin-flag ring on `hc-mix.bf16.qwen3.8-flash-next` met the deadlock at capture 17 of the
+  pool-wrap probe and the worker then blocked in the two-graph captures' destructor until the 450 s command bound.
+  A timed-out test now parks every graph and buffer it made — before any wait, so a capture-wait timeout parks its
+  new graph too — and answers `timed_out: true` with the phase in `stage` (`streams_baseline`, `stress_baseline`,
+  `graph_baseline`, `graph_capture`, `graph_replay`, `pool_reuse`, `pool_reuse_capture`, `pool_reuse_baseline`,
+  `pool_wrap`, `pool_wrap_capture`, `pool_wrap_baseline`).
+- **The background kernel is released and its buffers parked** (`flybench/concurrency.py::_parallel_launch`): the
+  wait for the harness's input generation, the release of the residency background (through the stop flag on a
+  dedicated control stream) and the wait for its completion are all polled on events, and a launch exception or
+  timeout parks the background's buffers, so no candidate kernel can leave the background spinning over freed
+  memory or block the harness in a `synchronize()`.
+- **The phase reaches the receipt** (`flybench/evaluate.py`, `flybench/runner.py`, `flybench/processes.py`): the
+  worker's `stage`, wait and pool-wrap metrics and the driver's command bound (`command_s`) are kept in
+  `checks.concurrency.sides.<side>.failed` and in the per-test entry; a child that never answers its command (a
+  native block the worker cannot poll) is `stage: command_deadline`, still `incorrect` (`concurrency_deadlock`) with
+  the device probed, never `unscorable`.
+- **`--deadline-s` is honoured end to end** (`flybench/processes.py::_Child`, `flybench/cli.py`): every command's
+  reply wait and every exit wait is capped by what is left of the evaluation deadline (`Setup.deadline`), and a
+  command sent after it kills the child at once. A deadline expiry is an `EvaluationDeadline` (a `BaseException`,
+  like `KeyboardInterrupt`), so no `except Exception` in the driver can turn it into `incorrect`/`compile_failed`/
+  `bar_unavailable` or swallow it in a `finally`; `stop`/`close` on a child past the deadline kill it, close their
+  logs and let the deadline propagate (`_end`/`_stop`/`Runner.evaluate` pass it through unless another exception is
+  already unwinding), and a SIGALRM unwinding a reply/exit wait kills the child first. Before, the deadline alarm
+  unwound into `ProcessWorker.stop`, which waited out its 120 s
+  exit-reply timeout against a worker stuck on the device (a `--deadline-s 420` run took 491 s and wrote no result;
+  a `--deadline-s 90` run took 213 s and wrote `unscorable`). The device-health probe is capped by the evaluation
+  deadline too, and `--time` runs pass the workspace deadline to their workers.
+- **Tests**: CPU tests for the polled wait, the sequential-baseline deadline, the parked graphs on a pool-wrap
+  timeout, a capture-wait timeout and a pool-reuse timeout, the phase + metrics through the real worker handle and
+  the receipt, the `EvaluationDeadline` pass-through (never a candidate verdict), the background release on a launch
+  exception, and the child killed at the evaluation deadline; GPU synthetic hangs in the pool-wrap phase (a 4-slot
+  spin-flag ring: `incorrect`/`concurrency_deadlock`, `stage: pool_wrap`, device probed, bounded by `hang_s`) and in
+  a sequential baseline (`stage: streams_baseline`). `tests/test_concurrency.py` passes 98/98 in the release image
+  on an MI355X.
+- **Validated on the release tree**: controls 11/11 in 3/3 runs; the 10 release-tree starters score (10/10); the
+  32-slice spin-flag ring patch that hung 0.2.3 now finishes in 62.7 s (`incorrect` / `concurrency_deadlock`,
+  `stage: pool_wrap`, captures 17, gate 36.4 s, `device_health` ok); `--deadline-s 40` returns in 41.6 s and
+  `--deadline-s 20` in 21.0 s, both `unscorable`.
+- **No task, shape, bar, tolerance or scoring rule changed. No new image**: the 0.1.0 release image runs the
+  repository at tag `v0.2.4` mounted over `/opt/flybench/src`.
+- **Known limits**: candidate Python or native calls inside a call (`_invoke`/hooks) and the harness work outside
+  the polled waits (input generation, compilation, the comparison) are bounded by the driver's command deadline
+  `call_s + hang_s + 120` s (450 s at the defaults); a candidate that blocks the worker there is killed at that
+  bound with `stage: command_deadline`. A candidate that leaves the device unresponsive even after the worker is
+  killed makes the evaluation `unscorable` (a device failure, never the candidate's). The other 0.2.3 limits are
+  unchanged.
+
 ## 0.2.3 (2026-12-18)
 
 Two fixes to the 0.2.2 concurrency gate — the source scan flags only the cross-CTA waits a candidate introduces, and

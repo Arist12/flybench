@@ -108,9 +108,10 @@ PROTOCOL: dict[str, dict[str, Any]] = {
     #: with the inputs mutated and the outputs poisoned every round, then graph-pool reuse and the pool-wrap probe
     #: (up to 129 captures, the first replayed against each later one at the shape's stored residency level with
     #: the background sized for one grid; graph-mode shapes only);
-    #: a 30 s deadline on the concurrent wait alone; and a source + ISA scan for cross-CTA spin waits whose flagged
-    #: kernels also pass a partial-residency stress (3 concurrent launches of the shape's grid over a background
-    #: leaving at most `1 - stress_background_fraction` of the CUs free). `grid == 1` is exempt from the stress.
+    #: a 30 s deadline on every wait on candidate work (the sequential baselines and the concurrent launches and
+    #: replays); and a source + ISA scan for cross-CTA spin waits whose flagged kernels also pass a
+    #: partial-residency stress (3 concurrent launches of the shape's grid over a background leaving at most
+    #: `1 - stress_background_fraction` of the CUs free). `grid == 1` is exempt from the stress.
     "concurrency": {
         "streams": 3,
         "graphs": 2,

@@ -237,14 +237,22 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   workspace pool records the fact and its reason in `task.json` (`concurrency.pool_wrap`): the starting code is the
   reference, so the probe is not run on that task's shapes and the record says `ran: false`, `ok: null`; the
   2-graph, pool-reuse, 3-stream and stress tests still run. Eager (prefill) shapes record `graph: not_applicable`.
-- **Hang deadline.** `hang_s = 30` s bounds the **concurrent wait only**: the completion events of the launches or
-  replays. The setup (input generation, the sequential baselines) and the comparison have their own, much longer
-  driver deadline, so a task whose input draw is slower than `hang_s` is never a deadlock. A candidate whose
-  concurrent wait does not finish inside `hang_s` is `incorrect` (`concurrency_deadlock`), never `unscorable`; a bar
-  is `bar_unavailable`. The worker is killed when the deadline passes (its stacks are in its log) and the device's
-  health is probed with a small kernel before the next evaluation, recorded in `checks.concurrency.device_health`
-  (`stage: "after_kill"`); a failed probe makes the run `unscorable` (a device failure, never the candidate's). The
-  gate also probes the device once at its end (`stage: "gate_end"`).
+- **Hang deadline.** `hang_s = 30` s bounds **every wait on candidate work**: the completion events of the sequential
+  baselines and of the launches or replays, polled on an event rather than blocking in `torch.cuda.synchronize()`.
+  The harness setup (input generation, compilation) and the comparison have their own, much longer driver command
+  deadline (`call_s + hang_s + 120` s at the defaults), so a task whose input draw is slower than `hang_s` is never a
+  deadlock. A candidate whose wait does not finish inside `hang_s` is `incorrect` (`concurrency_deadlock`) with the
+  phase in `stage` (a baseline, capture, replay, pool-reuse or pool-wrap round; `command_deadline` for a child that
+  never answered its command), never `unscorable`; a bar is `bar_unavailable`. A timed-out test parks every graph and
+  buffer it made (destroying a `CUDAGraph` whose replay is still executing synchronizes the device and would block
+  the worker before it can answer) and answers `timed_out`; the worker is killed when the deadline passes (its
+  stacks are in its log) and the device's health is probed with a small kernel before the next evaluation, recorded
+  in `checks.concurrency.device_health` (`stage: "after_kill"`); a failed probe makes the run `unscorable` (a
+  device failure, never the candidate's). The gate also probes the device once at its end (`stage: "gate_end"`).
+  The evaluation's own `--deadline-s` caps every child command and exit wait: it is a run-level deadline
+  (`processes.EvaluationDeadline`, a `BaseException` so no `except Exception` turns it into a candidate verdict or
+  swallows it), the children are killed at once, and the run stops within seconds and writes an `unscorable`
+  receipt naming the deadline.
 - **Cross-CTA waits: source + ISA scan.** The candidate's changed sources (every line its patch adds or changes, a
   file it adds, and a starting-code line it removes or rewrites inside the wait's loop or the loops around it; the
   unchanged starting code is reported separately as `starter_findings` and never flags) and the ISA of the code

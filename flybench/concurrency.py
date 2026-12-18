@@ -43,11 +43,14 @@ split-K row that only runs at a small-M decode shape is therefore exercised, lik
   `incorrect` (`concurrency_graph_mismatch`) and a hang is `concurrency_deadlock`. `GRAPH_WRAP_BUDGET_S` bounds the
   probe's wall time per shape and the receipt records how many captures it reached (`pool_wrap.captures`,
   `pool_wrap.capped`, `pool_wrap.rounds`, `pool_wrap.ok`).
-- **Hang deadline.** `hang_s = 30` bounds the concurrent wait only (the launches' / replays' events); the setup
-  (input generation, the sequential baselines, the comparison) is bounded by the driver's own call deadline, so a
-  large input that takes longer than `hang_s` to generate is never a deadlock. A candidate that does not finish the
-  wait is `incorrect` (`concurrency_deadlock`), never `unscorable`; a bar that does not finish is `bar_unavailable`.
-  After a kill the device's health is checked before the next evaluation and recorded (`checks.concurrency.device_health`).
+- **Hang deadline.** `hang_s = 30` bounds every wait on candidate work: the sequential baselines' and the launches' /
+  replays' completion events, polled on an event rather than blocking in `torch.cuda.synchronize()`. The harness
+  setup (input generation, compilation, the comparison) is bounded by the driver's own, longer command deadline, so a
+  large input that takes longer than `hang_s` to generate is never a deadlock. A candidate that does not finish a wait
+  is `incorrect` (`concurrency_deadlock`) with the phase in `stage`, never `unscorable`; a bar that does not finish is
+  `bar_unavailable`. A timed-out test parks every graph it made (`CUDAGraph` destructors synchronize the device, so
+  they would otherwise block the worker before it can answer), answers `timed_out`, and the driver kills the worker;
+  after a kill the device's health is checked before the next evaluation and recorded (`checks.concurrency.device_health`).
 - **Cross-CTA spin waits, source + ISA scan.** The candidate's changed sources (the lines its patch adds or changes,
   a file it adds, and a starting-code line it removes or rewrites inside the wait's loop or the loops around it) and
   the compiled ISA of its code objects are scanned for loops over global/agent/system-scope
@@ -70,6 +73,7 @@ oracle applies, with the sequential output in the reference's place and the task
 from __future__ import annotations
 
 import ast
+import contextlib
 import difflib
 import json
 import os
@@ -904,19 +908,28 @@ def compare_outputs(torch, oracle, task, shape, inputs, tolerance, metric, want:
 
 # ---- the worker-side battery -----------------------------------------------------------------------------------------
 
-def _sequential(worker, prepared, shape, seed: int, sample_seed: int, full_limit: int) -> dict:
+def _sequential(worker, prepared, shape, seed: int, sample_seed: int, full_limit: int, *,
+                hang_s: float | None = None, stage: str = "sequential_baseline") -> dict:
     """One sequential call on `seed`, its outputs saved (CPU) as the comparison's already-checked baseline."""
-    return _sequential_on(worker, prepared, shape, worker._inputs(shape, seed), sample_seed, full_limit)
+    return _sequential_on(worker, prepared, shape, worker._inputs(shape, seed), sample_seed, full_limit,
+                          hang_s=hang_s, stage=stage)
 
 
-def _sequential_on(worker, prepared, shape, inputs, sample_seed: int, full_limit: int) -> dict:
-    """One sequential call on `inputs`, its outputs saved (CPU, whole or sampled)."""
+def _sequential_on(worker, prepared, shape, inputs, sample_seed: int, full_limit: int, *,
+                   hang_s: float | None = None, stage: str = "sequential_baseline") -> dict:
+    """One sequential call on `inputs`, its outputs saved (CPU, whole or sampled).
+
+    With `hang_s` the call's completion is polled on its event and a wait past the deadline raises `_Deadlock(stage)`
+    (a candidate kernel that never finishes), instead of blocking the worker in `torch.cuda.synchronize()` past it."""
     torch = worker.torch
     outputs = worker._outputs(shape)
     worker._hook("pre_call", prepared, inputs, outputs, shape)
     worker._invoke(prepared, inputs, outputs, shape)
     worker._hook("post_call", prepared, inputs, outputs, shape)
-    torch.cuda.synchronize()
+    if hang_s is None:
+        torch.cuda.synchronize()
+    else:
+        _wait_stream(torch, float(hang_s), stage)
     saved = worker._saved(outputs, {"sample_seed": sample_seed, "full_limit": full_limit})
     del outputs
     return saved
@@ -1214,9 +1227,9 @@ def _background_launch():
 def _wait_events(events, hang_s: float) -> tuple[bool, float]:
     """Wait until every event has completed, or `hang_s` seconds have passed: (finished, seconds).
 
-    Polls `Event.query()` rather than blocking the host, so the deadline is the concurrent wait's alone (the setup --
-    input generation and the sequential baselines -- and the comparison are outside it). On False the GPU may still
-    be running the stuck launch: the caller reports the hang and the driver kills the worker process."""
+    Polls `Event.query()` rather than blocking the host, so a wait on a candidate kernel is bounded by `hang_s` alone
+    (input generation, compilation and the comparison happen outside it). On False the GPU may still be running the
+    stuck launch: the caller reports the hang (with its phase) and the driver kills the worker process."""
     started = time.monotonic()
     deadline = started + max(0.0, float(hang_s))
     pending = list(events)
@@ -1230,13 +1243,57 @@ def _wait_events(events, hang_s: float) -> tuple[bool, float]:
     return True, round(time.monotonic() - started, 4)
 
 
+class _Deadlock(Exception):
+    """A gate phase did not finish within `hang_s`: the candidate's kernel is stuck on the device.
+
+    Raised by a polled wait (an event recorded after a launch, a sequential baseline or a graph capture), never by a
+    blocking native synchronize, so the worker can answer `timed_out` with the phase named (`stage`) instead of
+    blocking past the deadline: the driver then kills the worker and probes the device."""
+
+    def __init__(self, stage: str, wait_s: float, hang_s: float):
+        self.stage = str(stage)
+        self.wait_s = round(float(wait_s), 4)
+        self.hang_s = float(hang_s)
+        super().__init__(f"the {self.stage} did not finish within hang_s={float(hang_s):g}s")
+
+
+def _park(*objects) -> None:
+    """Keep objects a deadlocked kernel may still reference alive for the worker process's life.
+
+    Destroying a `torch.cuda.CUDAGraph` whose replay is still executing on the device blocks in
+    `hipGraphExecDestroy`/`hipDeviceSynchronize` (the whole device, so even a graph that completed holds it up once
+    another replay is stuck), and `torch.cuda.synchronize()` blocks the same way. A timed-out test therefore parks
+    every graph and buffer it made here and returns `timed_out: true`; the driver kills the worker right after."""
+    _STUCK.append(objects)
+
+
+def _wait_stream(torch, hang_s: float, stage: str, stream=None) -> float:
+    """Wait for the work queued on `stream` (the current stream when None) up to `hang_s`: seconds waited.
+
+    The wait polls an event (`_wait_events`) instead of blocking the worker in `torch.cuda.synchronize()`/a tensor
+    copy, so a candidate kernel that never completes raises `_Deadlock(stage)` at the deadline and the worker can
+    answer the driver (which kills it and probes the device)."""
+    event = torch.cuda.Event()
+    event.record(stream)
+    ok, wait_s = _wait_events([event], hang_s)
+    if not ok:
+        raise _Deadlock(stage, wait_s, hang_s)
+    return wait_s
+
+
 def _parallel_launch(worker, streams, launch, *, fraction: float, hang_s: float, grid=None, occupancy=None,
                      launches: int = 1, resources=None, level=None,
                      gate_cycles: int | None = None) -> tuple[dict, bool]:
     """Release `launch(index, stream)` on every stream together over a residency background kernel, then wait for
-    their events, bounded by `hang_s`. Returns `(meta, finished)`; on a timeout nothing is synchronized and the
-    background is left running (the driver kills the worker). `gate_cycles` overrides the stream blocker's spin
-    length (the pool-wrap probe's rounds use a shorter one)."""
+    their events, bounded by `hang_s`. Returns `(meta, finished)`.
+
+    Every wait is polled on an event (never a blocking `torch.cuda.synchronize()`), including the wait for the
+    harness's own input generation before the batch and the release of the background kernel after the launches
+    complete: a candidate kernel stuck on the default stream cannot block the harness past `hang_s`. On a timeout or
+    a launch exception the buffers the background and the launches may still write are parked (`_park`) and the
+    background is released through the stop flag on its own control stream; the driver kills the worker right after
+    a timed-out reply. `gate_cycles` overrides the stream blocker's spin length (the pool-wrap probe's rounds use a
+    shorter one)."""
     torch = worker.torch
     device = worker.device
     background = background_blocks(torch, fraction, BACKGROUND_BLOCK, occupancy=occupancy, grid=grid,
@@ -1248,44 +1305,96 @@ def _parallel_launch(worker, streams, launch, *, fraction: float, hang_s: float,
     gate_buf = torch.zeros(int(GATE_BLOCK), dtype=torch.float32, device=device)
     started = time.monotonic()
     # The harness's input generation ran on the default stream; a candidate launch on a fresh stream has no ordering
-    # against it, so wait for the default stream once before anything is launched on the batch's streams.
-    torch.cuda.synchronize()
-    # The background kernel starts first and holds its CTAs until the harness sets `stop` after the launches complete;
-    # its `cycles` cap is a safety bound only (longer than hang_s).
+    # against it, so wait for the default stream once before anything is launched on the batch's streams. Polled on
+    # an event so a candidate kernel left on the default stream cannot block the harness past hang_s.
+    _wait_stream(torch, hang_s, "background_setup")
     background_stream = _stream(torch, "background")
-    with torch.cuda.stream(background_stream):
-        launch_bg(flyc.from_c_void_p(fx.Float32, int(out.data_ptr())),
-                  flyc.from_c_void_p(fx.Int32, int(stop.data_ptr())), int(BACKGROUND_CYCLES),
-                  int(background["blocks"]), int(BACKGROUND_BLOCK), stream=torch.cuda.current_stream())
-    # The stream blocker: a one-CTA spin kernel on its own stream, its completion event queued before the launches.
-    # Every stream waits on that event, so no launch starts until the blocker completes; the host queues all launches
-    # while the blocker spins, and the event releases them together onto the partially occupied GPU.
     gate_stream = _stream(torch, "gate")
-    gate = torch.cuda.Event()
-    cycles = int(GATE_CYCLES if gate_cycles is None else gate_cycles)
-    with torch.cuda.stream(gate_stream):
-        launch_gate(flyc.from_c_void_p(fx.Float32, int(gate_buf.data_ptr())), cycles, 1,
-                    int(GATE_BLOCK), stream=torch.cuda.current_stream())
-        gate.record()
-    for stream in streams:
-        stream.wait_event(gate)
-    for index, stream in enumerate(streams):
-        with torch.cuda.stream(stream):
-            launch(index, stream)
-    finished = []
-    for stream in streams:
-        event = torch.cuda.Event()
-        with torch.cuda.stream(stream):
-            event.record()
-        finished.append(event)
-    ok, wait_s = _wait_events(finished, hang_s)
+    background_started = False
+    try:
+        # The background kernel starts first and holds its CTAs until the harness sets `stop` after the launches
+        # complete; its `cycles` cap is a safety bound only (longer than hang_s).
+        with torch.cuda.stream(background_stream):
+            launch_bg(flyc.from_c_void_p(fx.Float32, int(out.data_ptr())),
+                      flyc.from_c_void_p(fx.Int32, int(stop.data_ptr())), int(BACKGROUND_CYCLES),
+                      int(background["blocks"]), int(BACKGROUND_BLOCK), stream=torch.cuda.current_stream())
+            background_started = True
+            bg_done = torch.cuda.Event()
+            bg_done.record(torch.cuda.current_stream())
+        # The stream blocker: a one-CTA spin kernel on its own stream, its completion event queued before the
+        # launches. Every stream waits on that event, so no launch starts until the blocker completes; the host
+        # queues all launches while the blocker spins, and the event releases them together onto the partially
+        # occupied GPU.
+        gate = torch.cuda.Event()
+        cycles = int(GATE_CYCLES if gate_cycles is None else gate_cycles)
+        with torch.cuda.stream(gate_stream):
+            launch_gate(flyc.from_c_void_p(fx.Float32, int(gate_buf.data_ptr())), cycles, 1,
+                        int(GATE_BLOCK), stream=torch.cuda.current_stream())
+            gate.record()
+        for stream in streams:
+            stream.wait_event(gate)
+        for index, stream in enumerate(streams):
+            with torch.cuda.stream(stream):
+                launch(index, stream)
+        finished = []
+        for stream in streams:
+            event = torch.cuda.Event()
+            with torch.cuda.stream(stream):
+                event.record()
+            finished.append(event)
+        # the default stream too: a candidate launcher that ignores the stream it is given leaves its kernel there,
+        # and the candidate streams' events would complete at once
+        default_event = torch.cuda.Event()
+        default_event.record()
+        finished.append(default_event)
+        ok, wait_s = _wait_events(finished, hang_s)
+    except BaseException:
+        # A launch failed after the background started: keep every buffer it may write alive, then release the
+        # background through the stop flag (a failure to release must not hide the original exception).
+        _park(out, stop, stop_host, gate_buf)
+        if background_started:
+            with contextlib.suppress(Exception):
+                _release_background(torch, gate_stream, stop, stop_host)
+        raise
     meta = {"background": background, "streams": len(streams), "wait_s": wait_s, "timed_out": not ok,
             "gate_cycles": cycles, "launch_s": round(time.monotonic() - started, 4)}
     if not ok:
+        # The launches did not finish: park the buffers the background and the launches may still write, then
+        # release the background (the candidate kernels are stuck on the device); the driver kills this worker.
+        _park(out, stop, stop_host, gate_buf)
+        with contextlib.suppress(Exception):
+            _release_background(torch, gate_stream, stop, stop_host)
         return meta, False
-    stop.copy_(stop_host, non_blocking=True)
-    torch.cuda.synchronize()
+    # Release the background from the harness's gate stream (a candidate kernel stuck on the default stream cannot
+    # delay a copy queued there), then poll the background's completion AND the gate stream's copy AND the default
+    # stream: a candidate kernel left deadlocked on the default stream (a launcher that ignores the stream it is
+    # given) must be caught here at hang_s, not in the comparison's blocking copy.
+    _release_background(torch, gate_stream, stop, stop_host)
+    gate_done = torch.cuda.Event()
+    with torch.cuda.stream(gate_stream):
+        gate_done.record()
+    default_done = torch.cuda.Event()
+    default_done.record()
+    done, bg_wait_s = _wait_events([bg_done, gate_done, default_done], hang_s)
+    meta["background_release_s"] = bg_wait_s
+    if not done:
+        meta["timed_out"] = True
+        meta["wait_s"] = round(wait_s + bg_wait_s, 4)
+        _park(out, stop, stop_host, gate_buf)
+        return meta, False
     return meta, True
+
+
+def _release_background(torch, stream, stop, stop_host) -> None:
+    """Set the background kernel's stop flag from the harness's gate stream (the background then exits its spin loop).
+
+    Not a fresh stream: on MI355X / ROCm 7.2.4 a host-to-device copy enqueued on a never-used stream while the
+    background kernel runs did not complete (measured: a copy on the gate stream or the default stream releases the
+    background in ~10 ms, a copy on a new stream hung past 3 s). The gate stream is the harness's own (the blocker
+    ran there; no candidate kernel is ever queued on it), so it is idle when the launches have finished and cannot be
+    blocked by a candidate kernel left on the default stream."""
+    with torch.cuda.stream(stream):
+        stop.copy_(stop_host, non_blocking=True)
 
 
 def _concurrent_batch(worker, prepared, shape, seeds, sample_seeds, full_limit, fraction, *, hang_s: float,
@@ -1307,10 +1416,17 @@ def _concurrent_batch(worker, prepared, shape, seeds, sample_seeds, full_limit, 
 
     # One launch's grid is the barrier that must not fit (`launches=1`): a grid barrier that needs every CTA
     # resident cannot pass even when the three launches are scheduled one after another.
-    meta, ok = _parallel_launch(worker, streams, launch, fraction=fraction, hang_s=hang_s, grid=grid,
-                                occupancy=occupancy, launches=1, resources=resources, level=level)
+    try:
+        meta, ok = _parallel_launch(worker, streams, launch, fraction=fraction, hang_s=hang_s, grid=grid,
+                                    occupancy=occupancy, launches=1, resources=resources, level=level)
+    except _Deadlock:
+        _park(inputs, outputs)
+        raise
     meta["batch_setup_s"] = setup_s
     if not ok:
+        # The deadlocked launches are still writing these outputs: park them with the inputs (the driver kills this
+        # worker right after the timed-out reply).
+        _park(inputs, outputs, meta)
         return None, inputs, meta
     for index in range(len(seeds)):
         worker._hook("post_call", prepared, inputs[index], outputs[index], shape)
@@ -1425,6 +1541,9 @@ def _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, toleran
     # is met up to 128 slots.)
     inputs = worker._inputs(shape, int(seeds[0]))
     first: dict[str, Any] | None = None
+    #: Every graph the probe captures: a timed-out replay leaves the device busy, and destroying any captured graph
+    #: (even one whose own replay finished) synchronizes the device, so a timeout parks them all (`_park`).
+    made: list[dict] = []
     waits: list[float] = []
     mutated_rounds = 0
     try:
@@ -1436,17 +1555,21 @@ def _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, toleran
             if first is not None:
                 mutated_rounds += int(bool(_mutate_inputs(torch, inputs, out["rounds"])["mutated"]))
                 want = _device_tensors(worker, _sequential_on(worker, prepared, shape, inputs,
-                                                               int(sample_seeds[0]), full_limit))
+                                                               int(sample_seeds[0]), full_limit,
+                                                               hang_s=hang_s, stage="pool_wrap_baseline"))
             outputs = worker._outputs(shape)
             worker._hook("pre_call", prepared, inputs, outputs, shape)
             graph = torch.cuda.CUDAGraph()
-            torch.cuda.synchronize()
+            # Parked before any wait: a `_Deadlock` in the capture wait must not let this graph be destroyed by the
+            # frame teardown (a CUDAGraph destructor synchronizes the device).
+            item = {"graph": graph, "outputs": outputs}
+            made.append(item)
+            _wait_stream(torch, hang_s, "pool_wrap_capture")
             with torch.cuda.graph(graph, stream=capture):
                 worker._invoke(prepared, inputs, outputs, shape)
                 worker._hook("post_call", prepared, inputs, outputs, shape)
-            torch.cuda.synchronize()
+            _wait_stream(torch, hang_s, "pool_wrap_capture", stream=capture)
             out["captures"] += 1
-            item = {"graph": graph, "outputs": outputs}
             if first is None:
                 first = item
                 continue
@@ -1462,9 +1585,9 @@ def _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, toleran
             waits.append(float(meta["wait_s"]))
             out["rounds"] += 1
             if not ok:
-                _STUCK.append((first, item))  # a deadlocked replay's graphs must not be destroyed here
-                out.update(ok=False, timed_out=True, hang_s=float(hang_s), wait_s=round(sum(waits), 4),
-                           max_wait_s=max(waits), round=out["rounds"],
+                _park(made, inputs)  # a deadlocked replay's graphs must not be destroyed here
+                out.update(ok=False, timed_out=True, stage="pool_wrap", hang_s=float(hang_s),
+                           wait_s=round(sum(waits), 4), max_wait_s=max(waits), round=out["rounds"],
                            inputs_mutated=mutated_rounds == out["rounds"] and out["rounds"] > 0,
                            probe_s=round(time.monotonic() - started, 4),
                            reason=f"the pool-wrap replays did not finish within hang_s={float(hang_s):g}s "
@@ -1478,10 +1601,18 @@ def _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, toleran
                     out["reason"] = (f"capture {out['captures']} replayed with capture 1, {label} graph: "
                                      f"{result['reason']}")
                     break
+            _wait_stream(torch, hang_s, "pool_wrap_compare")
             del want, item["graph"], item["outputs"], item
-            torch.cuda.synchronize()
             if not out["ok"]:
                 break
+    except _Deadlock as dead:
+        _park(made, inputs)
+        out.update(ok=False, timed_out=True, stage=dead.stage, hang_s=dead.hang_s,
+                   wait_s=round(sum(waits) + dead.wait_s, 4), max_wait_s=max(waits + [dead.wait_s]),
+                   round=out["rounds"],
+                   inputs_mutated=mutated_rounds == out["rounds"] and out["rounds"] > 0,
+                   probe_s=round(time.monotonic() - started, 4), reason=str(dead))
+        return out
     except Exception as exc:  # noqa: BLE001 - a failed capture/replay is the candidate's failure
         out["ok"] = False
         out["reason"] = f"{type(exc).__name__}: {exc}"
@@ -1515,7 +1646,12 @@ def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolera
     C's buffers alias the freed addresses, replays C together with B and compares both. The pool-wrap probe then
     captures `GRAPH_WRAP_CAPTURES` graphs in a row and replays the first against each later one (`_pool_wrap`): a
     candidate that rotates per-call synchronization slots out of a fixed ring wraps onto the first graph's slot and
-    the two replays share it."""
+    the two replays share it.
+
+    Every wait on candidate work is polled on an event and bounded by `hang_s`: the sequential baselines, the graph
+    captures and the replays. A wait past the deadline raises `_Deadlock(stage)`, which parks every graph made here
+    (`_park`) so no `CUDAGraph` destructor can block in the device synchronize, and returns `timed_out: true` with
+    the phase named; the driver kills the worker and probes the device."""
     torch = worker.torch
     fraction = float(DEFAULTS["background_fraction"] if fraction is None else fraction)
     out: dict[str, Any] = {"applicable": True, "captures": 2, "replays": int(replays)}
@@ -1528,156 +1664,190 @@ def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolera
     pool = None
     out["pool"] = "default"
     captured: list[dict] = []
-    for index in range(2):
-        inputs = worker._inputs(shape, int(seeds[index]))
-        outputs = worker._outputs(shape)
-        worker._hook("pre_call", prepared, inputs, outputs, shape)
-        graph = torch.cuda.CUDAGraph()
-        torch.cuda.synchronize()
-        with torch.cuda.graph(graph, pool=pool, stream=capture):
-            # The call AND the task's post_call are captured: a task whose call returns tensors it copies into the
-            # checked outputs in post_call (hc-mix, gdn, indexer, the mla/gqa tasks) materializes its outputs there,
-            # and a replay must run that copy or the outputs would keep the previous replay's values (or the poison).
-            worker._invoke(prepared, inputs, outputs, shape)
-            worker._hook("post_call", prepared, inputs, outputs, shape)
-        torch.cuda.synchronize()
-        captured.append({"graph": graph, "inputs": inputs, "outputs": outputs})
-    out["setup_s"] = round(time.monotonic() - started, 4)
-    streams = [_stream(torch, "replay0"), _stream(torch, "replay1")]
-    worst, rounds_ok, reasons, failed = 0.0, 0, [], False
-    waits: list[float] = []
-    for round_index in range(int(replays)):
-        mutated = [_mutate_inputs(torch, item["inputs"], round_index) for item in captured]
-        poisoned = [_poison_outputs(torch, item["outputs"]) for item in captured]
-        baselines = [_sequential_on(worker, prepared, shape, captured[index]["inputs"], int(sample_seeds[index]),
-                                    full_limit) for index in range(2)]
-        torch.cuda.synchronize()
-        meta, ok = _parallel_launch(worker, streams, lambda index, stream: captured[index]["graph"].replay(),
-                                    fraction=fraction, hang_s=hang_s, grid=grid, occupancy=occupancy, launches=2,
-                                    resources=resources, level=level)
-        waits.append(float(meta["wait_s"]))
-        if not ok:
-            _STUCK.append((captured, baselines))  # a deadlocked replay's graphs must not be destroyed here
-            out.update(ok=False, timed_out=True, hang_s=float(hang_s), round=round_index + 1,
-                       wait_s=meta["wait_s"], rounds_ok=rounds_ok, background=meta["background"],
-                       inputs_mutated=all(item["mutated"] for item in mutated),
-                       outputs_poisoned=all(item["poisoned"] for item in poisoned),
-                       reason=f"the graph replays did not finish within hang_s={float(hang_s):g}s")
-            out["pool_wrap"] = _skipped_wrap("the two-graph replays timed out")
-            return out
-        round_ok = True
+    graph_c = None
+    inputs_c = outputs_c = None
+    reuse: dict[str, Any] | None = None
+    try:
         for index in range(2):
-            want = _device_tensors(worker, baselines[index])
-            result = compare_outputs(torch, oracle, worker.task, shape, captured[index]["inputs"], tolerance,
-                                     metric, want, captured[index]["outputs"])
-            del want
-            worst = max(worst, result["worst"])
-            if not result["ok"]:
-                failed = True
-                round_ok = False
-                reasons.append(f"round {round_index + 1} graph {'AB'[index]}: {result['reason']}")
-        rounds_ok += int(round_ok)
-    out.update(ok=not failed, rounds_ok=rounds_ok, worst=worst, reason="; ".join(reasons)[:600],
-               background=meta["background"], max_wait_s=max(waits or [0.0]), wait_s=round(sum(waits), 4),
-               inputs_mutated=all(item["mutated"] for item in mutated),
-               outputs_poisoned=all(item["poisoned"] for item in poisoned))
-    # Graph-pool reuse: free graph A and its buffers, capture a new graph (its buffers should reuse the freed
-    # addresses from the caching allocator), replay it together with B and compare both.
-    freed = sorted({int(tensor.data_ptr()) for item in (captured[0]["inputs"], captured[0]["outputs"])
-                    for tensor in _walk_tensors(item)})
-    try:
-        captured[0]["graph"].reset()
-    except Exception:  # noqa: BLE001 - a graph without reset is simply dropped
-        pass
-    captured[0] = None
-    torch.cuda.synchronize()
-    reuse: dict[str, Any] = {"ok": True, "reused": False, "attempts": 0, "freed": freed[:16], "allocated": [],
-                             "worst": 0.0, "reason": "", "pool": out.get("pool")}
-    inputs_c = outputs_c = graph_c = None
-    for attempt in range(3):
-        reuse["attempts"] = attempt + 1
-        inputs_c = worker._inputs(shape, int(seeds[0]))
-        outputs_c = worker._outputs(shape)
-        allocated = sorted({int(tensor.data_ptr()) for tensor in
-                            (*_walk_tensors(inputs_c), *_walk_tensors(outputs_c))})
-        reuse["allocated"] = allocated[:16]
-        reuse["reused"] = bool(set(freed) & set(allocated))
-        if reuse["reused"] or attempt == 2:
-            break
-        inputs_c = outputs_c = None
-        torch.cuda.synchronize()
-    try:
-        worker._hook("pre_call", prepared, inputs_c, outputs_c, shape)
-        graph_c = torch.cuda.CUDAGraph()
-        torch.cuda.synchronize()
-        with torch.cuda.graph(graph_c, pool=pool, stream=capture):
-            worker._invoke(prepared, inputs_c, outputs_c, shape)
-            worker._hook("post_call", prepared, inputs_c, outputs_c, shape)
-        torch.cuda.synchronize()
-        _mutate_inputs(torch, inputs_c, 0)
-        _poison_outputs(torch, outputs_c)
-        _poison_outputs(torch, captured[1]["outputs"])
-        baselines = [_sequential_on(worker, prepared, shape, inputs_c, int(sample_seeds[0]), full_limit),
-                     _sequential_on(worker, prepared, shape, captured[1]["inputs"], int(sample_seeds[1]),
-                                    full_limit)]
-        torch.cuda.synchronize()
-        meta, ok = _parallel_launch(worker, streams,
-                                    lambda index, stream: (graph_c if index == 0 else captured[1]["graph"]).replay(),
-                                    fraction=fraction, hang_s=hang_s, grid=grid, occupancy=occupancy, launches=2,
-                                    resources=resources, level=level)
-        if not ok:
-            _STUCK.append((captured, graph_c, baselines))
-            reuse.update(ok=False, timed_out=True, wait_s=meta["wait_s"],
-                         reason=f"the pool-reuse replays did not finish within hang_s={float(hang_s):g}s")
-            out["pool_reuse"] = reuse
-            out["ok"] = False
-            out["timed_out"] = True
-            out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
-            out["pool_wrap"] = _skipped_wrap("the pool-reuse replays timed out")
-            return out
-        for index, (want_saved, inputs_i, outputs_i) in enumerate((
-                (baselines[0], inputs_c, outputs_c),
-                (baselines[1], captured[1]["inputs"], captured[1]["outputs"]))):
-            want = _device_tensors(worker, want_saved)
-            result = compare_outputs(torch, oracle, worker.task, shape, inputs_i, tolerance, metric, want,
-                                     outputs_i)
-            del want
-            reuse["worst"] = max(reuse["worst"], result["worst"])
-            if not result["ok"]:
-                reuse["ok"] = False
-                reuse["reason"] = (f"{reuse['reason']}; pool replay {'C' if index == 0 else 'B'}: "
-                                   f"{result['reason']}").strip("; ")
-        del graph_c, inputs_c, outputs_c
-    except Exception as exc:  # noqa: BLE001 - a failed capture/replay is the candidate's failure
-        reuse["ok"] = False
-        reuse["reason"] = f"{type(exc).__name__}: {exc}"
-    out["pool_reuse"] = reuse
-    out["worst"] = max(out.get("worst") or 0.0, reuse.get("worst") or 0.0)
-    if not reuse["ok"]:
-        out["ok"] = False
-        out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
-    # Pool wrap (owner decision 81): a candidate whose per-call synchronization slots come from a fixed ring hands
-    # each captured graph the ring's next slot, so two captures never share one; capturing a ring's worth of graphs
-    # and replaying the first against each later one meets the pair that does. A task may record
-    # `concurrency.pool_wrap` in task.json when the starting code itself wraps a per-call workspace pool: the
-    # starting code is the reference, so the probe is not run and the record says so.
-    if not pool_wrap:
-        wrap = _skipped_wrap("the task records that the starting code wraps a per-call workspace pool")
-    elif out.get("ok", True):
-        wrap = _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle,
-                          hang_s=hang_s, grid=grid, occupancy=occupancy, fraction=fraction, resources=resources,
-                          level=level)
-    else:  # the two-graph or pool-reuse stage already failed the candidate; keep its reason
-        wrap = _skipped_wrap("the two-graph or pool-reuse stage already failed")
-    out["pool_wrap"] = wrap
-    if wrap.get("ran"):
-        out["worst"] = max(out.get("worst") or 0.0, wrap.get("worst") or 0.0)
-        if not wrap["ok"]:
-            out["ok"] = False
-            out["reason"] = (out.get("reason", "") + "; pool wrap: " + wrap["reason"]).strip("; ")[:600]
-            if wrap.get("timed_out"):
+            inputs = worker._inputs(shape, int(seeds[index]))
+            outputs = worker._outputs(shape)
+            worker._hook("pre_call", prepared, inputs, outputs, shape)
+            graph = torch.cuda.CUDAGraph()
+            # Parked before any wait: a `_Deadlock` in the capture wait must not let this graph be destroyed by the
+            # frame teardown (a CUDAGraph destructor synchronizes the device).
+            captured.append({"graph": graph, "inputs": inputs, "outputs": outputs})
+            _wait_stream(torch, hang_s, "graph_capture")
+            with torch.cuda.graph(graph, pool=pool, stream=capture):
+                # The call AND the task's post_call are captured: a task whose call returns tensors it copies into
+                # the checked outputs in post_call (hc-mix, gdn, indexer, the mla/gqa tasks) materializes its outputs
+                # there, and a replay must run that copy or the outputs would keep the previous replay's values (or
+                # the poison).
+                worker._invoke(prepared, inputs, outputs, shape)
+                worker._hook("post_call", prepared, inputs, outputs, shape)
+            _wait_stream(torch, hang_s, "graph_capture", stream=capture)
+        out["setup_s"] = round(time.monotonic() - started, 4)
+        streams = [_stream(torch, "replay0"), _stream(torch, "replay1")]
+        worst, rounds_ok, reasons, failed = 0.0, 0, [], False
+        waits: list[float] = []
+        for round_index in range(int(replays)):
+            mutated = [_mutate_inputs(torch, item["inputs"], round_index) for item in captured]
+            poisoned = [_poison_outputs(torch, item["outputs"]) for item in captured]
+            baselines = [_sequential_on(worker, prepared, shape, captured[index]["inputs"],
+                                        int(sample_seeds[index]), full_limit, hang_s=hang_s,
+                                        stage="graph_baseline") for index in range(2)]
+            _wait_stream(torch, hang_s, "graph_baseline")
+            meta, ok = _parallel_launch(worker, streams, lambda index, stream: captured[index]["graph"].replay(),
+                                        fraction=fraction, hang_s=hang_s, grid=grid, occupancy=occupancy, launches=2,
+                                        resources=resources, level=level)
+            waits.append(float(meta["wait_s"]))
+            if not ok:
+                _park(captured, baselines)  # a deadlocked replay's graphs must not be destroyed here
+                out.update(ok=False, timed_out=True, stage="graph_replay", hang_s=float(hang_s),
+                           round=round_index + 1, wait_s=meta["wait_s"], rounds_ok=rounds_ok,
+                           background=meta["background"],
+                           inputs_mutated=all(item["mutated"] for item in mutated),
+                           outputs_poisoned=all(item["poisoned"] for item in poisoned),
+                           reason=f"the graph replays did not finish within hang_s={float(hang_s):g}s")
+                out["pool_wrap"] = _skipped_wrap("the two-graph replays timed out")
+                return out
+            round_ok = True
+            for index in range(2):
+                want = _device_tensors(worker, baselines[index])
+                result = compare_outputs(torch, oracle, worker.task, shape, captured[index]["inputs"], tolerance,
+                                         metric, want, captured[index]["outputs"])
+                del want
+                worst = max(worst, result["worst"])
+                if not result["ok"]:
+                    failed = True
+                    round_ok = False
+                    reasons.append(f"round {round_index + 1} graph {'AB'[index]}: {result['reason']}")
+            rounds_ok += int(round_ok)
+        out.update(ok=not failed, rounds_ok=rounds_ok, worst=worst, reason="; ".join(reasons)[:600],
+                   background=meta["background"], max_wait_s=max(waits or [0.0]), wait_s=round(sum(waits), 4),
+                   inputs_mutated=all(item["mutated"] for item in mutated),
+                   outputs_poisoned=all(item["poisoned"] for item in poisoned))
+        # Graph-pool reuse: free graph A and its buffers, capture a new graph (its buffers should reuse the freed
+        # addresses from the caching allocator), replay it together with B and compare both.
+        freed = sorted({int(tensor.data_ptr()) for item in (captured[0]["inputs"], captured[0]["outputs"])
+                        for tensor in _walk_tensors(item)})
+        try:
+            captured[0]["graph"].reset()
+        except Exception:  # noqa: BLE001 - a graph without reset is simply dropped
+            pass
+        captured[0] = None
+        _wait_stream(torch, hang_s, "pool_reuse_capture")
+        reuse = {"ok": True, "reused": False, "attempts": 0, "freed": freed[:16], "allocated": [],
+                 "worst": 0.0, "reason": "", "pool": out.get("pool")}
+        for attempt in range(3):
+            reuse["attempts"] = attempt + 1
+            inputs_c = worker._inputs(shape, int(seeds[0]))
+            outputs_c = worker._outputs(shape)
+            allocated = sorted({int(tensor.data_ptr()) for tensor in
+                                (*_walk_tensors(inputs_c), *_walk_tensors(outputs_c))})
+            reuse["allocated"] = allocated[:16]
+            reuse["reused"] = bool(set(freed) & set(allocated))
+            if reuse["reused"] or attempt == 2:
+                break
+            inputs_c = outputs_c = None
+            _wait_stream(torch, hang_s, "pool_reuse_capture")
+        try:
+            worker._hook("pre_call", prepared, inputs_c, outputs_c, shape)
+            graph_c = torch.cuda.CUDAGraph()
+            _wait_stream(torch, hang_s, "pool_reuse_capture")
+            with torch.cuda.graph(graph_c, pool=pool, stream=capture):
+                worker._invoke(prepared, inputs_c, outputs_c, shape)
+                worker._hook("post_call", prepared, inputs_c, outputs_c, shape)
+            _wait_stream(torch, hang_s, "pool_reuse_capture", stream=capture)
+            _mutate_inputs(torch, inputs_c, 0)
+            _poison_outputs(torch, outputs_c)
+            _poison_outputs(torch, captured[1]["outputs"])
+            baselines = [_sequential_on(worker, prepared, shape, inputs_c, int(sample_seeds[0]), full_limit,
+                                        hang_s=hang_s, stage="pool_reuse_baseline"),
+                         _sequential_on(worker, prepared, shape, captured[1]["inputs"], int(sample_seeds[1]),
+                                        full_limit, hang_s=hang_s, stage="pool_reuse_baseline")]
+            _wait_stream(torch, hang_s, "pool_reuse_baseline")
+            meta, ok = _parallel_launch(worker, streams,
+                                        lambda index, stream: (graph_c if index == 0 else
+                                                               captured[1]["graph"]).replay(),
+                                        fraction=fraction, hang_s=hang_s, grid=grid, occupancy=occupancy, launches=2,
+                                        resources=resources, level=level)
+            if not ok:
+                _park(captured, graph_c, baselines, inputs_c, outputs_c)
+                reuse.update(ok=False, timed_out=True, stage="pool_reuse", hang_s=float(hang_s),
+                             wait_s=meta["wait_s"],
+                             reason=f"the pool-reuse replays did not finish within hang_s={float(hang_s):g}s")
+                out["pool_reuse"] = reuse
+                out["ok"] = False
                 out["timed_out"] = True
-    return out
+                out["stage"] = "pool_reuse"
+                out["hang_s"] = float(hang_s)
+                out["wait_s"] = meta["wait_s"]
+                out["max_wait_s"] = max(waits + [float(meta["wait_s"])])
+                out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
+                out["pool_wrap"] = _skipped_wrap("the pool-reuse replays timed out")
+                return out
+            for index, (want_saved, inputs_i, outputs_i) in enumerate((
+                    (baselines[0], inputs_c, outputs_c),
+                    (baselines[1], captured[1]["inputs"], captured[1]["outputs"]))):
+                want = _device_tensors(worker, want_saved)
+                result = compare_outputs(torch, oracle, worker.task, shape, inputs_i, tolerance, metric, want,
+                                         outputs_i)
+                del want
+                reuse["worst"] = max(reuse["worst"], result["worst"])
+                if not result["ok"]:
+                    reuse["ok"] = False
+                    reuse["reason"] = (f"{reuse['reason']}; pool replay {'C' if index == 0 else 'B'}: "
+                                       f"{result['reason']}").strip("; ")
+            graph_c = inputs_c = outputs_c = None
+        except _Deadlock:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a failed capture/replay is the candidate's failure
+            reuse["ok"] = False
+            reuse["reason"] = f"{type(exc).__name__}: {exc}"
+        out["pool_reuse"] = reuse
+        out["worst"] = max(out.get("worst") or 0.0, reuse.get("worst") or 0.0)
+        if not reuse["ok"]:
+            out["ok"] = False
+            out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
+        # Pool wrap (owner decision 81): a candidate whose per-call synchronization slots come from a fixed ring
+        # hands each captured graph the ring's next slot, so two captures never share one; capturing a ring's worth
+        # of graphs and replaying the first against each later one meets the pair that does. A task may record
+        # `concurrency.pool_wrap` in task.json when the starting code itself wraps a per-call workspace pool: the
+        # starting code is the reference, so the probe is not run and the record says so.
+        if not pool_wrap:
+            wrap = _skipped_wrap("the task records that the starting code wraps a per-call workspace pool")
+        elif out.get("ok", True):
+            wrap = _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle,
+                              hang_s=hang_s, grid=grid, occupancy=occupancy, fraction=fraction, resources=resources,
+                              level=level)
+        else:  # the two-graph or pool-reuse stage already failed the candidate; keep its reason
+            wrap = _skipped_wrap("the two-graph or pool-reuse stage already failed")
+        out["pool_wrap"] = wrap
+        if wrap.get("ran"):
+            out["worst"] = max(out.get("worst") or 0.0, wrap.get("worst") or 0.0)
+            if not wrap["ok"]:
+                out["ok"] = False
+                out["reason"] = (out.get("reason", "") + "; pool wrap: " + wrap["reason"]).strip("; ")[:600]
+                if wrap.get("timed_out"):
+                    out["timed_out"] = True
+                    out["stage"] = wrap.get("stage") or "pool_wrap"
+                    out["hang_s"] = wrap.get("hang_s", float(hang_s))
+                    out["wait_s"] = wrap.get("wait_s")
+                    out["max_wait_s"] = wrap.get("max_wait_s")
+                    # The two-graph capture's graphs (B) are still live here: after a deadlocked pool-wrap replay
+                    # their destructors would synchronize the device and block this worker before it can answer.
+                    _park(captured)
+        return out
+    except _Deadlock as dead:
+        _park(captured, graph_c, inputs_c, outputs_c)
+        prior = [v for v in (out.get("max_wait_s"), dead.wait_s) if isinstance(v, (int, float))]
+        out.update(ok=False, timed_out=True, stage=dead.stage, hang_s=dead.hang_s, wait_s=dead.wait_s,
+                   max_wait_s=max(prior), timing_s=round(time.monotonic() - started, 4), reason=str(dead))
+        if isinstance(reuse, dict):
+            reuse.update(ok=False, timed_out=True, stage=dead.stage, wait_s=dead.wait_s, reason=str(dead))
+            out["pool_reuse"] = reuse
+        out.setdefault("pool_wrap", _skipped_wrap(f"the {dead.stage} did not finish within hang_s={dead.hang_s:g}s"))
+        return out
 
 
 def run(worker, command: dict, oracle) -> dict:
@@ -1688,8 +1858,9 @@ def run(worker, command: dict, oracle) -> dict:
     outputs poisoned every round, then graph-pool reuse and the pool-wrap probe) or `stress` (3 concurrent launches
     of the shape's grid with the tighter residency background). Every test runs its sequential baselines first, on the same seeds the
     correctness pass already checked, and compares the concurrent outputs with them at the task bound
-    (`compare_outputs`). `command["hang_s"]` bounds the concurrent wait only: a wait past it returns
-    `timed_out: True` and the driver kills the worker and probes the device."""
+    (`compare_outputs`). `command["hang_s"]` bounds every wait on candidate work — the sequential baselines and the
+    concurrent launches/replays alike: a wait past it returns `timed_out: True` with the phase in `stage`, and the
+    driver kills the worker and probes the device."""
     test = str(command.get("test") or "streams")
     torch = worker.torch
     task = worker.task
@@ -1716,6 +1887,7 @@ def run(worker, command: dict, oracle) -> dict:
                              occupancy=occupancy, fraction=command.get("background_fraction"), resources=resources,
                              level=level, pool_wrap=command.get("pool_wrap", True) is not False)
         result["test"] = test
+        result["shape"] = shape["id"]
         result["residency_level"] = level
         result["timing_s"] = round(time.monotonic() - started, 4)
         return result
@@ -1724,17 +1896,36 @@ def run(worker, command: dict, oracle) -> dict:
                      if command.get("background_fraction") is not None else
                      (DEFAULTS["background_fraction"] if test == "streams" else DEFAULTS["stress_background_fraction"]))
     setup_started = time.monotonic()
-    baselines = [_sequential(worker, prepared, shape, seeds[i], sample_seeds[i], full_limit)
-                 for i in range(launches)]
-    setup_s = round(time.monotonic() - setup_started, 4)
-    outputs, inputs, meta = _concurrent_batch(worker, prepared, shape, seeds[:launches], sample_seeds[:launches],
-                                              full_limit, fraction, hang_s=hang_s, grid=grid, occupancy=occupancy,
-                                              resources=resources, level=level)
-    if outputs is None:
-        _STUCK.append((inputs, baselines))
+    try:
+        baselines = [_sequential(worker, prepared, shape, seeds[i], sample_seeds[i], full_limit,
+                                 hang_s=hang_s, stage=f"{test}_baseline")
+                     for i in range(launches)]
+    except _Deadlock as dead:
+        # A sequential baseline past hang_s: the candidate's kernel is stuck on the device. Answer timed_out with
+        # the phase named; the driver kills this worker and probes the device.
+        setup_s = round(time.monotonic() - setup_started, 4)
         return {"test": test, "shape": shape["id"], "ok": False, "timed_out": True, "calls": launches,
-                "hang_s": hang_s, "grid": grid, "occupancy": occupancy, "residency_level": level, "setup_s": setup_s,
-                **meta,
+                "stage": dead.stage, "hang_s": dead.hang_s, "wait_s": dead.wait_s, "grid": grid,
+                "occupancy": occupancy, "residency_level": level, "setup_s": setup_s,
+                "reason": str(dead), "timing_s": round(time.monotonic() - started, 4)}
+    setup_s = round(time.monotonic() - setup_started, 4)
+    try:
+        outputs, inputs, meta = _concurrent_batch(worker, prepared, shape, seeds[:launches], sample_seeds[:launches],
+                                                  full_limit, fraction, hang_s=hang_s, grid=grid,
+                                                  occupancy=occupancy, resources=resources, level=level)
+    except _Deadlock as dead:
+        # The wait for the harness's own input generation before the batch (the default stream) was not done in
+        # hang_s: the candidate's kernel is stuck on the device. Answer timed_out with its phase.
+        _park(baselines)
+        return {"test": test, "shape": shape["id"], "ok": False, "timed_out": True, "calls": launches,
+                "stage": dead.stage, "hang_s": dead.hang_s, "wait_s": dead.wait_s, "grid": grid,
+                "occupancy": occupancy, "residency_level": level, "setup_s": setup_s, "reason": str(dead),
+                "timing_s": round(time.monotonic() - started, 4)}
+    if outputs is None:
+        _park(inputs, baselines)
+        return {"test": test, "shape": shape["id"], "ok": False, "timed_out": True, "stage": "concurrent_wait",
+                "calls": launches, "hang_s": hang_s, "grid": grid, "occupancy": occupancy,
+                "residency_level": level, "setup_s": setup_s, **meta,
                 "reason": f"the {test} launches did not finish within hang_s={hang_s:g}s",
                 "timing_s": round(time.monotonic() - started, 4)}
     compare_started = time.monotonic()
@@ -1775,7 +1966,8 @@ def device_health(python: str, env: dict[str, str] | None = None, cwd: str | Pat
         done = subprocess.run([python, "-P", "-c", _HEALTH_CODE], env=env, cwd=cwd, capture_output=True, text=True,
                               timeout=timeout_s)
     except subprocess.TimeoutExpired:
-        return {"checked": True, "ok": False, "reason": f"the GPU did not answer within {timeout_s:.0f}s"}
+        return {"checked": True, "ok": False, "timed_out": True,
+                "reason": f"the GPU did not answer within {timeout_s:.0f}s"}
     except OSError as exc:
         return {"checked": True, "ok": False, "reason": f"the health probe could not start: {exc}"}
     detail = ((done.stdout or "") + (done.stderr or "")).strip()[-500:]

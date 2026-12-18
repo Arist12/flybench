@@ -35,7 +35,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import agent, bars, brief, catalog, freeze, livebars, paths, reach, report, residency, runner, sandbox, score, validate
+from . import agent, bars, brief, catalog, freeze, livebars, paths, processes, reach, report, residency, runner, \
+    sandbox, score, validate
 
 
 def _span(task: catalog.Task) -> str:
@@ -109,8 +110,10 @@ def replay_requests(items) -> tuple[tuple[str, str, int], ...]:
     return tuple(out)
 
 
-class DeadlineExceeded(Exception):
-    """The evaluation ran past `--deadline-s`."""
+#: The evaluation ran past `--deadline-s`: the same exception the child handles raise when the evaluation's own
+#: deadline caps a command wait (`processes.EvaluationDeadline`, a `BaseException` so no `except Exception` in the
+#: driver misclassifies or swallows it).
+DeadlineExceeded = processes.EvaluationDeadline
 
 
 @contextlib.contextmanager

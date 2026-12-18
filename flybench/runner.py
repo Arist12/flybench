@@ -17,6 +17,7 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import tarfile
 import time
 import traceback
@@ -27,7 +28,7 @@ from typing import Iterator, Sequence
 
 from . import attribution, bars, catalog, concurrency, deliverable, evaluate, gpustate, paths, sandbox, score, xenv
 from .catalog import Task
-from .processes import ProcessError, ProcessOracle, ProcessTimeout, ProcessWorker
+from .processes import EvaluationDeadline, ProcessError, ProcessOracle, ProcessTimeout, ProcessWorker
 from .score import Receipt
 from .worker import dump_name
 
@@ -423,6 +424,26 @@ def junit_counts(path: Path) -> dict[str, int]:
             "failed": total["failures"] + total["errors"], "skipped": total["skipped"]}
 
 
+def device_health_probe(setup: Setup, tree: Path) -> dict:
+    """After a concurrency kill: run a small kernel on the card and say whether it still works.
+
+    Bounded by `setup.deadline` when the evaluation has one: a probe started past the deadline raises
+    `EvaluationDeadline` (a run-level deadline, never a `device_health` failure, RULES D7), and a probe whose time
+    was cut short by the deadline and then timed out is the deadline too, not a wedged card."""
+    timeout_s, capped = 30.0, False
+    if setup.deadline is not None:
+        remaining = setup.deadline - time.time()
+        if remaining <= 0:
+            raise EvaluationDeadline("device_health: the evaluation deadline passed before the probe")
+        capped = remaining < timeout_s
+        timeout_s = min(timeout_s, remaining)
+    result = concurrency.device_health(
+        setup.python, env=_scratch_env(setup, tree, "health"), cwd=setup.scratch, timeout_s=timeout_s)
+    if capped and result.get("timed_out"):
+        raise EvaluationDeadline(f"device_health: the evaluation deadline passed during the {timeout_s:.1f}s probe")
+    return result
+
+
 def _scratch_env(setup: Setup, tree: Path, name: str, *, cache: bool = False,
                  cache_of: str | None = None) -> dict[str, str]:
     scratch = setup.scratch / "env" / name
@@ -509,8 +530,9 @@ class CandidateWorker:
                 # A concurrency sub-test that answered `timed_out` still carries its background/residency level and
                 # wait time: keep them for the receipt (telemetry on a failed test).
                 diagnostic["result"] = {key: partial[key] for key in
-                                        ("background", "wait_s", "setup_s", "timed_out", "calls", "grid", "occupancy",
-                                         "test", "shape", "residency_level", "pool_wrap", "pool_reuse")
+                                        ("background", "wait_s", "max_wait_s", "setup_s", "timed_out", "stage",
+                                         "hang_s", "calls", "grid", "occupancy", "test", "shape", "residency_level",
+                                         "round", "rounds_ok", "probe_s", "pool_wrap", "pool_reuse")
                                         if key in partial}
             raise evaluate.WorkerFailed(kind, str(exc), diagnostic=diagnostic) from None
 
@@ -521,8 +543,10 @@ class CandidateWorker:
         return self._guard(self.inner.call, request)
 
     def concurrency(self, command, timeout_s):
-        """One concurrency sub-test: `timeout_s` bounds the whole command (its setup, the `hang_s` concurrent wait
-        and the comparison); `ProcessWorker.concurrency` turns a wait past `hang_s` into a `ProcessTimeout`."""
+        """One concurrency sub-test: `timeout_s` bounds the whole command (the harness setup and comparison);
+        `ProcessWorker.concurrency` turns a wait on candidate work past `hang_s` into a `ProcessTimeout` carrying
+        the worker's phase (`stage`) in its result, and an evaluation deadline expiry into an `EvaluationDeadline`
+        that `_guard` must not turn into a candidate failure."""
         return self._guard(self.inner.concurrency, command, timeout_s)
 
     def stop(self):
@@ -722,8 +746,7 @@ class Runner:
 
         def device_health() -> dict:
             """After a concurrency kill: run a small kernel on the card and say whether it still works."""
-            return concurrency.device_health(
-                setup.python, env=_scratch_env(setup, trees.stock, "health"), cwd=setup.scratch)
+            return device_health_probe(setup, trees.stock)
 
         return evaluate.Gates(
             stage=stage,
@@ -793,7 +816,7 @@ class Runner:
                 log=setup.scratch / "logs" / f"{name}.log",
                 compile_budget_s=setup.compile_timeout_s or task.settings["limits"]["compile_s"],
                 call_timeout_s=setup.call_timeout_s or task.settings["limits"]["call_s"], launches=launches,
-                popen=popen, strict=setup.audit == "deny")
+                popen=popen, strict=setup.audit == "deny", deadline=setup.deadline)
             return self.handles[name]
 
         return CandidateWorker(make)
@@ -824,7 +847,7 @@ class Runner:
                          "--dump", str(dump)],
                 env=_scratch_env(setup, trees.stock, "oracle"), cwd=setup.scratch, shapes=shapes,
                 tolerance=task.tolerance, log=setup.scratch / "logs" / "oracle.log",
-                timeout_s=setup.oracle_timeout_s or task.settings["limits"]["reference_s"]),
+                timeout_s=setup.oracle_timeout_s or task.settings["limits"]["reference_s"], deadline=setup.deadline),
             dump)
         limit = gpustate.worker_limit()
         evaluation = evaluate.Evaluation(
@@ -847,8 +870,16 @@ class Runner:
         except Exception as exc:  # noqa: BLE001 - an evaluator failure is a receipt, never a crash
             receipt = failed_receipt(evaluation, exc)
         finally:
-            with contextlib.suppress(Exception):
+            unwinding = sys.exc_info()[0] is not None
+            try:
                 oracle.close()
+            except EvaluationDeadline:
+                # a deadline that expires while the oracle exits is a run-level deadline, unless another exception
+                # is already unwinding (that one keeps its receipt)
+                if not unwinding:
+                    raise
+            except Exception:
+                pass
         built = {side: found for side, path in sorted(self.private_jits.items()) if (found := xenv.runtime_builds(path))}
         observed = {
             "wall_s": round(time.monotonic() - started, 1),

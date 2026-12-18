@@ -72,7 +72,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Sequence
 
-from . import attribution, bars, brief, catalog, deliverable, evaluate, paths, runner, sandbox, score
+from . import attribution, bars, brief, catalog, deliverable, evaluate, paths, processes, runner, sandbox, score
 from .processes import ProcessError, ProcessOracle, ProcessWorker
 from .worker import dump_name
 
@@ -462,8 +462,9 @@ def _workspace(job: Path) -> tuple[dict, catalog.Task]:
     return info, task
 
 
-class WorkspaceDeadline(RuntimeError):
-    """The workspace's time limit (`--budget-s`) passed while a run was going."""
+class WorkspaceDeadline(processes.EvaluationDeadline):
+    """The workspace's time limit (`--budget-s`) passed while a run was going: a run-level deadline (`BaseException`,
+    like `--deadline-s`), so no `except Exception` in the driver turns it into a candidate verdict or swallows it."""
 
 
 def workspace_deadline(job: Path) -> float | None:
@@ -736,7 +737,9 @@ def time_child(job: Path, rundir: Path) -> int:
     log = open(rundir / "log.txt", "a")
     deadline = workspace_deadline(job)
     try:
-        setup = runner.Setup(scratch=scratch, tests=False, diagnostic=True)
+        # the workspace deadline also caps every worker command/exit wait (`Setup.deadline`), so a stuck candidate
+        # worker is killed at the budget instead of the 120 s exit-reply timeout
+        setup = runner.Setup(scratch=scratch, tests=False, diagnostic=True, deadline=deadline)
         the_runner = runner.Runner(part, setup)
         with workspace_alarm(deadline):
             with gpu_lock(job, f"--time run {rundir.name}"):
@@ -747,7 +750,7 @@ def time_child(job: Path, rundir: Path) -> int:
         score.write(receipt, rundir)
         (rundir / "summary.txt").write_text(render(part, receipt, time.monotonic() - started) + "\n")
         return 0
-    except WorkspaceDeadline as exc:
+    except (WorkspaceDeadline, processes.EvaluationDeadline) as exc:
         (rundir / "summary.txt").write_text(
             f"[time] stopped: {exc}. This run measured nothing and wrote no result.json; the harness may be ending "
             f"the session (a run started after the limit is refused)\n")

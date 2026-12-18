@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from . import attribution, rocprof
-from .evaluate import Check, Request, WorkerFailed
+from .evaluate import Check, EvaluationDeadline, Request, WorkerFailed
 
 
 class ProcessError(RuntimeError):
@@ -55,6 +55,9 @@ class ProcessTimeout(ProcessError):
     named in `failed_checks`, never as `incorrect`, and keeps the child's log tail (its stacks) with the diagnostic.
     A prepare that times out is retried once on a fresh worker before that verdict (`Evaluation._lanes`).
     """
+
+
+
 
 
 #: A child past its reply deadline is sent this first: the worker and oracle dump every thread's Python stack to their
@@ -108,8 +111,15 @@ PARENT_PID_ENV = "FLYBENCH_PARENT_PID"
 
 
 class _Child:
-    def __init__(self, command: Sequence[str], *, env: dict, cwd: Path, log: Path, popen: dict | None = None):
+    def __init__(self, command: Sequence[str], *, env: dict, cwd: Path, log: Path, popen: dict | None = None,
+                 deadline: float | None = None):
         self.log = open(log, "ab")
+        #: The wall-clock instant (epoch seconds) the whole evaluation must be done by (`--deadline-s`): every
+        #: command's reply wait and every exit wait is capped by what is left of it, and a command sent past it
+        #: kills the child at once instead of waiting out its own (longer) protocol timeout. Without it a deadline
+        #: alarm unwinding through a worker that cannot answer `exit` (a candidate kernel stuck on the device) spent
+        #: the 120 s exit-reply timeout per lane before the receipt could be written.
+        self.deadline = float(deadline) if deadline is not None else None
         child_env = dict(os.environ if env is None else env)
         child_env.setdefault(PARENT_PID_ENV, str(os.getpid()))
         self.process = subprocess.Popen(
@@ -131,21 +141,58 @@ class _Child:
             self.replies.put(line)
         self.replies.put(None)
 
+    def _remaining(self, timeout_s: float) -> tuple[float, bool]:
+        """`timeout_s` capped by the evaluation's deadline: (seconds, whether the deadline is what caps it)."""
+        if self.deadline is None:
+            return float(timeout_s), False
+        remaining = self.deadline - time.time()
+        if remaining <= 0:
+            return 0.0, True
+        return (remaining, True) if remaining < float(timeout_s) else (float(timeout_s), False)
+
     def ask(self, command: dict, timeout_s: float) -> dict:
+        limit, capped = self._remaining(timeout_s)
+        if capped and limit <= 0:
+            self.kill()
+            raise EvaluationDeadline(f"{command['op']}: the evaluation deadline passed before the command was sent")
         try:
             self.process.stdin.write(json.dumps(command) + "\n")
             self.process.stdin.flush()
         except (BrokenPipeError, OSError) as exc:
             raise ProcessError(f"{command['op']}: the child is gone ({exc})") from None
         try:
-            line = self.replies.get(timeout=timeout_s)
+            line = self.replies.get(timeout=limit)
         except queue.Empty:
-            dumped = dump_stacks(self.process.pid)
+            dumped = dump_stacks(self.process.pid, wait_s=0.5 if capped else 2.0)
             self.kill()
+            if capped:
+                raise EvaluationDeadline(
+                    f"{command['op']}: the evaluation deadline passed ({limit:.1f}s left of its "
+                    f"{timeout_s:.0f}s command timeout)") from None
             raise ProcessTimeout(f"{command['op']}: no reply within {timeout_s:.0f}s"
                                  + (" (its stacks are in its log)" if dumped else "")) from None
+        except BaseException:
+            # a signal (the evaluation's own SIGALRM deadline) unwinding through the reply wait: kill the child
+            self.kill()
+            raise
         if line is None:
-            code = self.process.wait()
+            # The child closed its reply channel without exiting: wait for it, capped by the evaluation deadline
+            # (a child that closed stdout and stayed alive must not block the driver).
+            limit, capped = self._remaining(30.0)
+            if capped and limit <= 0:
+                self.kill()
+                raise EvaluationDeadline(f"{command['op']}: the evaluation deadline passed before the child exited")
+            try:
+                code = self.process.wait(timeout=limit)
+            except subprocess.TimeoutExpired:
+                self.kill()
+                if capped:
+                    raise EvaluationDeadline(f"{command['op']}: the evaluation deadline passed") from None
+                raise ProcessTimeout(f"{command['op']}: the child closed its reply channel and did not exit") from None
+            except BaseException:
+                # a signal (the evaluation's own SIGALRM deadline) unwinding through the wait: kill the child first
+                self.kill()
+                raise
             raise ProcessError(f"{command['op']}: the child exited with {code}", exit_code=code)
         try:
             reply = json.loads(line)
@@ -157,10 +204,23 @@ class _Child:
 
     def wait(self, timeout_s: float) -> int:
         try:
-            return self.process.wait(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            self.kill()
-            raise ProcessTimeout(f"the child did not exit within {timeout_s:.0f}s") from None
+            if self.process.poll() is not None:
+                return self.process.returncode
+            limit, capped = self._remaining(timeout_s)
+            if capped and limit <= 0:
+                self.kill()
+                raise EvaluationDeadline("the evaluation deadline passed before the child exited")
+            try:
+                return self.process.wait(timeout=limit)
+            except subprocess.TimeoutExpired:
+                self.kill()
+                if capped:
+                    raise EvaluationDeadline(f"the evaluation deadline passed ({limit:.1f}s left)") from None
+                raise ProcessTimeout(f"the child did not exit within {timeout_s:.0f}s") from None
+            except BaseException:
+                # an unwinding signal (--deadline-s): never leave the child running
+                self.kill()
+                raise
         finally:
             self.log.close()
             # the pipes too, now that the child is gone: an evaluation keeps every lane to read its trace at the end,
@@ -232,6 +292,7 @@ class ProcessWorker:
         launches: dict[str, dict] | None = None,
         popen: dict | None = None,
         strict: bool = True,
+        deadline: float | None = None,
     ):
         self.side = side
         #: Whether a refusal the worker reports (`denied`) fails the command (`answered`): under `--audit deny`.
@@ -245,7 +306,7 @@ class ProcessWorker:
         self.call_timeout_s = call_timeout_s
         self.trace_loader = trace_loader
         self.log_path = log
-        self.child = _Child(command, env=env, cwd=cwd, log=log, popen=popen)
+        self.child = _Child(command, env=env, cwd=cwd, log=log, popen=popen, deadline=deadline)
         self.finish: dict = {}
         self.stopped = False
         try:
@@ -297,20 +358,22 @@ class ProcessWorker:
     def concurrency(self, command: dict, timeout_s: float) -> dict:
         """One concurrency sub-test (`flybench/concurrency.py`).
 
-        `timeout_s` is the driver's bound on the whole command (the setup -- input generation, sequential baselines --
-        plus `hang_s` plus the comparison), never the hang deadline itself: the worker bounds the concurrent wait
-        alone by `command["hang_s"]` and answers `timed_out: true` when the launches' events do not complete inside
-        it. That reply means the GPU may still run the stuck launch, so the child is killed here (its stacks are in
-        its log) and a `ProcessTimeout` is raised, which the evaluator maps to `concurrency_deadlock` and follows with
-        its device-health probe. A child that stops answering the command altogether is the same timeout."""
+        `timeout_s` is the driver's bound on the whole command (the harness setup -- input generation, compilation --
+        plus `hang_s` plus the comparison), never the hang deadline itself: the worker bounds every wait on candidate
+        work by `command["hang_s"]` and answers `timed_out: true` with the phase in `stage` when a baseline's or a
+        launch's/replay's events do not complete inside it. That reply means the GPU may still run the stuck kernel,
+        so the child is killed here (its stacks are in its log) and a `ProcessTimeout` is raised, which the evaluator
+        maps to `concurrency_deadlock` and follows with its device-health probe. A child that stops answering the
+        command altogether is the same timeout with `stage: command_deadline`."""
         reply = self._ask(command, timeout_s)
         result = reply.get("concurrency") if isinstance(reply, dict) else None
         if isinstance(result, dict) and result.get("timed_out"):
-            dump_stacks(self.child.process.pid)
+            late = self.child.deadline is not None and self.child.deadline - time.time() <= 2.0
+            dump_stacks(self.child.process.pid, wait_s=0.5 if late else 2.0)
             self.child.kill()
             error = ProcessTimeout(
-                f"concurrency: the concurrent wait exceeded hang_s={result.get('hang_s')}s "
-                f"({result.get('test')} on {result.get('shape')}), the worker was killed")
+                f"concurrency: the {result.get('stage') or 'concurrent wait'} exceeded "
+                f"hang_s={result.get('hang_s')}s ({result.get('test')} on {result.get('shape')}), the worker was killed")
             error.command = command
             # The timed-out reply still carries the test's background/residency and wait: keep it for the receipt.
             error.result = result
@@ -318,14 +381,33 @@ class ProcessWorker:
         return reply
 
     def stop(self) -> None:
-        """End the process once; its profiler writes the trace as it exits."""
+        """End the process once; its profiler writes the trace as it exits.
+
+        An evaluation-deadline expiry (`EvaluationDeadline`, e.g. `--deadline-s` firing while the worker exits)
+        propagates: it is a run-level deadline, never a failed check (the caller's cleanup turns it into an
+        unscorable receipt). The child is killed on any unwinding exception so the 300 s exit wait never runs
+        against a worker that may still be stuck on the device."""
         if self.stopped:
             return
         self.stopped = True
+        failed = False
         try:
             self.finish = self._ask({"op": "exit"}, 120)
+        except BaseException:
+            # A failed exit reply (a capability refusal, a protocol error), a dead child or an unwinding deadline:
+            # kill the child before the 300 s exit wait.
+            failed = True
+            self.child.kill()
+            raise
         finally:
-            self.child.wait(300)
+            try:
+                self.child.wait(300)
+            except EvaluationDeadline:
+                # the exit reply came back and the wait for the child to leave hit the evaluation deadline: that is
+                # a run-level deadline (unscorable), not a silent stop. Only a deadline after an already-failed exit
+                # reply is suppressed, so the original failure propagates.
+                if not failed:
+                    raise
 
     @property
     def harness_windows(self) -> list:
@@ -347,13 +429,13 @@ class ProcessOracle:
     """The long-lived oracle process; shared by every check of one evaluation."""
 
     def __init__(self, *, command: Sequence[str], env: dict, cwd: Path, shapes: dict[str, dict], tolerance: dict,
-                 log: Path, timeout_s: float):
+                 log: Path, timeout_s: float, deadline: float | None = None):
         self.shapes = shapes
         self.tolerance = tolerance
         self.timeout_s = timeout_s
         self.log_path = log
         self.finish: dict = {}
-        self.child = _Child(command, env=env, cwd=cwd, log=log)
+        self.child = _Child(command, env=env, cwd=cwd, log=log, deadline=deadline)
         try:
             reply = self.child.ask({"op": "start"}, timeout_s)
             if not reply.get("ok"):
@@ -415,7 +497,18 @@ class ProcessOracle:
             return ""
 
     def close(self) -> None:
+        """End the oracle; a deadline (`EvaluationDeadline`) propagates after the child is killed, like
+        `ProcessWorker.stop` (a deadline after an already-failed exit reply is suppressed)."""
+        failed = False
         try:
             self.finish = self.child.ask({"op": "exit"}, 60)
+        except BaseException:
+            failed = True
+            self.child.kill()
+            raise
         finally:
-            self.child.wait(120)
+            try:
+                self.child.wait(120)
+            except EvaluationDeadline:
+                if not failed:
+                    raise

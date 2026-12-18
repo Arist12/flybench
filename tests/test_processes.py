@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+
 import pytest
 
 from flybench import evaluate, processes, runner
@@ -57,6 +58,261 @@ def test_a_child_past_its_deadline_dumps_its_stacks_to_its_log_before_it_is_kill
         child.ask({"op": "check"}, 2)
     child.log.close()
     assert "stuck_in_here" in log.read_text(), "the hang's frame is in the child's log"
+
+
+def test_a_child_past_the_evaluation_deadline_is_killed_without_its_exit_reply(tmp_path):
+    """`--deadline-s` is honoured end to end: a reply wait is capped by the evaluation's deadline, and a command
+    sent past it kills the child at once instead of waiting out the 120 s exit-reply timeout (a candidate kernel
+    stuck on the device cannot answer `exit`, and the receipt must be written at the deadline, not minutes later).
+    The expiry is an `EvaluationDeadline` (a `BaseException`): a run-level deadline, never a failed check (D7)."""
+    import sys
+    import time
+
+    from flybench import processes
+
+    script = tmp_path / "oracle.py"   # named like flybench's own processes (`dump_stacks` signals those)
+    script.write_text("import time\ntime.sleep(60)\n")
+    log = tmp_path / "child.log"
+    child = processes._Child([sys.executable, str(script)], env=None, cwd=tmp_path, log=log,
+                             deadline=time.time() + 0.5)
+    started = time.monotonic()
+    with pytest.raises(processes.EvaluationDeadline, match="evaluation deadline"):
+        child.ask({"op": "exit"}, 120)
+    assert time.monotonic() - started < 3.0
+    assert child.process.poll() is not None, "the child is killed at the deadline"
+    assert not issubclass(processes.EvaluationDeadline, Exception), "no `except Exception` may swallow it"
+    started = time.monotonic()
+    with pytest.raises(processes.EvaluationDeadline, match="evaluation deadline"):
+        child.ask({"op": "run"}, 120)
+    assert time.monotonic() - started < 1.0, "a command past the deadline never waits"
+    child.log.close()
+
+
+def test_a_child_wait_returns_an_already_exited_childs_code_even_past_the_deadline(tmp_path):
+    """A child that already exited (a clean `exit` reply just as the deadline passed) reports its code: `wait` does
+    not turn an already-finished child into a deadline error (which would mask the outcome)."""
+    import sys
+    import time
+
+    from flybench import processes
+
+    script = tmp_path / "oracle.py"
+    script.write_text("import time\ntime.sleep(0.05)\n")
+    child = processes._Child([sys.executable, str(script)], env=None, cwd=tmp_path, log=tmp_path / "c.log",
+                             deadline=time.time() + 0.2)
+    child.process.wait(timeout=5)
+    time.sleep(0.3)   # past the deadline
+    assert child.wait(120) == 0
+    assert child.log.closed
+
+
+def test_a_process_worker_stops_at_the_evaluation_deadline_without_an_exit_reply(tmp_path):
+    """`ProcessWorker.stop` on a silent child (a stuck candidate worker) raises `EvaluationDeadline` at the
+    evaluation deadline (a run-level deadline that the cleanup propagates, never a failed check), not after the
+    120 s exit-reply timeout; the child is killed and its log closed (the scratch is packed right after)."""
+    import sys
+    import time
+
+    from flybench import processes
+
+    script = tmp_path / "worker.py"
+    script.write_text("import time\ntime.sleep(60)\n")
+    worker = object.__new__(processes.ProcessWorker)
+    worker.side = "candidate"
+    worker.stopped = False
+    worker.finish = {}
+    worker.log_path = tmp_path / "worker.log"
+    worker.log_path.write_text("", encoding="utf-8")
+    worker.child = processes._Child([sys.executable, str(script)], env=None, cwd=tmp_path,
+                                    log=tmp_path / "child.log", deadline=time.time() + 0.5)
+    started = time.monotonic()
+    with pytest.raises(processes.EvaluationDeadline):
+        worker.stop()
+    assert time.monotonic() - started < 3.0
+    assert worker.child.process.poll() is not None
+    assert worker.child.log.closed
+
+
+def test_the_guard_keeps_a_timed_out_phase_and_never_turns_a_deadline_into_a_failure(tmp_path):
+    """`CandidateWorker._guard` keeps the worker's `stage`/metrics on a timed-out reply (a `ProcessTimeout` carrying
+    `.result`) and lets an evaluation-deadline `EvaluationDeadline` (a `BaseException`) pass through untouched."""
+    from types import SimpleNamespace
+
+    from flybench import evaluate, processes, runner
+
+    record = {"test": "graphs", "ok": False, "timed_out": True, "stage": "pool_wrap", "hang_s": 30.0, "wait_s": 30.0,
+              "rounds_ok": 8, "pool_wrap": {"ran": True, "ok": False, "timed_out": True, "captures": 17}}
+    timeout = processes.ProcessTimeout("concurrency: the pool_wrap exceeded hang_s=30.0s (graphs on v0)")
+    timeout.result = record
+
+    class Inner:
+        side = "candidate"
+
+        def __init__(self, exc):
+            self.exc = exc
+
+        def concurrency(self, command, timeout_s):
+            raise self.exc
+
+    with pytest.raises(evaluate.WorkerFailed) as caught:
+        runner.CandidateWorker(lambda: Inner(timeout)).concurrency({"op": "concurrency"}, 450.0)
+    assert caught.value.kind == "timeout"
+    assert caught.value.diagnostic["result"]["stage"] == "pool_wrap"
+    assert caught.value.diagnostic["result"]["rounds_ok"] == 8
+    with pytest.raises(processes.EvaluationDeadline):
+        runner.CandidateWorker(lambda: Inner(processes.EvaluationDeadline("the evaluation deadline passed"))). \
+            concurrency({"op": "concurrency"}, 450.0)
+
+
+def test_a_process_oracle_close_at_the_evaluation_deadline_kills_and_raises(tmp_path):
+    """`ProcessOracle.close` on a silent child past the evaluation deadline kills it and raises `EvaluationDeadline`
+    (no 120 s exit wait; a run-level deadline, never an oracle failure)."""
+    import sys
+    import time
+
+    from flybench import processes
+
+    script = tmp_path / "oracle.py"
+    script.write_text("import time\ntime.sleep(60)\n")
+    oracle = object.__new__(processes.ProcessOracle)
+    oracle.finish = {}
+    oracle.child = processes._Child([sys.executable, str(script)], env=None, cwd=tmp_path,
+                                    log=tmp_path / "oracle.log", deadline=time.time() + 0.4)
+    started = time.monotonic()
+    with pytest.raises(processes.EvaluationDeadline):
+        oracle.close()
+    assert time.monotonic() - started < 3.0
+    assert oracle.child.process.poll() is not None
+    assert oracle.child.log.closed
+
+
+def test_a_sigalm_interrupting_wait_kills_the_child(tmp_path):
+    """A `BaseException` (the evaluation's own SIGALRM) unwinding through `_Child.wait`/`ask` kills the child before
+    the pipes close: a deadline must never leave a child running."""
+    import signal
+    import sys
+    import time
+
+    from flybench import processes
+
+    script = tmp_path / "worker.py"
+    script.write_text("import time\ntime.sleep(60)\n")
+    child = processes._Child([sys.executable, str(script)], env=None, cwd=tmp_path, log=tmp_path / "c.log",
+                             deadline=time.time() + 30)
+    previous = signal.signal(signal.SIGALRM, lambda *a: (_ for _ in ()).throw(processes.EvaluationDeadline("alarm")))
+    signal.setitimer(signal.ITIMER_REAL, 0.3)
+    try:
+        started = time.monotonic()
+        with pytest.raises(processes.EvaluationDeadline):
+            child.wait(60)
+        assert time.monotonic() - started < 3.0
+        assert child.process.poll() is not None, "the child is killed when the alarm unwinds the wait"
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def test_a_child_that_closes_its_reply_channel_past_the_deadline_raises_evaluation_deadline(tmp_path):
+    """`_Child.ask` on a child that closed stdout and stayed alive: past the evaluation deadline it is an
+    `EvaluationDeadline` (never the `ProcessTimeout` that `_guard` turns into a candidate failure)."""
+    import sys
+    import time
+
+    from flybench import processes
+
+    script = tmp_path / "quiet.py"
+    script.write_text("import os, time\nos.close(1)\ntime.sleep(60)\n")
+    child = processes._Child([sys.executable, str(script)], env=None, cwd=tmp_path, log=tmp_path / "c.log",
+                             deadline=time.time() + 0.5)
+    with pytest.raises(processes.EvaluationDeadline):
+        child.ask({"op": "run"}, 30)
+    assert child.process.poll() is not None
+
+
+def _quiet_worker(tmp_path, name, script_body, delay=0.5):
+    """A real `ProcessWorker` around a small python child that speaks the worker protocol as far as `script_body`."""
+    import sys
+    import time
+
+    from flybench import evaluate, processes
+
+    script = tmp_path / f"{name}.py"
+    script.write_text(script_body)
+    worker = object.__new__(processes.ProcessWorker)
+    worker.side = "candidate"
+    worker.strict = True
+    worker.stopped = False
+    worker.finish = {}
+    worker.log_path = tmp_path / f"{name}.log"
+    worker.log_path.write_text("", encoding="utf-8")
+    worker.child = processes._Child([sys.executable, str(script)], env=None, cwd=tmp_path,
+                                    log=tmp_path / f"{name}.child.log", deadline=time.time() + delay)
+    lane = evaluate.Lane("candidate", 0, worker)
+    return worker, lane
+
+
+#: A child that answers the `exit` command and then stays alive (a worker flushing a trace after its exit reply).
+_ANSWER_EXIT_THEN_STAY = ("import json, sys, time\n"
+                          "cmd = json.loads(sys.stdin.readline())\n"
+                          "sys.stdout.write(json.dumps({'op': cmd['op'], 'ok': True}) + '\\n')\n"
+                          "sys.stdout.flush()\n"
+                          "time.sleep(60)\n")
+
+#: A child that never answers.
+_SILENT = "import time\ntime.sleep(60)\n"
+
+
+def test_a_stop_whose_exit_reply_succeeds_but_whose_exit_wait_hits_the_deadline_raises(tmp_path):
+    """The child answers `exit`, then keeps running (flushing its trace) and the evaluation deadline expires in the
+    300 s exit wait: `ProcessWorker.stop` raises `EvaluationDeadline` (a run-level deadline, not a silent stop) and
+    kills the child."""
+    import time
+
+    from flybench import processes
+
+    worker, _lane = _quiet_worker(tmp_path, "exiting", _ANSWER_EXIT_THEN_STAY, delay=0.5)
+    started = time.monotonic()
+    with pytest.raises(processes.EvaluationDeadline):
+        worker.stop()
+    assert time.monotonic() - started < 3.0
+    assert worker.finish == {"op": "exit", "ok": True}, "the exit reply arrived; the exit wait hit the deadline"
+    assert worker.child.process.poll() is not None, "the child is killed by the exit wait's deadline"
+
+    oracle = object.__new__(processes.ProcessOracle)
+    oracle.finish = {}
+    oracle.child = processes._Child([__import__("sys").executable, str(tmp_path / "exiting.py")], env=None,
+                                    cwd=tmp_path, log=tmp_path / "oracle.child.log", deadline=time.time() + 0.5)
+    with pytest.raises(processes.EvaluationDeadline):
+        oracle.close()
+    assert oracle.finish == {"op": "exit", "ok": True}
+    assert oracle.child.process.poll() is not None
+
+
+def test_evaluation_end_propagates_a_real_deadline_even_though_its_context_is_queue_empty(tmp_path):
+    """A real `ProcessWorker` deadline raised from `_Child.ask` keeps `queue.Empty` as `__context__` (`raise ...
+    from None` does not clear it): `Evaluation._end` and `_stop` must still propagate it (a normal teardown, nothing
+    unwinding) instead of mistaking it for an unwinding exception; and must not replace an unwinding verdict."""
+    from flybench import evaluate, processes
+
+    worker, lane = _quiet_worker(tmp_path, "silent", _SILENT, delay=0.4)
+    with pytest.raises(processes.EvaluationDeadline):
+        evaluate.Evaluation._end(lane)
+
+    worker2, lane2 = _quiet_worker(tmp_path, "silent2", _SILENT, delay=0.4)
+    with pytest.raises(processes.EvaluationDeadline):
+        evaluate.Evaluation._stop([lane2])
+
+    worker3, lane3 = _quiet_worker(tmp_path, "silent3", _SILENT, delay=0.4)
+
+    def finish():
+        try:
+            raise RuntimeError("verdict")
+        finally:
+            evaluate.Evaluation._end(lane3)
+
+    with pytest.raises(RuntimeError, match="verdict"):
+        finish()
+    assert worker3.child.process.poll() is not None
 
 
 def test_a_bar_sides_failed_call_keeps_its_outputs_and_request_for_a_repeat(tmp_path):

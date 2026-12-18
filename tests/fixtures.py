@@ -108,7 +108,8 @@ class FakeWorker:
                  timeout=None, prepare_failures=None, call_failures=None, missing_kernel=None, early_kernel=None,
                  instance=1, concurrency_failure=None, concurrency_bad=(), grid=None,
                  concurrency_wait_timeout=False, occupancy=None, concurrency_pool_wrap=False,
-                 concurrency_timeout_tests=()):
+                 concurrency_timeout_tests=(), concurrency_timeout_stage="concurrent_wait",
+                 concurrency_failure_result=None, evaluation_deadline_in=None):
         self.side, self.log, self.ns, self.per_shape = side, log, ns, dict(per_shape or {})
         #: How many workers of this side the evaluation has started before this one (1: the first).
         self.instance = instance
@@ -165,6 +166,15 @@ class FakeWorker:
         self.concurrency_wait_timeout = concurrency_wait_timeout
         #: Sub-tests whose concurrent wait times out (the worker answers `timed_out`, as the real gate does).
         self.concurrency_timeout_tests = tuple(concurrency_timeout_tests)
+        #: The phase a timed-out worker reply names (`stage` in the concurrency record; the real gate names the
+        #: baseline, capture, replay or pool-wrap round it was in).
+        self.concurrency_timeout_stage = str(concurrency_timeout_stage)
+        #: The partial result a `concurrency_failure="timeout"` handle carries (`ProcessTimeout.result`), as the real
+        #: `ProcessWorker.concurrency` keeps the timed-out worker's record.
+        self.concurrency_failure_result = concurrency_failure_result
+        #: `"prepare"` or `"concurrency"`: raise `processes.EvaluationDeadline` there, as the real child handles do
+        #: when the evaluation's own deadline caps a command wait (a run-level deadline, never a candidate failure).
+        self.evaluation_deadline_in = evaluation_deadline_in
         self.concurrent_commands: list[dict] = []
         #: The driver's timeout passed with each concurrency command (setup + hang_s + margin, never hang_s alone).
         self.concurrent_timeouts: list[float] = []
@@ -177,6 +187,9 @@ class FakeWorker:
         self.produced: set[str] = set()
 
     def prepare(self, shapes, build=True):
+        if self.evaluation_deadline_in == "prepare":
+            from flybench import processes
+            raise processes.EvaluationDeadline("prepare: the evaluation deadline passed before the command was sent")
         if self.prepare_failures:
             kind = self.prepare_failures.pop(0)
             command = {"op": "prepare", "shapes": [{"id": shape} for shape in shapes]}
@@ -260,20 +273,14 @@ class FakeWorker:
     def concurrency(self, command, timeout_s=0.0):
         """The concurrency gate's worker command (`flybench/concurrency.py::run`): a passing record, or the failure
         `concurrency_failure` names. It does not touch `calls`/`seen`/`produced`: the gate is not a checked call."""
+        if self.evaluation_deadline_in == "concurrency":
+            from flybench import processes
+            raise processes.EvaluationDeadline("concurrency: the evaluation deadline passed")
         self.concurrent_commands.append(dict(command))
         self.concurrent_timeouts.append(float(timeout_s))
         test = str(command.get("test") or "streams")
-        if self.concurrency_wait_timeout or test in self.concurrency_timeout_tests:
-            shape = (command.get("shape") or {}).get("id")
-            hang_s = float(command.get("hang_s") or 30.0)
-            record = {"test": test, "shape": shape, "ok": False, "timed_out": True,
-                      "hang_s": hang_s, "wait_s": round(hang_s + 0.01, 3),
-                      "reason": f"the {test} launches did not finish within hang_s={hang_s:g}s"}
-            if test == "graphs":  # a two-graph timeout still records the skipped pool-wrap probe
-                record["pool_wrap"] = {"ran": False, "ok": None, "captures": 0, "rounds": 0, "capped": None,
-                                       "worst": 0.0, "reason": "skipped: the two-graph replays timed out"}
-            return {"concurrency": record}
-        if self.concurrency_failure:
+        if self.concurrency_failure and (not self.concurrency_timeout_tests
+                                         or test in self.concurrency_timeout_tests):
             kind = self.concurrency_failure
             reason = (f"{test}: no reply within {timeout_s:.0f}s" if kind == "timeout"
                       else f"{test}: the child exited with -6" if kind == "crash"
@@ -282,7 +289,19 @@ class FakeWorker:
                 kind, reason,
                 diagnostic={"reason": reason, "exit": -6 if kind == "crash" else None,
                             "command": {"op": "concurrency", "test": test},
+                            "result": self.concurrency_failure_result,
                             "traceback": "", "log_tail": f"concurrency child of {self.side} {kind}\n"})
+        if self.concurrency_wait_timeout or test in self.concurrency_timeout_tests:
+            shape = (command.get("shape") or {}).get("id")
+            hang_s = float(command.get("hang_s") or 30.0)
+            record = {"test": test, "shape": shape, "ok": False, "timed_out": True,
+                      "stage": self.concurrency_timeout_stage,
+                      "hang_s": hang_s, "wait_s": round(hang_s + 0.01, 3),
+                      "reason": f"the {self.concurrency_timeout_stage} did not finish within hang_s={hang_s:g}s"}
+            if test == "graphs":  # a two-graph timeout still records the skipped pool-wrap probe
+                record["pool_wrap"] = {"ran": False, "ok": None, "captures": 0, "rounds": 0, "capped": None,
+                                       "worst": 0.0, "reason": "skipped: the two-graph replays timed out"}
+            return {"concurrency": record}
         shape = (command.get("shape") or {}).get("id")
         replays = int(command.get("replays") or 8)
         if test == "graphs":

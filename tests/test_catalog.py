@@ -397,6 +397,64 @@ def test_an_evaluation_past_its_deadline_is_unscorable(tmp_path, monkeypatch):
     assert receipt.verdict == "unscorable" and "--deadline-s 1" in receipt.reason and not receipt.official
 
 
+def test_an_evaluation_past_its_deadline_kills_a_real_child_and_returns_promptly(tmp_path, monkeypatch):
+    """`--deadline-s 1` with a real child process still running: the alarm unwinds into the wait, the child is killed
+    (as `subprocess.run` does), and the receipt is written within seconds -- not after a child's exit-reply timeout."""
+    import subprocess
+    import sys
+    import time as clock
+
+    from flybench import cli, runner, sandbox, score
+
+    task = write_task(tmp_path)
+    monkeypatch.setenv("FLYBENCH_ROOT", str(tmp_path))
+    monkeypatch.setattr(sandbox, "gpu_access_problem", lambda: None)
+    children = []
+
+    def stuck(*a, **k):
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        children.append(proc)
+        try:
+            proc.wait()
+        except BaseException:
+            proc.kill()
+            proc.wait()
+            raise
+
+    monkeypatch.setattr(runner, "evaluate_task", stuck)
+    patch = tmp_path / "p.patch"
+    patch.write_text("")
+    out = tmp_path / "out"
+    started = clock.monotonic()
+    assert cli.main(["evaluate", task.task_id, "--patch", str(patch), "--out", str(out), "--deadline-s", "1"]) == 0
+    assert clock.monotonic() - started < 3.5
+    receipt = score.load(out / "receipt.json")
+    assert receipt.verdict == "unscorable" and "--deadline-s 1" in receipt.reason and not receipt.official
+    assert children and children[0].poll() is not None, "the child is not left running"
+
+
+def test_an_evaluation_deadline_exception_is_unscorable_not_a_candidate_failure(tmp_path, monkeypatch):
+    """A `processes.EvaluationDeadline` (the evaluation's own deadline capping a child wait) is a run-level deadline:
+    the CLI writes an `unscorable` receipt naming the deadline, never `compile_failed` or `incorrect`."""
+    from flybench import cli, processes, runner, sandbox, score
+
+    task = write_task(tmp_path)
+    monkeypatch.setenv("FLYBENCH_ROOT", str(tmp_path))
+    monkeypatch.setattr(sandbox, "gpu_access_problem", lambda: None)
+
+    def expired(*a, **k):
+        raise processes.EvaluationDeadline("prepare: the evaluation deadline passed before the command was sent")
+
+    monkeypatch.setattr(runner, "evaluate_task", expired)
+    patch = tmp_path / "p.patch"
+    patch.write_text("")
+    out = tmp_path / "out"
+    assert cli.main(["evaluate", task.task_id, "--patch", str(patch), "--out", str(out), "--deadline-s", "1"]) == 0
+    receipt = score.load(out / "receipt.json")
+    assert receipt.verdict == "unscorable" and "deadline" in receipt.reason and not receipt.official
+    assert cli.DeadlineExceeded is processes.EvaluationDeadline
+
+
 def test_the_replay_option_parses_a_receipt_failure_and_reaches_the_setup(tmp_path, monkeypatch):
     """F331: `flybench evaluate --replay SIDE:REQUEST_ID=SEED` takes a receipt's failed check (`side`, `request`,
     `seed`) and hands it to the evaluation, which re-runs that call on that seed as a diagnostic only."""

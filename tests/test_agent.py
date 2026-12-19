@@ -38,10 +38,10 @@ def test_the_workspace_replaces_a_harness_repository_note(tmp_path, monkeypatch)
     setup = runner.Setup(scratch=tmp_path / "scratch", flydsl=_flydsl(tmp_path), patches=tmp_path / "patches")
     job = tmp_path / "job"
     job.mkdir()
-    # The 641 B note job j-abbc7d260eff carried at /job/REPOSITORY.md (rsi00319 dsh-events seq 21).
-    stale = ("Repository is already prepared at `/job/repo` on `amdpilot/j-abbc7d260eff`.\n"
+    # The 641 B note job j-abbc7d260eff carried at /job/REPOSITORY.md (one agent run's event log, seq 21).
+    stale = ("Repository is already prepared at `/job/repo` on `<job-id>/j-abbc7d260eff`.\n"
              "Base commit: `cb770e9a96b3454fa9cbbbcdc16dceeda1d8e4e7`. Use "
-             "`/tmp/amdpilot-repo-j-abbc7d260eff/venv/bin/python` for every test.\n"
+             "`/tmp/<job-id>-repo-j-abbc7d260eff/venv/bin/python` for every test.\n"
              "Read repository-environment.json for the measured import paths and toolchain.\n"
              "Do not replace Torch/ROCm or clone another working tree. Keep changes here.\n"
              "FlyDSL's native compiler, when present, is supplied by the pinned wheel; changes to native C++ need a "
@@ -66,7 +66,7 @@ def test_the_workspace_replaces_a_harness_repository_note(tmp_path, monkeypatch)
 
 def test_the_workspace_removes_the_job_images_repository_environment(tmp_path, monkeypatch):
     """r0236: the job image stages its own prepared checkout and writes /job/repository-environment.json, naming
-    `/tmp/amdpilot-repo-<job>/venv/bin/python` and a flydsl 0.4.2.dev1 wheel while the task pins FlyDSL 0.5.5. Agents
+    `<scratch>/repo-<job>/venv/bin/python` and a flydsl 0.4.2.dev1 wheel while the task pins FlyDSL 0.5.5. Agents
     followed the receipt into the older package and hit `ModuleNotFoundError: No module named 'flydsl._mlir'` (14 times
     in 6/8 attempts of one analysis batch). The workspace must remove the image's receipts so its own pinned build is
     the only environment it names."""
@@ -75,17 +75,17 @@ def test_the_workspace_removes_the_job_images_repository_environment(tmp_path, m
     setup = runner.Setup(scratch=tmp_path / "scratch", flydsl=_flydsl(tmp_path), patches=tmp_path / "patches")
     job = tmp_path / "job"
     job.mkdir()
-    # The 827 B receipt job j-bda00a3bc32c carried at /job/repository-environment.json (rsi00873 dsh-events seq 35).
+    # The 827 B receipt job j-bda00a3bc32c carried at /job/repository-environment.json (one agent run's event log, seq 35).
     environment = {
         "job_id": "j-bda00a3bc32c", "recipe": "flydsl",
-        "origin": "https://github.com/amdpilot-org/FlyDSL.git",
+        "origin": "https://github.com/example/FlyDSL.git",
         "source_revision": "cb770e9a96b3454fa9cbbbcdc16dceeda1d8e4e7", "checkout": "/job/repo",
-        "python": "/tmp/amdpilot-repo-j-bda00a3bc32c/venv/bin/python",
+        "python": "/tmp/<job-id>-repo-j-bda00a3bc32c/venv/bin/python",
         "native": "/opt/venv/lib/python3.12/site-packages/flydsl/_mlir",
         "wheel": {"repository": "ROCm/FlyDSL", "run_id": 41422840145, "artifact_id": 13160206935,
                   "filename": "flydsl-0.4.2.dev1-cp312-cp312-manylinux_2_27_x86_64.whl",
                   "sha256": "725f9f448b4e0c295f2db547af7fa6c0d9e63ccf0f264b8bf7daf8da91f9ac68"},
-        "rust": None, "runtime": "/tmp/amdpilot-repo-j-bda00a3bc32c",
+        "rust": None, "runtime": "/tmp/<job-id>-repo-j-bda00a3bc32c",
         "prepared_at": 1797129273.3521872, "module": "/job/repo/python/flydsl/expr/__init__.py",
         "torch": "2.10.0+rocm7.2.4.git3d3aa833", "hip": "7.2.53211",
     }
@@ -94,7 +94,7 @@ def test_the_workspace_removes_the_job_images_repository_environment(tmp_path, m
         {"passed": True, "operation": "FlyDSL vector_add 100x1000 (predicated border blocks)",
          "gpu": "AMD Radeon Graphics", "arch": "gfx950", "device_count": 1,
          "wall_s": 0.5799760809750296, "torch": "2.10.0+rocm7.2.4.git3d3aa833", "hip": "7.2.53211"}, indent=2) + "\n")
-    assert "/tmp/amdpilot-repo-j-bda00a3bc32c" in (job / "repository-environment.json").read_text()
+    assert "/tmp/<job-id>-repo-j-bda00a3bc32c" in (job / "repository-environment.json").read_text()
     info = agent.prepare(task, job, setup=setup)
     assert sorted(info["repository_environment_removed"]) == ["repository-environment.json", "repository-smoke.json"]
     assert not (job / "repository-environment.json").exists() and not (job / "repository-smoke.json").exists()
@@ -102,7 +102,7 @@ def test_the_workspace_removes_the_job_images_repository_environment(tmp_path, m
     for path in job.iterdir():  # no workspace-root file repeats the job image's interpreter or its package
         if path.is_file():
             text = path.read_text(errors="replace")
-            assert "/tmp/amdpilot-repo-" not in text, path
+            assert "/tmp/<job-id>-repo-" not in text, path
             assert "flydsl-0.4.2" not in text, path
     assert "repository_environment_removed" not in agent.prepare(task, job, setup=setup), \
         "a workspace laid out twice reports no job-image receipt the second time"
@@ -172,7 +172,7 @@ def test_the_workspace_lays_out_a_task_whose_external_environment_resolves(tmp_p
 
 
 def test_the_workspace_seals_a_task_external_environment_staged_in_the_job(tmp_path, monkeypatch):
-    """F306: the RSI overlay links each bar environment into the agent's writable workdir
+    """F306: the optimization-loop overlay links each bar environment into the agent's writable workdir
     (`/job/rel/externals/<name>` -> the node cache); importing aiter from it without AITER_JIT_DIR builds a module
     into the source tree and breaks the bar's manifest proof. The workspace seals the environment read-only, like
     the release tree, so the import cannot write it (aiter then falls back to `$HOME/.aiter`)."""
@@ -366,7 +366,7 @@ def test_profile_skips_the_harnesss_input_generation_windows():
 
 def test_profile_prints_the_call_span_and_warns_when_host_time_dominates(tmp_path, monkeypatch):
     """F220: a candidate that sleeps 10 ms between two kernels must show the 10 ms call, not just the 2 us of
-    kernels. rsi00703 read 466 us + 11 us in `--profile` while its official call span was 269.8 ms."""
+    kernels. A submitted candidate read 466 us + 11 us in `--profile` while its official call span was 269.8 ms."""
     from types import SimpleNamespace
 
     from flybench import attribution
@@ -479,7 +479,7 @@ def _run_profile(tmp_path, monkeypatch, task, trace, said):
 
 
 def test_profile_prints_the_published_bar_and_its_ratio_to_the_call_span(tmp_path, monkeypatch):
-    """F330: rsi01808 timed the production Triton bar with CUDA events around a HIP-graph replay (31.0/20.88 us
+    """F330: a submitted candidate timed the production Triton bar with CUDA events around a HIP-graph replay (31.0/20.88 us
     against the published 21.0/11.6 and the official 21.45/11.97 us) and submitted 0.9388x while its local geomean
     said 1.0103x. `--profile` already holds the call spans, so it prints the shape's published bar and the bar over
     the median call span with no extra run, and names the event-timer trap."""
@@ -515,7 +515,7 @@ def test_profile_without_a_published_bar_prints_no_bar_line(tmp_path, monkeypatc
 def test_profile_call_span_excludes_the_gap_to_the_closing_marker():
     """F330/D5: a call's time is its own first GPU op's start to its last op's end, the same span the scorer keeps
     (attribution.judge_all). The worker syncs and enqueues the closing marker after the call, so the gap between
-    the last op and the closing marker (35-38 us on g13 c1_m6_kv0, 2026-12-16) is not the call's time: the window
+    the last op and the closing marker (35-38 us on <node> c1_m6_kv0, 2026-12-16) is not the call's time: the window
     edge-to-edge read 87.28 us for a 48.4 us two-kernel replay and would have put the bar ratio at 0.24x instead
     of 0.43x."""
     from flybench import attribution, evaluate
@@ -747,8 +747,8 @@ def _record_time_run(job: Path, patch: bytes, geomean: float = 1.059, name: str 
 
 
 def test_a_tree_edited_after_the_last_time_run_warns_that_it_is_not_timed(tmp_path, monkeypatch, capfd):
-    """F244: rsi00860 quoted the geomean of a 25,091 B tree after editing the tree to 25,134 B. --quick, --diff and
-    --history must name both patches when they differ; the warning is a diagnostic, never a gate (owner decision 24)."""
+    """F244: a submitted candidate quoted the geomean of a 25,091 B tree after editing the tree to 25,134 B. --quick, --diff and
+    --history must name both patches when they differ; the warning is a diagnostic, never a gate."""
     import hashlib
 
     task = write_task(tmp_path)
@@ -773,7 +773,7 @@ def test_a_tree_edited_after_the_last_time_run_warns_that_it_is_not_timed(tmp_pa
     assert agent.main(["--job", str(job), "--quick"]) == 0
     assert "last --time measured patch" not in capfd.readouterr().out
 
-    # Edit one line after the run, as rsi00860 did after run 12.
+    # Edit one line after the run, as a submitted candidate did after run 12.
     (job / "repo" / "kernels" / "norm" / "toy.py").write_text("def build(N):\n    return 1\n")
     current_sha = hashlib.sha256(agent.patch_of(job, info)).hexdigest()
     warning = (f"[time] WARNING: last --time measured patch {timed_sha[:8]} (geomean 1.059x); current tree "
@@ -910,7 +910,7 @@ def _time_rundir(job: Path, patch: bytes = b"") -> Path:
 
 
 def test_the_workspace_time_limit_refuses_new_gpu_runs_and_keeps_diff_and_history(tmp_path, monkeypatch, capfd):
-    """F295: rsi01447's setsid'ed `./evaluate --time --pairs 1` outlived the 7,200 s budget and held the card
+    """F295: a submitted candidate's setsid'ed `./evaluate --time --pairs 1` outlived the 7,200 s budget and held the card
     beside the harness's own final evaluation. `flybench workspace --budget-s N` records the harness's limit as
     `deadline`; after it no GPU run starts, while `--diff` and `--history` still work."""
     task = write_task(tmp_path)

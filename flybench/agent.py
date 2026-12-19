@@ -116,7 +116,7 @@ DEFAULT_EVALUATOR_MOUNT = "/opt/flybench-hidden"
 #: this benchmark's submission is the `/job/repo` diff, not a recovered patch plus a pull request.
 REPOSITORY_NOTE = "REPOSITORY.md"
 #: The job image's repository-recipe receipts. `repository-environment.json` names the image's own checkout, its
-#: private `/tmp/amdpilot-repo-<job>` venv and the flydsl wheel that venv has; `repository-smoke.json` is the image's
+#: private `<scratch>/repo-<job>` venv and the flydsl wheel that venv has; `repository-smoke.json` is the image's
 #: smoke result for that environment, and `repository-environment-error.json` records a failed image bootstrap. A
 #: flybench workspace replaces the checkout with the task tree and pins its own FlyDSL, so none of them applies (r0236).
 REPOSITORY_ENVIRONMENT = ("repository-environment.json", "repository-smoke.json",
@@ -260,7 +260,7 @@ def seal_release_tree(job: Path) -> str | None:
     """Make a release tree staged under `job` read-only, or None when the evaluator is not inside the workspace.
 
     The release image installs `/opt/flybench/src` read-only already; a job that unpacks a payload under its own
-    writable workdir (the RSI overlay's `/job/rel/flybench`) does not. Best effort, because the agent has the same uid:
+    writable workdir (the optimization-loop overlay's `/job/rel/flybench`) does not. Best effort, because the agent has the same uid:
     the catalog fingerprint below is the proof. Sealing keeps an ordinary edit from silently changing the bar the
     local `--time` gate measures.
     """
@@ -275,7 +275,7 @@ def seal_release_tree(job: Path) -> str | None:
 def seal_external_environments(job: Path, task: catalog.Task, setup: runner.Setup) -> list[str]:
     """Make the task's bar environments read-only when a harness staged them under `job` (F306).
 
-    The release image installs `/opt/flybench/externals` read-only already; the RSI overlay links the environments
+    The release image installs `/opt/flybench/externals` read-only already; the optimization-loop overlay links the environments
     into the agent's writable workdir (`/job/rel/externals/<name>` -> the node's cache). An agent's analysis script
     that imports aiter from such an environment without `AITER_JIT_DIR` makes aiter build a module into the source
     tree (`jit/build/**`, `jit/module_*.so`) and breaks the bar's manifest proof; sealing keeps the write out (aiter
@@ -425,7 +425,7 @@ def remove_repository_environment(job: Path) -> list[str]:
     """Remove the job image's repository-recipe receipts from the flybench workspace (r0236).
 
     A job image prepares a FlyDSL checkout for its own workflow and writes `/job/repository-environment.json`: its
-    private `/tmp/amdpilot-repo-<job>/venv/bin/python`, the flydsl wheel that venv carries and a smoke result under
+    private `<scratch>/repo-<job>/venv/bin/python`, the flydsl wheel that venv carries and a smoke result under
     `/job/repository-smoke.json`. A flybench task pins its own FlyDSL release (0.5.5), staged on
     `FLYBENCH_PYTHONPATH`, and `/job/repo` is the task tree. An agent that follows the job image's receipt loads the
     older package (the 12-13 attempts found 0.4.2.dev1) and can fail `ModuleNotFoundError: No module named
@@ -878,7 +878,7 @@ def last_timed_run(job: Path) -> tuple[Path, dict] | None:
 def stale_time_warning(job: Path, info: dict) -> str | None:
     """One line when the current tree is not the one the last completed `--time` run measured (F244).
 
-    Diagnostic only: it never gates or reverts (owner decision 24). Naming both patches stops a number quoted from
+    Diagnostic only: it never gates or reverts. Naming both patches stops a number quoted from
     `--time` from silently describing an earlier tree; the fix is to re-run `--time` on the current tree.
     """
     import hashlib
@@ -1067,7 +1067,7 @@ def call_times(trace: attribution.Trace, windows: Sequence[attribution.Window]) 
     quantity `attribution.judge_all` records as `CallVerdict.span_ns`: host time between an eager call's kernels
     and a host sync inside it are inside the span, while the gap from the opening marker to the first op and the
     gap from the last op to the closing marker (the worker's sync and marker enqueue after the call, ~35 us in a
-    graph replay: g13 c1_m6_kv0 read an 87.28 us window for a 48.4 us call) are not the call's time. The kernel
+    graph replay: <node> c1_m6_kv0 read an 87.28 us window for a 48.4 us call) are not the call's time. The kernel
     sum is what the profile's per-kernel table adds up. A call whose kernels are a small fraction of its span is
     host-bound, and the profile must say so rather than let the kernel table read as the call's speed.
     """
@@ -1114,7 +1114,7 @@ def render_bar_time(bar_us: float | None, times: Sequence[CallTime]) -> list[str
     The scored time is a call's span in the rocprofv3 trace (D5) and the bar itself is timed live in every
     evaluation (D4). `--profile` already holds those call spans, so a tree's distance from the bar is printed with
     no extra run, beside the kernel table (`--time` measures the live bar and takes 260-300 s for a whole task).
-    A CUDA-event window around a HIP-graph replay is not that span: it adds ~10 us of launch latency, so rsi01808
+    A CUDA-event window around a HIP-graph replay is not that span: it adds ~10 us of launch latency, so a submitted candidate
     read the production Triton bar at 31.0/20.88 us against the published 21.0/11.6 and the official 21.45/11.97
     us and submitted 0.9388x while its local geomean said 1.0103x. Diagnostic only: never a score or a gate.
     """

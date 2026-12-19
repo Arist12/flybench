@@ -1,6 +1,6 @@
 # Adoption coverage
 
-Generated from `tasks/` (`flybench report --write`): the served shapes a direct-upstream task does not time because production sends the op to another backend there (`starter.production_reach` is not `production`; RULES D14, owner decision 93). The task's editable kernel is not the code production runs at these shapes, so they stay in `task.json` `shapes.excluded` with their production dispatch, their reason and an adoption pointer, and belong to adoption coverage: a 0.3.0 adoption task scores a new kernel and its dispatch against production's kernel at the recorded served configuration and dispatch (owner decision 87).
+Generated from `tasks/` (`flybench report --write`): the served shapes a direct-upstream task does not time because production sends the op to another backend there (`starter.production_reach` is not `production`; RULES D14). The task's editable kernel is not the code production runs at these shapes, so they stay in `task.json` `shapes.excluded` with their production dispatch, their reason and an adoption pointer, and belong to adoption coverage: a 0.3.0 adoption task scores a new kernel and its dispatch against production's kernel at the recorded served configuration and dispatch.
 
 44 excluded served shapes carry their production dispatch below; 2 more are excluded without a recorded dispatch (a later section).
 

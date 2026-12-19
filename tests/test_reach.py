@@ -1,4 +1,4 @@
-"""The 0.2.0 freeze-time reach check (owner decision 80): recorded served configs, production dispatch and commits
+"""The 0.2.0 freeze-time reach check: recorded served configs, production dispatch and commits
 per shape agree with the frozen bars; freeze refuses a task whose bar or shape no longer matches."""
 
 import copy
@@ -198,7 +198,7 @@ def test_production_kernel_commit_drift_is_reported(tmp_path):
 
 
 def _residency_checks(task):
-    """The starter residency measurement a 0.2.2 validation receipt carries (owner decision 95); freeze refuses a
+    """The starter residency measurement a 0.2.2 validation receipt carries; freeze refuses a
     receipt without one."""
     shapes = {shape: {"level": "strict", "grid": None, "why": "test fixture"} for shape in task.timed_shapes}
     return {"concurrency": {"shapes": list(shapes), "residency": shapes,
@@ -318,7 +318,7 @@ def test_the_release_check_reports_one_external_shape_that_beats_the_bar(tmp_pat
 
 
 def test_freeze_refuses_a_receipt_where_a_production_launch_bar_is_slower_than_the_starting_code(tmp_path):
-    """Owner decision 92: D4 holds per shape for launch bars frozen at production's launch too (indexer.fp8.prefill
+    """D4 holds per shape for launch bars frozen at production's launch too (indexer.fp8.prefill
     c1-m16384 1.0905x; topk.f32.prefill 3 shapes): a launch bar production sets whose unchanged starting code at its
     default launch is faster by more than the published noise must be re-picked before freezing."""
     task = _task(tmp_path)
@@ -368,7 +368,7 @@ def test_the_release_check_reports_a_production_launch_bar_that_beats_the_bar(tm
 def test_production_bar_covers_external_and_production_launch_bars_only():
     """A production bar is production's own kernel (external) or its own launch of the task's FlyDSL kernel
     (launch_from: production, with a tuned launch or the default {}); a launch_from: starter bar is the starting code
-    itself and is not a production bar (owner decision 92)."""
+    itself and is not a production bar."""
     assert freeze.production_bar({"bar": {"side": "external"}})
     assert freeze.production_bar({"bar": {"side": "launch"}, "launch_from": "production", "launch": {"block_m": 64}})
     assert freeze.production_bar({"bar": {"side": "launch"}, "launch_from": "production", "launch": {}})
@@ -381,7 +381,7 @@ def test_production_bar_covers_external_and_production_launch_bars_only():
 def test_freeze_reads_launch_from_from_the_receipt_bars_summary(tmp_path):
     """The receipt's bars summary (Bars.summary) carries launch_from for a launch bar, so freeze.freeze's
     production-bar check sees a launch_from=production bar and refuses a receipt where the starting code beats it
-    (v0.2.0 gemm.bf16.kimi-k3.1-pro: the launch bars were left out before owner decision 92)."""
+    (v0.2.0 gemm.bf16.kimi-k3.1-pro: the launch bars were left out before this rule)."""
     task = _task(tmp_path)
     summary = bars.load(task).summary()["shapes"]
     assert summary["v0"]["launch_from"] == "production"
@@ -395,7 +395,7 @@ def test_freeze_reads_launch_from_from_the_receipt_bars_summary(tmp_path):
     assert not (task.directory / "times.json").exists()
 
 
-# ---- owner decision 93: a direct-upstream task times only shapes production dispatches its editable kernel at ----
+# ---- a direct-upstream task times only shapes production dispatches its editable kernel at ----
 
 
 def _other_backend_dispatch(shape):
@@ -405,7 +405,7 @@ def _other_backend_dispatch(shape):
 
 def _excluded_direct_task(tmp_path):
     """A direct-upstream task whose v1 production sends to hipBLASLt: v0 is timed, v1 is excluded with its
-    dispatch, reason and adoption pointer (owner decision 93)."""
+    dispatch, reason and adoption pointer (RULES D14)."""
     raw = _raw()
     raw["starter"]["production_reach"]["v1"] = "other-backend"
     raw["shapes"]["timed"] = ["v0"]
@@ -426,7 +426,7 @@ def _excluded_direct_task(tmp_path):
 
 
 def test_a_direct_upstream_task_timing_an_other_backend_shape_is_refused(tmp_path):
-    """Owner decision 93 (RULES D14): a direct-upstream task times only shapes at which production dispatches the
+    """RULES D14: a direct-upstream task times only shapes at which production dispatches the
     task's editable kernel (`production_reach == production`)."""
     raw = _raw()
     raw["starter"]["production_reach"]["v1"] = "other-backend"
@@ -438,7 +438,7 @@ def test_a_direct_upstream_task_timing_an_other_backend_shape_is_refused(tmp_pat
     task = write_task(tmp_path, raw, bars=entries)
     problems = reach.problems(task, bars.Bars.build(task.task_id, entries))
     assert any("v1: starter.win is direct-upstream-diff but production_reach is 'other-backend', not production"
-               in item and "owner decision 93" in item for item in problems)
+               in item and "RULES D14" in item for item in problems)
 
 
 def test_a_direct_upstream_task_with_an_excluded_other_backend_shape_passes(tmp_path):
@@ -467,8 +467,7 @@ def test_an_excluded_served_shape_must_carry_its_dispatch_reason_and_adoption_po
 
 
 def test_an_excluded_other_backend_shape_recorded_as_a_reason_string_is_refused(tmp_path):
-    """A served shape production sends to another backend records its dispatch and adoption pointer, not just prose
-    (owner decision 93)."""
+    """A served shape production sends to another backend records its dispatch and adoption pointer, not just prose."""
     raw = _raw()
     raw["starter"]["production_reach"]["v1"] = "other-backend"
     raw["shapes"]["timed"] = ["v0"]
@@ -526,7 +525,7 @@ def test_freeze_refuses_a_direct_task_that_times_a_non_production_shape(tmp_path
             {"shape": "v1", "kind": "timed", "bar_side": "production", "aa": 1.0,
              "t_us": {"production": 6.0, "production_replica": 6.0, "candidate": 6.0}}]
     receipt = _bar_receipt(task, summary, rows)
-    with pytest.raises(ValueError, match="owner decision 93"):
+    with pytest.raises(ValueError, match="RULES D14"):
         freeze.freeze(task, receipt, write=True)
     assert not (task.directory / "times.json").exists()
 
@@ -548,7 +547,7 @@ def test_catalog_refuses_a_malformed_excluded_record(tmp_path):
 
 
 def test_a_served_shape_without_a_production_reach_entry_is_refused(tmp_path):
-    """Owner decision 93: every served shape records its reach, so a shape cannot leave the timed set (or be
+    """Every served shape records its reach, so a shape cannot leave the timed set (or be
     downgraded to a reason string) without its reach still being on record."""
     raw = _raw()
     raw["shapes"]["served"]["v2"] = copy.deepcopy(raw["shapes"]["served"]["v0"])

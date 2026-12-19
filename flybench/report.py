@@ -185,13 +185,13 @@ def exclusion_reason(note: str) -> str:
 
 
 def _excluded_reason(entry) -> str:
-    """An excluded shape's reason: the string, or an excluded served shape's `reason` (owner decision 93)."""
+    """An excluded shape's reason: the string, or an excluded served shape's `reason`."""
     return str(entry.get("reason") or "") if isinstance(entry, dict) else str(entry)
 
 
 def adoption_md(tasks: list[catalog.Task]) -> str:
     """The served shapes a direct-upstream task excludes because production sends the op to another backend there
-    (owner decision 93): the 0.3.0 adoption coverage, grouped by model, kernel family and production backend."""
+    (RULES D14): the 0.3.0 adoption coverage, grouped by model, kernel family and production backend."""
     rows, unrecorded = [], []
     for task in tasks:
         for shape in sorted(task.excluded or {}):
@@ -214,11 +214,10 @@ def adoption_md(tasks: list[catalog.Task]) -> str:
     lines = ["# Adoption coverage", "",
              "Generated from `tasks/` (`flybench report --write`): the served shapes a direct-upstream task does not "
              "time because production sends the op to another backend there (`starter.production_reach` is not "
-             "`production`; RULES D14, owner decision 93). The task's editable kernel is not the code production runs "
+             "`production`; RULES D14). The task's editable kernel is not the code production runs "
              "at these shapes, so they stay in `task.json` `shapes.excluded` with their production dispatch, their "
              "reason and an adoption pointer, and belong to adoption coverage: a 0.3.0 adoption task scores a new "
-             "kernel and its dispatch against production's kernel at the recorded served configuration and dispatch "
-             "(owner decision 87).", ""]
+             "kernel and its dispatch against production's kernel at the recorded served configuration and dispatch.", ""]
     if not rows and not unrecorded:
         return "\n".join(lines + ["No direct-upstream task excludes a served other-backend shape."]) + "\n"
     groups: dict[tuple[str, str, str], list[dict]] = {}

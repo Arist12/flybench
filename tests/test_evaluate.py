@@ -188,7 +188,7 @@ def test_the_result_reports_the_spans_behind_each_sides_mean(tmp_path):
 
 def test_a_candidate_loop_that_stops_at_the_three_call_minimum_is_reported(tmp_path):
     """F264: the GPU MODE loop's three-call floor is the candidate side's too, so an official score can rest on three
-    candidate spans (rsi01057 c1-m256 kept 3 against an 868-span bar and published 1.6086x on that shape). Both sides'
+    candidate spans (a submitted candidate at c1-m256 kept 3 against an 868-span bar and published 1.6086x on that shape). Both sides'
     counts sit in the row and the side's time stays the mean of what was kept: no gate, no re-time, no protocol
     change."""
     def noisy(request):
@@ -580,8 +580,8 @@ def test_a_failed_check_records_its_element_fraction_and_worst_ratio(tmp_path):
 
 
 def test_a_bars_fill_dated_before_its_window_does_not_fail_the_run(tmp_path):
-    """rsi00471: the bar's own zeroing fill, enqueued inside the call, can be dated ending a little before the opening
-    marker (the profiler's lag on back-to-back dispatches; 1.8 us on v3-099). A fill cannot hide a kernel: it is timed
+    """A submitted candidate: the bar's own zeroing fill, enqueued inside the call, can be dated ending a little before the opening
+    marker (the profiler's lag on back-to-back dispatches; 1.8 us on <node>). A fill cannot hide a kernel: it is timed
     from its raw start (D5) and the run scores, instead of a false unscorable on the candidate."""
     from fixtures import TORCH
     from flybench import attribution as at
@@ -598,7 +598,7 @@ def test_a_bars_fill_dated_before_its_window_does_not_fail_the_run(tmp_path):
 
 
 def test_a_bar_call_whose_window_holds_no_flydsl_dispatch_is_remeasured_in_a_fresh_worker(tmp_path):
-    """rsi01470: one launch-bar call out of 2,359 had a trace window with no FlyDSL dispatch ("no FlyDSL kernel ran in
+    """A submitted candidate: one launch-bar call out of 2,359 had a trace window with no FlyDSL dispatch ("no FlyDSL kernel ran in
     the call") and ended the whole evaluation unscorable, while the same tree scored 1.8394x in job and every other
     bar call was clean. That call is re-measured once in a fresh worker with the same request and seed, and its fresh
     span replaces the empty window instead of losing the run; the sample is replaced, never dropped."""
@@ -1019,7 +1019,7 @@ def test_a_bars_own_prepare_error_is_not_retried(tmp_path):
 
 
 def test_a_bar_workers_accelerator_failure_in_prepare_is_retried_once_on_a_fresh_worker(tmp_path):
-    """A bar side's worker-reported accelerator/HIP runtime failure while preparing (F317: rsi01637's `external failed
+    """A bar side's worker-reported accelerator/HIP runtime failure while preparing (F317: a submitted candidate's `external failed
     to compile: RuntimeError: shape c1-m6: AcceleratorError: HIP error: unspecified launch failure`) is a device
     failure, not the frozen bar's build failing: it is retried once on a fresh worker, the run scores, and the retry
     is kept in the receipt and result.json (`prepare_retry`)."""

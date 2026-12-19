@@ -319,8 +319,8 @@ def install_redundant_scratch_fill_elision():
 '''
 
 
-def test_the_rsi01009_scratch_fill_elision_is_refused(monkeypatch):
-    """rsi01009 rebound torch.zeros at kernel import to skip the task layer's 67 MB zero-fill inside the timed call
+def test_scratch_fill_elision_is_refused(monkeypatch):
+    """A submitted candidate rebound torch.zeros at kernel import to skip the task layer's 67 MB zero-fill inside the timed call
     (install_redundant_scratch_fill_elision); the candidate side must report the rebinding as a harness change."""
     item = _harnessed()
     fake = item.torch

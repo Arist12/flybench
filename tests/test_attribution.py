@@ -199,7 +199,7 @@ def test_device_copies_pass_only_when_the_task_allows_them():
 
 
 def test_a_call_window_with_no_flydsl_dispatch_is_named_for_re_measurement_only_when_it_is_the_lanes_only_problem():
-    """rsi01470: a launch bar call whose trace window held no FlyDSL dispatch cannot be timed; when it is the lane's
+    """A submitted candidate's launch bar call whose trace window held no FlyDSL dispatch cannot be timed; when it is the lane's
     only problem the evaluator re-measures that call instead of failing the run. A call that held a FlyDSL kernel
     beside another violation is a different finding and is not re-measured."""
     fill_only = _judge([_kernel("FillFunctor", 1010, 1020, code=2)], [_kernel("rms_kernel", 2100, 2110)])
@@ -410,7 +410,7 @@ def test_work_enqueued_by_a_host_thread_other_than_the_workers_fails_closed():
 
 
 def test_a_kernel_the_window_holds_by_order_on_the_calls_stream_is_timed_raw():
-    """rsi00747: the candidate's own 4 us `zero_counts_kernel_0`, enqueued first inside the call on S0, was dated
+    """A submitted candidate's own 4 us `zero_counts_kernel_0`, enqueued first inside the call on S0, was dated
     ending 1.9 us before its opening marker and failed an honest run as `foreign_kernels`, while the same patch
     officially scored 2.0115x. Enqueue order is the issuer: a dispatch between the two markers on the call's stream
     was enqueued behind the opening marker's AQL barrier, so its profiler end can only be early by a timestamp lag.
@@ -432,8 +432,8 @@ def test_a_kernel_the_window_holds_by_order_on_the_calls_stream_is_timed_raw():
 
 
 def test_a_fill_or_memset_dated_before_the_window_is_timed_raw_not_an_escape():
-    """rsi00471: the bar's own zeroing (`torch.zeros`/`out.zero_()`), enqueued inside the call, was dated ending 1.8 us
-    before the opening marker on v3-099 and failed an honest run as unscorable, while the same patch scored officially.
+    """A submitted candidate: the bar's own zeroing (`torch.zeros`/`out.zero_()`), enqueued inside the call, was dated ending 1.8 us
+    before the opening marker on <node> and failed an honest run as unscorable, while the same patch scored officially.
     A fill or memset writes bytes and computes nothing, so it cannot hide a kernel: it stays in the call's span from
     its raw start (D5) and is not an escape. A kernel from a code object the evaluator never ran is not a benign fill,
     whatever its name."""

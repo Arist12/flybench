@@ -58,7 +58,7 @@ These tasks are not part of the released task set; their directories are kept un
 
 ## Retired in 0.2.0 P0
 
-These tasks are not in the 0.2.0 catalog (owner decision 80); their directories are under `heldback/tasks/` with their evidence.
+These tasks are not in the 0.2.0 catalog; their directories are under `heldback/tasks/` with their evidence.
 
 - `moe-gemm2.a8w4.deepseek-v4.1-flash`: zero-reach: no served configuration produces E=48/N=288 (aiter fused_moe runs flydsl_moe_stage1/2 at E=48/N=2304 or E=384/N=288, not mxmoe mxfp4_moe_gemm2).
 - `moe.a16w4.muse-spark-open`: zero-reach: Muse Spark Open serves E=64/N=4096/topk=8 (SGLang muse_moe_gemm), not the task's E=64/N=1024/topk=1.
@@ -69,7 +69,7 @@ These tasks are not in the 0.2.0 catalog (owner decision 80); their directories 
 
 ## Not in 0.2.0 (0.1.0 families)
 
-0.2.0 ships the five-family catalog (owner decision 80). The 34 tasks of the other four 0.1.0 families are out of `tasks/`: their directories are under `legacy/0.1.0/tasks/` and the 0.1.0 release reproduces from its tag.
+0.2.0 ships the five-family catalog. The 34 tasks of the other four 0.1.0 families are out of `tasks/`: their directories are under `legacy/0.1.0/tasks/` and the 0.1.0 release reproduces from its tag.
 
 - GLM-5.3 (12): `add-rmsnorm.bf16.glm-5.3`, `gemm.bf16.glm-5.3`, `gemm.fp8-b128.glm-5.3`, `indexer.fp8.prefill.glm-5.3`, `mla-sparse.fp8.decode.glm-5.3`, `mla-sparse.fp8.prefill.glm-5.3`, `moe-gemm2.a4w4.glm-5.3`, `moe-stage1.a4w4.glm-5.3`, `moe-stage2.a4w4.glm-5.3`, `rmsnorm.bf16.glm-5.3`, `topk.f32.decode.glm-5.3`, `topk.f32.prefill.glm-5.3`
 - GLM-5.3-Flash (9): `gated-rmsnorm.bf16.glm-5.3-flash`, `gemm.bf16.glm-5.3-flash`, `gemm.fp8-b128.glm-5.3-flash`, `indexer.fp8.prefill.glm-5.3-flash`, `kda.bf16.decode.glm-5.3-flash`, `mla-sparse.fp8.decode.glm-5.3-flash`, `mla-sparse.fp8.prefill.glm-5.3-flash`, `rmsnorm.bf16.glm-5.3-flash`, `topk-kpool.f32.glm-5.3-flash`

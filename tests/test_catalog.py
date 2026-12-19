@@ -157,7 +157,7 @@ def test_a_mixed_adoption_brief_names_both_bar_sides(tmp_path):
 def test_an_upstream_brief_names_production_as_the_bar_where_production_sets_it(tmp_path):
     """F200: the upstream sentence is chosen from starter_origin alone, so topk.f32.decode.deepseek-v4.1-flash said
     'a win is a change to it' while production's hip kernel set all four bars 1.23-1.28x above the starting code;
-    rsi00556 read its 0.894x as a ~13% win (official 0.8766)."""
+    a submitted candidate read its 0.894x as a ~13% win (official 0.8766)."""
     task = write_task(tmp_path, task_json(starter_origin="upstream"),
                       bars={"v0": _external_bar("hip"), "v1": _external_bar("hip")})
     _brief_times(task, {"v0": {"bar_us": 165.1049, "starter_us": 210.651},

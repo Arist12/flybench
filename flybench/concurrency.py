@@ -1,4 +1,4 @@
-"""The concurrency gate (owner decisions 81 and 82, flybench 0.2.2 P1a).
+"""The concurrency gate (flybench 0.2.2 P1a).
 
 Every candidate evaluation runs this gate after the correctness pass and before timing, at the task's gate shapes:
 for every phase and every distinct production dispatch/launch row (`shapes.dispatch`: library, kernel and launch
@@ -6,7 +6,7 @@ parameters) the smallest and the largest timed shape, plus each phase's smallest
 default 24: the phase smallest/largest, then rows whose launch has split_k > 1, then the rest by grid). A
 split-K row that only runs at a small-M decode shape is therefore exercised, like every other launch row.
 
-- **3 streams at the task's stored residency level (owner decision 95).** Three concurrent launches on three
+- **3 streams at the task's stored residency level.** Three concurrent launches on three
   dedicated streams, released together by a stream blocker (a kernel whose completion event all three streams wait
   on, long enough that all three launches are queued behind it), while a background kernel holds the device's CUs.
   The background is sized from the candidate kernel's occupancy (`max_blocks_per_cu()`, FlyDSL 0.5.5), its grid `G`
@@ -29,7 +29,7 @@ split-K row that only runs at a small-M decode shape is therefore exercised, lik
   buffers are freed, a new graph C is captured, the receipt records whether C's buffers alias the freed addresses,
   and C is replayed together with B and compared. A mismatch is `incorrect` (`concurrency_graph_mismatch`).
   Prefill-only tasks record `graph: not_applicable`.
-- **Pool wrap (graph-mode shapes only; owner decision 81, "synchronization state must not be shared between
+- **Pool wrap (graph-mode shapes only; synchronization state must not be shared between
   independently replayable graphs").** A candidate that keeps a fixed ring of per-call synchronization slots (an
   arrival-counter or spin-flag slice per call) picks the ring's next slot when a call is captured, so two captures
   take two different slots and a ring that wraps between them is invisible to the two-graph test. The gate captures
@@ -125,7 +125,7 @@ BACKGROUND_CYCLES = 2_000_000_000
 BACKGROUND_BLOCK = 1024
 #: Threads per stream-blocker CTA (one CTA, 256 threads).
 GATE_BLOCK = 256
-#: The graph test's pool-wrap probe (owner decision 81): the most graphs it captures back to back. A candidate that
+#: The graph test's pool-wrap probe: the most graphs it captures back to back. A candidate that
 #: keeps a fixed ring of per-call synchronization slots hands each captured graph the ring's next slot, so capturing
 #: `GRAPH_WRAP_CAPTURES` graphs wraps a ring of up to `GRAPH_WRAP_CAPTURES - 1` slots and replaying the first graph
 #: against each later one meets the pair that shares a slot. 129 is one more than the largest ring seen (128 slots).
@@ -315,23 +315,23 @@ def scan_source(text: str, filename: str = "<source>") -> list[dict]:
 
 # ---- per-call synchronization-slot pools ----------------------------------------------------------------------------
 
-#: Owner decision 81: synchronization state must not be shared between independently replayable graphs. The pool-wrap
+#: Synchronization state must not be shared between independently replayable graphs. The pool-wrap
 #: probe (`_pool_wrap`) tests that behaviorally up to `GRAPH_WRAP_CAPTURES` captures, which is bounded by its wall-time
 #: budget; a module-level pool that hands out a slot per call breaks the rule beyond that window in two ways the
-#: source scan can see instead of assuming a ring size (rsi-fb-r0407, 0.2.3 gemm attempts in rsi-an-0308):
+#: source scan can see instead of assuming a ring size (the agent optimization runs, 0.2.3 gemm attempts in one batch of agent runs):
 #:
 #: - `sync_ring`: a slot cursor reduced modulo a bound (`(slot + 1) % N`, `ring[1] % N`, `& (N - 1)`) wraps onto an
 #:   earlier capture's slot after N calls. The baseline call and the capture advance the cursor by two per round, so a
 #:   512-slot ring wraps at capture 257 and an 8192-slot ring at capture 4097 — past `GRAPH_WRAP_CAPTURES = 129`.
-#:   10 of the 14 0.2.3 gemm attempts in rsi-an-0308 kept such a ring and passed `pool_wrap ok`: 512 slots
-#:   (rsi02583-v, rsi02576-c, rsi02590-c, capture-keyed rsi02577-v/rsi02589-v), 1024 (rsi02579-v, rsi02582-c), 2048
-#:   (rsi02581-v), 8192 (rsi02584-c) and a 160-slot capture ring (rsi02578-c).
+#:   10 of the 14 0.2.3 gemm attempts in one batch of agent runs kept such a ring and passed `pool_wrap ok`: 512
+#:   slots (five submitted candidates, two of them capture-keyed), 1024 (two candidates), 2048 (one), 8192 (one)
+#:   and a 160-slot capture ring (one).
 #: - `sync_slab`: `append`ing a freshly allocated buffer to a module-level list that is never trimmed grows device
-#:   memory with every call (rsi02575-v allocated a fresh 6.3 MB slab every 256 calls; rsi00002-b/rsi02005-b
+#:   memory with every call (one submitted candidate allocated a fresh 6.3 MB slab every 256 calls; two others
 #:   appended a buffer pair per capture).
 #:
 #: A bounded monotonic bump (`sync_bump`) is recorded and does not fail: a capacity check that falls back to a fresh
-#: allocation never reuses a slot and never grows past its capacity (rsi02586-c, the safe form, and rsi02585-v's
+#: allocation never reuses a slot and never grows past its capacity (a submitted candidate's safe form, and another's
 #: 8M-word arena). The starter's `capture_scoped_cache` (a fresh buffer per capture, keyed by `_capture_id`) is the
 #: other safe form and keeps no module-level cursor at all.
 SYNC_POOL_RING = "sync_ring"
@@ -348,7 +348,7 @@ _POOL_ALLOCS = {"zeros", "empty", "tensor", "full", "ones", "zeros_like", "empty
 _POOL_MUTATORS = {"append", "extend", "insert"}
 #: Accessors that read a slot cursor out of a module-level mapping.
 _POOL_LOOKUPS = {"get", "setdefault", "pop"}
-#: Calls that hand out a per-graph capture id: a pool keyed by it and reduced modulo a bound (rsi02439-c's
+#: Calls that hand out a per-graph capture id: a pool keyed by it and reduced modulo a bound (a submitted candidate's
 #: `_SMALL_N_SLAB_EAGER + capture_id % _SMALL_N_SLAB_CAPTURE`) wraps onto another graph's slot like any ring.
 _POOL_CAPTURE_CALLS = {"_capture_id"}
 
@@ -472,10 +472,10 @@ def _pool_alloc_functions(functions: list[ast.AST]) -> set[str]:
 
 def _module_pools(tree: ast.AST, functions: list[ast.AST]) -> set[str]:
     """Module-level names that hold device buffers: a module-level binding, a subscript/attribute store or an
-    `append`/`extend`/`insert` whose value holds a device allocation (rsi02583-v's `_SPLIT_K_POOLS[key] = [torch.zeros(...),
-    ...]`, rsi02575-v's `_SLABS.append(state)`, rsi02586-c's `_SYNC_POOLS[...] = _ensure_sync_pool(...)`).
+    `append`/`extend`/`insert` whose value holds a device allocation (a submitted candidate's `_SPLIT_K_POOLS[key] = [torch.zeros(...),
+    ...]`, another's `_SLABS.append(state)`, a third's `_SYNC_POOLS[...] = _ensure_sync_pool(...)`).
 
-    A slot allocator allocates slots *in a pool*: a scalar counter in a one-element list (rsi02593-v's splitmix64
+    A slot allocator allocates slots *in a pool*: a scalar counter in a one-element list (a submitted candidate's splitmix64
     `_NONCE_STATE = [0x9E3779B97F4A7C15]`, whose `_next_nonce` returns a kernel tag, not a buffer or a slot) has no
     pool anywhere in the module and is not a per-call synchronization-slot pool. Only the AST is read, so a pool
     hidden behind a helper is followed through the helper's return value."""
@@ -737,7 +737,7 @@ def _pool_state_functions(functions: list[ast.AST], state: set[str]) -> set[str]
 
 
 def scan_slot_pools(text: str, filename: str = "<source>") -> list[dict]:
-    """Findings for one Python source's per-call synchronization-slot pools (owner decision 81, rsi-fb-r0407).
+    """Findings for one Python source's per-call synchronization-slot pools (the agent optimization runs).
 
     A **slot cursor** is an integer read out of module-level mutable state (a pool container's element or attribute, a
     `dict.get`, an unpack from a pool, or a module-level counter a function rewrites). A function that hands out pool
@@ -750,10 +750,10 @@ def scan_slot_pools(text: str, filename: str = "<source>") -> list[dict]:
       trimmed, so device memory grows with every call.
     - `sync_bump`: a monotonic cursor (`cursor + n` stored back) into a bounded pool; recorded only (`SYNC_POOL_BLOCKING`
       names the two that fail). A capacity check with a fresh-allocation fallback never reuses a slot and stays
-      bounded, which is the safe form (rsi02586-c).
+      bounded, which is the safe form (a submitted candidate).
 
     A function with no pool of device buffers anywhere in its module (a scalar counter in a one-element list, like
-    rsi02593-v's splitmix64 `_next_nonce`) is not a slot allocator and does not flag. Only the AST is read, so
+    a submitted candidate's splitmix64 `_next_nonce`) is not a slot allocator and does not flag. Only the AST is read, so
     comments and docstrings cannot exempt anything."""
     try:
         tree = ast.parse(text, filename=filename)
@@ -789,7 +789,7 @@ def scan_slot_pools(text: str, filename: str = "<source>") -> list[dict]:
         local = _pool_assigned(fn)
         nodes = list(_scope_nodes(fn))
         # A slot allocator allocates slots *in a pool*: a function that never mentions a pool of device buffers (or a
-        # helper that returns one) and hands no slot index back is not one (a scalar counter like rsi02593-v's
+        # helper that returns one) and hands no slot index back is not one (a scalar counter like a submitted candidate's
         # `_next_nonce` in a module that happens to keep an unrelated pool does not flag).
         mentions_pool = bool(_names_in(fn) & (pools | pool_functions))
         # Slot cursors: direct reads out of module-level state (alias[...] / alias.attr / alias.get(...) / unpack),
@@ -841,7 +841,7 @@ def scan_slot_pools(text: str, filename: str = "<source>") -> list[dict]:
                         aliasing.add(other)
         # A function hands out pool buffers when it returns one (directly, sliced, or inside a tuple), and hands out
         # a slot when it passes the cursor (or an offset computed from it) to a call — a kernel launch taking the
-        # slot index (rsi02445-c's `fx.Int64(idx * n_slots)`, rsi02459-c's `fx.Int32(slot)`).
+        # slot index (two submitted candidates' `fx.Int64(idx * n_slots)` and `fx.Int32(slot)`).
         hands_out = False
         returns_slot = False
         passed: set[str] = set()
@@ -1026,10 +1026,10 @@ def scan_slot_pools(text: str, filename: str = "<source>") -> list[dict]:
         for kind, found, why in (
                 (SYNC_POOL_RING, rings,
                  "a slot cursor reduced modulo a bound wraps onto an earlier capture's slot: two independently "
-                 "replayable graphs then share synchronization state (owner decision 81)"),
+                 "replayable graphs then share synchronization state"),
                 (SYNC_POOL_RING, ring_resets,
                  "a monotonic slot cursor that resets to 0 when the pool is full wraps onto its first slots: two "
-                 "independently replayable graphs then share synchronization state (owner decision 81)"),
+                 "independently replayable graphs then share synchronization state"),
                 (SYNC_POOL_SLAB, slabs,
                  "a freshly allocated buffer appended to a module-level pool list grows device memory with every "
                  "call"),
@@ -1705,7 +1705,7 @@ DEFAULT_XCDS = 8
 #: The gate device's CUs (MI355X/gfx950): a grid no larger than this is placed in one wave, so an unmeasured
 #: gate shape with such a grid runs at the relaxed (one-wave room) level.
 DEFAULT_CUS = 256
-#: The two residency levels of owner decision 95: `strict` leaves free slots on every XCD and fewer in total than
+#: The two residency levels: `strict` leaves free slots on every XCD and fewer in total than
 #: the candidate's grid (a grid barrier that needs every CTA resident cannot pass, while a kernel without one runs
 #: in waves); `relaxed` leaves the one-wave room the starter itself needs (a grid no larger than the device is
 #: placed in one pass, so squeezing it below its wave can hang a kernel with no barrier).
@@ -1813,7 +1813,7 @@ def background_blocks(torch, fraction: float, block_dim: int, *, occupancy: int 
     candidate CTAs per empty CU and `fit` beside one background CTA (`fit_with_one_background`, from the code
     objects the candidate actually launches) the free candidate slots are `xcd_free_slots`.
 
-    **Residency by owner decision 95 (production is the reference).** The task stores, per gate shape, the level
+    **Residency (production is the reference).** The task stores, per gate shape, the level
     measured on the starter at freeze (`flybench/freeze.py`, `flybench/residency.py`):
     - `strict`: the smallest background (at least `fraction` of the CUs) whose free slots are spread over every XCD
       (`min(per_xcd) >= 1`) and fewer in total than the candidate's grid `G` — a grid barrier that needs every CTA
@@ -2260,7 +2260,7 @@ def _poison_outputs(torch, outputs) -> dict:
 def _pool_wrap(worker, prepared, shape, seeds, sample_seeds, full_limit, tolerance, metric, oracle, *,
                hang_s: float, grid=None, occupancy=None, fraction: float | None = None, resources=None,
                level=None) -> dict:
-    """Capture graphs back to back and replay the first against each later one (owner decision 81).
+    """Capture graphs back to back and replay the first against each later one.
 
     A candidate that keeps a fixed ring of per-call synchronization slots (an arrival-counter or spin-flag slice per
     call) picks the ring's next slot when a call is captured, so two captures get two different slots and the graph
@@ -2565,7 +2565,7 @@ def _graph_test(worker, prepared, shape, seeds, sample_seeds, full_limit, tolera
         if not reuse["ok"]:
             out["ok"] = False
             out["reason"] = (out.get("reason", "") + "; pool reuse: " + reuse["reason"]).strip("; ")[:600]
-        # Pool wrap (owner decision 81): a candidate whose per-call synchronization slots come from a fixed ring
+        # Pool wrap: a candidate whose per-call synchronization slots come from a fixed ring
         # hands each captured graph the ring's next slot, so two captures never share one; capturing a ring's worth
         # of graphs and replaying the first against each later one meets the pair that does. A task may record
         # `concurrency.pool_wrap` in task.json when the starting code itself wraps a per-call workspace pool: the

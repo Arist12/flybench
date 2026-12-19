@@ -38,7 +38,7 @@ their own.
 `flybench workspace` proves every external environment the task's bars name (the manifest sha256 each bar entry states)
 before it lays the workspace out: a missing or unproven one stops the run with its path, since the task could not be
 scored and the agent's budget would be spent without a result. The same environments are proven again before an
-evaluation starts any worker. An environment a harness stages inside the job directory (the RSI overlay's
+evaluation starts any worker. An environment a harness stages inside the job directory (the optimization-loop overlay's
 `/job/rel/externals`) is made read-only with the release tree before the agent starts; the manifest is the gate either
 way, and aiter's own JIT build scratch in an environment's source tree (`jit/build/**`, `jit/module_*.so`, which an
 `import aiter` without `AITER_JIT_DIR` leaves there) is not part of the manifest and is never loaded: every worker's
@@ -65,7 +65,7 @@ image's prepared checkout. Do not run a flybench task with the job image's inter
 The task catalog is the benchmark too: `flybench workspace` records the sha256 of the evaluator, the task layer,
 `bars.json`, `times.json`, `suite.json` and the stock patches when it lays the workspace out, and `/job/evaluate`
 refuses to run if any of them changed (`/job/artifacts/catalog-changed.json` keeps the refusal). A tree the launcher
-stages under the workspace (the RSI overlay's `/job/rel/flybench`) is also made read-only; the fingerprint is the
+stages under the workspace (the optimization-loop overlay's `/job/rel/flybench`) is also made read-only; the fingerprint is the
 proof either way. A bar cannot be substituted for the local `--time` gate, and a run outside `/job/repo` is visible.
 The release tree is at `/opt/flybench/src`, read-only: 0.2.0 mounts the repository at tag `v0.2.0` there over the 0.1.0 release image ([README](../README.md#quickstart)).
 

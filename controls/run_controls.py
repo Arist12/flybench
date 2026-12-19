@@ -5,7 +5,7 @@ Every control is one task + one candidate patch with its provenance frozen in `m
 must end `incorrect` at the concurrency gate (never `scored`); the negative control must end `scored`.
 
 Usage (fleet node through nx.sh, the fleet's /v1/exec):
-  controls/run_controls.py --out DIR --node pit2-p03-g13 --card 2 --render /dev/dri/renderD144 --hold h-7fbcb9
+  controls/run_controls.py --out DIR --node <node> --card 2 --render /dev/dri/renderD144 --hold h-7fbcb9
 Usage (a host with docker and the release image, e.g. inside a GPU node):
   controls/run_controls.py --out DIR --local --tree /path/to/flybench
 Options: --runs N (default the manifest's 3), --control NAME (one control), --image REF, --tree DIR (the flybench
@@ -28,8 +28,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
-NX = os.environ.get("NX", "/var/tmp/yz-claude/nx.sh")
-PUSH = os.environ.get("PUSH", "/var/tmp/apv2t-yikzhang/261203-fb-solid/flybench-tasks/scripts/push-file.sh")
+NX = os.environ.get("NX", "/path/to/nx.sh")
+PUSH = os.environ.get("PUSH", "/path/to/push-file.sh")
 
 
 def utcnow() -> str:

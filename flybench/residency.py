@@ -1,4 +1,4 @@
-"""Starter-calibrated residency levels (owner decision 95, flybench 0.2.2).
+"""Starter-calibrated residency levels (flybench 0.2.2).
 
 At freeze each gate shape's residency level is measured on the starter — the unchanged starting code, through the
 concurrency gate at the task's gate shapes — and stored with the task in `residency.json`:

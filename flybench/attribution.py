@@ -32,12 +32,12 @@ did, and one on another stream than S0 that started before it (work that ran
 during the flush, which nothing ordered after it). S0's own work is ordered
 behind the flush and the barrier: a dispatch the window holds by enqueue order
 on S0 is timed from its raw start, even where the profiler dates its end a
-little before the opening marker's end (rsi00747: a candidate's 4 us first
+little before the opening marker's end (one submitted candidate's 4 us first
 kernel ended 1.9 us early while the same patch officially scored 2.0115x). A
 fill or memset the call enqueued is not failed for an end the profiler dates
 before the marker either: it writes bytes and computes nothing, so it cannot
-hide a kernel, and its raw start stays in the call's span (rsi00471: the bar's
-own zeroing was dated 1.8 us before its window opened on v3-099; 1c6b117 saw a
+hide a kernel, and its raw start stays in the call's span (a submitted candidate: the bar's
+own zeroing was dated 1.8 us before its window opened on <node>; 1c6b117 saw a
 2.09 us profiler lag in 1,890 graph calls).
 """
 
@@ -65,7 +65,7 @@ RUNTIME_KERNELS = ("__amd_rocclr_",)
 FLUSH_MIN_NS = 30_000
 #: What a call window whose dispatches contain no FlyDSL kernel is failed with (`judge_all`). A launch bar's own
 #: kernel is the only work its window must hold, so when a trace window holds none the call cannot be timed
-#: (`unmeasured_calls`; rsi01470: call 2310 of 2,359 of moe.a16w4.muse-spark-open's launch bar while the same tree
+#: (`unmeasured_calls`; one submitted candidate: call 2310 of 2,359 of moe.a16w4.muse-spark-open's launch bar while the same tree
 #: scored in job and every other bar call was clean).
 NO_FLYDSL = "no FlyDSL kernel ran in the call"
 
@@ -298,8 +298,8 @@ def intervals(items: Sequence[Dispatch]) -> list[tuple[int, int]]:
 def benign_fill(item: Dispatch, evaluator: frozenset = frozenset()) -> bool:
     """A fill or a memset the evaluator (or the task layer it runs) enqueued: it writes bytes and computes nothing, so
     it cannot hide a kernel. The profiler can date one enqueued right behind its opening marker a little before the
-    marker's end (back-to-back dispatches on one stream; rsi00471: the bar's own zeroing ended 1.8 us before its window
-    opened on v3-099, while the same patch's official run scored; 1c6b117: a 2.09 us start lag in 1,890 graph calls).
+    marker's end (back-to-back dispatches on one stream; one submitted candidate: the bar's own zeroing ended 1.8 us before its window
+    opened on <node>, while the same patch's official run scored; 1c6b117: a 2.09 us start lag in 1,890 graph calls).
     Such a dispatch is timed from its raw start, never failed as an escape. A kernel from a code object the evaluator
     did not run before the first fence is not one of these, whatever its name."""
     if item.kind == "memset":
@@ -317,7 +317,7 @@ def escapes(items: Sequence[Dispatch], window: Window, evaluator: frozenset = fr
     work, a graph's parallel branches) starts after it ends and passes. A fill or memset (`benign_fill`) is timed
     raw but never an escape: it cannot hide a kernel. A dispatch the window holds by enqueue order on S0 is the call's
     work even where the profiler dates its end a little before the marker's end: the AQL barrier behind the opening
-    marker orders it after the flush, so only a timestamp lag can put its end early (rsi00747: a candidate's 4 us
+    marker orders it after the flush, so only a timestamp lag can put its end early (one submitted candidate's 4 us
     first kernel ended 1.9 us before its window opened, while the same patch officially scored 2.0115x). On another
     stream the dispatch is ordered after nothing and keeps its timing checks."""
     out = []
@@ -495,7 +495,7 @@ def unmeasured_calls(verdicts: Sequence[CallVerdict], problems: Sequence[str]) -
     """The calls whose window held no FlyDSL dispatch, if every violation the lane has is on one of them, else [].
 
     A launch bar's call whose trace window holds no FlyDSL kernel cannot be timed: the bar's own kernel is the only
-    work the window must hold, and a profiler can drop or misdate one call's record out of thousands (rsi01470: call
+    work the window must hold, and a profiler can drop or misdate one call's record out of thousands (one submitted candidate: call
     2310 of 2,359 in moe.a16w4.muse-spark-open's launch bar read `NO_FLYDSL` while the same patch scored 1.8394x in
     job and every other bar call was clean). Such a call is re-measured once in a fresh process by the evaluator
     (`evaluate.Evaluation._remeasure`), not failed as the candidate's result. A lane with any violation on a call

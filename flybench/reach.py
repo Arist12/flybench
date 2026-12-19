@@ -1,4 +1,4 @@
-"""Freeze-time reach check (owner decisions 80 and 93): a 0.2.0 task's shapes and bars still name the deployment that
+"""Freeze-time reach check: a 0.2.0 task's shapes and bars still name the deployment that
 serves them and the production dispatch the bar was pinned to, and a direct-upstream task times only the shapes
 production dispatches its editable kernel at.
 
@@ -19,7 +19,7 @@ kernel/library) and the frozen side (`bar.side`). The check fails when a timed s
 no recorded dispatch, when a served/dispatch/reach entry names a shape that is not a visible shape, when a bar's
 production dispatch disagrees with the task record, or when the frozen side cannot run the recorded dispatch.
 
-Owner decision 93 (0.2.2): a `direct-upstream-diff` task times only shapes at which production dispatches the task's
+A `direct-upstream-diff` task (0.2.2) times only shapes at which production dispatches the task's
 editable kernel (`starter.production_reach == "production"`). A served shape at which production sends the op to
 another backend (reach `other-backend`) or replaces it with another kernel (`replaced`) is not timed: it stays in
 `shapes.excluded` as an object with its production dispatch, its reason and an adoption pointer, and belongs to
@@ -257,7 +257,7 @@ def problems(task: Task, table: bars.Bars | None = None) -> list[str]:
                label="timed")
     _shape_set(found, "starter.production_reach", reach_map.keys(), visible, timed, task.task_id)
     # Every served shape records its production reach: a shape cannot leave `shapes.timed` (or be downgraded to a
-    # reason string in `shapes.excluded`) without its reach still being on record (owner decision 93).
+    # reason string in `shapes.excluded`) without its reach still being on record.
     for shape in sorted(set(served_map) - set(reach_map)):
         found.append(f"{task.task_id}.{shape}: shapes.served names the shape but starter.production_reach records "
                      f"no reach for it")
@@ -278,7 +278,7 @@ def problems(task: Task, table: bars.Bars | None = None) -> list[str]:
             found.append(f"{task.task_id}.starter.win is direct-upstream-diff without a starter commit")
         if not any(value == "production" for value in reach_map.values()):
             found.append(f"{task.task_id}.starter.win is direct-upstream-diff but no shape records production reach")
-        # Owner decision 93: a direct-upstream task times only the shapes production dispatches its editable kernel
+        # A direct-upstream task times only the shapes production dispatches its editable kernel
         # at (`production_reach == production`). A served shape production sends to another backend (or replaces
         # with another kernel) stays in `shapes.excluded` with its dispatch, its reason and an adoption pointer.
         for shape in task.timed_shapes:
@@ -286,7 +286,7 @@ def problems(task: Task, table: bars.Bars | None = None) -> list[str]:
                 found.append(
                     f"{task.task_id}.{shape}: starter.win is direct-upstream-diff but production_reach is "
                     f"{reach_map.get(shape)!r}, not production: a direct-upstream task times only shapes at which "
-                    f"production dispatches the task's editable kernel (RULES D14; owner decision 93) - move the "
+                    f"production dispatches the task's editable kernel (RULES D14) - move the "
                     f"shape to shapes.excluded with its dispatch, its reason and an adoption pointer")
     for shape, entry in sorted(excluded.items()):
         where = f"{task.task_id}.{shape}"
@@ -298,7 +298,7 @@ def problems(task: Task, table: bars.Bars | None = None) -> list[str]:
             if direct and reach in ("other-backend", "replaced"):
                 found.append(f"{where}: production_reach is {reach!r}: a served shape production sends to another "
                              f"backend records its dispatch, its reason and an adoption pointer (an object in "
-                             f"shapes.excluded), not a reason string (RULES D14; owner decision 93)")
+                             f"shapes.excluded), not a reason string (RULES D14)")
             continue
         if shape not in visible:
             found.append(f"{task.task_id}: shapes.excluded names {shape}, which is not a visible shape")
@@ -308,8 +308,7 @@ def problems(task: Task, table: bars.Bars | None = None) -> list[str]:
                          f"the reach production has at it (other-backend or replaced)")
         elif reach == "production":
             found.append(f"{where}: is in shapes.excluded but production_reach is production: a direct-upstream "
-                         f"task times every shape production dispatches its editable kernel at (RULES D14; owner "
-                         f"decision 93)")
+                         f"task times every shape production dispatches its editable kernel at (RULES D14)")
         elif reach in ("moved", "none"):
             found.append(f"{where}: production_reach is {reach!r}: a shape production no longer calls the kernel at "
                          f"has no production kernel to dispatch, so it is excluded with a reason string, not a "
@@ -334,13 +333,13 @@ def problems(task: Task, table: bars.Bars | None = None) -> list[str]:
                 found.append(
                     f"{task.task_id}.{shape}: production_reach is production but the shape is not timed: a "
                     f"direct-upstream task times every shape production dispatches its editable kernel at (RULES "
-                    f"D14; owner decision 93)")
+                    f"D14)")
             elif entry is None:
                 found.append(
                     f"{task.task_id}.{shape}: production_reach is {value!r} and the shape is not timed: a "
                     f"direct-upstream task records it in shapes.excluded - with its dispatch, its reason and an "
                     f"adoption pointer when production sends the op to another backend, or with its reason when "
-                    f"production no longer calls the kernel there (RULES D14; owner decision 93)")
+                    f"production no longer calls the kernel there (RULES D14)")
 
     for shape in task.timed_shapes:
         served = (task.served or {}).get(shape) or []

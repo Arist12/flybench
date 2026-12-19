@@ -601,7 +601,7 @@ class Evaluation:
         self.residency_only = residency_only
         #: Validation / residency runs (`flybench validate --scenario aa`, `flybench residency`): the concurrency gate
         #: measures each gate shape's residency level on the starter (strict first, relaxed when strict hangs) and
-        #: records it in `checks.concurrency.residency` for `flybench freeze --write` (owner decision 95).
+        #: records it in `checks.concurrency.residency` for `flybench freeze --write`.
         self.measure_residency = measure_residency
         #: At most this many workers hold the GPU at once in the correctness pass (lane 0), the oracle aside: its
         #: sides run in groups of this size, the bars' first and the candidate's last (`_correctness_pass`); None
@@ -1406,7 +1406,7 @@ class Evaluation:
                 found_grids[shape] = max(found_grids.get(shape, 0), int(item.grid))
 
     def _concurrency_pass(self, checks: dict) -> None:
-        """The concurrency gate (owner decisions 81, 82 and 95, RULES "Concurrency"), after the correctness pass and
+        """The concurrency gate (RULES "Concurrency"), after the correctness pass and
         before timing.
 
         Runs at the task's gate shapes (`concurrency.gate_selection`: per phase and per distinct production
@@ -1545,8 +1545,8 @@ class Evaluation:
                                          if not source_errors else
                                          f"source files the scan could not read: {source_errors[:3]}")
         # A candidate-introduced per-call synchronization-slot pool that wraps (a ring, whatever its size) or grows
-        # without bound (an append-only slab) breaks owner decision 81 before any shape runs: the pool-wrap probe is
-        # bounded by its capture budget, and the source scan does not assume a ring size (rsi-fb-r0407).
+        # without bound (an append-only slab) breaks the shared-synchronization-state rule before any shape runs: the pool-wrap probe is
+        # bounded by its capture budget, and the source scan does not assume a ring size (the agent optimization runs).
         pools = [item for item in ((record["scan"]["source"] or {}).get("sync_pools") or [])
                  if item.get("kind") in concurrency.SYNC_POOL_BLOCKING]
         if pools and candidate_code(side):
@@ -1629,7 +1629,7 @@ class Evaluation:
 
     def _concurrency_measure(self, record: dict, side: str, shapes: list[str], settings: dict, checks: dict,
                              hang_s: float) -> dict:
-        """Measure each gate shape's residency level on the starter (owner decision 95).
+        """Measure each gate shape's residency level on the starter.
 
         For each gate shape the shape's sub-tests run at `strict`; when the starter finishes them, the shape's level
         is `strict`; otherwise they run at `relaxed` (the one-wave room the starter needs) and the level is
@@ -1799,7 +1799,7 @@ class Evaluation:
                              level: str | None = None) -> dict:
         """The worker command of one concurrency sub-test: the gate shape, the seeds the correctness pass already
         checked (`trial:<shape>:0:0..`), the task's tolerance, the shape's CTA grid (from the trace), the candidate
-        kernel's occupancy and resources, the shape's stored residency level (owner decision 95), the protocol's
+        kernel's occupancy and resources, the shape's stored residency level, the protocol's
         fractions and the `hang_s` deadline (which bounds every wait on candidate work)."""
         tolerance = self.task.tolerance
         metric = str(tolerance.get("metric") or "allclose")
@@ -2144,7 +2144,7 @@ class Evaluation:
             if role(lane.side) == "production" and problems:
                 # A call whose window held no FlyDSL dispatch cannot be timed from this trace: the bar's own kernel is
                 # the only work the window must hold, and a profiler can drop one call's record out of thousands
-                # (rsi01470: call 2310 of 2,359 in moe.a16w4.muse-spark-open's launch bar, while the same patch
+                # (one submitted candidate: call 2310 of 2,359 in moe.a16w4.muse-spark-open's launch bar, while the same patch
                 # scored in job and every other bar call was clean). Re-measure it once in a fresh process; if the
                 # lane has any other problem or the fresh trace is not clean, it stays the bar's failure below.
                 unmeasured = attribution.unmeasured_calls(verdicts, problems)

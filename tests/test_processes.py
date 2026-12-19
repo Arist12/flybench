@@ -534,7 +534,7 @@ def test_a_process_timeout_is_a_timeout_with_the_childs_command_and_log(tmp_path
 
 
 def test_a_worker_dies_with_the_driver_that_started_it(tmp_path):
-    """rsi00386: the bash tool's 300 s timeout kills the /job/evaluate client, not the worker under it; the
+    """A submitted candidate: the bash tool's 300 s timeout kills the /job/evaluate client, not the worker under it; the
     worker asks the kernel to SIGKILL it when its parent exits, so no orphan keeps the GPU busy for the next run."""
     import os
     import signal

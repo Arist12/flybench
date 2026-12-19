@@ -44,7 +44,7 @@ EXEC = {
 }
 #: What the scored window is, beside the task's exec mode (F330): a call's time is its span in the rocprofv3 trace
 #: (D5), never a CUDA-event window an agent builds around a graph replay, which adds ~10 us of launch latency
-#: (rsi01808 timed the production Triton bar 1.45-1.75x high that way, 31.0/20.88 us vs the published 21.0/11.6
+#: (one submitted candidate timed the production Triton bar 1.45-1.75x high that way, 31.0/20.88 us vs the published 21.0/11.6
 #: and the official 21.45/11.97 us, and submitted 0.9388x while its local geomean said 1.0103x).
 TIMING_WINDOW = ("The scored time is the call's whole span in the rocprofv3 trace (its first GPU op's start to its "
                  "last op's end), not a CUDA-event window: events around a HIP-graph replay add ~10 us of launch "
@@ -162,7 +162,7 @@ def _bar_times(task: Task, shapes: list[str]) -> tuple[str, str]:
 
 
 #: How a 0.2.0 task's win reaches production: the starting code is production's kernel source, or a new kernel plus
-#: its dispatch (the task's `starter.win`, owner decision 80).
+#: its dispatch (the task's `starter.win`).
 WIN = {
     "direct-upstream-diff": "a win is a direct upstream diff (the starting code is the production kernel source)",
     "adoption": "a win is an adoption (a new kernel plus its dispatch)",

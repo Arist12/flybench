@@ -35,7 +35,7 @@ def starting_code_gain(pairs: Iterable[tuple[float, float]]) -> float | None:
     `pairs` are `(bar time, starting code time)` on the task's shapes whose bar is one production sets (see
     `production_bar`): its own kernel (`external`: CK, asm, HIP, Triton, hipBLASLt, TileLang or production's FlyDSL
     at its version), or its own launch of the task's FlyDSL kernel (`launch_from: production`: a tuned row or the
-    default launch, owner decision 92). RULES D4: the bar is the faster of production's dispatch and the starting
+    default launch). RULES D4: the bar is the faster of production's dispatch and the starting
     code at its default launch, so a geometric mean above 1 means the starting code already beats the bars production
     sets. A `launch_from: starter` bar is left out: it is the starting code itself (and a launch found by a sweep is
     never a bar), so its quotient is not a bar choice. None where no shape's bar is one production sets.
@@ -46,8 +46,8 @@ def starting_code_gain(pairs: Iterable[tuple[float, float]]) -> float | None:
 
 def production_bar(entry: dict | None) -> bool:
     """Whether a shape's bar is one production sets: its own kernel (`external`), or its own launch of the task's
-    FlyDSL kernel (`launch` with `launch_from: production`, owner decision 92: a tuned launch row, or the default
-    launch `{}` - the owner decision names the 3 `topk.f32.prefill.deepseek-v4.1-flash` shapes whose bar is
+    FlyDSL kernel (`launch` with `launch_from: production`: a tuned launch row, or the default
+    launch `{}` - the 3 `topk.f32.prefill.deepseek-v4.1-flash` shapes whose bar is
     production's default launch, the same code as the starter, so their re-pick is provenance-only). A
     `launch_from: starter` bar is the starting code itself and is not a production bar. `entry` is a bars.json entry
     (`bar.side`) or a receipt's bars summary row (`side`, `Bars.summary`)."""
@@ -63,7 +63,7 @@ def starting_code_violations(pairs: Iterable[tuple[str, float, float]], noise: f
     `starting_code_gain` can hide a fast-starter shape in a task whose other production bars are much faster than the
     starting code (v0.2.0 `gemm.bf16.kimi-k3.1-pro`: two shapes at 1.14-1.16x lost in a 0.49x mean), so both checks
     run: the task score and every production-bar shape. A launch bar frozen at production's launch is a production
-    bar (owner decision 92: `indexer.fp8.prefill.kimi-k3.1-pro` c1-m16384 1.0905x, `topk.f32.prefill.deepseek-v4.1-
+    bar (`indexer.fp8.prefill.kimi-k3.1-pro` c1-m16384 1.0905x, `topk.f32.prefill.deepseek-v4.1-
     flash` 3 shapes); a `launch_from: starter` bar is the starting code itself and is left out. Sorted worst first.
     """
     return sorted(((shape, float(bar) / float(starter)) for shape, bar, starter in pairs
@@ -72,7 +72,7 @@ def starting_code_violations(pairs: Iterable[tuple[str, float, float]], noise: f
 
 def freeze(task: catalog.Task, receipt_path: Path, *, write: bool = False) -> dict:
     """The times the validation receipt gives `task` (and writes, with `write`), and the starter-calibrated residency
-    levels the receipt measured for every gate shape (owner decision 95: written beside `times.json` as
+    levels the receipt measured for every gate shape (written beside `times.json` as
     `residency.json`; a receipt without the measurement refuses the freeze).
 
     The published noise is the largest per-shape distance from 1 among the A/A readings, so it does not shrink when
@@ -112,7 +112,7 @@ def freeze(task: catalog.Task, receipt_path: Path, *, write: bool = False) -> di
                          f"production sets (task noise {published:.2%}){detail}; the bar must be the faster of "
                          f"production's dispatch and the starting code at its default launch (RULES D4) - re-pick "
                          f"those shapes' bars as the starting code before freezing")
-    # Owner decision 95: the freeze also stores each gate shape's residency level, measured on the starter by the
+    # The freeze also stores each gate shape's residency level, measured on the starter by the
     # concurrency gate in this validation run. A receipt without it is not a freeze.
     residency_record = residency.from_receipt(receipt, task)
     if write:

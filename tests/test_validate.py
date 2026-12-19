@@ -36,7 +36,7 @@ def test_the_release_gate_needs_the_starting_code_correct_everywhere():
 
 
 def _residency_checks(task):
-    """The starter residency measurement a validation receipt carries (owner decision 95)."""
+    """The starter residency measurement a validation receipt carries."""
     shapes = {shape: {"level": "strict", "grid": None, "why": "test fixture"} for shape in task.timed_shapes}
     return {"concurrency": {"shapes": list(shapes), "residency": shapes,
                             "all_grids": {shape: None for shape in shapes}}}
@@ -371,7 +371,7 @@ def test_the_validation_run_needs_the_starting_code_correct_and_publishes_the_a_
 
 
 def test_freeze_refuses_a_receipt_without_the_starter_residency_measurement(tmp_path):
-    """Owner decision 95: the freeze stores each gate shape's residency level measured on the starter; a validation
+    """The freeze stores each gate shape's residency level measured on the starter; a validation
     receipt that carries no such measurement is not a freeze."""
     from flybench import freeze, score
 

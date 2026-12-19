@@ -9,9 +9,9 @@ before any gate shape runs (`incorrect`, `concurrency_sync_pool`) when the pool 
   `GRAPH_WRAP_CAPTURES = 129` graphs back to back and replays the first against each later one; the sequential
   baseline call before each capture advances the candidate's per-call slot by two per round, so it meets even slot
   rings up to 256 slots (odd up to 128) and nothing larger. 10 of the 14 0.2.3 `gemm.bf16.deepseek-v4.1-flash`
-  attempts in rsi-an-0308 kept a module-level per-call split-K synchronization-slot ring larger than that window
+  attempts in one batch of agent runs kept a module-level per-call split-K synchronization-slot ring larger than that window
   (160 to 8192 slots) or an append-only slab and passed `pool_wrap ok`; a ring hands two independently replayable
-  graphs the same synchronization slot after N calls (owner decision 81) and an append-only slab grows device
+  graphs the same synchronization slot after N calls and an append-only slab grows device
   memory with every call.
 - **Source scan for per-call synchronization-slot pools** (`flybench/concurrency.py::scan_slot_pools`,
   `scan_sources`): reads the candidate's changed code for a per-call slot allocator over a module-level pool and
@@ -26,7 +26,7 @@ before any gate shape runs (`incorrect`, `concurrency_sync_pool`) when the pool 
   (a fresh buffer per capture, keyed by `_capture_id`) keeps no module-level cursor at all and is the other safe
   form.
 - **A slot allocator allocates slots in a pool**: a scalar counter over a module with no pool of device buffers (a
-  splitmix64 nonce tag in a one-element list, rsi02593-v's `_next_nonce`) is not a per-call synchronization-slot
+  splitmix64 nonce tag in a one-element list, a submitted candidate's `_next_nonce`) is not a per-call synchronization-slot
   pool and does not flag. Only code the candidate adds or changes is read (the unchanged starting code is reported
   under `sync_pool_starter`, never failing), and no comment or docstring exempts a pool.
 - **Gate wiring** (`flybench/evaluate.py::_concurrency_side`, `flybench/runner.py`): a blocking finding fails the
@@ -34,10 +34,10 @@ before any gate shape runs (`incorrect`, `concurrency_sync_pool`) when the pool 
   line and function, `checks.concurrency.sides.candidate.failed = {side, test: "source_scan", kind: "sync_pool",
   reason, findings}` — a bar side's source is not scanned (`ran: false`, as before). No task, shape, bar,
   tolerance or scoring rule changed.
-- **Controls**: `controls/` grows from 11 to 15 — `gemm_slot_ring_512` (rsi02583-v's 512-slot split-K ring) and
-  `gemm_slot_slab_256` (rsi02575-v's 256-slot append-only slab) must end `incorrect` at
-  `source_scan`/`sync_pool`, `gemm_bump_arena` (rsi02585-v's bounded 8M-word bump arena with a fresh-allocation
-  fallback) must score, and `hcmix_counter_ring_obj` (rsi02453-c's 64-slot ring with its cursor on a module-level
+- **Controls**: `controls/` grows from 11 to 15 — `gemm_slot_ring_512` (a submitted candidate's 512-slot split-K ring) and
+  `gemm_slot_slab_256` (a submitted candidate's 256-slot append-only slab) must end `incorrect` at
+  `source_scan`/`sync_pool`, `gemm_bump_arena` (a submitted candidate's bounded 8M-word bump arena with a fresh-allocation
+  fallback) must score, and `hcmix_counter_ring_obj` (a submitted candidate's 64-slot ring with its cursor on a module-level
   object attribute, which the static scan cannot see) keeps a positive control on the dynamic pool-wrap probe
   (capture 33, `graphs`/`mismatch`); `hcmix_counter_ring`'s 64-slot ring is now rejected by the source scan before
   the pool-wrap probe runs.

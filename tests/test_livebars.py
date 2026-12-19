@@ -24,16 +24,16 @@ def _reading(task, shape, node, bar_us, **extra):
 
 def test_a_published_bar_more_than_ten_percent_from_the_pool_is_flagged_for_remeasure(tmp_path):
     """F304: topk.f32.prefill.deepseek-v4.1-flash c1-m16384 published 1910.6127 us while the pool's fresh readings
-    were 1692.99 (g13) and 1717.00 (v3-099) us: 12.0% above the live median and far outside the 0.85% task noise."""
+    were 1692.99 (node-a) and 1717.00 (node-b) us: 12.0% above the live median and far outside the 0.85% task noise."""
     task, live = _task(tmp_path, {"v0": 1910.6127, "v1": 100.0})
-    live["readings"] = [_reading(task, "v0", "pit2-p03-g13", 1692.9864, card="4", mode="fast"),
-                        _reading(task, "v0", "htl-crusoe-crsuse2-m2m-v3-099", 1717.002047, card="6", mode="fast")]
+    live["readings"] = [_reading(task, "v0", "node-a", 1692.9864, card="4", mode="fast"),
+                        _reading(task, "v0", "node-b", 1717.002047, card="6", mode="fast")]
     rows, problems = livebars.compare([task], live)
     row = next(item for item in rows if item["shape"] == "v0")
     assert row["flagged"] and row["dev"] == pytest.approx(0.1206, abs=1e-4)
     assert row["live_median_us"] == pytest.approx(1704.9942, abs=1e-4)
     assert row["tol"] == 0.10 and row["noise"] == 0.00849
-    assert [item["node"] for item in row["readings"]] == ["pit2-p03-g13", "htl-crusoe-crsuse2-m2m-v3-099"]
+    assert [item["node"] for item in row["readings"]] == ["node-a", "node-b"]
     assert len(problems) == 1
     line = problems[0]
     assert line.startswith(f"{task.task_id} v0: published bar 1910.6127 us is 12.1% above the pool's live median "
@@ -47,8 +47,8 @@ def test_a_published_bar_more_than_ten_percent_from_the_pool_is_flagged_for_reme
 def test_the_remeasured_bar_is_clean_against_the_same_pool_readings(tmp_path):
     """c362c6c froze 1709.8627 us for c1-m16384; the same two pool readings are within 0.3% of it."""
     task, live = _task(tmp_path, {"v0": 1709.8627, "v1": 100.0})
-    live["readings"] = [_reading(task, "v0", "pit2-p03-g13", 1692.9864),
-                        _reading(task, "v0", "htl-crusoe-crsuse2-m2m-v3-099", 1717.002047)]
+    live["readings"] = [_reading(task, "v0", "node-a", 1692.9864),
+                        _reading(task, "v0", "node-b", 1717.002047)]
     rows, problems = livebars.compare([task], live)
     row = next(item for item in rows if item["shape"] == "v0")
     assert not row["flagged"] and row["dev"] == pytest.approx(0.0029, abs=1e-4)
@@ -98,17 +98,17 @@ def test_a_bimodal_pool_is_reported_as_disagreeing_not_flagged_against_the_media
 
 
 def test_stale_readings_are_left_out_of_the_pool_median(tmp_path):
-    """The F304 witness store: v3-099 1717.59 us is fresh, the slow-mode g42 1878.87 / g38 1917.41 and the g13
+    """The F304 witness store: node-b 1717.59 us is fresh, the slow-mode node-c 1878.87 / node-d 1917.41 and the node-a
     1693.91 readings are from earlier runs. With the 6 h bound the published 1910.61 us is 11.2% above the fresh
     median; the unfiltered four-reading median (1798.23 us) sits between the modes and hides the stale reference."""
     task, live = _task(tmp_path, {"v0": 1910.6127, "v1": 100.0})
     now = 1797371000.0
     live["readings"] = [
-        _reading(task, "v0", "htl-crusoe-crsuse2-m2m-v3-099", 1717.5852, measured_at="2026-12-15T21:37:43Z",
+        _reading(task, "v0", "node-b", 1717.5852, measured_at="2026-12-15T21:37:43Z",
                  measured_at_epoch=now - 60),
-        _reading(task, "v0", "pit2-p03-g42", 1878.8724, measured_at_epoch=now - 11 * 3600),
-        _reading(task, "v0", "pit2-p03-g13", 1693.91, measured_at_epoch=now - 39 * 3600),
-        _reading(task, "v0", "pit2-p03-g38", 1917.4096, measured_at_epoch=now - 39 * 3600),
+        _reading(task, "v0", "node-c", 1878.8724, measured_at_epoch=now - 11 * 3600),
+        _reading(task, "v0", "node-a", 1693.91, measured_at_epoch=now - 39 * 3600),
+        _reading(task, "v0", "node-d", 1917.4096, measured_at_epoch=now - 39 * 3600),
     ]
     rows, problems = livebars.compare([task], live, now=now)
     row = next(item for item in rows if item["shape"] == "v0")
@@ -186,7 +186,7 @@ def test_the_check_command_compares_published_bars_with_the_live_readings(tmp_pa
     monkeypatch.setattr(report, "check", lambda root=None: [])
     live = tmp_path / "live.json"
     live.write_text(json.dumps({"schema": "flybench.live-bars/1", "readings": [
-        {"task": task.task_id, "shape": "v0", "node": "pit2-p03-g13", "bar_us": 1692.9864}]}))
+        {"task": task.task_id, "shape": "v0", "node": "node-a", "bar_us": 1692.9864}]}))
     assert cli.main(["check", "--live-bars", str(live)]) == 1
     out = capsys.readouterr().out
     assert f"{task.task_id} v0: published bar 1910.6127 us is 12.9% above the pool's live median 1692.9864 us" in out
@@ -195,7 +195,7 @@ def test_the_check_command_compares_published_bars_with_the_live_readings(tmp_pa
            "1 flagged for re-measure" in out
 
     live.write_text(json.dumps({"schema": "flybench.live-bars/1", "readings": [
-        {"task": task.task_id, "shape": "v0", "node": "pit2-p03-g13", "bar_us": 1900.0}]}))
+        {"task": task.task_id, "shape": "v0", "node": "node-a", "bar_us": 1900.0}]}))
     assert cli.main(["check", "--live-bars", str(live)]) == 0
     out = capsys.readouterr().out
     assert out.splitlines()[0] == "release ok"

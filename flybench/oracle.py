@@ -588,7 +588,7 @@ def die_with_parent() -> None:
     """Ask Linux to SIGKILL this process when its parent exits (`PR_SET_PDEATHSIG`).
 
     The bash tool caps one call at 300 s and kills the `/job/evaluate` client, not necessarily the worker under it;
-    an orphan then kept ~1.5 GB and the GPU busy while the next evaluation ran (rsi00386). Every worker and oracle
+    an orphan then kept ~1.5 GB and the GPU busy while the next evaluation ran (one agent run). Every worker and oracle
     opts in as its first act and exits at once if the parent died between the fork and this call. Where the kernel
     has no `prctl` this is a no-op, and the driver's own reply deadlines still kill a child that stops answering."""
     import ctypes

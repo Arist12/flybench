@@ -100,7 +100,7 @@ PROTOCOL: dict[str, dict[str, Any]] = {
         # the measured kernel (the build runs outside every call window)
         "compile_cache": True,
     },
-    #: The concurrency gate (owner decisions 81, 82 and 91, RULES "Concurrency"): every candidate evaluation runs it
+    #: The concurrency gate (RULES "Concurrency"): every candidate evaluation runs it
     #: after the correctness pass, at the task's gate shapes (per phase and per distinct dispatch/launch row, the
     #: smallest and largest timed shape, at most `max_shapes`). 3 concurrent launches on 3 fresh streams released
     #: together by a stream blocker while a background kernel sized from the candidate kernel's occupancy holds the
@@ -151,7 +151,7 @@ class Suite:
     hardware: dict[str, str]
     image: dict | str | None
     protocol: dict[str, dict[str, Any]]
-    #: The 0.2.0 realignment scope (owner decision 80): models whose tasks must carry the served/dispatch records.
+    #: The 0.2.0 realignment scope: models whose tasks must carry the served/dispatch records.
     realignment: dict[str, Any] = field(default_factory=dict)
 
 
@@ -190,18 +190,18 @@ class Task:
     raw: dict[str, Any] = field(compare=False, repr=False, default_factory=dict)
     #: Per shape, the serving phase it comes from (`shapes.phase`; D14: a task holds decode and prefill shapes).
     phases: dict[str, str] = field(default_factory=dict)
-    #: 0.2.0 provenance (owner decision 80): starter source/win/reach, served configurations and production dispatch.
+    #: 0.2.0 provenance: starter source/win/reach, served configurations and production dispatch.
     starter: dict[str, Any] = field(default_factory=dict)
     served: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     dispatch: dict[str, dict[str, Any]] = field(default_factory=dict)
-    #: Served shapes a direct-upstream task does not time (owner decision 93): `shape -> reason string` or, for a
+    #: Served shapes a direct-upstream task does not time: `shape -> reason string` or, for a
     #: shape production sends to another backend, `{dispatch, reason, adoption}` (`flybench/reach.py`).
     excluded: dict[str, Any] = field(default_factory=dict)
     #: Gate exceptions the task records (`concurrency` in task.json): currently `pool_wrap`, a reason string when the
     #: starting code itself wraps a per-call workspace pool, so the pool-wrap probe is not run on the task's shapes
     #: (the starting code is the reference; the 2-graph, pool-reuse, 3-stream and stress tests still run).
     concurrency: dict[str, Any] = field(default_factory=dict)
-    #: Owner decision 95: per gate shape, the residency level measured on the starter at freeze and stored with the
+    #: Per gate shape, the residency level measured on the starter at freeze and stored with the
     #: task (`residency.json`): {"schema", "task", "protocol", "fingerprint", "shapes": {...}}. Empty before the
     #: freeze; `flybench check` holds a task to a present and current record.
     residency: dict[str, Any] = field(compare=False, repr=False, default_factory=dict)

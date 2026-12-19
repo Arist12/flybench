@@ -35,7 +35,7 @@ def _aiter_environment(root, environ=None):
 
     Its `jit/core.py` mimics aiter's own `get_user_jit_dir`/`build_module`: an import with AITER_JIT_DIR unset builds
     `jit/build/module_aiter_core/build/{build.ninja,aiter_core_pybind.cuda.o,.ninja_log,module_aiter_core.so}` and
-    installs `jit/module_aiter_core.so` beside the package (the five files rsi01556's analysis script left, F306)."""
+    installs `jit/module_aiter_core.so` beside the package (the five files a submitted candidate's analysis script left, F306)."""
     package = root / "aiter" / "aiter"
     (package / "jit").mkdir(parents=True)
     (package / "__init__.py").write_text("from .jit import core\n")
@@ -63,7 +63,7 @@ def _aiter_environment(root, environ=None):
 
 def test_an_agent_import_of_aiter_from_the_environment_keeps_the_manifest_proven(tmp_path):
     """F306: an agent's analysis script that imports production's aiter from the environment without AITER_JIT_DIR
-    writes build scratch into the source tree (rsi01556 time/7 left five files); the bar must still prove."""
+    writes build scratch into the source tree (a submitted candidate's time/7 left five files); the bar must still prove."""
     root = tmp_path / "toy-env"
     manifest = _aiter_environment(root)
     env = {key: value for key, value in os.environ.items() if key not in ("AITER_JIT_DIR", "PYTHONPATH")}

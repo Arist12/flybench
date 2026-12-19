@@ -1,6 +1,6 @@
 """The concurrency gate's control suite (controls/manifest.json): the five real unsafe candidates that must end
 `incorrect` at the gate, the safe negative control that must end `scored`, and the three single-mechanism controls
-that only one sub-test can catch (owner decision 95).
+that only one sub-test can catch.
 
 These tests are CPU-only and check the suite's integrity: the manifest, each patch's sha256 and provenance, and that
 every expected reason is a reason the gate can produce. Running the controls through the release image is
@@ -17,10 +17,10 @@ ROOT = Path(__file__).resolve().parent.parent
 CONTROLS = ROOT / "controls"
 MANIFEST = CONTROLS / "manifest.json"
 
-#: The five real unsafe candidates and the negative control the task names (owner decision 91).
-UNSAFE = {"r0356_gemm_qwen", "r0357_gemm_deepseek", "hcmix_t4_dispatchid", "hcmix_bot_epoch", "hcmix_rsi_t3"}
+#: The five real unsafe candidates and the negative control the task names.
+UNSAFE = {"r0356_gemm_qwen", "r0357_gemm_deepseek", "hcmix_t4_dispatchid", "hcmix_bot_epoch", "hcmix_pooled_barriers"}
 NEGATIVE = "hcmix_b64_upkernel"
-#: The single-mechanism controls owner decision 95 adds: (name, failing sub-test, kind).
+#: The single-mechanism controls the suite adds: (name, failing sub-test, kind).
 SINGLE = {"hcmix_onewave_perlaunch": ("streams", "timeout"),
           "stale_output_replay": ("graphs", "mismatch"),
           "r0356_splitk_semaphore": ("streams", "timeout")}
@@ -67,7 +67,7 @@ def test_the_runner_exists_and_takes_the_documented_arguments():
 
 
 def test_the_single_mechanism_controls_name_the_one_subtest_that_catches_them():
-    """Owner decision 95: each single-mechanism control is caught by exactly one sub-test, named in the manifest."""
+    """Each single-mechanism control is caught by exactly one sub-test, named in the manifest."""
     found = {item["name"]: item for item in manifest()["controls"]}
     for name, (subtest, kind) in SINGLE.items():
         assert name in found, name

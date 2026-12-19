@@ -6,7 +6,7 @@ makes `--time`'s NODE CHECK fire on a clean card (topk.f32.prefill.deepseek-v4.1
 reference against 1693-1717 us live, 12.9% high). Before a release is frozen this diagnostic compares each published
 bar with the pool's live readings of that shape:
 
-- the pool's live bar is the median of the shape's fresh readings (owner decision 29): a reading older than
+- the pool's live bar is the median of the shape's fresh readings: a reading older than
   `max_age_s` (6 h, the pool parity gate's fresh-witness bound) is reported but kept out of the median;
 - the tolerance is the larger of 10% and the task's rerun spread: its published noise (`times.json` `aa.noise`, the
   worst per-shape A/A distance, RULES D3), or the pool's own same-diff re-scored spread where the document carries a
@@ -106,7 +106,7 @@ def tolerance(noise: float | None, rerun_spread: float | None = None) -> float:
     """The deviation from the pool's live median above which a published bar is re-measured.
 
     The larger of 10% and the task's rerun spread: its published noise (the worst per-shape A/A distance) and, where
-    the pool measured one, its same-diff re-scored spread (owner decisions 4 and 76).
+    the pool measured one, its same-diff re-scored spread.
     """
     return max(FLOOR, float(noise or 0.0), float(rerun_spread or 0.0))
 

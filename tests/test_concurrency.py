@@ -404,7 +404,7 @@ def test_the_runner_wires_the_source_scan_against_the_starting_tree(tmp_path, mo
 
 # ---- per-call synchronization-slot pools (GPU-less) -----------------------------------------------------------------
 
-#: A module-level ring of per-call split-K slots (rsi02583-v's shape: 512 slots, `(slot + 1) % N`).
+#: A module-level ring of per-call split-K slots (a submitted candidate's shape: 512 slots, `(slot + 1) % N`).
 SLOT_RING = """
 import torch
 _SPLIT_K_POOL_SLOTS = 512
@@ -430,7 +430,7 @@ def slot(device, split_k):
     return pool[0][slot], pool[1][slot]
 """
 
-#: An append-only slab pool (rsi02575-v's shape: a fresh 256-slot slab every 256 calls, never freed).
+#: An append-only slab pool (a submitted candidate's shape: a fresh 256-slot slab every 256 calls, never freed).
 SLOT_SLAB = """
 import torch
 _SYNC_SLAB_SLOTS = 256
@@ -450,7 +450,7 @@ def slot(device):
     return state[0][index], state[1][index]
 """
 
-#: A bounded monotonic bump (rsi02586-c's safe form: a capacity check falls back to a fresh allocation).
+#: A bounded monotonic bump (a submitted candidate's safe form: a capacity check falls back to a fresh allocation).
 SLOT_BUMP = """
 import torch
 _CAP = 4096
@@ -475,7 +475,7 @@ def slot(device, key):
     return pool[0][index], pool[1][index]
 """
 
-#: A capture-keyed pool: the slot is looked up by the graph capture id, never a per-call cursor (rsi02586-c).
+#: A capture-keyed pool: the slot is looked up by the graph capture id, never a per-call cursor (a submitted candidate).
 SLOT_CAPTURE_KEYED = """
 import torch
 from kernels.aiter._deps.utility.graph_alloc import _capture_id
@@ -520,7 +520,7 @@ def get_split_k_buffers(stream, device, split_k):
     return semaphore, signal
 """
 
-#: rsi02593-v's splitmix64 nonce: a scalar counter in a one-element list that tags a kernel argument. There is no
+#: A submitted candidate's splitmix64 nonce: a scalar counter in a one-element list that tags a kernel argument. There is no
 #: pool of device buffers anywhere in the module and the function hands out no buffer or slot, so it is not a
 #: per-call synchronization-slot pool (the 0.2.4 scan flagged the `& ((1 << 64) - 1)` width mask as a ring).
 SLOT_NONCE = """
@@ -557,7 +557,7 @@ def slot(device, split_k):
     return pool[0][slot], pool[1][slot]
 """
 
-#: rsi02439-c's capture-id ring: a pool keyed by the graph capture id, reduced modulo a 2048-slot bound.
+#: A submitted candidate's capture-id ring: a pool keyed by the graph capture id, reduced modulo a 2048-slot bound.
 SLOT_CAPTURE_RING = """
 import torch
 from kernels.aiter._deps.utility.graph_alloc import _capture_id
@@ -588,7 +588,7 @@ def slot(device, stream):
     return semaphore[slot], signal[slot]
 """
 
-#: rsi02442-v's arena: a monotonic bump that resets the cursor to 0 when the arena is full (reuses the first slots
+#: A submitted candidate's arena: a monotonic bump that resets the cursor to 0 when the arena is full (reuses the first slots
 #: instead of falling back to a fresh allocation) — a ring, not the safe bounded bump.
 SLOT_BUMP_RESET = """
 import torch
@@ -610,7 +610,7 @@ def slot(device, count):
 """
 
 
-#: Neon round-1 regression shapes: a bounded bump that initialises its cursor with `cursor = 0` on first use is not
+#: External review round-1 regression shapes: a bounded bump that initialises its cursor with `cursor = 0` on first use is not
 #: a wrap; a width/alignment mask and an unrelated counter in a module with a pool are not rings.
 SLOT_BUMP_INIT = """
 import torch
@@ -753,7 +753,7 @@ def slot(device):
 """
 
 
-#: Neon round-2 shapes: a bound read out of the pool (`cap = pool[3]`), `+=`/`entry[2] = 0` resets, a global
+#: External review round-2 shapes: a bound read out of the pool (`cap = pool[3]`), `+=`/`entry[2] = 0` resets, a global
 #: counter reset and a slab built by a helper must flag; tensor metadata `%`/`&`, a one-time init append and an
 #: exhaustion flag must not.
 SLOT_POOL_BOUND2 = """
@@ -906,7 +906,7 @@ def slot(device):
 """
 
 
-#: Neon round-3 shapes: `once_guarded` only for an emptiness check on the appended container itself, metadata
+#: External review round-3 shapes: `once_guarded` only for an emptiness check on the appended container itself, metadata
 #: bindings (`n = buf.shape[0]; n % 64`, `m, n = buf.shape`, `(len(buf) + 63) % 64`) not rings, and an appended
 #: buffer returned without subscripting is still a slab.
 SLOT_SLAB_COND = """
@@ -970,7 +970,7 @@ def buffers(device, k):
 """
 
 
-#: Neon round-4 shapes: read-only module tables, allocation-argument taint, two-step metadata and a local list built
+#: External review round-4 shapes: read-only module tables, allocation-argument taint, two-step metadata and a local list built
 #: once under a miss guard are not pools; an inline `(_SLOT[0] + 1) % 512` and a pure `_capture_id(...) % 2048` ring
 #: are; `if len(_SLABS) == idx:` is not an emptiness guard.
 SLOT_READONLY_TABLE = """
@@ -1046,7 +1046,7 @@ def slot(device, idx):
 """
 
 
-#: Neon round-5 shapes: a read-only config dict read with `.get()` is not state; pre-allocated module pools
+#: External review round-5 shapes: a read-only config dict read with `.get()` is not state; pre-allocated module pools
 #: (`_POOL = torch.zeros(...)`, `_POOLS = {0: [torch.zeros(...), 0]}`) and capture-id cursors bound to a local
 #: (`cid = _capture_id(...); p[cid % 2048]`, `cid %= 2048`) are rings.
 SLOT_CONFIG_GET = """
@@ -1114,7 +1114,7 @@ def slot(dev):
 """
 
 
-#: Neon round-6 shapes: a scalar counter over a module with no device-buffer pool (a list counter and a `global`
+#: External review round-6 shapes: a scalar counter over a module with no device-buffer pool (a list counter and a `global`
 #: counter, both wrapping) must not flag; a helper returning non-pool module state must not make a function a slot
 #: allocator.
 SLOT_NO_POOL_SEQ = """
@@ -1161,7 +1161,7 @@ def slot(device):
 
 
 def test_the_slot_pool_scan_round_six_module_and_function_pool_gates():
-    """Neon round 6: a scalar counter over a module with no device-buffer pool does not flag (a list counter, a
+    """External review round 6: a scalar counter over a module with no device-buffer pool does not flag (a list counter, a
     `global` counter), and a helper that returns non-pool state does not make a function a slot allocator in a module
     that also keeps a pool."""
     assert concurrency.scan_slot_pools(SLOT_NO_POOL_SEQ, "k.py") == []
@@ -1170,7 +1170,7 @@ def test_the_slot_pool_scan_round_six_module_and_function_pool_gates():
 
 
 def test_the_slot_pool_scan_round_five_config_dicts_and_capture_cursors():
-    """Neon round 5: a read-only config dict read with `.get()` is not state; a pre-allocated module pool indexed by
+    """External review round 5: a read-only config dict read with `.get()` is not state; a pre-allocated module pool indexed by
     `_capture_id(...) % 2048`, a capture cursor bound to a local (`cid % 2048`, `cid %= 2048`) and a pre-allocated
     dict pool updated modulo 512 flag `sync_ring`."""
     safe = concurrency.scan_slot_pools(SLOT_CONFIG_GET, "k.py")
@@ -1181,7 +1181,7 @@ def test_the_slot_pool_scan_round_five_config_dicts_and_capture_cursors():
 
 
 def test_the_slot_pool_scan_round_four_state_tables_taint_and_capture_rings():
-    """Neon round 4: a read-only module table, an allocation-argument binding, two-step metadata and a local list
+    """External review round 4: a read-only module table, an allocation-argument binding, two-step metadata and a local list
     built once under a miss guard are not pools; an inline `(_SLOT[0] + 1) % 512` and a pure `_capture_id % 2048`
     ring flag `sync_ring`; `if len(_SLABS) == idx:` is not an emptiness guard (`sync_slab`)."""
     safe = concurrency.scan_slot_pools(SLOT_READONLY_TABLE, "k.py")
@@ -1195,7 +1195,7 @@ def test_the_slot_pool_scan_round_four_state_tables_taint_and_capture_rings():
 
 
 def test_the_slot_pool_scan_round_three_guards_metadata_bindings_and_returned_slabs():
-    """Neon round 3: an append under `if state[1] == 256:` or `if buf is None:` still flags `sync_slab`; a slab
+    """External review round 3: an append under `if state[1] == 256:` or `if buf is None:` still flags `sync_slab`; a slab
     whose buffer is returned without subscripting flags; metadata bound to a local (`n = buf.shape[0]; n % 64`,
     `m, w = buf.shape`, `(len(buf) + 63) % 64`) does not flag `sync_ring`; the one-time `if not _BUFS:` append stays
     clean."""
@@ -1208,7 +1208,7 @@ def test_the_slot_pool_scan_round_three_guards_metadata_bindings_and_returned_sl
 
 
 def test_the_slot_pool_scan_round_two_bounds_resets_and_safe_caches():
-    """Neon round 2: a ring bound read out of the pool (`cap = pool[3]`; `(idx + 1) % len(cap)`), `+=`/subscript
+    """External review round 2: a ring bound read out of the pool (`cap = pool[3]`; `(idx + 1) % len(cap)`), `+=`/subscript
     resets, a global counter reset and a dict-cursor reset flag `sync_ring`; tensor metadata `%`/`&`, a one-time init
     append, an exhaustion flag and a width mask do not; a helper-built slab flags `sync_slab`."""
     assert "sync_ring" in {x["kind"] for x in concurrency.scan_slot_pools(SLOT_POOL_BOUND2, "k.py")}
@@ -1229,7 +1229,7 @@ def test_the_slot_pool_scan_round_two_bounds_resets_and_safe_caches():
 
 
 def test_the_slot_pool_scan_round_one_false_positives_and_detection_gaps():
-    """Neon round 1: a first-use `cursor = 0` in a bounded bump is not a wrap, an alignment mask (`& ~15`) and an
+    """External review round 1: a first-use `cursor = 0` in a bounded bump is not a wrap, an alignment mask (`& ~15`) and an
     unrelated nonce counter in a module that also keeps a pool are not rings; `%=`, a subscript reset
     (`entry[2] = 0` under a capacity check), a bound read out of the pool and an aliased slab list are caught."""
     assert [item["kind"] for item in concurrency.scan_slot_pools(SLOT_BUMP_INIT, "k.py")] == ["sync_bump"]
@@ -1247,9 +1247,9 @@ def test_the_slot_pool_scan_round_one_false_positives_and_detection_gaps():
 
 
 def test_the_slot_pool_scan_passes_a_nonce_counter_with_no_pool_and_flags_the_other_ring_shapes():
-    """A scalar counter with no pool of device buffers is not a slot pool (rsi02593-v's `_next_nonce`); a cursor read
-    through a mapping accessor, a capture-id pool reduced modulo a bound (rsi02439-c) and a bump that resets to 0
-    (rsi02442-v) all wrap onto an earlier capture's slot and flag as `sync_ring`."""
+    """A scalar counter with no pool of device buffers is not a slot pool (a submitted candidate's `_next_nonce`); a
+    cursor read through a mapping accessor, a capture-id pool reduced modulo a bound and a bump that resets to 0 all
+    wrap onto an earlier capture's slot and flag as `sync_ring`."""
     assert concurrency.scan_slot_pools(SLOT_NONCE, "kernels/aiter/hc_mix.py") == []
     get_ring = concurrency.scan_slot_pools(SLOT_GET_RING, "kernels/aiter/kernels/gemm.py")
     assert [item["kind"] for item in get_ring] == ["sync_ring", "sync_bump"]
@@ -1275,7 +1275,7 @@ def test_the_slot_pool_scan_flags_a_ring_and_an_append_only_slab():
 
 def test_the_slot_pool_scan_records_a_bounded_bump_and_passes_the_safe_forms():
     """A bounded monotonic bump with a capacity check and a fresh-allocation fallback is recorded but not blocking
-    (rsi02586-c), and the safe forms — a capture-keyed pool and the starter's per-capture allocation — have no
+    (a submitted candidate), and the safe forms — a capture-keyed pool and the starter's per-capture allocation — have no
     module-level per-call cursor."""
     bump = concurrency.scan_slot_pools(SLOT_BUMP, "kernels/aiter/kernels/gemm.py")
     assert [item["kind"] for item in bump] == ["sync_bump"]
@@ -1488,7 +1488,7 @@ def _props_torch():
 
 
 def test_the_strict_residency_background_leaves_free_slots_on_every_xcd_below_the_grid():
-    """Owner decision 95: strict leaves a free slot on every XCD and fewer free slots in total than the grid, so a
+    """Strict leaves a free slot on every XCD and fewer free slots in total than the grid, so a
     grid barrier that needs every CTA resident cannot pass."""
     Torch = _props_torch()
     hcmix = [{"name": "k", "block": 256, "vgprs": 64, "lds": 16384}]
@@ -1771,7 +1771,7 @@ def test_a_graph_mismatch_is_concurrency_graph_mismatch(tmp_path):
 
 
 def test_the_graph_test_carries_the_pool_wrap_probe(tmp_path):
-    """The receipt's `graphs` record carries the pool-wrap probe (owner decision 81: a fixed ring of per-call slots
+    """The receipt's `graphs` record carries the pool-wrap probe (a fixed ring of per-call slots
     baked into captured graphs wraps onto an earlier graph's slot; the probe replays the first graph against each
     later capture)."""
     task = write_task(tmp_path, raw=task_json(id="toynorm.bf16.decode", exec_mode="cold-graph"))
@@ -1837,7 +1837,7 @@ def test_a_failed_two_graph_stage_records_the_pool_wrap_as_skipped(tmp_path):
 def test_a_candidate_slot_ring_fails_the_gate_before_any_shape(tmp_path):
     """A candidate-introduced per-call synchronization-slot pool that wraps (`sync_ring`) or grows without bound
     (`sync_slab`) fails the concurrency gate as `incorrect` / `concurrency_sync_pool` before any gate shape runs: the
-    pool-wrap probe is bounded by its capture budget and the source scan does not assume a ring size (rsi-fb-r0407)."""
+    pool-wrap probe is bounded by its capture budget and the source scan does not assume a ring size (the agent optimization runs)."""
     pool = {"ran": True, "flagged": False, "findings": [], "starter_findings": [],
             "sync_pools": [{"kind": "sync_ring", "file": "/out/candidate/kernels/aiter/kernels/gemm.py",
                             "function": "slot", "line": 22, "end_line": 22,

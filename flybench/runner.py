@@ -140,7 +140,7 @@ class Setup:
     #: `(side, request id, seed)`. A replay is a diagnostic, never a score (`Evaluation.replay`).
     replay: tuple[tuple[str, str, int], ...] = ()
     #: Residency measurement (`flybench residency TASK`): the concurrency gate measures each gate shape's residency
-    #: level on the starting code instead of applying a stored one (owner decision 95).
+    #: level on the starting code instead of applying a stored one.
     residency: bool = False
     #: A dedicated residency measurement run: candidate side only (no bar sides, no timing).
     residency_only: bool = False

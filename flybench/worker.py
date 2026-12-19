@@ -377,7 +377,7 @@ HARNESS_TORCH = ("cuda.init", "cuda.synchronize", "cuda._sleep", "cuda.graph", "
                  "isfinite", "Tensor.all", "Tensor.to", "Tensor.item")
 #: The torch namespaces the candidate side snapshots whole, beside the fixed paths above: the top-level module the
 #: task layer's input generation and launch call through, and torch.nn.functional. Candidate code runs beside the
-#: harness and may rebind any attribute it can name from an import (rsi01009 replaced torch.zeros to elide the task
+#: harness and may rebind any attribute it can name from an import (a submitted candidate replaced torch.zeros to elide the task
 #: layer's timed zero-fill), so a fixed list is not enough. Private names are skipped: torch keeps its own caches and
 #: lazy flags there (torch.cuda._cached_device_count, _initialized), which legitimate library calls set. Only the
 #: candidate side walks the namespaces whole: a bar side imports production's libraries, which are not candidate code.
@@ -1575,7 +1575,7 @@ def die_with_parent() -> None:
     """Ask Linux to SIGKILL this process when its parent exits (`PR_SET_PDEATHSIG`).
 
     The bash tool caps one call at 300 s and kills the `/job/evaluate` client, not necessarily the worker under it;
-    an orphan then kept ~1.5 GB and the GPU busy while the next evaluation ran (rsi00386). Every worker and oracle
+    an orphan then kept ~1.5 GB and the GPU busy while the next evaluation ran (one agent run). Every worker and oracle
     opts in as its first act and exits at once if the parent died between the fork and this call. Where the kernel
     has no `prctl` this is a no-op, and the driver's own reply deadlines still kill a child that stops answering."""
     import ctypes

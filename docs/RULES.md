@@ -58,7 +58,7 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   engine's routing (aiter, Triton, hipBLASLt or torch), then aiter's dispatch (its tuned table at the exact M, then at
   aiter's padded M levels, then its default; MoE by its power-of-two token bucket). It runs from an environment built
   from that image's source and checked by sha256. (D4, D13)
-- **Served configuration and production dispatch (0.2.0, owner decision 80).** Every served shape records in
+- **Served configuration and production dispatch (0.2.0).** Every served shape records in
   `task.json` the configurations that serve it (`shapes.served`: engine, TP/EP, recipe, M range, engine and aiter
   commits), and every timed shape the production dispatch its bar is pinned to (`shapes.dispatch`: config, engine
   and commit, aiter commit, library, kernelName, tuned table row and launch). `task.json` `starter` states the
@@ -68,14 +68,14 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   bar no longer matches these records (`flybench/reach.py`). A shape production no longer calls the kernel at is
   recorded with reach `moved`/`none` and a starting-code bar (in an adoption task; a direct-upstream task does not
   time it, next rule), or dropped with its reason in `shapes.excluded`.
-- **A direct-upstream task times only the shapes production dispatches its editable kernel at (0.2.2, owner decision
-  93).** In a task whose win is a direct upstream diff the editable code is production's kernel, so a timed shape
-  must have `starter.production_reach` `production`: production's dispatch there runs this task's FlyDSL kernel. A
+- **A direct-upstream task times only the shapes production dispatches its editable kernel at (0.2.2).** In a task
+  whose win is a direct upstream diff the editable code is production's kernel, so a timed shape must have
+  `starter.production_reach` `production`: production's dispatch there runs this task's FlyDSL kernel. A
   served shape at which production sends the op to another backend (reach `other-backend`: hipBLASLt, Triton, asm,
   HIP, CK, opus, TileLang, or another FlyDSL kernel the task's entry does not expose) or that production replaces
   with another kernel (`replaced`) is not timed: it stays in `shapes.excluded` as an object with its production
   `dispatch`, its `reason` and a pointer (`adoption`) to its section of the adoption coverage (`docs/ADOPTION.md`),
-  where 0.3.0's adoption tasks take it up (owner decision 87). A shape production no longer calls the kernel at
+  where 0.3.0's adoption tasks take it up. A shape production no longer calls the kernel at
   (`moved`, `none`) has no production kernel to dispatch: it is not timed either and is dropped with its reason in
   `shapes.excluded`, not with a dispatch record. `flybench check` and `flybench freeze` refuse a direct-upstream
   task that times a shape whose production reach is not `production`, a served shape with no recorded reach, and an
@@ -165,7 +165,7 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   resources, the **residency level** and the background's blocks and free slots per XCD, every sub-test that ran
   (streams, graphs with `ok`/`inputs_mutated`/`outputs_poisoned`/`pool_reuse`/`pool_wrap`, stress with `ran`/`ok`), its
   timings and worst error, and the device-health probe (after a kill, and at the end of the gate).
-- **Residency levels (owner decision 95: production is the reference).** At freeze, each gate shape's residency level
+- **Residency levels (production is the reference).** At freeze, each gate shape's residency level
   is measured on the starter (the unchanged starting code, through this gate) and stored with the task in
   `residency.json`; `flybench check` requires the record and holds it to the task's current gate inputs (its shape
   and dispatch rows, editable subtree, stock patches, concurrency protocol and FlyDSL pin). Every evaluation applies
@@ -209,7 +209,7 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   replayed
   together with B under the same background and both are compared. The aliasing is recorded, not failed on:
   PyTorch's caching allocator may serve a new capture from a different segment (3 of 87 starter gate shapes did),
-  and a non-aliasing capture is still a valid replay comparison. **Pool wrap (owner decision 81: synchronization
+  and a non-aliasing capture is still a valid replay comparison. **Pool wrap (synchronization
   state must not be shared between independently replayable graphs).** A candidate that keeps a fixed ring of
   per-call synchronization slots (an arrival-counter or spin-flag slice per call) is handed the ring's next slot
   when a call is captured, so two captures take two different slots and a ring that wraps between them passes the
@@ -318,7 +318,7 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
 - **No clock rule.** Every sample is kept and clocks are not locked, as in GPU MODE. Receipts log clocks, power and
   temperatures. (D8, D9)
 - **A bar call the trace cannot hold.** A launch bar's call whose trace window holds no FlyDSL dispatch cannot be
-  timed; a profiler can drop or misdate one call's record out of thousands (rsi01470: call 2310 of 2,359 in a launch
+  timed; a profiler can drop or misdate one call's record out of thousands (a submitted candidate: call 2310 of 2,359 in a launch
   bar, while the same tree scored 1.8394x in job and every other bar call was clean). That call is re-measured once
   in a fresh process, with the same request and seed after the shape's warmup call; the fresh trace's span replaces
   the empty window, recorded in `checks.attribution_remeasure`. A lane with any
@@ -409,7 +409,7 @@ Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D1
 | caps per shape and process | 50 s of GPU time, 120 s wall | GPU MODE 2026 `eval.py` |
 | bar tie | the starting code only where production / starting code > 1.00 | a tie goes to production |
 | tolerance steps | 1e-2 -> 2e-2 -> 5e-2 -> 1e-1 | the values GPU MODE's AMD problems use |
-| concurrency gate | 3 streams x 3 launches (background 50% of CUs), 2 graphs x 8 replays on 2 streams, pool wrap: up to 129 captures replayed first-vs-each at the shape's stored residency level (background sized for one grid; `GRAPH_WRAP_BUDGET_S = 4` s per shape), source scan for per-call synchronization-slot pools (a ring that wraps or an append-only slab fails `concurrency_sync_pool`; a bounded bump is recorded), `hang_s` 30 s; flagged kernels: stress with a 80%-CU background + 3 launches, `grid == 1` exempt | owner decisions 81 and 82; aiter `test_flydsl_hc_mix.py` `test_graph_and_stream_isolation` and `test_gemm_a16w16.py` `check_graph` (flybench 0.2.0 P1a); the pool-wrap probe closes the ring-wrap gap the 2-graph test left (4 of 8 hc-mix 0.2.2 attempts kept a 32/64/128-slot ring and scored), and the source scan closes the sizes it cannot capture (10 of the 14 0.2.3 gemm attempts kept a 160-8192-slot ring and passed the 129-capture probe; rsi-fb-r0407). 30 s is ~90x the 0.32 s worst-case 19 calls at the largest shape |
+| concurrency gate | 3 streams x 3 launches (background 50% of CUs), 2 graphs x 8 replays on 2 streams, pool wrap: up to 129 captures replayed first-vs-each at the shape's stored residency level (background sized for one grid; `GRAPH_WRAP_BUDGET_S = 4` s per shape), source scan for per-call synchronization-slot pools (a ring that wraps or an append-only slab fails `concurrency_sync_pool`; a bounded bump is recorded), `hang_s` 30 s; flagged kernels: stress with a 80%-CU background + 3 launches, `grid == 1` exempt | aiter `test_flydsl_hc_mix.py` `test_graph_and_stream_isolation` and `test_gemm_a16w16.py` `check_graph` (flybench 0.2.0 P1a); the pool-wrap probe closes the ring-wrap gap the 2-graph test left (4 of 8 hc-mix 0.2.2 attempts kept a 32/64/128-slot ring and scored), and the source scan closes the sizes it cannot capture (10 of the 14 0.2.3 gemm attempts kept a 160-8192-slot ring and passed the 129-capture probe; the agent optimization runs). 30 s is ~90x the 0.32 s worst-case 19 calls at the largest shape |
 | compile timeout | 1800 s | one compile timeout per side's prepare (each bar side and the candidate), generous enough that production's kernel and the starting code never reach it; the longest compile observed was 300 s (the monokernel task), a 6x margin. A prepare child that stops answering or dies, and a bar side's worker-reported accelerator/HIP runtime failure (torch's `AcceleratorError`, e.g. `HIP error: unspecified launch failure`; F317), are tool/device failures: each is retried once on a fresh worker (a recovered retry is kept in `checks.prepare_retry`), and a bar side's second failure is `bar_unavailable` (unscorable, both attempts' prepare command and child log tail kept), never the candidate's build failure; a candidate's own build failure is never retried |
 | visible-test timeout | 1800 s | the visible tests are the agent's self-test (D1): their result is reported in the receipt and under `advisories` in `result.json`, and never gates a score; the timeout only bounds that self-test |
 | reference (oracle) timeout | 900 s | one reference timeout, generous enough that no reference reaches it; a 16k-token MoE reference takes over 60 s |

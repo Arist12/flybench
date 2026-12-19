@@ -1,4 +1,4 @@
-"""Owner decision 95: starter-calibrated residency levels stored with the task (`flybench/residency.py`)."""
+"""Starter-calibrated residency levels stored with the task (`flybench/residency.py`)."""
 
 from __future__ import annotations
 
@@ -113,7 +113,7 @@ def test_for_shape_follows_the_starter_grid_for_unmeasured_shapes():
 
 def test_from_receipt_refuses_a_shape_the_starter_failed_at_both_levels(tmp_path):
     """A starter that hangs at strict and relaxed leaves no measured level: freeze must refuse the receipt rather
-    than store `strict` (Neon round 3, defect 1)."""
+    than store `strict` (external review round 3, defect 1)."""
     import pytest
 
     task = write_task(tmp_path, residency_levels=False)

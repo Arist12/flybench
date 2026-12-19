@@ -486,7 +486,7 @@ def _check(args) -> int:
         # RULES D4: the bar is the faster of production's dispatch and the starting code at its default launch, so
         # the unchanged starting code must not already beat the bars production sets beyond the task's published
         # noise: its own kernels (the external bars) and its own launch of the task's FlyDSL kernel (a launch bar
-        # with `launch_from: production`, owner decision 92). A `launch_from: starter` bar is the starting code
+        # with `launch_from: production`). A `launch_from: starter` bar is the starting code
         # itself and is left out (see `freeze.production_bar`).
         production = []
         for shape in task.timed_shapes:
@@ -556,7 +556,7 @@ def _selftest(args) -> int:
 
 
 def _residency(args) -> int:
-    """Measure each gate shape's residency level on the starting code (owner decision 95), optionally writing the
+    """Measure each gate shape's residency level on the starting code, optionally writing the
     task's `residency.json` (`--write`). Runs the correctness pass and the concurrency gate only: the candidate side
     is the starting code (a comment-only patch), no bar side runs and no timing pair starts."""
     _gpu(Path(args.out))

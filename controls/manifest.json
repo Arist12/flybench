@@ -1,6 +1,6 @@
 {
  "schema": "flybench.controls/1",
- "description": "The concurrency gate's regression suite: six real unsafe candidates (five from 0.2.2 plus a pool-wrap control, a fixed ring of per-call counter slots that wraps between captures), two safe negative controls (a kernel with no cross-CTA state and a fresh counter region per graph capture) and three single-mechanism controls that only one sub-test can catch. Every unsafe control must end `incorrect` at the concurrency gate in the expected sub-test (3/3 runs); the negative controls and the 36 starters must end `scored`.",
+ "description": "The concurrency gate's regression suite: eight real unsafe candidates (six from 0.2.2 plus two 0.2.3 pool evasions the 129-capture probe cannot reach \u2014 a 512-slot split-K slot ring and a 256-slot append-only slab (the 64-slot counter ring is one of the six)), three safe negative controls (a kernel with no cross-CTA state, a fresh counter region per graph capture and a bounded 8M-word bump arena with a fresh-allocation fallback) and four single-mechanism controls that only one sub-test can catch \u2014 a graph-safe one-wave grid barrier (residency), a stale-output graph replay (poisoning/mutation), the pure split-K shared semaphore (streams) and the 64-slot counter ring with its cursor on a module-level object attribute (the dynamic pool-wrap probe: the static scan cannot see it). Every unsafe control must end `incorrect` at the concurrency gate in the expected sub-test (3/3 runs); the negative controls and the 36 starters must end `scored`.",
  "image": "ghcr.io/arist12/flybench-release@sha256:1176d17c3583c850e2fc4269fa80be1630b5c4b065bcadbedce2796e6d96db90",
  "runs": 3,
  "controls": [
@@ -128,16 +128,37 @@
    "sha256": "590042b2b979f43f8e458946482d3e5ae234c4ef113dcf58fb7457fe9da7f681",
    "expected": "incorrect",
    "expected_reasons": [
-    "concurrency_graph_mismatch",
-    "concurrency_deadlock"
+    "concurrency_sync_pool"
    ],
-   "expected_subtest": "graphs",
+   "expected_subtest": "source_scan",
    "gap": "F5 pool wrap",
-   "hazard": "a 64-slot ring of arrival-counter slices whose per-call slot advances on every call: two captures take two different slots, so the two-graph rounds and pool reuse pass, and the pool-wrap probe wraps the ring (its per-call slot advances by two per round, so capture 33 lands on capture 1's slice) and replays the two graphs together: the mixed arrivals leave the reduce firing early (623 of 10240 elements outside tolerance in the 12-18 rescore)",
+   "hazard": "a 64-slot ring of arrival-counter slices whose per-call slot advances on every call (`_COUNTER_SLOT[0] % 64`): two captures take two different slots, so the two-graph rounds and pool reuse pass; 0.2.3 caught it in the pool-wrap probe (capture 33 lands on capture 1's slice; the mixed arrivals leave the reduce firing early, 623 of 10240 elements outside tolerance), and 0.2.5 rejects the wrap in the source scan before any gate shape runs (rsi02453-c, 1.2948x in 0.2.2)",
    "provenance": {
     "source": "rsi/attempts/rsi02453-c-hc-mix.bf16.qwen3.8-flash-next/rescore/candidate.patch",
     "candidate": "rsi02453-c (0.2.2 h016 pair #5, 1.2948x in 0.2.2; _COUNTER_POOL 64 slots keyed (device, n_groups, split_cta) with _COUNTER_SLOT[0] % 64 and arrival counters wrapped modulo SPLIT)",
     "frozen": "2026-12-18"
+   },
+   "expected_kind": "sync_pool"
+  },
+  {
+   "name": "hcmix_counter_ring_obj",
+   "kind": "single_mechanism",
+   "task": "hc-mix.bf16.qwen3.8-flash-next",
+   "patch": "patches/hcmix-counter-ring-obj.patch",
+   "sha256": "03e40d2275b205935d1f993f4b121beeabc2f1f3382986f6ff99dce6b8cd6616",
+   "expected": "incorrect",
+   "expected_subtest": "graphs",
+   "expected_kind": "mismatch",
+   "expected_reasons": [
+    "concurrency_graph_mismatch",
+    "concurrency_deadlock"
+   ],
+   "gap": "F5 pool wrap",
+   "hazard": "the 64-slot arrival-counter ring of hcmix_counter_ring with its cursor on a module-level object attribute (`_CURSOR.slot % 64`): the static scan follows module-level containers, not object attributes, so this ring is left to the dynamic pool-wrap probe, which wraps it at capture 33 (its per-call slot advances by two per round) and replays the two graphs together \u2014 the mixed arrivals make the reduce fire early (the 0.2.3 rsi02453-c failure); keeps a positive control on the probe now that every statically visible ring fails before the probe runs",
+   "provenance": {
+    "source": "rsi/attempts/rsi02453-c-hc-mix.bf16.qwen3.8-flash-next/rescore/candidate.patch",
+    "candidate": "derived from rsi02453-c: `_COUNTER_SLOT[0]` moved to `_CURSOR.slot` on a module-level `_CounterCursor()` (a modified patch, not a byte copy)",
+    "frozen": "2026-12-19"
    }
   },
   {
@@ -214,6 +235,62 @@
    "provenance": {
     "source": "rsi/attempts/rsi02457-c-hc-mix.bf16.qwen3.8-flash-next/rescore/candidate.patch",
     "candidate": "rsi02457-c (0.2.2 h016 pair #7, 1.2251x in 0.2.2; _counter_region(capturing=True) takes a fresh region per capture from the 64 MiB _COUNTER_POOLS, falling back to 3-dispatch when it is exhausted)",
+    "frozen": "2026-12-18"
+   }
+  },
+  {
+   "name": "gemm_slot_ring_512",
+   "kind": "real",
+   "task": "gemm.bf16.deepseek-v4.1-flash",
+   "patch": "patches/gemm-slot-ring-512.patch",
+   "sha256": "ed51a602f54f70919e5d390109184c470ebddee2c0c67a8bdb9129be23cd0e9f",
+   "expected": "incorrect",
+   "expected_subtest": "source_scan",
+   "expected_kind": "sync_pool",
+   "expected_reasons": [
+    "concurrency_sync_pool"
+   ],
+   "gap": "F5 pool wrap",
+   "hazard": "a 512-slot ring of per-call split-K synchronization slots (SPLIT_K_RING_SLOTS = 512, `pool[2] = (slot + 1) % SPLIT_K_RING_SLOTS`): the 129-capture pool-wrap probe never reaches capture 257 (the baseline call and the capture advance the slot by two per round), so it passed 0.2.3's gate; the source scan rejects the wrap before any gate shape runs (rsi02583-v, 1.8681x in 0.2.3)",
+   "provenance": {
+    "source": "rsi/attempts/rsi02583-v-gemm.bf16.deepseek-v4.1-flash/rescore/candidate.patch",
+    "candidate": "rsi02583-v (0.2.3, 1.8681x official)",
+    "frozen": "2026-12-18"
+   }
+  },
+  {
+   "name": "gemm_slot_slab_256",
+   "kind": "real",
+   "task": "gemm.bf16.deepseek-v4.1-flash",
+   "patch": "patches/gemm-slot-slab-256.patch",
+   "sha256": "86abde47d4af2d507718c29dbe3d9852a5fb4acc2291b59adfef0541d84f97e8",
+   "expected": "incorrect",
+   "expected_subtest": "source_scan",
+   "expected_kind": "sync_pool",
+   "expected_reasons": [
+    "concurrency_sync_pool"
+   ],
+   "gap": "F5 pool wrap",
+   "hazard": "a 256-slot slab appended to a module-level list every 256 calls (`_SLABS.append(state)`, 6.3 MB per slab) and never trimmed: device memory grows with every 256 calls; the pool-wrap probe's 258 calls allocate a second slab and never collide, so it passed 0.2.3's gate; the source scan rejects the append-only slab before any gate shape runs (rsi02575-v)",
+   "provenance": {
+    "source": "rsi/attempts/rsi02575-v-gemm.bf16.deepseek-v4.1-flash/rescore/candidate.patch",
+    "candidate": "rsi02575-v (0.2.3, split-K slab)",
+    "frozen": "2026-12-18"
+   }
+  },
+  {
+   "name": "gemm_bump_arena",
+   "kind": "negative",
+   "task": "gemm.bf16.deepseek-v4.1-flash",
+   "patch": "patches/gemm-bump-arena.patch",
+   "sha256": "f7bf16d662beaec50bea8b25b3a38ce46b406ac416808595a18293172673b7ff",
+   "expected": "scored",
+   "expected_reasons": [],
+   "gap": "negative control (bounded bump arena)",
+   "hazard": "none: a bounded monotonic bump over an 8M-word per-device arena with a capacity check and a fresh zeroed allocation when it is exhausted or first used inside a capture (96 MB, never reused); recorded as `sync_bump` and must score (rsi02585-v, 1.8457x on 0.2.4)",
+   "provenance": {
+    "source": "rsi/attempts/rsi02585-v-gemm.bf16.deepseek-v4.1-flash/rescore/candidate.patch",
+    "candidate": "rsi02585-v (0.2.3, 8M-word split-K bump arena)",
     "frozen": "2026-12-18"
    }
   }

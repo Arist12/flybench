@@ -42,7 +42,14 @@ split-K row that only runs at a small-M decode shape is therefore exercised, lik
   set would leave the right values there and mask the mismatch), comparing both outputs with it. A later capture that shares the first graph's slot is the ring wrapping; a mismatch is
   `incorrect` (`concurrency_graph_mismatch`) and a hang is `concurrency_deadlock`. `GRAPH_WRAP_BUDGET_S` bounds the
   probe's wall time per shape and the receipt records how many captures it reached (`pool_wrap.captures`,
-  `pool_wrap.capped`, `pool_wrap.rounds`, `pool_wrap.ok`).
+  `pool_wrap.capped`, `pool_wrap.rounds`, `pool_wrap.ok`). The probe is bounded by that budget, so the **source scan
+  of per-call synchronization-slot pools** (`scan_slot_pools`) closes the evasion it cannot see past: a candidate
+  that hands out synchronization buffers from a module-level pool with a slot cursor that **wraps** (`sync_ring`:
+  `% N`, `& (N - 1)`, whatever the ring size — 512 slots wrap at capture 257, 8192 at capture 4097) or **grows
+  without bound** (`sync_slab`: appending freshly allocated buffers to a module-level list) fails the gate before any
+  shape runs: `incorrect`, `concurrency_sync_pool`, with the finding named in the receipt. A bounded monotonic bump
+  over a pool with a fresh-allocation fallback (`sync_bump`) is recorded and does not fail; a per-capture buffer keyed
+  by `_capture_id` (the starter's `capture_scoped_cache`) has no module-level cursor and is the safe form.
 - **Hang deadline.** `hang_s = 30` bounds every wait on candidate work: the sequential baselines' and the launches' /
   replays' completion events, polled on an event rather than blocking in `torch.cuda.synchronize()`. The harness
   setup (input generation, compilation, the comparison) is bounded by the driver's own, longer command deadline, so a
@@ -306,6 +313,744 @@ def scan_source(text: str, filename: str = "<source>") -> list[dict]:
     return visitor.findings
 
 
+# ---- per-call synchronization-slot pools ----------------------------------------------------------------------------
+
+#: Owner decision 81: synchronization state must not be shared between independently replayable graphs. The pool-wrap
+#: probe (`_pool_wrap`) tests that behaviorally up to `GRAPH_WRAP_CAPTURES` captures, which is bounded by its wall-time
+#: budget; a module-level pool that hands out a slot per call breaks the rule beyond that window in two ways the
+#: source scan can see instead of assuming a ring size (rsi-fb-r0407, 0.2.3 gemm attempts in rsi-an-0308):
+#:
+#: - `sync_ring`: a slot cursor reduced modulo a bound (`(slot + 1) % N`, `ring[1] % N`, `& (N - 1)`) wraps onto an
+#:   earlier capture's slot after N calls. The baseline call and the capture advance the cursor by two per round, so a
+#:   512-slot ring wraps at capture 257 and an 8192-slot ring at capture 4097 — past `GRAPH_WRAP_CAPTURES = 129`.
+#:   10 of the 14 0.2.3 gemm attempts in rsi-an-0308 kept such a ring and passed `pool_wrap ok`: 512 slots
+#:   (rsi02583-v, rsi02576-c, rsi02590-c, capture-keyed rsi02577-v/rsi02589-v), 1024 (rsi02579-v, rsi02582-c), 2048
+#:   (rsi02581-v), 8192 (rsi02584-c) and a 160-slot capture ring (rsi02578-c).
+#: - `sync_slab`: `append`ing a freshly allocated buffer to a module-level list that is never trimmed grows device
+#:   memory with every call (rsi02575-v allocated a fresh 6.3 MB slab every 256 calls; rsi00002-b/rsi02005-b
+#:   appended a buffer pair per capture).
+#:
+#: A bounded monotonic bump (`sync_bump`) is recorded and does not fail: a capacity check that falls back to a fresh
+#: allocation never reuses a slot and never grows past its capacity (rsi02586-c, the safe form, and rsi02585-v's
+#: 8M-word arena). The starter's `capture_scoped_cache` (a fresh buffer per capture, keyed by `_capture_id`) is the
+#: other safe form and keeps no module-level cursor at all.
+SYNC_POOL_RING = "sync_ring"
+SYNC_POOL_SLAB = "sync_slab"
+SYNC_POOL_BUMP = "sync_bump"
+#: Slot-pool findings that fail the concurrency gate (`incorrect`, `concurrency_sync_pool`); `sync_bump` is recorded
+#: only.
+SYNC_POOL_BLOCKING = (SYNC_POOL_RING, SYNC_POOL_SLAB)
+#: Container constructors that build a module-level mutable pool.
+_POOL_CONTAINERS = {"dict", "list", "set", "defaultdict", "OrderedDict", "deque", "Counter"}
+#: Device-buffer allocations a pool of synchronization slots is cut from.
+_POOL_ALLOCS = {"zeros", "empty", "tensor", "full", "ones", "zeros_like", "empty_like", "new_zeros", "new_empty"}
+#: Calls that grow a module-level list in place.
+_POOL_MUTATORS = {"append", "extend", "insert"}
+#: Accessors that read a slot cursor out of a module-level mapping.
+_POOL_LOOKUPS = {"get", "setdefault", "pop"}
+#: Calls that hand out a per-graph capture id: a pool keyed by it and reduced modulo a bound (rsi02439-c's
+#: `_SMALL_N_SLAB_EAGER + capture_id % _SMALL_N_SLAB_CAPTURE`) wraps onto another graph's slot like any ring.
+_POOL_CAPTURE_CALLS = {"_capture_id"}
+
+
+def _dotted(node: ast.AST) -> str:
+    """`a.b.c` for a Name/Attribute chain, else ""."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        base = _dotted(node.value)
+        return f"{base}.{node.attr}" if base else node.attr
+    return ""
+
+
+def _target_names(node: ast.AST) -> list[str]:
+    """The names an assignment target binds (a tuple/list target recurses)."""
+    if isinstance(node, ast.Name):
+        return [node.id]
+    if isinstance(node, (ast.Tuple, ast.List)):
+        return [name for item in node.elts for name in _target_names(item)]
+    return []
+
+
+def _names_in(expr: ast.AST) -> set[str]:
+    return {node.id for node in ast.walk(expr) if isinstance(node, ast.Name)}
+
+
+def _rooted(expr: ast.AST, names: set[str]) -> bool:
+    """Whether `expr` mentions any of `names`."""
+    return any(isinstance(node, ast.Name) and node.id in names for node in ast.walk(expr))
+
+
+def _is_pool_alloc(node: ast.AST) -> bool:
+    """A device-buffer allocation (`torch.zeros(...)`, `persistent_alloc(...)`, ...)."""
+    if isinstance(node, ast.Call):
+        name = _dotted(node.func).split(".")[-1]
+        return name in _POOL_ALLOCS or name == "persistent_alloc"
+    return False
+
+
+def _is_pool_container(node: ast.AST | None) -> bool:
+    """A mutable container literal/constructor a module-level pool can live in."""
+    if isinstance(node, (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)):
+        return True
+    if isinstance(node, ast.Call):
+        return _dotted(node.func).split(".")[-1] in _POOL_CONTAINERS
+    return False
+
+
+def _root_name(node: ast.AST) -> str:
+    """The name at the base of a subscript/attribute chain (`a[0].b` -> `a`), else ""."""
+    while isinstance(node, (ast.Subscript, ast.Attribute)):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+def _holds_alloc(expr: ast.AST, local: set[str], alloc_funcs: set[str]) -> bool:
+    """Whether `expr` holds a device allocation: an allocation call, a call to a helper that returns one, or a
+    local name bound to one."""
+    for item in ast.walk(expr):
+        if isinstance(item, ast.Call):
+            name = _dotted(item.func).split(".")[-1]
+            if name in _POOL_ALLOCS or name == "persistent_alloc" or name in alloc_funcs:
+                return True
+        elif isinstance(item, ast.Name) and item.id in local:
+            return True
+    return False
+
+
+def _alloc_locals(nodes: list[ast.AST], alloc_funcs: set[str]) -> set[str]:
+    """Local names in one scope that hold a device allocation (or a container/list of them), fixed point."""
+    out: set[str] = set()
+    for _ in range(4):
+        changed = False
+        for node in nodes:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                value = node.value
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if value is None or not _holds_alloc(value, out, alloc_funcs):
+                    continue
+                for target in targets:
+                    names = _target_names(target)
+                    root = _root_name(target)
+                    if root:
+                        names.append(root)
+                    for name in names:
+                        if name not in out:
+                            out.add(name)
+                            changed = True
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr in _POOL_MUTATORS:
+                if any(_holds_alloc(arg, out, alloc_funcs) for arg in node.args):
+                    root = _root_name(node.func.value)
+                    if root and root not in out:
+                        out.add(root)
+                        changed = True
+        if not changed:
+            break
+    return out
+
+
+def _pool_alloc_functions(functions: list[ast.AST]) -> set[str]:
+    """Module functions whose return value holds a device allocation (directly or through a local), fixed point."""
+    out: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for fn in functions:
+            if fn.name in out:
+                continue
+            nodes = list(_scope_nodes(fn))
+            local = _alloc_locals(nodes, out)
+            for node in nodes:
+                if isinstance(node, ast.Return) and node.value is not None \
+                        and _holds_alloc(node.value, local, out):
+                    out.add(fn.name)
+                    changed = True
+                    break
+    return out
+
+
+def _module_pools(tree: ast.AST, functions: list[ast.AST]) -> set[str]:
+    """Module-level names that hold device buffers: a module-level binding, a subscript/attribute store or an
+    `append`/`extend`/`insert` whose value holds a device allocation (rsi02583-v's `_SPLIT_K_POOLS[key] = [torch.zeros(...),
+    ...]`, rsi02575-v's `_SLABS.append(state)`, rsi02586-c's `_SYNC_POOLS[...] = _ensure_sync_pool(...)`).
+
+    A slot allocator allocates slots *in a pool*: a scalar counter in a one-element list (rsi02593-v's splitmix64
+    `_NONCE_STATE = [0x9E3779B97F4A7C15]`, whose `_next_nonce` returns a kernel tag, not a buffer or a slot) has no
+    pool anywhere in the module and is not a per-call synchronization-slot pool. Only the AST is read, so a pool
+    hidden behind a helper is followed through the helper's return value."""
+    module_names: set[str] = set()
+    for node in tree.body:
+        targets = []
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        for target in targets:
+            for name in _target_names(target):
+                module_names.add(name)
+    alloc_funcs = _pool_alloc_functions(functions)
+    pools: set[str] = set()
+    scopes: list[list[ast.AST]] = [list(_module_nodes(tree))] + [list(_scope_nodes(fn)) for fn in functions]
+    for nodes in scopes:
+        local = _alloc_locals(nodes, alloc_funcs)
+        # Local names that alias a module-level container (`slabs = _SLABS.setdefault(dev, [])`): growing them grows
+        # the module-level pool.
+        aliased: dict[str, set[str]] = {}
+        for node in nodes:
+            if isinstance(node, ast.Assign) and _rooted(node.value, module_names):
+                for name in _target_names(node.targets[0]):
+                    aliased.setdefault(name, set()).update(_names_in(node.value) & module_names)
+        for node in nodes:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                value = node.value
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if value is None or not _holds_alloc(value, local, alloc_funcs):
+                    continue
+                for target in targets:
+                    root = _root_name(target)
+                    if root in module_names:
+                        pools.add(root)
+                    for name in _target_names(target):
+                        if name in module_names:
+                            pools.add(name)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr in (_POOL_MUTATORS | {"setdefault"}):
+                # The receiver can be the module list itself or a call on it (`_SLABS.setdefault(dev, []).append(x)`),
+                # and `_POOL.setdefault(dev, torch.zeros(...))` allocates the pool in place.
+                names = _names_in(node.func.value)
+                roots = (names & module_names) | {m for n in names for m in aliased.get(n, set())}
+                if roots and any(_holds_alloc(arg, local, alloc_funcs) for arg in node.args):
+                    pools |= roots
+    return pools
+
+
+#: Tensor metadata attributes: a number about a buffer (`buf.shape[0]`, `buf.data_ptr()`), never a slot cursor.
+_POOL_META_ATTRS = {"shape", "stride", "dtype", "device", "data_ptr", "numel", "size", "ndim", "element_size",
+                     "is_cuda", "requires_grad", "dim"}
+
+
+def _is_metadata(expr: ast.AST) -> bool:
+    """Whether `expr` reads tensor metadata (`buf.shape[0]`, `buf.data_ptr()`, `len(buf)`) rather than a slot.
+
+    Only the callee/base spine is inspected, never a call's arguments: `_acc_pool(x.device, r)` is a state
+    accessor, not metadata, while `buf.shape[0]` and `(len(buf) + 63)` are metadata.
+    """
+    stack: list[ast.AST] = [expr]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Attribute):
+            if node.attr in _POOL_META_ATTRS:
+                return True
+            stack.append(node.value)
+        elif isinstance(node, ast.Subscript):
+            stack.append(node.value)
+        elif isinstance(node, ast.Call):
+            if _dotted(node.func) == "len":
+                return True
+            stack.append(node.func)
+        elif isinstance(node, ast.BinOp):
+            stack.extend([node.left, node.right])
+        elif isinstance(node, ast.UnaryOp):
+            stack.append(node.operand)
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            stack.extend(node.elts)
+    return False
+
+
+def _int_const(expr: ast.AST) -> int | None:
+    """An integer constant, or `(1 << k) - 1` (a bit-width mask)."""
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, int) and not isinstance(expr.value, bool):
+        return int(expr.value)
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Sub) and isinstance(expr.left, ast.BinOp) \
+            and isinstance(expr.left.op, ast.LShift) and _int_const(expr.left.left) == 1:
+        k = _int_const(expr.left.right)
+        if k is not None and 0 <= k <= 128:
+            return (1 << k) - 1
+    return None
+
+
+def _slot_expr(expr: ast.AST, cursors: set[str]) -> bool:
+    """A returned slot index or offset: the cursor itself, or a linear expression of one (`slot`,
+    `slot * SPLIT_K_SEMAPHORE_MAX_LEN`). A value mixed through a bit-mask/hash (`(z & ((1 << 63) - 1)) | 1`) is a
+    tag, not a slot index."""
+    if isinstance(expr, ast.Name):
+        return expr.id in cursors
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, (ast.Add, ast.Sub, ast.Mult, ast.LShift)):
+        return bool(_names_in(expr) & cursors) and not any(
+            isinstance(item, (ast.BitAnd, ast.BitOr, ast.BitXor, ast.Mod, ast.Call)) for item in ast.walk(expr))
+    if isinstance(expr, (ast.Tuple, ast.List)):
+        return any(_slot_expr(item, cursors) for item in expr.elts)
+    return False
+
+
+def _module_nodes(tree: ast.AST):
+    """Every node of the module's own scope: function and class bodies are not entered."""
+    stack = list(tree.body)
+    while stack:
+        node = stack.pop()
+        yield node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        stack.extend(ast.iter_child_nodes(node))
+
+
+def _scope_nodes(fn: ast.AST):
+    """Every node of `fn`'s own scope: nested function/lambda/class bodies are not entered, so a kernel builder's
+    `%` inside a nested helper is never attributed to the outer allocator (or the other way round)."""
+    stack = list(ast.iter_child_nodes(fn))
+    while stack:
+        node = stack.pop()
+        yield node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        stack.extend(ast.iter_child_nodes(node))
+
+
+def _pool_functions(tree: ast.AST) -> list[ast.AST]:
+    return [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+
+
+def _pool_assigned(fn: ast.AST) -> set[str]:
+    """Names `fn` binds (parameters included)."""
+    out = {arg.arg for arg in (*fn.args.args, *fn.args.kwonlyargs, *fn.args.posonlyargs)}
+    if fn.args.vararg:
+        out.add(fn.args.vararg.arg)
+    if fn.args.kwarg:
+        out.add(fn.args.kwarg.arg)
+    for node in _scope_nodes(fn):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                out.update(_target_names(target))
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+            out.update(_target_names(node.target))
+        elif isinstance(node, (ast.For, ast.comprehension)):
+            out.update(_target_names(node.target))
+        elif isinstance(node, ast.withitem) and node.optional_vars is not None:
+            out.update(_target_names(node.optional_vars))
+    return out
+
+
+def _pool_module_state(tree: ast.AST) -> tuple[set[str], set[str]]:
+    """Module-level names bound to a mutable container or device buffer, and module-level int globals a function
+    rewrites (a mutable counter)."""
+    containers: set[str] = set()
+    written_globals: set[str] = set()
+    for fn in _pool_functions(tree):
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Global):
+                written_globals.update(node.names)
+    for node in tree.body:
+        value, targets = None, []
+        if isinstance(node, ast.Assign):
+            value, targets = node.value, node.targets
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            value, targets = node.value, [node.target]
+        for target in targets:
+            if not isinstance(target, ast.Name):
+                continue
+            if _is_pool_container(value) or _is_pool_alloc(value):
+                containers.add(target.id)
+            elif isinstance(value, ast.Constant) and isinstance(value.value, int) \
+                    and not isinstance(value.value, bool) and target.id in written_globals:
+                containers.add(target.id)
+    # A read-only module-level table (`_TILE_M = [64, 128]`, `_CONFIGS = {...}`) is a constant, not mutable state:
+    # keep only containers that some code stores into or grows (`x[k] = ...`, `x.attr = ...`, `x.append(...)`), or
+    # that a function writes through `global`.
+    mutated: set[str] = set(written_globals)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AugAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, (ast.Subscript, ast.Attribute)):
+                    root = _root_name(target)
+                    if root:
+                        mutated.add(root)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                and node.func.attr in (_POOL_MUTATORS | {"setdefault", "pop", "update"}):
+            # `_SLABS[k] = x`, `_SLABS.append(x)`, `_SLABS.setdefault(k, [])`: the container is mutated.
+            # A plain `.get(...)` on a read-only config dict is not a mutation.
+            mutated |= _names_in(node.func.value)
+    return containers & mutated, written_globals
+
+
+def _pool_aliases(fn: ast.AST, state: set[str], state_functions: set[str]) -> set[str]:
+    """Names in `fn` that alias a module-level pool: a direct name, a subscript/attribute of one, an unpack from one,
+    or the return value of a function that returns one."""
+    aliases = set(state)
+    local = _pool_assigned(fn)
+    changed = True
+    while changed:
+        changed = False
+        container_locals = {name for node in _scope_nodes(fn) if isinstance(node, ast.Assign)
+                            and isinstance(node.value, (ast.List, ast.Tuple, ast.Dict, ast.ListComp, ast.DictComp,
+                                                        ast.SetComp, ast.Set))
+                            for name in _target_names(node.targets[0])}
+        for node in _scope_nodes(fn):
+            if isinstance(node, ast.Assign):
+                value = node.value
+                if _is_metadata(value):
+                    continue  # `shp = buf.shape`: a shape, not an alias of the pool
+                aliased = _rooted(value, aliases) or (isinstance(value, ast.Call) and
+                                                      _dotted(value.func).split(".")[-1] in state_functions)
+                if aliased:
+                    for name in _target_names(node.targets[0]):
+                        if name not in aliases:
+                            aliases.add(name)
+                            changed = True
+                for target in node.targets:
+                    if isinstance(target, (ast.Subscript, ast.Attribute)) and _rooted(target, state):
+                        # Backward taint only for a container built and then stored into the pool (`state = [a, b, 0]`
+                        # then `_POOLS[k] = state`), never a scalar argument of an allocation (`torch.zeros((m, n))`).
+                        for name in _names_in(value) & local & container_locals:
+                            if name not in aliases:
+                                aliases.add(name)
+                                changed = True
+            elif isinstance(node, (ast.For, ast.comprehension)) and _rooted(node.iter, aliases):
+                for name in _target_names(node.target):
+                    if name not in aliases:
+                        aliases.add(name)
+                        changed = True
+    return aliases
+
+
+def _pool_state_functions(functions: list[ast.AST], state: set[str]) -> set[str]:
+    """Functions that return module-level pool state (or a value rooted in it), fixed point."""
+    out: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for fn in functions:
+            if fn.name in out:
+                continue
+            aliases = _pool_aliases(fn, state, out)
+            local = _pool_assigned(fn)
+            for node in _scope_nodes(fn):
+                if isinstance(node, ast.Return) and node.value is not None:
+                    if _rooted(node.value, (aliases & local) | state) or (
+                            isinstance(node.value, ast.Call) and
+                            _dotted(node.value.func).split(".")[-1] in out):
+                        out.add(fn.name)
+                        changed = True
+                        break
+    return out
+
+
+def scan_slot_pools(text: str, filename: str = "<source>") -> list[dict]:
+    """Findings for one Python source's per-call synchronization-slot pools (owner decision 81, rsi-fb-r0407).
+
+    A **slot cursor** is an integer read out of module-level mutable state (a pool container's element or attribute, a
+    `dict.get`, an unpack from a pool, or a module-level counter a function rewrites). A function that hands out pool
+    buffers (returns one, a slice/index of one, or a tuple holding one) and updates such a cursor is a per-call slot
+    allocator:
+    - `sync_ring`: the cursor is reduced modulo a bound (`% N`, `& (N - 1)`) or reset to 0 when the pool is full;
+      it wraps onto an earlier capture's slot, so two independently replayable graphs share synchronization state
+      whatever the ring size. A pool keyed by the graph capture id and reduced modulo a bound wraps the same way.
+    - `sync_slab`: a freshly allocated buffer is appended to a module-level list and returned; the list is never
+      trimmed, so device memory grows with every call.
+    - `sync_bump`: a monotonic cursor (`cursor + n` stored back) into a bounded pool; recorded only (`SYNC_POOL_BLOCKING`
+      names the two that fail). A capacity check with a fresh-allocation fallback never reuses a slot and stays
+      bounded, which is the safe form (rsi02586-c).
+
+    A function with no pool of device buffers anywhere in its module (a scalar counter in a one-element list, like
+    rsi02593-v's splitmix64 `_next_nonce`) is not a slot allocator and does not flag. Only the AST is read, so
+    comments and docstrings cannot exempt anything."""
+    try:
+        tree = ast.parse(text, filename=filename)
+    except SyntaxError:
+        return []
+    state, mutable_globals = _pool_module_state(tree)
+    functions = _pool_functions(tree)
+    pools = _module_pools(tree, functions)
+    if not pools:
+        return []
+    state = state | pools  # a module-level pre-allocated pool (`_POOL = torch.zeros(...)`) is state too
+    module_names = {name for node in tree.body for target in
+                    ((node.targets if isinstance(node, ast.Assign) else [node.target])
+                     if isinstance(node, (ast.Assign, ast.AnnAssign)) else [])
+                    for name in _target_names(target)}
+    alloc_funcs = _pool_alloc_functions(functions)
+    pool_functions = _pool_state_functions(functions, pools)
+    state_functions = _pool_state_functions(functions, state)
+    module_defs: dict[str, list[list[int]]] = {}
+    for node in tree.body:
+        value, targets = None, []
+        if isinstance(node, ast.Assign):
+            value, targets = node.value, node.targets
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            value, targets = node.value, [node.target]
+        for target in targets:
+            if isinstance(target, ast.Name):
+                module_defs.setdefault(target.id, []).append(
+                    [int(node.lineno), int(getattr(node, "end_lineno", None) or node.lineno)])
+    findings: list[dict] = []
+    for fn in functions:
+        aliases = _pool_aliases(fn, state, state_functions)
+        local = _pool_assigned(fn)
+        nodes = list(_scope_nodes(fn))
+        # A slot allocator allocates slots *in a pool*: a function that never mentions a pool of device buffers (or a
+        # helper that returns one) and hands no slot index back is not one (a scalar counter like rsi02593-v's
+        # `_next_nonce` in a module that happens to keep an unrelated pool does not flag).
+        mentions_pool = bool(_names_in(fn) & (pools | pool_functions))
+        # Slot cursors: direct reads out of module-level state (alias[...] / alias.attr / alias.get(...) / unpack),
+        # and a cursor reduced modulo a bound (`slot = ring[1] % N`).
+        cursors: set[str] = set()
+        capture_cursors: set[str] = set()
+        for node in nodes:
+            if not isinstance(node, ast.Assign):
+                continue
+            value = node.value
+            if _is_metadata(value):
+                continue
+            if isinstance(value, (ast.Subscript, ast.Attribute)) and _rooted(value, aliases):
+                cursors.update(_target_names(node.targets[0]))
+            elif isinstance(value, ast.Call) and _dotted(value.func).split(".")[-1] in _POOL_LOOKUPS \
+                    and _rooted(value, aliases):
+                cursors.update(_target_names(node.targets[0]))
+            elif isinstance(value, ast.Name) and _rooted(value, aliases):
+                cursors.update(_target_names(node.targets[0]))
+            elif isinstance(value, (ast.Tuple, ast.List)) and _rooted(value, aliases):
+                # An unpack from the pool (`sem, sig, idx, cap = pool[0], pool[1], pool[2], pool[3]`): any of the
+                # names may be the slot cursor.
+                cursors.update(_target_names(node.targets[0]))
+            elif isinstance(value, ast.Call) and _dotted(value.func).split(".")[-1] in _POOL_CAPTURE_CALLS:
+                cursors.update(_target_names(node.targets[0]))
+                capture_cursors.update(_target_names(node.targets[0]))
+            elif isinstance(value, ast.BinOp) and isinstance(value.op, (ast.Mod, ast.BitAnd)) \
+                    and _rooted(value, aliases):
+                cursors.update(_target_names(node.targets[0]))
+        # Names allocated in this function (a slab's appended buffer must be freshly allocated, not a cache entry),
+        # and local name aliases (`state = slab`) so a returned alias still names the appended buffer.
+        allocated: set[str] = set()
+        local_alias: dict[str, set[str]] = {}
+        for _ in range(3):
+            for node in nodes:
+                if not isinstance(node, ast.Assign):
+                    continue
+                value = node.value
+                if _holds_alloc(value, allocated, alloc_funcs) or any(_is_pool_alloc(i) for i in ast.walk(value)):
+                    allocated.update(_target_names(node.targets[0]))
+                if isinstance(value, (ast.Name, ast.Tuple, ast.List)):
+                    for name in _target_names(node.targets[0]):
+                        local_alias.setdefault(name, set()).update(_names_in(value))
+        aliasing = set(local_alias)
+        for _ in range(3):
+            for name in list(aliasing):
+                for other in local_alias.get(name, ()):
+                    if other in local_alias and other not in aliasing:
+                        aliasing.add(other)
+        # A function hands out pool buffers when it returns one (directly, sliced, or inside a tuple), and hands out
+        # a slot when it passes the cursor (or an offset computed from it) to a call — a kernel launch taking the
+        # slot index (rsi02445-c's `fx.Int64(idx * n_slots)`, rsi02459-c's `fx.Int32(slot)`).
+        hands_out = False
+        returns_slot = False
+        passed: set[str] = set()
+        returned: set[str] = set()
+        for node in nodes:
+            if isinstance(node, ast.Return) and node.value is not None:
+                returns_slot = returns_slot or _slot_expr(node.value, cursors | mutable_globals)
+                for item in ast.walk(node.value):
+                    if isinstance(item, ast.Name):
+                        returned.add(item.id)
+                    if isinstance(item, ast.Subscript) and (_rooted(item, aliases) or _rooted(item, allocated)):
+                        hands_out = True
+                    elif isinstance(item, ast.Name) and (item.id in aliases or item.id in cursors
+                                                         or item.id in allocated):
+                        hands_out = True
+            elif isinstance(node, ast.Call):
+                if isinstance(node.func, ast.Attribute) and node.func.attr in _POOL_MUTATORS:
+                    continue  # the append/extend itself is not a consumer of the appended buffer
+                for arg in (*node.args, *(kw.value for kw in node.keywords)):
+                    passed |= _names_in(arg)
+                    if _names_in(arg) & (cursors | mutable_globals):
+                        hands_out = True
+        if not mentions_pool and not returns_slot:
+            continue
+        if not hands_out and not returns_slot:
+            continue
+        # A slot counter is written back into module-level state somewhere in the function.
+        writes_state = False
+        for node in nodes:
+            if isinstance(node, ast.Assign):
+                if any(isinstance(target, (ast.Subscript, ast.Attribute)) and _rooted(target, aliases)
+                       for target in node.targets):
+                    writes_state = True
+                if any(isinstance(target, ast.Name) and target.id in mutable_globals for target in node.targets):
+                    writes_state = True
+            elif isinstance(node, ast.AugAssign):
+                if isinstance(node.target, (ast.Subscript, ast.Attribute)) and _rooted(node.target, aliases):
+                    writes_state = True
+                if isinstance(node.target, ast.Name) and node.target.id in mutable_globals:
+                    writes_state = True
+        # Container names used as a subscript base are pools, not scalar cursors (a bound like `len(pool)`), and a
+        # bound read out of a pool (`cap` unpacked from the pool tuple) is a slot count, not a cursor: only a name
+        # the function writes back into module state is subtracted from ring bounds.
+        bases = {item.value.id for item in nodes if isinstance(item, ast.Subscript) and isinstance(item.value, ast.Name)}
+        written_back: set[str] = set(mutable_globals)
+        for node in nodes:
+            if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+                written_back.add(node.target.id)
+            elif isinstance(node, ast.Assign):
+                value = node.value
+                if isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add) \
+                        and (_names_in(value) & (cursors | mutable_globals)):
+                    written_back |= set(_target_names(node.targets[0]))
+        scalar_cursors = written_back - bases
+        # A cursor reset to a constant inside a capacity check (`if cursor + n > CAP: cursor = 0`, `entry[1] = 0`)
+        # wraps onto the first slots exactly like a modulo ring; a capacity check that falls back to a fresh
+        # allocation never resets the cursor, and a first-use initialisation (`if arena is None: cursor = 0`) is not
+        # a wrap.
+        resets: set[str] = set()
+        reset_names: set[str] = set()
+        for node in nodes:
+            if not isinstance(node, ast.If):
+                continue
+            # A capacity check compares against a bound; `if pool is None:` is a first-use initialisation.
+            if not any(isinstance(item, ast.Compare)
+                       and any(isinstance(op, (ast.Gt, ast.GtE, ast.Lt, ast.LtE)) for op in item.ops)
+                       for item in ast.walk(node.test)):
+                continue
+            tested = _names_in(node.test) & (cursors | mutable_globals | aliases)
+            if not tested:
+                continue
+            for stmt in node.body:
+                if isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Constant) \
+                        and isinstance(stmt.value.value, int) and not isinstance(stmt.value.value, bool):
+                    for target in stmt.targets:
+                        if _rooted(target, aliases) or (set(_target_names(target)) & (cursors | mutable_globals)):
+                            resets.add(ast.unparse(target))
+                        for name in _target_names(target):
+                            if name in tested:
+                                reset_names.add(name)
+        # A one-time initialisation (`if not _BUFS: _BUFS.append(torch.zeros(...))`) is not a per-call slab: only an
+        # emptiness check on the appended container itself counts (`not _BUFS`, `len(_BUFS) == 0`, `_BUFS == []`),
+        # never a condition on anything else (`if state[1] == 256:` or `if buf is None:`).
+        once_guarded: set[int] = set()
+        for node in nodes:
+            if not isinstance(node, ast.If):
+                continue
+            checked: set[str] = set()
+            test = node.test
+            if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+                checked = _names_in(test.operand)
+            elif isinstance(test, ast.Compare) and len(test.ops) == 1 \
+                    and isinstance(test.ops[0], (ast.Eq, ast.Is)):
+                left, right = test.left, test.comparators[0]
+                empty = (isinstance(right, (ast.List, ast.Tuple)) and not right.elts) \
+                    or (isinstance(right, ast.Constant) and right.value in (0, None))
+                if empty:
+                    checked = _names_in(left)
+            if not checked:
+                continue
+            for stmt in node.body:
+                for sub in ast.walk(stmt):
+                    if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) \
+                            and sub.func.attr in _POOL_MUTATORS \
+                            and _names_in(sub.func.value) & checked:
+                        once_guarded.add(id(sub))
+        rings: list[ast.AST] = []
+        ring_resets: list[ast.AST] = []
+        slabs: list[ast.AST] = []
+        bumps: list[ast.AST] = []
+        for node in nodes:
+            if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mod, ast.BitAnd)):
+                left, right = node.left, node.right
+                # A slot cursor reduced modulo a bound: a subscript/attribute of state, a mapping accessor
+                # (`_NEXT.get(key, 0) % N`) or a local cursor, and off tensor metadata (`buf.shape[0] % 64`). A
+                # width/alignment mask (`& ~15`, `& ((1 << 64) - 1)`) is not a ring bound.
+                reads_state = False
+                capture_ring = bool(_names_in(left) & capture_cursors)
+                if not _is_metadata(left):
+                    for item in ast.walk(left):
+                        if isinstance(item, (ast.Subscript, ast.Attribute)) and _rooted(item, aliases):
+                            reads_state = True
+                        elif isinstance(item, ast.Call) and isinstance(item.func, ast.Attribute) \
+                                and _dotted(item.func).split(".")[-1] in _POOL_LOOKUPS \
+                                and _rooted(item.func.value, aliases):
+                            reads_state = True
+                        elif isinstance(item, ast.Call) \
+                                and _dotted(item.func).split(".")[-1] in _POOL_CAPTURE_CALLS:
+                            capture_ring = True
+                        elif isinstance(item, ast.Name) and item.id in (cursors | mutable_globals):
+                            reads_state = True
+                mask = _int_const(right) if isinstance(node.op, ast.BitAnd) else None
+                widish = (isinstance(right, ast.UnaryOp) and isinstance(right.op, ast.Invert)) \
+                    or (mask is not None and mask >= (1 << 32))
+                if (reads_state or capture_ring) and (writes_state or capture_ring) and not widish \
+                        and not (_names_in(right) & scalar_cursors):
+                    rings.append(node)
+            elif isinstance(node, ast.AugAssign) and isinstance(node.op, (ast.Mod, ast.BitAnd)):
+                name = _root_name(node.target)
+                mask = _int_const(node.value) if isinstance(node.op, ast.BitAnd) else None
+                is_capture = name in capture_cursors
+                if (writes_state or is_capture) and name in (cursors | mutable_globals | aliases | capture_cursors) \
+                        and not _is_metadata(node.target) \
+                        and not (_names_in(node.value) & scalar_cursors) \
+                        and not (isinstance(node.value, ast.UnaryOp) and isinstance(node.value.op, ast.Invert)) \
+                        and not (mask is not None and mask >= (1 << 32)):
+                    rings.append(node)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr in _POOL_MUTATORS and _rooted(node.func.value, aliases) \
+                    and (_rooted(node.func.value, pools) or any(
+                        _rooted(v, module_names) and not isinstance(v, (ast.List, ast.Tuple, ast.Dict, ast.ListComp,
+                                                                        ast.DictComp, ast.SetComp))
+                        for n2 in nodes if isinstance(n2, ast.Assign)
+                        for t2 in n2.targets if set(_target_names(t2)) & _names_in(node.func.value)
+                        for v in [n2.value])):
+                fresh = any(_is_pool_alloc(arg) or _holds_alloc(arg, allocated, alloc_funcs) for arg in node.args)
+                appended = _names_in(node)
+                for name in list(appended):
+                    for other, sources in local_alias.items():
+                        if name in sources:
+                            appended.add(other)
+                if fresh and (appended & (returned | passed)) and id(node) not in once_guarded:
+                    slabs.append(node)
+            elif isinstance(node, ast.Assign):
+                value = node.value
+                for target in node.targets:
+                    is_state = (isinstance(target, (ast.Subscript, ast.Attribute)) and _rooted(target, aliases)) \
+                        or (isinstance(target, ast.Name) and target.id in mutable_globals)
+                    if not is_state:
+                        continue
+                    if isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add) \
+                            and (_names_in(value) & (cursors | mutable_globals)):
+                        is_reset = ast.unparse(target) in resets or bool(_names_in(value) & reset_names)
+                        (ring_resets if is_reset else bumps).append(node)
+            elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Add):
+                is_state = (isinstance(node.target, (ast.Subscript, ast.Attribute)) and _rooted(node.target, aliases)) \
+                    or (isinstance(node.target, ast.Name) and node.target.id in mutable_globals)
+                if is_state:
+                    is_reset = ast.unparse(node.target) in resets \
+                        or (isinstance(node.target, ast.Name) and node.target.id in reset_names)
+                    (ring_resets if is_reset else bumps).append(node)
+        for kind, found, why in (
+                (SYNC_POOL_RING, rings,
+                 "a slot cursor reduced modulo a bound wraps onto an earlier capture's slot: two independently "
+                 "replayable graphs then share synchronization state (owner decision 81)"),
+                (SYNC_POOL_RING, ring_resets,
+                 "a monotonic slot cursor that resets to 0 when the pool is full wraps onto its first slots: two "
+                 "independently replayable graphs then share synchronization state (owner decision 81)"),
+                (SYNC_POOL_SLAB, slabs,
+                 "a freshly allocated buffer appended to a module-level pool list grows device memory with every "
+                 "call"),
+                (SYNC_POOL_BUMP, bumps,
+                 "a monotonic slot cursor over a module-level pool (recorded; bounded with a fresh-allocation "
+                 "fallback is the safe form)")):
+            for node in found:
+                # Attribution covers the pool function and the module-level bindings it reads (the pool container, the
+                # ring bound): editing the bound makes the pool the candidate's even when the cursor line is unchanged.
+                spans = [[int(fn.lineno), int(fn.end_lineno or fn.lineno)]]
+                for name in sorted((_names_in(fn) | _names_in(node)) & set(module_defs)):
+                    spans.extend(module_defs.get(name, ()))
+                findings.append({"kind": kind, "file": filename, "function": fn.name,
+                                 "line": int(node.lineno),
+                                 "end_line": int(getattr(node, "end_lineno", None) or node.lineno),
+                                 "loop_line": int(fn.lineno), "loop_end": int(fn.end_lineno or fn.lineno),
+                                 "loop_spans": spans,
+                                 "why": why})
+    return findings
+
+
 def _indent(text: str) -> int:
     """A line's indentation in columns (a tab advances to the next multiple of 8)."""
     expanded = text.expandtabs(8)
@@ -369,10 +1114,14 @@ def scan_sources(paths: list[str | Path], base: list[str | Path | None] | None =
     """The source scan of the candidate's editable files: `findings` are the cross-CTA spin waits the candidate
     introduced — on a line its patch added or changed, in a file it added, or in a loop it changed or deleted from —
     and they flag the side; `starter_findings` are the ones on the unchanged starting code, reported and never
-    flagging. `base` is the starting tree's path for each entry of `paths` (None, or a file the starting tree does
-    not have, means the candidate added it)."""
+    flagging. `sync_pools` are the per-call synchronization-slot pools the candidate introduced (`scan_slot_pools`:
+    a `sync_ring` or `sync_slab` fails the gate, a bounded `sync_bump` is recorded) and `sync_pool_starter` the ones
+    on the unchanged starting code. `base` is the starting tree's path for each entry of `paths` (None, or a file the
+    starting tree does not have, means the candidate added it)."""
     findings: list[dict] = []
     starter: list[dict] = []
+    pools: list[dict] = []
+    pool_starter: list[dict] = []
     files: list[str] = []
     changed: list[str] = []
     errors: list[str] = []
@@ -385,6 +1134,7 @@ def scan_sources(paths: list[str | Path], base: list[str | Path | None] | None =
             continue
         files.append(str(path))
         found = scan_source(text, str(path))
+        pool_found = scan_slot_pools(text, str(path))
         baseline = Path(base[index]) if base is not None and index < len(base) and base[index] else None
         old = None
         if baseline is not None:
@@ -398,21 +1148,27 @@ def scan_sources(paths: list[str | Path], base: list[str | Path | None] | None =
         if old is None:
             changed.append(str(path))
             findings.extend(found)
+            pools.extend(pool_found)
             continue
         if old == text:
             starter.extend(found)
+            pool_starter.extend(pool_found)
             continue
         changed.append(str(path))
         new_lines = text.splitlines()
         added, deleted = _candidate_lines(old, text)
         for finding in found:
             (findings if _introduced(finding, added, deleted, new_lines) else starter).append(finding)
+        for finding in pool_found:
+            (pools if _introduced(finding, added, deleted, new_lines) else pool_starter).append(finding)
     flagged = any(item.get("kind") != "source_unparsed" for item in findings)
     return {"ran": True, "flagged": flagged, "findings": findings, "starter_findings": starter,
+            "sync_pools": pools, "sync_pool_starter": pool_starter,
             "files": files, "changed": changed,
             **({"errors": errors} if errors else {}),
-            "note": "flags cross-CTA spin waits in code the candidate adds or changes only; findings on the "
-                    "unchanged starting code are reported under starter_findings and do not flag"}
+            "note": "flags cross-CTA spin waits and per-call synchronization-slot pools in code the candidate adds "
+                    "or changes only; findings on the unchanged starting code are reported under starter_findings "
+                    "and sync_pool_starter and do not flag"}
 
 
 # ---- ISA scan --------------------------------------------------------------------------------------------------------

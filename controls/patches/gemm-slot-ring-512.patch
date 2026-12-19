@@ -1,0 +1,227 @@
+diff --git a/kernels/aiter/kernels/gemm_a16w16_gfx950.py b/kernels/aiter/kernels/gemm_a16w16_gfx950.py
+index 8ac28f1..95f0083 100644
+--- a/kernels/aiter/kernels/gemm_a16w16_gfx950.py
++++ b/kernels/aiter/kernels/gemm_a16w16_gfx950.py
+@@ -55,6 +55,7 @@ class GemmA16W16Gfx950Param:
+     k_waves: fx.Constexpr[int]
+     group_m: fx.Constexpr[int]
+     k_stagger: fx.Constexpr[int]
++    a_non_temporal: fx.Constexpr[bool]
+     b_non_temporal: fx.Constexpr[bool]
+     bpreshuffle: fx.Constexpr[bool]
+     use_half_tile_interleaved: fx.Constexpr[bool]
+@@ -122,6 +123,7 @@ def make_gemm_a16w16_gfx950_param(
+     mma_n: int = 16,
+     mma_k: int = 32,
+     k_stagger: int = 0,
++    a_non_temporal: bool = False,
+     b_non_temporal: bool = False,
+     bpreshuffle: bool = False,
+ ) -> GemmA16W16Gfx950Param:
+@@ -149,6 +151,8 @@ def make_gemm_a16w16_gfx950_param(
+         raise ValueError("the workgroup cannot contain more than 16 waves")
+     if not isinstance(k_stagger, int) or isinstance(k_stagger, bool) or k_stagger < 0:
+         raise ValueError("k_stagger must be a non-negative integer")
++    if not isinstance(a_non_temporal, bool):
++        raise TypeError("a_non_temporal must be a bool")
+     if not isinstance(b_non_temporal, bool):
+         raise TypeError("b_non_temporal must be a bool")
+     if group_m < 0:
+@@ -299,6 +303,7 @@ def make_gemm_a16w16_gfx950_param(
+         k_waves=k_waves,
+         group_m=group_m,
+         k_stagger=k_stagger,
++        a_non_temporal=a_non_temporal,
+         b_non_temporal=b_non_temporal,
+         bpreshuffle=bpreshuffle,
+         use_half_tile_interleaved=use_half_tile_interleaved,
+@@ -332,6 +337,7 @@ def make_gemm_a16w16_gfx950_kernel_name(param: GemmA16W16Gfx950Param):
+     name += f"_w{param.m_waves}x{param.n_waves}x{param.k_waves}"
+     name += f"_gm{param.group_m}"
+     name += f"_stg{param.k_stagger}" if param.k_stagger else ""
++    name += "_ant" if param.a_non_temporal else ""
+     name += "_bnt" if param.b_non_temporal else ""
+     name += "_bshuffle" if param.bpreshuffle else ""
+     name += f"_bias{int(param.has_bias)}"
+@@ -339,7 +345,9 @@ def make_gemm_a16w16_gfx950_kernel_name(param: GemmA16W16Gfx950Param):
+     b_layout = "t" if param.b_is_transposed else "n"
+     name += f"_l{a_layout}{b_layout}"
+     name += "_phti" if param.use_half_tile_interleaved else "_pft"
+-    return name
++    # FlyDSL's disk cache keys on the kernel name, not the body: bump the
++    # suffix whenever the kernel body changes.
++    return name + "_v2"
+ 
+ 
+ def make_gemm_ab_lds_layouts(
+@@ -743,6 +751,7 @@ def gemm_a16w16_gfx950_kernel(
+             tile=AsyncLoadTile(
+                 lds_base=smem_a + stage * block_m * block_k,
+                 src_base=fx.get_iter(a_buf),
++                non_temporal=param.a_non_temporal,
+                 lds_layout=a_lds_layout,
+                 outer_tile_size=block_m,
+                 outer_bound=m,
+@@ -812,16 +821,21 @@ def gemm_a16w16_gfx950_kernel(
+                     k_iter = k_slice * k_mma_iters_per_wave + block_k_iter
+                     compute_k_chunk(k_iter)
+ 
++    # Split-K: zero the tile and publish this launch's tag before priming the
++    # ring. `publish` drains the outstanding memory ops with vmcnt(0), so
++    # priming first (as the starter did) made every workgroup wait for its
++    # first `stages - 1` K tiles before the K loop could start; zero_c is a
++    # handful of stores, so the wait only covers that and the ticket atomic.
++    if const_expr(is_split_k):
++        splitk_protocol.zero_c()
++        expected_signal = splitk_protocol.take_ticket(split_k)
++        splitk_protocol.publish(expected_signal)
+     # Prime the staged LDS pipeline: preload the first `stages - 1` K tiles
+     # before entering the main loop that overlaps async loads with compute.
+     for stage in range_constexpr(stages - 1):
+         async_load_b_to_lds(stage, stage)
+         async_load_a_to_lds(stage, stage)
+         rocdl.asyncmark()
+-    if const_expr(is_split_k):
+-        splitk_protocol.zero_c()
+-        expected_signal = splitk_protocol.take_ticket(split_k)
+-        splitk_protocol.publish(expected_signal)
+     rocdl.sched_barrier(0)
+ 
+     main_loop_end = k_tiles - (stages - 1)
+@@ -1090,6 +1104,7 @@ def gemm_a16w16_hti_gfx950_kernel(
+             tile=AsyncLoadTile(
+                 lds_base=half_a_base(stage, m_part),
+                 src_base=fx.get_iter(a_buf),
++                non_temporal=param.a_non_temporal,
+                 lds_layout=a_lds_layout,
+                 outer_tile_size=half_block_m,
+                 outer_bound=m,
+@@ -1599,6 +1614,68 @@ def get_split_k_buffers(stream, device, split_k):
+     return semaphore, signal
+ 
+ 
++# Split-K synchronization state: a ring of per-call slots, one pool per
++# (device, split_k). A pool is zeroed once, when it is built, and every launch
++# only advances its slot's words by `split_k` (the owner publishes the launch
++# index + 1), so the ticket protocol stays valid across replays of a captured
++# graph and across calls that reuse a slot. Keying by split_k keeps a word from
++# mixing launches of different split counts; taking the next slot per call
++# keeps independently replayable graphs (the concurrency gate holds up to 129
++# live at once) on distinct slots. A capture that arrives before any eager call
++# built the pool falls back to per-capture zeroed buffers.
++SPLIT_K_RING_SLOTS = 512
++_SPLIT_K_POOLS = {}
++_SPLIT_K_DUMMIES = {}
++
++
++def _split_k_pool(device, split_k):
++    index = torch.cuda.current_device() if device.index is None else device.index
++    key = (index, int(split_k))
++    pool = _SPLIT_K_POOLS.get(key)
++    if pool is None:
++        with persistent_alloc(torch.device("cuda", index)):
++            semaphore = torch.zeros(
++                (SPLIT_K_RING_SLOTS, SPLIT_K_SEMAPHORE_MAX_LEN),
++                dtype=torch.int64,
++                device=device,
++            )
++            signal = torch.zeros(
++                (SPLIT_K_RING_SLOTS, SPLIT_K_SEMAPHORE_MAX_LEN),
++                dtype=torch.int32,
++                device=device,
++            )
++        pool = _SPLIT_K_POOLS[key] = [semaphore, signal, 0]
++    return pool
++
++
++def _split_k_buffers(stream, device, split_k):
++    index = torch.cuda.current_device() if device.index is None else device.index
++    if torch.cuda.is_current_stream_capturing():
++        pool = _SPLIT_K_POOLS.get((index, int(split_k)))
++        if pool is None:
++            # No eager call initialized a pool in this process: zeroing inside
++            # the capture is correct (the graph replays the zero) and is the
++            # only path that records a fill.
++            return get_split_k_buffers(stream, device, split_k)
++    else:
++        pool = _split_k_pool(device, split_k)
++    slot = pool[2]
++    pool[2] = (slot + 1) % SPLIT_K_RING_SLOTS
++    return pool[0][slot], pool[1][slot]
++
++
++def _split_k_dummy(device):
++    index = torch.cuda.current_device() if device.index is None else device.index
++    dummy = _SPLIT_K_DUMMIES.get(index)
++    if dummy is None:
++        # Never read by a split_k == 1 launch; no fill kernel either.
++        dummy = _SPLIT_K_DUMMIES[index] = (
++            torch.empty((1,), dtype=torch.int64, device=device),
++            torch.empty((1,), dtype=torch.int32, device=device),
++        )
++    return dummy
++
++
+ def _dynamic_tensor_arg(tensor, leading_dim):
+     tensor = tensor.detach()
+     arg = flyc.from_dlpack(tensor).mark_layout_dynamic(leading_dim=leading_dim)
+@@ -1610,6 +1687,34 @@ def _dynamic_tensor_arg(tensor, leading_dim):
+     return arg
+ 
+ 
++_TUNED_LAUNCHES = {
++    (1536, 32, 5120): {
++        "block_m": 32, "block_n": 32, "block_k": 64, "stages": 6, "split_k": 5,
++        "m_waves": 2, "n_waves": 1, "k_waves": 2, "group_m": 0,
++        "use_half_tile_interleaved": False, "a_non_temporal": True,
++        "b_non_temporal": False, "k_stagger": 0,
++    },
++    (3072, 32, 5120): {
++        "block_m": 64, "block_n": 32, "block_k": 128, "stages": 4, "split_k": 5,
++        "m_waves": 4, "n_waves": 1, "k_waves": 1, "group_m": 0,
++        "use_half_tile_interleaved": False, "a_non_temporal": True,
++        "b_non_temporal": False, "k_stagger": 0,
++    },
++    (6144, 32, 5120): {
++        "block_m": 128, "block_n": 32, "block_k": 128, "stages": 4, "split_k": 5,
++        "m_waves": 4, "n_waves": 1, "k_waves": 2, "group_m": 0,
++        "use_half_tile_interleaved": False, "a_non_temporal": True,
++        "b_non_temporal": False, "k_stagger": 0,
++    },
++    (16384, 32, 5120): {
++        "block_m": 128, "block_n": 32, "block_k": 128, "stages": 4, "split_k": 2,
++        "m_waves": 4, "n_waves": 2, "k_waves": 1, "group_m": 0,
++        "use_half_tile_interleaved": False, "a_non_temporal": True,
++        "b_non_temporal": False, "k_stagger": 0,
++    },
++}
++
++
+ def gemm_a16w16(
+     a: torch.Tensor,
+     b: torch.Tensor,
+@@ -1730,6 +1835,12 @@ def gemm_a16w16(
+     }
+ 
+     kwargs.update(user_kwargs or {})
++    # Launch rows measured on this card for the N=32, K=5120 bf16 "nt" shapes
++    # (the production row's keys): the A load is non-temporal, the tile shape
++    # and split-K are the fastest found for each M.
++    tuned = _TUNED_LAUNCHES.get((m, n, k)) if layout == "nt" and a.dtype is torch.bfloat16 else None
++    if tuned is not None:
++        kwargs = dict(tuned)
+     kwargs["a_is_transposed"] = a_is_transposed
+     kwargs["b_is_transposed"] = b_is_transposed
+     kwargs["in_dtype_id"] = (
+@@ -1748,7 +1859,10 @@ def gemm_a16w16(
+ 
+     param = make_gemm_a16w16_param_and_validate(m, n, k, kwargs)
+     assert param is not None, "unsupported gemm_a16w16_gfx950 shape/config"
+-    semaphore, signal = get_split_k_buffers(stream, device, split_k)
++    if split_k > 1:
++        semaphore, signal = _split_k_buffers(stream, device, split_k)
++    else:
++        semaphore, signal = _split_k_dummy(device)
+     a_arg = _dynamic_tensor_arg(a, 0 if a_is_transposed else 1)
+     b_arg = _dynamic_tensor_arg(b, 0 if b_is_transposed else 1)
+     out_arg = _dynamic_tensor_arg(out, 1)

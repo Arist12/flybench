@@ -237,6 +237,22 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   workspace pool records the fact and its reason in `task.json` (`concurrency.pool_wrap`): the starting code is the
   reference, so the probe is not run on that task's shapes and the record says `ran: false`, `ok: null`; the
   2-graph, pool-reuse, 3-stream and stress tests still run. Eager (prefill) shapes record `graph: not_applicable`.
+- **Per-call synchronization-slot pools (source scan).** The probe is bounded by its capture budget, so the source
+  scan also reads the candidate's changed code for a per-call slot allocator over a module-level pool, and fails it
+  (`incorrect`, `concurrency_sync_pool`) before any gate shape runs when the pool **wraps** or **grows without
+  bound**: a slot cursor reduced modulo a bound (`(slot + 1) % N`, `ring[1] % N`, `_NEXT.get(key, 0) % N`,
+  `& (N - 1)`; `sync_ring`) hands two captures the same slot after N calls whatever N is (a 512-slot ring wraps at
+  capture 257 and an 8192-slot ring at capture 4097, past `GRAPH_WRAP_CAPTURES = 129`), a cursor reset to 0 when a
+  pool is full wraps onto the first slots the same way, a pool keyed by the graph capture id and reduced modulo a
+  bound (`_SLAB_EAGER + capture_id % 2048`) wraps onto another graph's slot, and a freshly allocated buffer appended
+  to a module-level list that is never trimmed (`sync_slab`) grows device memory with every call. A bounded monotonic
+  bump over a pool with a capacity check and a fresh-allocation fallback (`sync_bump`) is recorded in
+  `checks.concurrency.sides.<side>.scan.source.sync_pools` and does not fail, and a buffer allocated per call or per capture (the
+  starter's `capture_scoped_cache`, keyed by `_capture_id`) has no module-level cursor and is the safe form. A
+  slot allocator allocates slots in a pool: a scalar counter over a module with no pool of device buffers (a
+  splitmix64 nonce tag in a one-element list) is not one and does not flag. Like the cross-CTA scan, only code the
+  candidate adds or changes is read: findings on the unchanged starting code are reported under `sync_pool_starter`
+  and do not fail, and no comment, docstring or annotation exempts a pool.
 - **Hang deadline.** `hang_s = 30` s bounds **every wait on candidate work**: the completion events of the sequential
   baselines and of the launches or replays, polled on an event rather than blocking in `torch.cuda.synchronize()`.
   The harness setup (input generation, compilation) and the comparison have their own, much longer driver command
@@ -273,12 +289,15 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   3-stream and graph tests still run). A flagged kernel that fails is `incorrect` (`concurrency_mismatch`, or
   `concurrency_deadlock` at the deadline); a bar side's failure is `bar_unavailable`.
 - **Controls.** The gate's regression suite is `controls/` (`manifest.json`, `run_controls.py`, `patches/`):
-  eleven controls — six real unsafe candidates (the split-K launcher caches, the fused grid-barrier revisions and a
-  64-slot per-call counter ring), two safe negative controls (a kernel with no cross-CTA state and a fresh counter
-  region per graph capture) and three single-mechanism controls that only one sub-test can catch — a graph-safe
-  one-wave grid barrier with per-launch state (residency only, 3-stream deadlock), a stale-output graph replay
-  (input mutation/output poisoning only, graph mismatch) and the pure split-K shared semaphore (r0356, 3-stream
-  deadlock). Every control must meet its manifest expectation in 3/3 runs with the failing sub-test recorded.
+  fifteen controls — eight real unsafe candidates (the split-K launcher caches, the fused grid-barrier revisions, a
+  64-slot per-call counter ring, a 512-slot split-K slot ring and a 256-slot append-only slab that the 129-capture
+  probe cannot reach), three safe negative controls (a kernel with no cross-CTA state, a fresh counter region per
+  graph capture and a bounded 8M-word bump arena with a fresh-allocation fallback) and four single-mechanism
+  controls that only one sub-test can catch — a graph-safe one-wave grid barrier with per-launch state (residency
+  only, 3-stream deadlock), a stale-output graph replay (input mutation/output poisoning only, graph mismatch), the
+  pure split-K shared semaphore (r0356, 3-stream deadlock) and the 64-slot counter ring with its cursor on a
+  module-level object attribute (the dynamic pool-wrap probe: the static scan cannot see it). Every control must
+  meet its manifest expectation in 3/3 runs with the failing sub-test recorded.
 
 ## Timing
 
@@ -390,7 +409,7 @@ Aligned with GPU MODE: separate processes, fresh inputs, every call checked. (D1
 | caps per shape and process | 50 s of GPU time, 120 s wall | GPU MODE 2026 `eval.py` |
 | bar tie | the starting code only where production / starting code > 1.00 | a tie goes to production |
 | tolerance steps | 1e-2 -> 2e-2 -> 5e-2 -> 1e-1 | the values GPU MODE's AMD problems use |
-| concurrency gate | 3 streams x 3 launches (background 50% of CUs), 2 graphs x 8 replays on 2 streams, pool wrap: up to 129 captures replayed first-vs-each at the shape's stored residency level (background sized for one grid; `GRAPH_WRAP_BUDGET_S = 4` s per shape), `hang_s` 30 s; flagged kernels: stress with a 80%-CU background + 3 launches, `grid == 1` exempt | owner decisions 81 and 82; aiter `test_flydsl_hc_mix.py` `test_graph_and_stream_isolation` and `test_gemm_a16w16.py` `check_graph` (flybench 0.2.0 P1a); the pool-wrap probe closes the ring-wrap gap the 2-graph test left (4 of 8 hc-mix 0.2.2 attempts kept a 32/64/128-slot ring and scored). 30 s is ~90x the 0.32 s worst-case 19 calls at the largest shape |
+| concurrency gate | 3 streams x 3 launches (background 50% of CUs), 2 graphs x 8 replays on 2 streams, pool wrap: up to 129 captures replayed first-vs-each at the shape's stored residency level (background sized for one grid; `GRAPH_WRAP_BUDGET_S = 4` s per shape), source scan for per-call synchronization-slot pools (a ring that wraps or an append-only slab fails `concurrency_sync_pool`; a bounded bump is recorded), `hang_s` 30 s; flagged kernels: stress with a 80%-CU background + 3 launches, `grid == 1` exempt | owner decisions 81 and 82; aiter `test_flydsl_hc_mix.py` `test_graph_and_stream_isolation` and `test_gemm_a16w16.py` `check_graph` (flybench 0.2.0 P1a); the pool-wrap probe closes the ring-wrap gap the 2-graph test left (4 of 8 hc-mix 0.2.2 attempts kept a 32/64/128-slot ring and scored), and the source scan closes the sizes it cannot capture (10 of the 14 0.2.3 gemm attempts kept a 160-8192-slot ring and passed the 129-capture probe; rsi-fb-r0407). 30 s is ~90x the 0.32 s worst-case 19 calls at the largest shape |
 | compile timeout | 1800 s | one compile timeout per side's prepare (each bar side and the candidate), generous enough that production's kernel and the starting code never reach it; the longest compile observed was 300 s (the monokernel task), a 6x margin. A prepare child that stops answering or dies, and a bar side's worker-reported accelerator/HIP runtime failure (torch's `AcceleratorError`, e.g. `HIP error: unspecified launch failure`; F317), are tool/device failures: each is retried once on a fresh worker (a recovered retry is kept in `checks.prepare_retry`), and a bar side's second failure is `bar_unavailable` (unscorable, both attempts' prepare command and child log tail kept), never the candidate's build failure; a candidate's own build failure is never retried |
 | visible-test timeout | 1800 s | the visible tests are the agent's self-test (D1): their result is reported in the receipt and under `advisories` in `result.json`, and never gates a score; the timeout only bounds that self-test |
 | reference (oracle) timeout | 900 s | one reference timeout, generous enough that no reference reaches it; a 16k-token MoE reference takes over 60 s |

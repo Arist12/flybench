@@ -736,10 +736,11 @@ class Runner:
                     for path, value in tree_digest(root, bytecode=bytecode).items()}
 
         def source_scan(task: Task) -> dict:
-            """The concurrency gate's source scan over the candidate's editable files: cross-CTA spin waits in code
-            the candidate adds or changes flag the side; findings on the unchanged starting code (the base tree it
-            was given) are reported separately as `starter_findings` and do not. No annotation or self-declared
-            property counts."""
+            """The concurrency gate's source scan over the candidate's editable files: cross-CTA spin waits and
+            per-call synchronization-slot pools (a ring that wraps or an append-only slab; `concurrency.scan_sources`)
+            in code the candidate adds or changes flag or fail the side; findings on the unchanged starting code (the
+            base tree it was given) are reported separately as `starter_findings` / `sync_pool_starter` and do not.
+            No annotation or self-declared property counts."""
             files = trees.candidate_files(task.editable)
             return concurrency.scan_sources([trees.candidate / path for path in files],
                                             base=[trees.base / path for path in files])

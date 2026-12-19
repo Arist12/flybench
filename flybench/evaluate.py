@@ -510,8 +510,9 @@ class Gates:
     visible_tests: Callable[[Task], dict | None] | None = None
     baselines: Callable[[], dict[str, str]] | None = None
     #: The concurrency gate's source scan (`flybench/concurrency.py::scan_sources`): cross-CTA spin waits the
-    #: candidate introduced (its added/changed lines and added files) flag the side; findings on the unchanged
-    #: starting code are reported under `starter_findings` and do not.
+    #: candidate introduced (its added/changed lines and added files) flag the side; a per-call synchronization-slot
+    #: pool that wraps (`sync_ring`) or grows without bound (`sync_slab`) fails the side (`concurrency_sync_pool`);
+    #: findings on the unchanged starting code are reported under `starter_findings` / `sync_pool_starter` and do not.
     source_scan: Callable[[Task], dict] | None = None
     #: The post-kill device health probe (`flybench/concurrency.py::device_health`), run after a concurrency hang.
     device_health: Callable[[], dict] | None = None
@@ -1498,14 +1499,17 @@ class Evaluation:
         scan = self.gates.source_scan
         if scan is None:
             return {"ran": False, "flagged": False, "findings": [], "starter_findings": [],
+                    "sync_pools": [], "sync_pool_starter": [],
                     "reason": "the source scan is not wired"}
         try:
             found = scan(self.task)
         except Exception as exc:  # noqa: BLE001 - a broken scan is recorded, never a candidate failure
             return {"ran": False, "flagged": False, "findings": [], "starter_findings": [],
+                    "sync_pools": [], "sync_pool_starter": [],
                     "error": f"{type(exc).__name__}: {exc}"}
         return dict(found) if isinstance(found, dict) else {
-            "ran": False, "flagged": False, "findings": [], "starter_findings": []}
+            "ran": False, "flagged": False, "findings": [], "starter_findings": [],
+            "sync_pools": [], "sync_pool_starter": []}
 
     def _concurrency_side(self, record: dict, side: str, shapes: list[str], source: dict,
                           settings: dict, checks: dict, hang_s: float) -> dict:
@@ -1517,11 +1521,13 @@ class Evaluation:
         (`CONCURRENCY_LANE`) runs the side's sub-tests
         in order, its compile cache seeded from the correctness worker; a sub-test that times out is killed and the
         next one starts in a fresh process. A candidate failure is `incorrect` (`concurrency_mismatch`,
-        `concurrency_graph_mismatch` or `concurrency_deadlock`); a bar side's is `bar_unavailable`."""
+        `concurrency_graph_mismatch`, `concurrency_deadlock` or `concurrency_sync_pool` for a candidate-introduced
+        per-call synchronization-slot pool that wraps or grows without bound); a bar side's is `bar_unavailable`."""
         isa = concurrency.scan_code_dir((self.code_objects.get(side) or {}).get("dir"))
         record["scan"] = {
             "source": (source if candidate_code(side) else
                        {"ran": False, "flagged": False, "findings": [], "starter_findings": [],
+                        "sync_pools": [], "sync_pool_starter": [],
                         "reason": "a bar side's source is not scanned"}),
             "isa": isa,
         }
@@ -1538,6 +1544,21 @@ class Evaluation:
             record["scan_incomplete"] = (isa.get("reason") or f"unparsed code objects: {isa.get('unparsed')}"
                                          if not source_errors else
                                          f"source files the scan could not read: {source_errors[:3]}")
+        # A candidate-introduced per-call synchronization-slot pool that wraps (a ring, whatever its size) or grows
+        # without bound (an append-only slab) breaks owner decision 81 before any shape runs: the pool-wrap probe is
+        # bounded by its capture budget, and the source scan does not assume a ring size (rsi-fb-r0407).
+        pools = [item for item in ((record["scan"]["source"] or {}).get("sync_pools") or [])
+                 if item.get("kind") in concurrency.SYNC_POOL_BLOCKING]
+        if pools and candidate_code(side):
+            first = pools[0]
+            name = Path(str(first.get("file") or "")).name or "?"
+            reason = (f"concurrency_sync_pool: the candidate keeps a per-call synchronization-slot pool "
+                      f"({first.get('kind')} in {name}:{first.get('line')}, {first.get('function', '?')}): "
+                      f"{first.get('why')}")
+            record["failed"] = {"side": side, "test": "source_scan", "kind": "sync_pool",
+                                "reason": reason[:500], "findings": pools}
+            self._concurrency_failed(side, shapes[0] if shapes else "", "source_scan", reason, checks)
+            return record
         grids = self.grids.get(side) or {}
         occupancy = self.occupancy.get(side) or {}
         resources = self.resources.get(side) or {}
@@ -1618,6 +1639,7 @@ class Evaluation:
         isa = concurrency.scan_code_dir((self.code_objects.get(side) or {}).get("dir"))
         source = self._source_scan() if candidate_code(side) else {
             "ran": False, "flagged": False, "findings": [], "starter_findings": [],
+            "sync_pools": [], "sync_pool_starter": [],
             "reason": "a bar side's source is not scanned"}
         record["scan"] = {"source": source, "isa": isa}
         reported = int((self.code_objects.get(side) or {}).get("count") or 0)

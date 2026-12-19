@@ -417,7 +417,8 @@ def gates(**changes):
                          visible_tests=lambda task: {"passed": 1, "skipped": 0, "failed": 0},
                          baselines=lambda: {"stock/kernels/k.py": "0" * 64},
                          source_scan=lambda task: {"ran": True, "flagged": False, "findings": [],
-                                                   "starter_findings": [], "files": []},
+                                                   "starter_findings": [], "sync_pools": [],
+                                                   "sync_pool_starter": [], "files": []},
                          device_health=lambda: {"checked": True, "ok": True, "detail": "ok 16.0"})
     for key, value in changes.items():
         setattr(out, key, value)

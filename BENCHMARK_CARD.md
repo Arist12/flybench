@@ -142,13 +142,17 @@ four 0.1.0 families outside the five-family scope are under `legacy/0.1.0/tasks/
 
 - Adoption-task bars still run in the 0.1.0 deployment environments (the base image is the 0.1.0 base), not rebuilt at
   the engine and aiter commits recorded in the served configurations; that is P1b.
-- The concurrency gate (0.2.4: three streams, two graphs with a pool-wrap probe, a stress for flagged kernels, a
-  residency background that outlives the hang deadline, and every wait on candidate work — the sequential baselines
-  and the concurrent launches/replays — bounded by the 30 s `hang_s`, with a timed-out test parking its graphs and
-  answering its phase so the worker can always be killed and the device probed) applies the residency level measured
-  on each task's starting code; 14 of the 119 gate shapes run at the relaxed level (the starting code itself hangs at
-  strict there). The source scan flags only the cross-CTA waits a candidate introduces; the compiled ISA is still
-  scanned. The pool-wrap probe is bounded (a probe that reaches its 4 s budget records `capped` and sees only the
+- The concurrency gate (0.2.5: three streams, two graphs with a pool-wrap probe, a stress for flagged kernels, a
+  residency background that outlives the hang deadline, every wait on candidate work — the sequential baselines and
+  the concurrent launches/replays — bounded by the 30 s `hang_s` with a timed-out test parking its graphs and
+  answering its phase so the worker can always be killed and the device probed, and a source scan for per-call
+  synchronization-slot pools) applies the residency level measured on each task's starting code; 14 of the 119 gate
+  shapes run at the relaxed level (the starting code itself hangs at strict there). The source scan flags only the
+  cross-CTA waits a candidate introduces (the compiled ISA is still scanned) and rejects a candidate-introduced
+  per-call synchronization-slot pool before any gate shape runs — a ring of any size (modulo a bound, a mapping
+  accessor cursor, a reset to 0, a capture-id pool reduced modulo a bound) or an append-only slab is `incorrect`
+  (`concurrency_sync_pool`); a bounded bump allocator with a fresh-allocation fallback is recorded only, and a
+  scalar counter over a module with no pool of device buffers does not flag. The pool-wrap probe is bounded (a probe that reaches its 4 s budget records `capped` and sees only the
   captures it reached — 75 of the 77 graph-mode gate shapes ran it, 45 at 129 captures, 30 capped at 2-114; one task
   records that its starting code wraps an 8-slot split-workspace pool, so the probe is not run there). A bare
   reduction atomic in a loop is flagged, not proved safe; graph-pool aliasing is recorded, not failed on;

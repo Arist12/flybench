@@ -1,5 +1,66 @@
 # Changelog
 
+## 0.2.5 (2026-12-19)
+
+A candidate that hands out per-call synchronization buffers from a module-level pool now fails the concurrency gate
+before any gate shape runs (`incorrect`, `concurrency_sync_pool`) when the pool wraps or grows without bound.
+
+- **Why the probe alone cannot enforce it** (`flybench/concurrency.py::_pool_wrap`): the pool-wrap probe captures
+  `GRAPH_WRAP_CAPTURES = 129` graphs back to back and replays the first against each later one; the sequential
+  baseline call before each capture advances the candidate's per-call slot by two per round, so it meets even slot
+  rings up to 256 slots (odd up to 128) and nothing larger. 10 of the 14 0.2.3 `gemm.bf16.deepseek-v4.1-flash`
+  attempts in rsi-an-0308 kept a module-level per-call split-K synchronization-slot ring larger than that window
+  (160 to 8192 slots) or an append-only slab and passed `pool_wrap ok`; a ring hands two independently replayable
+  graphs the same synchronization slot after N calls (owner decision 81) and an append-only slab grows device
+  memory with every call.
+- **Source scan for per-call synchronization-slot pools** (`flybench/concurrency.py::scan_slot_pools`,
+  `scan_sources`): reads the candidate's changed code for a per-call slot allocator over a module-level pool and
+  classifies it — `sync_ring`: a slot cursor reduced modulo a bound (`(slot + 1) % N`, `ring[1] % N`,
+  `_NEXT.get(key, 0) % N`, `& (N - 1)`), a cursor reset to 0 when the pool is full, or a pool keyed by the graph
+  capture id and reduced modulo a bound (`_SLAB_EAGER + capture_id % 2048`); any of these wraps onto an earlier
+  capture's slot whatever the ring size. `sync_slab`: a freshly allocated buffer appended to a module-level list
+  that is never trimmed. Both are blocking (`SYNC_POOL_BLOCKING`).
+- **A bounded bump is recorded only**: a monotonic cursor over a module-level pool with a capacity check and a
+  fresh-allocation fallback (`sync_bump`) never reuses a slot and stays bounded; it is recorded in
+  `checks.concurrency.sides.<side>.scan.source.sync_pools` and does not fail. The starter's `capture_scoped_cache`
+  (a fresh buffer per capture, keyed by `_capture_id`) keeps no module-level cursor at all and is the other safe
+  form.
+- **A slot allocator allocates slots in a pool**: a scalar counter over a module with no pool of device buffers (a
+  splitmix64 nonce tag in a one-element list, rsi02593-v's `_next_nonce`) is not a per-call synchronization-slot
+  pool and does not flag. Only code the candidate adds or changes is read (the unchanged starting code is reported
+  under `sync_pool_starter`, never failing), and no comment or docstring exempts a pool.
+- **Gate wiring** (`flybench/evaluate.py::_concurrency_side`, `flybench/runner.py`): a blocking finding fails the
+  candidate side before any gate shape runs — `incorrect`, reason `concurrency_sync_pool` naming the kind, file,
+  line and function, `checks.concurrency.sides.candidate.failed = {side, test: "source_scan", kind: "sync_pool",
+  reason, findings}` — a bar side's source is not scanned (`ran: false`, as before). No task, shape, bar,
+  tolerance or scoring rule changed.
+- **Controls**: `controls/` grows from 11 to 15 — `gemm_slot_ring_512` (rsi02583-v's 512-slot split-K ring) and
+  `gemm_slot_slab_256` (rsi02575-v's 256-slot append-only slab) must end `incorrect` at
+  `source_scan`/`sync_pool`, `gemm_bump_arena` (rsi02585-v's bounded 8M-word bump arena with a fresh-allocation
+  fallback) must score, and `hcmix_counter_ring_obj` (rsi02453-c's 64-slot ring with its cursor on a module-level
+  object attribute, which the static scan cannot see) keeps a positive control on the dynamic pool-wrap probe
+  (capture 33, `graphs`/`mismatch`); `hcmix_counter_ring`'s 64-slot ring is now rejected by the source scan before
+  the pool-wrap probe runs.
+- **Tests**: CPU tests for the three kinds, the ring shapes (mapping accessor, capture-id ring, reset to 0, `%=`),
+  the pool requirement (a nonce counter with no pool does not flag, and one beside a pool does not either), the
+  bounded-bump safe forms (first-use `cursor = 0`, alignment masks), aliased slabs, the candidate/starter split and
+  the gate rejection before any gate shape; `tests/test_concurrency.py` passes 110/110 in the release image.
+- **Validated on the release tree**: 15 controls x 3/3 runs, all 36 starters scored (0 false positives), the corpus
+  sweep of the 1630 saved candidate patches (1435 apply to the 0.2.x starters), 43 flagged — 35 with a blocking
+  kind and 8 `sync_bump`-only: 33 on `gemm.bf16.deepseek-v4.1-flash`, 10 on
+  `hc-mix.bf16.qwen3.8-flash-next`; 0 starter hits — and
+  `tests/test_concurrency.py` 110 passed in the release image on an MI355X.
+- **No new image**: the 0.1.0 release image runs the repository at tag `v0.2.5` mounted over `/opt/flybench/src`.
+- **Known limits**: the scan is a static AST pass over the candidate's changed Python files; it follows
+  module-level containers and `global` counters and the helpers that return device allocations, not arbitrary
+  aliasing — a pool reached through an attribute of a module-level object, a class instance or a native helper is
+  not seen (the `hcmix_counter_ring_obj` control is such a ring and only the dynamic pool-wrap probe catches it, up
+  to 256 slots), and it reads the candidate's editable sources only, as the cross-CTA scan does. A bump allocator
+  is recorded, never failed, whether or not its capacity check falls back to a fresh allocation (a bump that
+  neither wraps nor falls back overflows its own pool), and a scalar counter in a module that also keeps a pool of
+  device buffers is still read as a slot cursor when it is reduced modulo a bound. The pool-wrap probe stays
+  bounded at 129 captures.
+
 ## 0.2.4 (2026-12-18)
 
 Every phase of an evaluation is bounded: a candidate kernel that hangs in any gate phase (a sequential baseline, a

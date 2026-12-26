@@ -1,6 +1,8 @@
 # Rules
 
-The rules every flybench task, bar and evaluation follows. They hold for the bar and the candidate alike. Rules carry
+These rules govern the frozen `0.2.0` suite. [Local replay](REPLAY.md#what-passes) uses its own protocol.
+
+The rules hold for the bar and the candidate alike. They carry
 their design point (D1-D20), the number the code cites. Where a rule follows GPU MODE's AMD problems
 ([gpu-mode/reference-kernels](https://github.com/gpu-mode/reference-kernels) at `5b8c7e9`: `problems/amd` from 2025,
 `problems/amd_202602` from 2026), it says so.
@@ -74,8 +76,8 @@ their design point (D1-D20), the number the code cites. Where a rule follows GPU
   served shape at which production sends the op to another backend (reach `other-backend`: hipBLASLt, Triton, asm,
   HIP, CK, opus, TileLang, or another FlyDSL kernel the task's entry does not expose) or that production replaces
   with another kernel (`replaced`) is not timed: it stays in `shapes.excluded` as an object with its production
-  `dispatch`, its `reason` and a pointer (`adoption`) to its section of the adoption coverage (`docs/ADOPTION.md`),
-  where 0.3.0's adoption tasks take it up. A shape production no longer calls the kernel at
+  `dispatch`, its `reason` and a pointer (`adoption`) to its section of [ADOPTION.md](ADOPTION.md).
+  Adoption work on these exclusions is deferred beyond 0.3.0. A shape production no longer calls the kernel at
   (`moved`, `none`) has no production kernel to dispatch: it is not timed either and is dropped with its reason in
   `shapes.excluded`, not with a dispatch record. `flybench check` and `flybench freeze` refuse a direct-upstream
   task that times a shape whose production reach is not `production`, a served shape with no recorded reach, and an

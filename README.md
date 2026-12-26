@@ -1,5 +1,11 @@
 # flybench
 
+FlyBench 0.3.0 adds [local GEMM replay](docs/REPLAY.md) for DeepSeek, Qwen, Kimi and MiniMax.
+[Check the package offline](#local-replay) and export one of four tasks for a fresh run on a single MI355X.
+
+The benchmark below keeps the `0.2.0` suite identifier and the 36 tasks, 185 scored shapes and bars
+from 0.2.5. Replay results stay separate from the suite score.
+
 flybench measures how well an AI agent writes and optimizes [FlyDSL](https://github.com/ROCm/FlyDSL) kernels on real
 production workloads: the kernels open models run when they are served on AMD Instinct MI355X, at the shapes their
 deployments call them with. A kernel made faster here can go upstream to FlyDSL, aiter or sgl-amd-mono.
@@ -115,27 +121,44 @@ Every task with its shapes and bars: [task catalog](docs/CATALOG.md).
   in 10 tasks, plus 4 launch bars in 2 tasks, 0.2.1); `flybench freeze` refuses and `flybench check` reports a
   validation run or task whose unchanged starting code already beats the bars production sets (its own kernels and
   its own launch of the task's FlyDSL kernel) beyond the published noise (RULES D4).
-- A direct-upstream task times only the shapes production dispatches its editable kernel at (0.2.2); the 44 served
-  shapes production sends to another backend are excluded with their production dispatch and are the 0.3.0 adoption
-  coverage ([docs/ADOPTION.md](docs/ADOPTION.md)), together with 2 hc-mix exclusions that carry no recorded dispatch.
+- A direct-upstream task times only shapes where production runs its editable kernel. Adoption work on
+  [44 excluded shapes](docs/ADOPTION.md) with recorded production dispatch is deferred beyond 0.3.0.
+  Two earlier hc-mix exclusions still lack dispatch records.
 - Some shapes keep the starting code as their bar: where production's kernel cannot run in this image, where its launch
   at the pin cannot be determined, or where it fails the tolerance at 1e-1. The reason is on the task page.
 
 ## Quickstart
 
-One AMD Instinct MI355X with the amdgpu driver, Docker, and about 100 GB of disk for the image (a 23 GB download).
-The image carries everything but the benchmark tree: clone the release tag and mount it over the image's
-`/opt/flybench/src`. Pick the GPU's render node as in [docker/README.md](docker/README.md#running):
+### Local replay
+
+With Python 3.10 or later, run from this source tree or install the wheel in a clean environment.
+The replay commands include seven input shapes and need no external data.
+
+```sh
+unset FLYBENCH_ROOT
+python3 -m flybench replay list
+python3 -m flybench replay check --json
+python3 -m flybench replay export deepseek --out ../deepseek
+python3 -I -S ../deepseek/replay.py check --json
+```
+
+Offline checks validate the package. A [new measurement](docs/REPLAY.md#what-passes) requires
+Linux, Docker, one MI355X and the task's pinned image.
+
+### Frozen suite
+
+Use one AMD Instinct MI355X with the amdgpu driver, Docker and about 100 GB of disk for the image
+(a 23 GB download). From this source root, mount the tree over `/opt/flybench/src` in the existing image.
+Pick the GPU's render node as in [docker/README.md](docker/README.md#running).
 
 ```bash
 IMAGE=ghcr.io/arist12/flybench-release@sha256:1176d17c3583c850e2fc4269fa80be1630b5c4b065bcadbedce2796e6d96db90
 GPU=/dev/dri/renderD128
-git clone --branch v0.2.0 https://github.com/Arist12/flybench.git flybench
 docker pull $IMAGE
-mkdir -p out
+mkdir -p ../out
 docker run --rm -it --device /dev/kfd --device $GPU \
   --group-add $(stat -c %g /dev/kfd) --group-add $(stat -c %g $GPU) \
-  -v $PWD/flybench:/opt/flybench/src:ro -v $PWD/out:/out $IMAGE bash
+  -v "$PWD:/opt/flybench/src:ro" -v "$PWD/../out:/out" $IMAGE bash
 ```
 
 Inside the container:
@@ -153,7 +176,7 @@ flybench validate gemm.bf16.deepseek-v4.1-flash --scenario aa --pairs 1 --out /o
 
 `/out/run1/result.json` holds the score and each shape's times. The edit is a comment, so the score is about 1: on
 every timed shape the bar is production's launch of the starting code itself (the 4 hipBLASLt-bar shapes were
-excluded as adoption coverage, [docs/ADOPTION.md](docs/ADOPTION.md)). `/out/aa` is the task's validation run (the
+excluded from timing, [docs/ADOPTION.md](docs/ADOPTION.md)). `/out/aa` is the task's validation run (the
 bar against itself, and the starting code checked on every shape). An agent works in `/job` and calls `/job/evaluate`
 ([agent contract](docs/AGENT_CONTRACT.md)); an official score comes from a fresh container without network
 ([docker/README.md](docker/README.md#scoring)).
@@ -162,7 +185,7 @@ bar against itself, and the starting code checked on every shape). An agent work
 
 [Rules](docs/RULES.md) · [Agent contract](docs/AGENT_CONTRACT.md) · [Benchmark card](BENCHMARK_CARD.md) ·
 [Task catalog](docs/CATALOG.md) · [Validation](docs/VALIDATION.md) ·
-[Starting code faster than production](docs/OPPORTUNITIES.md) · [Adoption coverage](docs/ADOPTION.md) ·
+[Starting code faster than production](docs/OPPORTUNITIES.md) · [Deferred shapes](docs/ADOPTION.md) ·
 [Changelog](CHANGELOG.md) ·
 [Add a model or kernel](skills/flybench-add-task/SKILL.md) · [Images](docker/README.md) ·
 [Maintaining flybench](AGENTS.md)

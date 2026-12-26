@@ -1,0 +1,81 @@
+{
+  "bar": "the same entry from the deployed aiter installed in the image, in its own process, never importing the starter",
+  "controls": [
+    "unchanged",
+    "wrong-output",
+    "skips-writes",
+    "deployed-path",
+    "torch-path"
+  ],
+  "coverage": "generated",
+  "deployment": {
+    "aiter": "0.1.29.post1 (tag v0.1.29.post1, cfd29639)",
+    "arch": "gfx950 (MI355X)",
+    "flydsl": "0.5.0",
+    "image": "vllm/vllm-openai-rocm@sha256:656af39d430c792ffaf5d3131f27b5f86667408ade313780a33b09b5968d0961",
+    "label": "vLLM TP2 EP1 c8",
+    "torch": "2.13.0+rocm10.0.0"
+  },
+  "dtype": "fp8-w32x32",
+  "generator": "task_base.make_inputs = tasks/gemm.mxfp8.deepseek-v4.1-flash/task.py (git blob 568a522b), production operands by _production_operands + _shuffle_16x16",
+  "id": "gemm.mxfp8-mxpsh.deepseek-v4.1-flash.tp2c8",
+  "interface": "run_gemm_a8w8_mxfp8_gfx950(x [M,K] e4m3 row-major, w [N,K] e4m3 preshuffled 16x16, x_scale [M,K/32] e8m0 (1x32), w_scale [N/32,K/32] e8m0 (32x32), out [M,N] bf16, kernel_name, '32x32')",
+  "model": "DeepSeek-V4.1-Flash",
+  "points": [
+    {
+      "K": 1152,
+      "M": 8192,
+      "N": 5120,
+      "id": "tp2c8-m8192-n5120-k1152",
+      "kernel": "flydsl_mxpsh_128x256x128_F8_F8_B16_w2_x4_sk1",
+      "shape": {
+        "K": 1152,
+        "M": 8192,
+        "N": 5120
+      }
+    },
+    {
+      "K": 1280,
+      "M": 2420,
+      "N": 16384,
+      "id": "tp2c8-m2420-n16384-k1280",
+      "kernel": "flydsl_mxpsh_128x256x128_F8_F8_B16_w2_x4_sk1",
+      "shape": {
+        "K": 1280,
+        "M": 2420,
+        "N": 16384
+      }
+    }
+  ],
+  "reference": "task_base.reference and task_base.bound on regenerated operands in check.py",
+  "schema": "flybench.gemm/1",
+  "starter": {
+    "deployed_sha256": {
+      "kernels/gemm/mxscale_preshuffle.py": "ac505dc4d9bab7a217b0d3a162764afae663452775b8b313b6cc800062331a07",
+      "kernels/tensor_shim.py": "1d588b4b654f43329faa85d3ef4ed07e76cc1d598c6dd58fcc99aa636c0c07b9",
+      "mxscale_preshuffle_kernels.py": "ce1cc937ba5008bfe8c7650f827e8290058e1f7acafc888501cf224bb91b4c9d"
+    },
+    "editable": [
+      "starter/rc_aiter_flydsl/mxscale_preshuffle_kernels.py",
+      "starter/rc_aiter_flydsl/kernels/gemm/mxscale_preshuffle.py",
+      "starter/rc_aiter_flydsl/kernels/tensor_shim.py"
+    ],
+    "origin": "aiter v0.1.29.post1 aiter/ops/flydsl/{mxscale_preshuffle_kernels.py, kernels/gemm/mxscale_preshuffle.py, kernels/tensor_shim.py}, imports rewritten only",
+    "package": "starter/rc_aiter_flydsl"
+  },
+  "timing": "per call: FlyBench's flush (flush.py: a 768 MiB float32 buffer written once, read into a preallocated 0-d float32 sink), then CUDA events around the entry call only; 3-1000 calls until SE/mean < 0.1% (50 s kernel, 120 s wall caps); same boundary on both sides",
+  "tolerance": {
+    "family": "dense_gemm",
+    "level": 0.01,
+    "metric": "task",
+    "source": "D11 dense_gemm family value (GPU MODE mxfp4-mm 2026); the task-layer bound rtol*|ref| + atol*RMS",
+    "values": {
+      "fp8-w32x32": {
+        "atol": 0.01,
+        "rtol": 0.01
+      }
+    }
+  },
+  "trace_calls": 20,
+  "version": "0.3.0"
+}

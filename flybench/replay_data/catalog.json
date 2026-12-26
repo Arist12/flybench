@@ -1,0 +1,78 @@
+{
+  "profile": "fresh",
+  "schema": "flybench.replay-fresh/1",
+  "tasks": {
+    "deepseek": {
+      "adapter_sha256": "5673a503a20ccc14dbf94b76a85bf0cf6df60a0e23618bdf9fcbf161dc90acf6",
+      "deployment": "vLLM TP2 EP1 c8",
+      "model": "DeepSeek-V4.1-Flash",
+      "op": "fp8-w32x32",
+      "shapes": [
+        {
+          "K": 1152,
+          "M": 8192,
+          "N": 5120
+        },
+        {
+          "K": 1280,
+          "M": 2420,
+          "N": 16384
+        }
+      ],
+      "starter_sha256": "49d959a1711c6ec3b988410ae53f393ca64e2d66196ac6ba5ddd31164930838e"
+    },
+    "kimi": {
+      "adapter_sha256": "e60cc058292c64f8bd83ae100b011c041c21a407dd44a136ca64c98fb072dab0",
+      "deployment": "SGLang TP8 DCP1",
+      "model": "Kimi-K3.1-Pro",
+      "op": "bf16",
+      "shapes": [
+        {
+          "K": 7168,
+          "M": 8,
+          "N": 6288
+        },
+        {
+          "K": 7168,
+          "M": 1,
+          "N": 6288
+        }
+      ],
+      "starter_sha256": "08c7868a2588a0408fb73bc83cedc4e6607245c28a029cadd0f7eb3de9887616"
+    },
+    "minimax": {
+      "adapter_sha256": "f9a8a6c53868bb1f4e95ad45657e9762c57fc31daa10077a01796cf380bbf58e",
+      "deployment": "ATOM TP4 EP1",
+      "model": "MiniMax-M3.1-Flash",
+      "op": "mxfp8-1x32",
+      "shapes": [
+        {
+          "K": 6144,
+          "M": 8,
+          "N": 2560
+        }
+      ],
+      "starter_sha256": "764c1838277105c1071feeef5633bbfa75aa07993795001929b61faa9c58cd56"
+    },
+    "qwen": {
+      "adapter_sha256": "f0f924b1b19b7cdaf0b6406bf899c1cff9f6e7b7c8ab75b68442dfcc0253a800",
+      "deployment": "SGLang TP1 EP1 FP4",
+      "model": "Qwen3.8-Flash-Next",
+      "op": "fp8-ptpc",
+      "shapes": [
+        {
+          "K": 2560,
+          "M": 16384,
+          "N": 640
+        },
+        {
+          "K": 2560,
+          "M": 14912,
+          "N": 640
+        }
+      ],
+      "starter_sha256": "230b880c4a3e8761ddee7b4a260e65b38ebd49a215cb3af252879e935a5e3033"
+    }
+  },
+  "version": "0.3.0"
+}

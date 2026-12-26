@@ -1,13 +1,21 @@
-# Benchmark card: flybench 0.2.0
+# Benchmark card for flybench 0.3.0
 
-## Summary
+## Local replay
+
+The four [replay tasks](docs/REPLAY.md) cover seven GEMM shapes with generated operands.
+Each compares an editable kernel with the image's AITER implementation using device events
+on one MI355X. The results apply to individual tasks. They have no traffic weighting.
+
+## Frozen suite
+
+`suite.json` retains the `0.2.0` identifier. The rest of this card describes the suite as of 0.2.5.
 
 flybench measures how well an AI agent writes and optimizes FlyDSL kernels on AMD Instinct MI355X, at the shapes
 frontier open models are served at, against what production serving runs. A task is one kernel in one data format
 for one model (`<kernel>.<format>.<model>`), its decode and prefill shapes together, sized like one upstream pull
 request. A submission is a diff to the FlyDSL source tree. It fails if any checked output is wrong; otherwise its
 score is the geometric mean, over every shape of the task, of the bar's time over its time, where the bar is the
-faster of production's kernel and the starting code on that shape. 0.2.0 ships 36 tasks over five model families:
+faster of production's kernel and the starting code on that shape. The suite covers 36 tasks over five model families:
 DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, MiniMax-M3.1-Flash, Qwen3.8-Flash-Next and Muse Spark Open.
 
 <!-- generated:card -->
@@ -106,9 +114,8 @@ Shapes a task leaves out, by reason (the full reason is on the task page):
 | all | 91 | 8 |
 <!-- /generated:exclusions -->
 
-A direct-upstream task times only the shapes production dispatches its editable kernel at; the served shapes
-production sends to another backend are excluded with their production dispatch and served configurations and are
-the 0.3.0 adoption coverage: [docs/ADOPTION.md](docs/ADOPTION.md).
+Of the 46 shapes where production runs a different kernel, 44 have recorded dispatch and two hc-mix
+shapes lack it. [Adoption work](docs/ADOPTION.md) on these shapes is deferred beyond 0.3.0.
 
 ## Metrics
 
@@ -161,9 +168,8 @@ four 0.1.0 families outside the five-family scope are under `legacy/0.1.0/tasks/
   and the harness work outside the polled waits (input generation, compilation, the comparison) are bounded by the
   driver's command deadline (`call_s + hang_s + 120` s at the defaults, `stage: command_deadline`); `--deadline-s`
   caps every child command and exit wait, stops the evaluation within seconds of the deadline and writes an
-  `unscorable` receipt naming it (a run-level deadline, never a failed check). A direct-upstream task times only the
-  shapes production dispatches its editable kernel at; the
-  other-backend served shapes are in [docs/ADOPTION.md](docs/ADOPTION.md) for 0.3.0.
+  `unscorable` receipt naming it (a run-level deadline, never a failed check). A direct-upstream task times only
+  shapes where production runs its editable kernel.
 - Some shapes keep the starting code as their bar: where production's kernel cannot run in this image, where its launch
   at the pin cannot be determined, or where it fails the tolerance at 1e-1. They are still timed and checked, and the
   reason is on the task page.
@@ -187,8 +193,9 @@ four 0.1.0 families outside the five-family scope are under `legacy/0.1.0/tasks/
 
 `suite.json` pins the FlyDSL release, the base image and the timing protocol; `task.json` pins the starter patches by
 sha256, `bars.json` production's environments by manifest sha256, and every receipt records the hashes it ran with.
-The evaluation image of this release is `ghcr.io/arist12/flybench-release@sha256:1176d17c3583c850e2fc4269fa80be1630b5c4b065bcadbedce2796e6d96db90`;
-0.2.0 ships no new image: the repository at tag `v0.2.0` is mounted over `/opt/flybench/src` in it ([README](README.md#quickstart)).
+The frozen suite uses `ghcr.io/arist12/flybench-release@sha256:1176d17c3583c850e2fc4269fa80be1630b5c4b065bcadbedce2796e6d96db90`.
+Mount the source tree at `/opt/flybench/src` as in the [quickstart](README.md#frozen-suite).
+The `v0.2.0` tag in `suite.json` identifies the original release tree. Each local replay pins its own deployment image.
 
 ## Ethical and licensing notes
 
@@ -203,6 +210,6 @@ production's code at its pins under its own licenses. flybench is licensed under
   title  = {flybench: A FlyDSL Kernel Benchmark on Production Shapes, AMD Instinct MI355X},
   author = {The flybench authors},
   year   = {2026},
-  note   = {version 0.2.0}
+  note   = {software 0.3.0, suite 0.2.0}
 }
 ```

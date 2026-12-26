@@ -8,3 +8,11 @@ code from:
   patches/aiter-flydsl-topk-7a8a0a37.patch
 - sgl-amd-mono (https://github.com/sgl-project/sgl-amd-mono), Apache-2.0: patches/sgl-amd-mono-*.patch
 Those files keep their original licenses and notices.
+
+Replay retains the original licensing for the files from ROCm/aiter. DeepSeek uses v0.1.29.post1.
+Qwen uses revision 581579ab51ca26ddd4a08a6aa6aa983a78aaf276.
+Kimi uses revision 5405ee00264ee1591a5419b1f6651f0655e2b353.
+MiniMax uses revision fb3f506d390414433da9aa437b2a1af4beb3fa21.
+The MX scale and eight-wave
+kernel sources carry Apache-2.0 headers. MIT-licensed wrappers and support code are covered
+by flybench/replay_data/LICENSE.aiter. Starter copies adjust the imports for standalone use.

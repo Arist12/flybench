@@ -1,0 +1,86 @@
+{
+  "bar": "the same entry from the deployed aiter installed in the image, in its own process, never importing the starter",
+  "controls": [
+    "unchanged",
+    "wrong-output",
+    "skips-writes",
+    "deployed-path",
+    "torch-path"
+  ],
+  "coverage": "generated",
+  "deployment": {
+    "aiter": "0.1.29.dev156+g581579ab5.d20261202 (commit 581579ab51ca26ddd4a08a6aa6aa983a78aaf276)",
+    "arch": "gfx950 (MI355X)",
+    "flydsl": "0.4.2",
+    "image": "lmsysorg/sglang-rocm@sha256:9e8f3e796f74a82df24565fd7ae7a85219664a2fd06ed397fa02d96f8d6de674",
+    "label": "SGLang TP1 EP1 FP4",
+    "torch": "2.11.0+rocm10.0.0"
+  },
+  "dtype": "fp8-ptpc",
+  "generator": "task_base.make_inputs: torch.randn values, each row of A and of B quantized by its amax (scale = amax/448, fp32); production operands by task_base.production_operands (B preshuffled 16x16)",
+  "id": "gemm.fp8-ptpc-bpreshuffle.qwen3.8-flash-next.tp1",
+  "interface": "run_gemm_a8w8_bpreshuffle_8wave(XQ [M,K] e4m3 row-major, WQ [N,K] e4m3 preshuffled 16x16, x_scale [M,1] fp32 (per token), w_scale [N,1] fp32 (per channel), Out [M,N] bf16, kernel_name); called by aiter.gemm_a8w8_bpreshuffle from SGLang's apply_fp8_ptpc_linear",
+  "model": "Qwen3.8-Flash-Next",
+  "points": [
+    {
+      "K": 2560,
+      "M": 16384,
+      "N": 640,
+      "id": "tp1-m16384-n640-k2560",
+      "kernel": "flydsl_bpreshuffle_8w_256x256x128_F8_F8_B16_1x4",
+      "shape": {
+        "K": 2560,
+        "M": 16384,
+        "N": 640
+      },
+      "starter_symbol": "flydsl_bpreshuffle_8w_256x256x128_F8_F8_B16_1x4_k2560"
+    },
+    {
+      "K": 2560,
+      "M": 14912,
+      "N": 640,
+      "id": "tp1-m14912-n640-k2560",
+      "kernel": "flydsl_bpreshuffle_8w_256x256x128_F8_F8_B16_1x4",
+      "shape": {
+        "K": 2560,
+        "M": 14912,
+        "N": 640
+      },
+      "starter_symbol": "flydsl_bpreshuffle_8w_256x256x128_F8_F8_B16_1x4_k2560"
+    }
+  ],
+  "reference": "task_base.reference (the dequantized operands multiplied in fp32) and task_base.bound (rtol*|ref| + atol*RMS), regenerated in check.py",
+  "schema": "flybench.gemm/1",
+  "starter": {
+    "deployed_sha256": {
+      "gemm_a8w8_bpreshuffle_8wave.py": "d1794db708584f43ffd5bd1e21b3cba0fe6bcf97ae8c2c610ec4294c4f35c0db",
+      "kernels/gemm_a8w8_8wave.py": "8e32c83bfec5e4dade56ac007f9a6c6bc5c76e781e948feafcaf6b301224b056",
+      "kernels/tensor_shim.py": "1d588b4b654f43329faa85d3ef4ed07e76cc1d598c6dd58fcc99aa636c0c07b9"
+    },
+    "editable": [
+      "starter/rc_aiter_flydsl/gemm_a8w8_bpreshuffle_8wave.py",
+      "starter/rc_aiter_flydsl/kernels/gemm_a8w8_8wave.py",
+      "starter/rc_aiter_flydsl/kernels/tensor_shim.py"
+    ],
+    "origin": "aiter 581579ab5 aiter/ops/flydsl/{gemm_a8w8_bpreshuffle_8wave.py, kernels/gemm_a8w8_8wave.py, kernels/tensor_shim.py} from the image, unchanged (relative imports resolve in the package; helpers from the image's aiter)",
+    "package": "starter/rc_aiter_flydsl"
+  },
+  "timing": "per call: FlyBench's flush (flush.py: a 768 MiB float32 buffer written once, read into a preallocated 0-d float32 sink), then CUDA events around the entry call only; 3-1000 calls until SE/mean < 0.1% (50 s kernel, 120 s wall caps); same boundary on both sides",
+  "tolerance": {
+    "family": "dense_gemm",
+    "level": 0.01,
+    "metric": "task",
+    "source": "D11 dense_gemm family value; the task-layer bound rtol*|ref| + atol*RMS",
+    "values": {
+      "fp8-ptpc": {
+        "atol": 0.01,
+        "rtol": 0.01
+      }
+    }
+  },
+  "trace_calls": 20,
+  "tracer": {
+    "tool": "torch.profiler"
+  },
+  "version": "0.3.0"
+}

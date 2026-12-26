@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- [Local replay](docs/REPLAY.md) packages four tasks with seven GEMM input shapes. Both the wheel
+  and the source tree support offline package checks and standalone exports. Each measurement
+  requires a new run on one MI355X.
+- The frozen suite keeps its `0.2.0` identifier. Its 36 tasks, 185 scored shapes and bars are unchanged
+  from 0.2.5. Adoption of the [44 excluded shapes with recorded dispatch](docs/ADOPTION.md) is deferred.
+
 ## 0.2.5 (2026-12-19)
 
 A candidate that hands out per-call synchronization buffers from a module-level pool now fails the concurrency gate

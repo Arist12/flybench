@@ -1,0 +1,75 @@
+{
+  "bar": "the same entry from the deployed aiter installed in the image, in its own process, never importing the starter",
+  "controls": [
+    "unchanged",
+    "wrong-output",
+    "skips-writes",
+    "deployed-path",
+    "torch-path"
+  ],
+  "coverage": "generated",
+  "deployment": {
+    "aiter": "0.0.0 (editable /app/aiter-test at commit fb3f506d390414433da9aa437b2a1af4beb3fa21; the package metadata reports 0.0.0)",
+    "arch": "gfx950 (MI355X)",
+    "flydsl": "0.5.3",
+    "image": "rocm/atom-dev@sha256:4affcbe6927a8a111e9597e64445db69100d7eaf5bc88b73c5caa7a91d650395",
+    "label": "ATOM TP4 EP1",
+    "torch": "2.10.0+rocm7.2.4.git3d3aa833"
+  },
+  "dtype": "mxfp8-1x32",
+  "generator": "task_base.make_inputs: torch.randn values, each 1x32 block quantized by its amax (scale = 2^ceil(log2(amax/448)), e8m0); production operands by task_base.production_operands (B preshuffled 16x16)",
+  "id": "gemm.mxfp8-1x32-mxpsh.minimax-m3.1-flash.atom-tp4",
+  "interface": "run_gemm_a8w8_mxfp8_gfx950(XQ [M,K] e4m3 row-major, WQ [N,K] e4m3 preshuffled 16x16, x_scale [M,K/32] e8m0 row-major, w_scale [N,K/32] e8m0 (1x32) row-major, Out [M,N] bf16, kernel_name, '1x32'); called by aiter gemm_a8w8_blockscale(isBpreshuffled=True) from ATOM's native_quant_linear",
+  "model": "MiniMax-M3.1-Flash",
+  "points": [
+    {
+      "K": 6144,
+      "M": 8,
+      "N": 2560,
+      "id": "tp4-m8-n2560-k6144",
+      "kernel": "flydsl_mxpsh_16x16x512_F8_F8_B16_w2_x0_sk1_pf_nt",
+      "shape": {
+        "K": 6144,
+        "M": 8,
+        "N": 2560
+      },
+      "starter_symbol": "flydsl_mxpsh_16x16x512_F8_F8_B16_w2_x0_sk1_multirow_slrr_pf4_nt"
+    }
+  ],
+  "reference": "task_base.reference (the dequantized operands multiplied in fp32) and task_base.bound (rtol*|ref| + atol*RMS), regenerated in check.py",
+  "schema": "flybench.gemm/1",
+  "starter": {
+    "deployed_sha256": {
+      "kernels/gemm/mxscale_preshuffle.py": "56291b70ae1a3fe99a4b03e0c81b3b4f6b3f9841200837e8dc30147d66e8491d",
+      "kernels/tensor_shim.py": "6d1ff6e58b97566f76b4a190dea157e9559095e7f479f6ac374175af5ca91c72",
+      "mxscale_preshuffle_kernels.py": "e75ad253b84c3dce51695b8fb43258d56650c6405d0ee1c48ad3aadeff0754b6"
+    },
+    "editable": [
+      "starter/rc_aiter_flydsl/mxscale_preshuffle_kernels.py",
+      "starter/rc_aiter_flydsl/kernels/gemm/mxscale_preshuffle.py",
+      "starter/rc_aiter_flydsl/kernels/tensor_shim.py"
+    ],
+    "origin": "aiter fb3f506d aiter/ops/flydsl/{mxscale_preshuffle_kernels.py, kernels/gemm/mxscale_preshuffle.py, kernels/tensor_shim.py} from the image; relative imports of modules not copied here rewritten to the image's aiter",
+    "package": "starter/rc_aiter_flydsl"
+  },
+  "timing": "per call: FlyBench's flush (flush.py: a 768 MiB float32 buffer written once, read into a preallocated 0-d float32 sink), then CUDA events around the entry call only; 3-1000 calls until SE/mean < 0.1% (50 s kernel, 120 s wall caps); same boundary on both sides",
+  "tolerance": {
+    "family": "dense_gemm",
+    "level": 0.01,
+    "metric": "task",
+    "source": "D11 dense_gemm family value; the task-layer bound rtol*|ref| + atol*RMS",
+    "values": {
+      "mxfp8-1x32": {
+        "atol": 0.01,
+        "rtol": 0.01
+      }
+    }
+  },
+  "trace_calls": 20,
+  "tracer": {
+    "sync_after_each_call": true,
+    "tool": "torch.profiler",
+    "warmups_before_profile": 3
+  },
+  "version": "0.3.0"
+}

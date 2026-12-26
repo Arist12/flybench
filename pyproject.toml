@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flybench"
-version = "0.2.0"
+version = "0.3.0"
 description = "A FlyDSL kernel benchmark on production serving shapes, judged against production's own kernels"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -19,6 +19,10 @@ flybench = "flybench.cli:main"
 
 [tool.setuptools]
 packages = ["flybench"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+flybench = ["replay_data/LICENSE*", "replay_data/catalog.json", "replay_data/tasks/*/task.json", "replay_data/tasks/**/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

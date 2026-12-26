@@ -1,0 +1,90 @@
+{
+  "bar": "the same entry from the deployed aiter installed in the image, in its own process, never importing the starter",
+  "controls": [
+    "unchanged",
+    "wrong-output",
+    "skips-writes",
+    "deployed-path",
+    "torch-path"
+  ],
+  "coverage": "generated",
+  "deployment": {
+    "aiter": "0.1.29.dev157+g5405ee002.d20261109 (commit 5405ee00264ee1591a5419b1f6651f0655e2b353)",
+    "arch": "gfx950 (MI355X)",
+    "flydsl": "0.4.2",
+    "image": "lmsysorg/sglang@sha256:5901db1401ad7b8bc62ac67175f6f013b1b868e2a2dab063ee8848e7290fa9a7",
+    "label": "SGLang TP8 DCP1",
+    "torch": "2.11.0+rocm10.0.0"
+  },
+  "dtype": "bf16",
+  "generator": "task_base.make_inputs: torch.randn values rounded to bf16 for A and B",
+  "id": "gemm.bf16-hgemm.kimi-k3.1-pro.tp8-dcp1",
+  "interface": "flydsl_hgemm(A [M,K] bf16 row-major, B [N,K] bf16 row-major, out=C [M,N] bf16, the tuned row's tile parameters, policy 'ft'); called by aiter tgemm.mm -> gemm_a16w16 from SGLang's k3_bf16_gemm_hip",
+  "model": "Kimi-K3.1-Pro",
+  "points": [
+    {
+      "K": 7168,
+      "M": 8,
+      "N": 6288,
+      "id": "tp8-m8-n6288-k7168",
+      "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x32x128x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+      "shape": {
+        "K": 7168,
+        "M": 8,
+        "N": 6288
+      },
+      "starter_symbol": "hgemm_bf16_t16x32x128x5_ks1_w1x2x1_gm0_bias0_lnt_pft"
+    },
+    {
+      "K": 7168,
+      "M": 1,
+      "N": 6288,
+      "id": "tp8-m1-n6288-k7168",
+      "kernel": "flydsl_hgemm_abf16_wbf16_bf16_t16x32x128x5_ks1_w1x2x1_bias0_ktail0_gm0_pft_gfx950",
+      "shape": {
+        "K": 7168,
+        "M": 1,
+        "N": 6288
+      },
+      "starter_symbol": "hgemm_bf16_t16x32x128x5_ks1_w1x2x1_gm0_bias0_lnt_pft"
+    }
+  ],
+  "reference": "task_base.reference (the bf16 operands multiplied in fp32) and task_base.bound (rtol*|ref| + atol*RMS), regenerated in check.py",
+  "schema": "flybench.gemm/1",
+  "starter": {
+    "deployed_sha256": {
+      "gemm_kernels.py": "06da213cb785f40b7587d0e5614d16b2b02466a307c9b9ce55f4ed6fea257dc9",
+      "kernels/gemm_a16w16_gfx950.py": "5f623842e09a427aa99523ec3844d98902dd5f5561991d491f7093b9744c8613",
+      "kernels/gemm_a16w16_gfx950_utils.py": "1cd74f07136b8b182738c6771dc41a97dc389e656c6370531b963ed13c38d960",
+      "kernels/tensor_shim.py": "1d588b4b654f43329faa85d3ef4ed07e76cc1d598c6dd58fcc99aa636c0c07b9"
+    },
+    "editable": [
+      "starter/rc_aiter_flydsl/gemm_kernels.py",
+      "starter/rc_aiter_flydsl/kernels/gemm_a16w16_gfx950.py",
+      "starter/rc_aiter_flydsl/kernels/gemm_a16w16_gfx950_utils.py",
+      "starter/rc_aiter_flydsl/kernels/tensor_shim.py"
+    ],
+    "origin": "aiter 5405ee00 aiter/ops/flydsl/{gemm_kernels.py, kernels/gemm_a16w16_gfx950.py, kernels/gemm_a16w16_gfx950_utils.py, kernels/tensor_shim.py} from the image; relative imports of modules not copied here rewritten to the image's aiter",
+    "package": "starter/rc_aiter_flydsl"
+  },
+  "timing": "per call: FlyBench's flush (flush.py: a 768 MiB float32 buffer written once, read into a preallocated 0-d float32 sink), then CUDA events around the entry call only; 3-1000 calls until SE/mean < 0.1% (50 s kernel, 120 s wall caps); same boundary on both sides",
+  "tolerance": {
+    "family": "dense_gemm",
+    "level": 0.01,
+    "metric": "task",
+    "source": "D11 dense_gemm family value; the task-layer bound rtol*|ref| + atol*RMS",
+    "values": {
+      "bf16": {
+        "atol": 0.01,
+        "rtol": 0.01
+      }
+    }
+  },
+  "trace_calls": 20,
+  "tracer": {
+    "sync_after_each_call": true,
+    "tool": "torch.profiler",
+    "warmups_before_profile": 3
+  },
+  "version": "0.3.0"
+}

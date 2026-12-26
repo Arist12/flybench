@@ -191,7 +191,7 @@ def _excluded_reason(entry) -> str:
 
 def adoption_md(tasks: list[catalog.Task]) -> str:
     """The served shapes a direct-upstream task excludes because production sends the op to another backend there
-    (RULES D14): the 0.3.0 adoption coverage, grouped by model, kernel family and production backend."""
+    (RULES D14), grouped by model, kernel family and production backend."""
     rows, unrecorded = [], []
     for task in tasks:
         for shape in sorted(task.excluded or {}):
@@ -212,12 +212,9 @@ def adoption_md(tasks: list[catalog.Task]) -> str:
                          "configs": sorted({item.get("config") for item in (task.served or {}).get(shape) or []
                                             if item.get("config")})})
     lines = ["# Adoption coverage", "",
-             "Generated from `tasks/` (`flybench report --write`): the served shapes a direct-upstream task does not "
-             "time because production sends the op to another backend there (`starter.production_reach` is not "
-             "`production`; RULES D14). The task's editable kernel is not the code production runs "
-             "at these shapes, so they stay in `task.json` `shapes.excluded` with their production dispatch, their "
-             "reason and an adoption pointer, and belong to adoption coverage: a 0.3.0 adoption task scores a new "
-             "kernel and its dispatch against production's kernel at the recorded served configuration and dispatch.", ""]
+             "Generated from `tasks/` by `flybench report --write`. A direct-upstream task excludes shapes "
+             "where production runs a different kernel (RULES D14). These shapes remain in `shapes.excluded`. "
+             "Adoption work is deferred beyond 0.3.0. The replay tasks leave these exclusions unchanged.", ""]
     if not rows and not unrecorded:
         return "\n".join(lines + ["No direct-upstream task excludes a served other-backend shape."]) + "\n"
     groups: dict[tuple[str, str, str], list[dict]] = {}

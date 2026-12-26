@@ -1,6 +1,7 @@
 """`flybench`: list tasks, show a brief, lay out an agent workspace, evaluate a submission, validate a task, aggregate.
 
     flybench list [--markdown]
+    flybench replay --help
     flybench show TASK [--summary]
     flybench workspace TASK --dir /job [--budget-s N]
     flybench evaluate TASK --patch FILE --out DIR
@@ -616,6 +617,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="flybench", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
+    from . import replay
+    replay.register(sub)
     listing = sub.add_parser("list")
     listing.add_argument("--markdown", action="store_true")
     listing.set_defaults(run=_list)

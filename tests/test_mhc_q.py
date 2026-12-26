@@ -1,73 +1,64 @@
-"""mhc.bf16.prefill's MXFP8 check (mhc-q-tie): the raw (exponent byte, e4m3 code) against tie bands driven by
-the fp32 pre-quant reference and its upstream bound E(t'). Runs where torch is installed (CPU is enough)."""
+"""Check the BF16 seam the current DeepSeek task actually times, including the carried pre gate."""
+
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
 
 torch = pytest.importorskip("torch")
+ROOT = Path(__file__).resolve().parents[1] / "tasks" / "mhc.bf16.prefill.deepseek-v4.1-flash"
 
-TASK = Path(__file__).resolve().parent.parent / "tasks" / "mhc.bf16.prefill.deepseek-v4.1-flash" / "task.py"
 
-
-@pytest.fixture()
-def mhc(monkeypatch):
-    spec = importlib.util.spec_from_file_location("mhc_task", TASK)
+@pytest.fixture(scope="module")
+def mhc():
+    spec = importlib.util.spec_from_file_location("mhc_task", ROOT / "task.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    # a fixed upstream budget e_out(t') = 4 t' |y| / t (affine in t'), and H = 64: two 32-groups per row
-    monkeypatch.setattr(module, "problem", lambda shape: {"H": 64, "T": 2, "post": False, "mx": True})
-    monkeypatch.setattr(module, "_calibrated_t", lambda: 1e-3)
     return module
 
 
-def _encode(mhc, y):
-    q, e = mhc.ue8m0_quant(y.to(torch.bfloat16))
-    return q.view(torch.uint8), e
+def test_all_timed_shapes_have_a_reference_for_every_output(mhc):
+    task = json.loads((ROOT / "task.json").read_text())
+    rows = {s["id"]: s for s in task["shapes"]["visible"]}
+    assert task["shapes"]["timed"]
+    for name in task["shapes"]["timed"]:
+        shape = rows[name]
+        # Q=2 would add two raw outputs. They need their own check before admission.
+        assert not mhc.problem(shape)["mx"]
+        assert set(mhc.output_specs(shape)).isdisjoint({"q", "scale"})
+        probe = dict(shape, M=2)
+        inputs = mhc.make_inputs(probe, 11, "cpu")
+        assert mhc.reference(inputs, probe).keys() == mhc.output_specs(probe).keys()
 
 
-def _need(mhc, y, q, e, monkeypatch, scale=4.0):
-    monkeypatch.setattr(mhc, "_out_error", lambda inputs, shape, tp: scale * tp * y.abs() / 1e-3 * 1e-3)
-    return mhc._q_required(q, e, y, {}, {"id": "s"})
-
-
-def test_production_encoding_passes_and_a_coarsened_block_or_rounding_fails(mhc, monkeypatch):
-    torch.manual_seed(0)
-    y = torch.randn(2, 64, dtype=torch.float64) * torch.tensor([1.0] * 32 + [37.0] * 32, dtype=torch.float64)
-    q, e = _encode(mhc, y)
-    assert float(_need(mhc, y, q, e, monkeypatch).max()) <= 1.0, "production's own rule meets its bands"
-    # one scale per 64 values (the larger group's for both halves): the small group's codes lose precision
-    coarse = e.clone()
-    coarse[:, 0] = coarse[:, 1]
-    g = y.view(2, 2, 32) / torch.exp2(coarse.double() - 127).unsqueeze(-1)
-    q64 = g.clamp(-448, 448).to(torch.float8_e4m3fn).view(2, 64).view(torch.uint8)
-    assert float(_need(mhc, y, q64, coarse, monkeypatch).max()) > 1.15
-    # an e8m0 rounding choice off the boundary (floor instead of ceil): the exponent byte one below
-    floor = e.clone()
-    floor -= 1
-    assert float(_need(mhc, y, q, floor, monkeypatch).max()) > 1.15
-
-
-def test_a_code_across_an_rne_midpoint_within_the_upstream_bound_passes(mhc, monkeypatch):
-    y = torch.ones(2, 64, dtype=torch.float64)
-    y[:, 0] = y[:, 32] = 448.0                # each group's amax 448: scale 2^0, codes are the values themselves
-    y[0, 5] = 1.0 + 2.0 ** -4 * (1 + 1e-6)   # just past the midpoint between 1.0 and 1.125 (e4m3 step 2^-3)
-    q, e = _encode(mhc, y)
-    flipped = q.clone()
-    flipped[0, 5] = torch.tensor([1.0]).to(torch.float8_e4m3fn).view(torch.uint8)  # the neighbouring code
-    need = _need(mhc, y, flipped, e, monkeypatch, scale=1e-3)
-    assert float(need[5]) <= 1.0, "within E(t) of the midpoint: both neighbours are valid"
-    far = flipped.clone()
-    far[0, 7] = torch.tensor([1.25]).to(torch.float8_e4m3fn).view(torch.uint8)       # two steps from 1.0
-    assert float(_need(mhc, y, far, e, monkeypatch, scale=1e-3)[7]) > 1.15
-
-
-def test_a_nan_code_or_exponent_byte_255_fails(mhc, monkeypatch):
-    y = torch.ones(2, 64, dtype=torch.float64)
-    q, e = _encode(mhc, y)
-    nan = q.clone()
-    nan[1, 3] = 0x7F
-    assert torch.isnan(_need(mhc, y, nan, e, monkeypatch)[64 + 3])
-    bad = e.clone()
-    bad[0, 1] = 255
-    assert torch.isnan(_need(mhc, y, q, bad, monkeypatch)[40])
+@pytest.mark.parametrize("post", [True, False])
+def test_seam_uses_carried_pre_gate(mhc, post):
+    shape = dict(M=2, P=1 if post else 2, H=5120, Q=1, dtype="bf16")
+    inp = mhc.make_inputs(shape, 811, "cpu")
+    # Make the incoming gate select a known stream. Changing it must change the
+    # collapsed output while leaving the gates computed for the next seam alone.
+    outputs = []
+    for selected in (0, 3):
+        x = dict(inp, pre_in=torch.zeros_like(inp["pre_in"]))
+        x["pre_in"][:, selected] = 1
+        streams = x["residual"].float()
+        if post:
+            streams = (x["comb_in"].transpose(1, 2) @ streams
+                       + x["post_in"][:, :, None] * x["y"].float()[:, None, :])
+        carried = streams[:, selected]
+        want = carried / (carried.square().mean(-1, keepdim=True) + mhc.NORM_EPS).sqrt() * x["norm_w"].float()
+        ref = mhc.reference(x, shape)
+        torch.testing.assert_close(ref["out"], want, rtol=2e-5, atol=2e-6)
+        if post:
+            torch.testing.assert_close(ref["residual"], streams)
+        out = {k: torch.full(size, float("nan"), dtype=dtype)
+               for k, (size, dtype) in mhc.output_specs(shape).items()}
+        mhc.torch_eager(x, out, shape)
+        tol = json.loads((ROOT / "task.json").read_text())["tolerance"]["values"]["bf16"]
+        for key in ref:
+            torch.testing.assert_close(out[key].float(), ref[key].float(), **tol)
+        outputs.append(ref)
+    for key in ("pre", "post", "comb"):
+        assert torch.equal(outputs[0][key], outputs[1][key])
+    assert not torch.allclose(outputs[0]["out"], outputs[1]["out"], **tol)

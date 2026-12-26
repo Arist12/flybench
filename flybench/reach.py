@@ -22,8 +22,8 @@ production dispatch disagrees with the task record, or when the frozen side cann
 A `direct-upstream-diff` task (0.2.2) times only shapes at which production dispatches the task's
 editable kernel (`starter.production_reach == "production"`). A served shape at which production sends the op to
 another backend (reach `other-backend`) or replaces it with another kernel (`replaced`) is not timed: it stays in
-`shapes.excluded` as an object with its production dispatch, its reason and an adoption pointer, and belongs to
-adoption coverage (`docs/ADOPTION.md`), where 0.3.0's adoption tasks take it up. A shape production no longer calls
+`shapes.excluded` as an object with its production dispatch, its reason and an adoption pointer to
+`docs/ADOPTION.md`. Adoption work on these shapes is deferred beyond 0.3.0. A shape production no longer calls
 the kernel at (`moved`, `none`) has no production kernel to dispatch: it is not timed either and is excluded with a
 reason string. `problems()` refuses a direct-upstream task that times a shape whose reach is not `production`, a
 served shape with no recorded reach (shapes.served, starter.production_reach and shapes.provenance name the same
